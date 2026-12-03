@@ -57,6 +57,8 @@ class WorkerRouteConfig(unittest.TestCase):
     def test_worker_deployment_runs_on_main_push_and_keeps_manual_confirmation(self):
         workflow = (ROOT / ".github" / "workflows" / "worker-deploy.yml").read_text()
         self.assertRegex(workflow, r"push:\n\s+branches:\n\s+- main")
+        self.assertRegex(workflow, r"push:\n\s+branches:\n\s+- main\n\s+paths:\n(?:\s+- .*\n)+")
+        self.assertNotIn('.github/workflows/worker-deploy.yml', workflow)
         self.assertRegex(workflow, r"confirm_production:\n\s+description:.*\n\s+type: boolean\n\s+required: true\n\s+default: false")
         self.assertNotIn("GETPATCHED_WORKER_DEPLOY_ENABLED", workflow)
         self.assertEqual(workflow.count("github.ref == 'refs/heads/main'"), 2)
