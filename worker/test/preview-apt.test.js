@@ -44,6 +44,18 @@ test("serves only the preview Focal release metadata and smoke package namespace
   assert.ok(env.requested.every((key) => key.startsWith("runs/321/2/dists/focal/") || key.startsWith("runs/321/2/pool/main/g/getpatched-preview-smoke/") || key.endsWith("archive-keyring.asc")));
 });
 
+test("normalizes an encoded plus in Debian package versions without allowing other escapes", async () => {
+  const key = "runs/321/2/pool/main/g/getpatched-preview-smoke/getpatched-preview-smoke_0.1.0+preview1_all.deb";
+  const env = makeEnv({ [key]: "preview binary" });
+  const response = await worker.fetch(new Request("https://preview.getpatched.dev/runs/321/2/pool/main/g/getpatched-preview-smoke/getpatched-preview-smoke_0.1.0%2Bpreview1_all.deb"), env);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "preview binary");
+  assert.deepEqual(env.requested, [key]);
+
+  const encodedSlash = await worker.fetch(new Request("https://preview.getpatched.dev/runs/321/2/pool%2Fmain/g/getpatched-preview-smoke/getpatched-preview-smoke_0.1.0+preview1_all.deb"), env);
+  assert.equal(encodedSlash.status, 404);
+});
+
 test("rejects other hosts, paths, encoded paths, and write methods without reading storage", async () => {
   const env = makeEnv({ "runs/321/2/dists/focal/InRelease": "signed-release" });
   for (const request of [
