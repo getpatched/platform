@@ -55,8 +55,9 @@ export default {
       });
     }
 
-    if (/%|\\|\0|[\u0000-\u001f\u007f]/.test(url.pathname)) return notFound();
-    const key = publicPath(url.pathname);
+    if (/%(?!2[bB])|\\|\0|[\u0000-\u001f\u007f]/.test(url.pathname)) return notFound();
+    const repositoryPath = url.pathname.replace(/%2b/gi, "+");
+    const key = publicPath(repositoryPath);
     if (!key || !env.PREVIEW) return notFound();
 
     let object;

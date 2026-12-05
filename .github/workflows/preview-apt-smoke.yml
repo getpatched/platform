@@ -104,6 +104,7 @@ jobs:
   verify-clean-focal-client:
     needs: publish-preview
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: getpatched-apt-preview
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: ubuntu:20.04
@@ -114,8 +115,6 @@ jobs:
     steps:
       - name: Install clean-client verification tools
         run: |
-          sed -i -e 's|http://archive.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g' -e 's|http://security.ubuntu.com/ubuntu|http://old-releases.ubuntu.com/ubuntu|g' /etc/apt/sources.list
-          sed -i 's|^deb http://old-releases.ubuntu.com/ubuntu|deb [check-valid-until=no] http://old-releases.ubuntu.com/ubuntu|' /etc/apt/sources.list
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends ca-certificates curl dpkg-dev gnupg
       - name: Verify preview key, signature, package installation, and source retrieval
@@ -123,11 +122,11 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$GETPATCHED_PREVIEW_SIGNING_FINGERPRINT"
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --output /tmp/getpatched-preview-key.asc "$GETPATCHED_PREVIEW_REPOSITORY_BASE/getpatched-preview-archive-keyring.asc"
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --output /tmp/getpatched-preview-key.asc "$GETPATCHED_PREVIEW_REPOSITORY_BASE/getpatched-preview-archive-keyring.asc"
           actual_fingerprint="$(gpg --batch --show-keys --with-colons /tmp/getpatched-preview-key.asc | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
           test "$actual_fingerprint" = "${GETPATCHED_PREVIEW_SIGNING_FINGERPRINT^^}"
           gpg --batch --dearmor --output /usr/share/keyrings/getpatched-preview.gpg /tmp/getpatched-preview-key.asc
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --output /tmp/getpatched-preview-InRelease "$GETPATCHED_PREVIEW_REPOSITORY_BASE/dists/focal/InRelease"
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --output /tmp/getpatched-preview-InRelease "$GETPATCHED_PREVIEW_REPOSITORY_BASE/dists/focal/InRelease"
           gpgv --keyring /usr/share/keyrings/getpatched-preview.gpg /tmp/getpatched-preview-InRelease
           cat >/etc/apt/sources.list.d/getpatched-preview.list <<EOF
           deb [arch=amd64 signed-by=/usr/share/keyrings/getpatched-preview.gpg] $GETPATCHED_PREVIEW_REPOSITORY_BASE focal main

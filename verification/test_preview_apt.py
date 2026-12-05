@@ -114,6 +114,14 @@ class PreviewAptContract(unittest.TestCase):
         self.assertIn("$GETPATCHED_PREVIEW_REPOSITORY_BASE focal main", workflow)
         self.assertNotRegex(workflow, r'"\$bucket/(?:dists|pool)/')
 
+    def test_clean_focal_client_uses_current_archive_and_protected_environment(self):
+        workflow = (ROOT / ".github" / "workflows" / "preview-apt-smoke.yml").read_text()
+        verify_job = workflow.split("  verify-clean-focal-client:\n", 1)[1]
+        self.assertIn("environment: getpatched-apt-preview", verify_job)
+        self.assertNotIn("old-releases.ubuntu.com", verify_job)
+        self.assertNotIn("sed -i", verify_job)
+        self.assertNotIn("--retry-all-errors", verify_job)
+
 
 if __name__ == "__main__":
     unittest.main()
