@@ -54,6 +54,15 @@ def call(endpoint, method, body=None, path=None):
         raise RuntimeError(f"release Worker returned HTTP {error.code}: {error.read(1024).decode(errors='replace')}") from None
 
 
+
+def validate_binary_candidate(item, architecture, version):
+    if item["architecture"] not in (architecture, "all") or item["version"] != version:
+        raise RuntimeError("candidate binary version or architecture is inconsistent")
+    pattern = r"[a-z0-9][a-z0-9+.-]*_[A-Za-z0-9.+:~+-]+_" + re.escape(item["architecture"]) + r"\.deb"
+    if not re.fullmatch(pattern, item["name"]):
+        raise RuntimeError("candidate contains an unsafe or unexpected binary filename")
+
+
 def main():
     manifest = json.loads(Path(os.environ["CANDIDATE_MANIFEST"]).read_text())
     config = json.loads((ROOT / "packages.json").read_text())
@@ -77,10 +86,7 @@ def main():
     if not candidates or {item["package"] for item in candidates} != set(policy["binaryPackages"]):
         raise RuntimeError("candidate binary package set does not match the approved package policy")
     for item in candidates:
-        if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*_[A-Za-z0-9.+:~+-]+_" + re.escape(profile["architecture"]) + r"\.deb", item["name"]):
-            raise RuntimeError("candidate contains an unsafe or unexpected binary filename")
-        if item["architecture"] != profile["architecture"] or item["version"] != manifest["sourceVersion"]:
-            raise RuntimeError("candidate binary version or architecture is inconsistent")
+        validate_binary_candidate(item, profile["architecture"], manifest["sourceVersion"])
         binary = Path(os.environ["BINARY_DIRECTORY"]) / item["name"]
         digest = hashlib.sha256(binary.read_bytes()).hexdigest()
         if digest != item["sha256"] or binary.stat().st_size != item["bytes"]:
