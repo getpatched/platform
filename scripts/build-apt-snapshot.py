@@ -66,11 +66,15 @@ def snapshot_inventory_matches(releases, active_snapshot, suite="focal", archite
             len(active_ids) == len(set(active_ids)) and current_ids == sorted(active_ids))
 
 
-def validate_release(release):
+def validate_release(release, suite="focal", architecture="amd64"):
+    validate_snapshot_target(suite, architecture)
+    distribution = "ubuntu" if suite in ("focal", "jammy") else "debian"
+    target = re.escape(f"{distribution}-{suite}-{architecture}")
+    tag_pattern = rf"getpatched/(?:{target}/)?[A-Za-z0-9.+~-]+"
     if (not isinstance(release, dict) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", str(release.get("id", ""))) or
             release.get("state") not in {"public", "sponsor-period"} or
             not re.fullmatch(r"getpatched/packaging-(?:libxml2|libarchive|libpng1\.6|libgit2|tiff|poppler|c-ares|brotli)", str(release.get("repository", ""))) or
-            not re.fullmatch(r"getpatched/[A-Za-z0-9.+~-]+", str(release.get("tag", ""))) or
+            not re.fullmatch(tag_pattern, str(release.get("tag", ""))) or
             not re.fullmatch(r"[a-f0-9]{40}", str(release.get("source_commit", "")))):
         raise ValueError("release inventory contains an invalid pilot package record")
     for field in ("required_assets", "source_assets"):
@@ -183,7 +187,7 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": 0, "index_count": 0, "file_count": 0}
     for release in releases:
-        validate_release(release)
+        validate_release(release, suite, architecture)
     if not force_refresh and snapshot_inventory_matches(releases, inventory.get("active_snapshot"), suite, architecture):
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": len(releases), "index_count": 0, "file_count": 0}

@@ -37,7 +37,7 @@ def token():
 
 
 def call(endpoint, method, body=None, path=None):
-    headers = {"Authorization": "Bearer " + token()}
+    headers = {"Authorization": "Bearer " + token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
     data = body
     if path is not None:
         data = path.read_bytes()

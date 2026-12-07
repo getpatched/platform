@@ -66,6 +66,14 @@ class SnapshotAssemblyContract(unittest.TestCase):
     def test_valid_public_and_sponsor_release_records_are_accepted(self):
         BUILD.validate_release(release_record())
         BUILD.validate_release(release_record("sponsor-period"))
+        BUILD.validate_release(dict(release_record(), tag="getpatched/+1"))
+
+    def test_target_qualified_tags_must_match_the_snapshot(self):
+        release = release_record()
+        release["tag"] = "getpatched/ubuntu-focal-amd64/3.4.0-2ubuntu1.5+getpatched1"
+        BUILD.validate_release(release, "focal", "amd64")
+        with self.assertRaisesRegex(ValueError, "invalid pilot package record"):
+            BUILD.validate_release(release, "jammy", "amd64")
 
     def test_inventory_rejects_other_repositories_and_unsafe_asset_names(self):
         invalid = release_record()
