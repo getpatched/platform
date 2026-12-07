@@ -70,7 +70,7 @@ def validate_release(release, suite="focal", architecture="amd64"):
     validate_snapshot_target(suite, architecture)
     distribution = "ubuntu" if suite in ("focal", "jammy") else "debian"
     target = re.escape(f"{distribution}-{suite}-{architecture}")
-    tag_pattern = rf"getpatched/(?:{target}/)?[A-Za-z0-9][A-Za-z0-9.+~-]*"
+    tag_pattern = rf"getpatched/(?:{target}/)?[A-Za-z0-9.+~-]+"
     if (not isinstance(release, dict) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", str(release.get("id", ""))) or
             release.get("state") not in {"public", "sponsor-period"} or
             not re.fullmatch(r"getpatched/packaging-(?:libxml2|libarchive|libpng1\.6|libgit2|tiff|poppler|c-ares|brotli)", str(release.get("repository", ""))) or

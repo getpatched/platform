@@ -66,6 +66,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
     def test_valid_public_and_sponsor_release_records_are_accepted(self):
         BUILD.validate_release(release_record())
         BUILD.validate_release(release_record("sponsor-period"))
+        BUILD.validate_release(dict(release_record(), tag="getpatched/+1"))
 
     def test_target_qualified_tags_must_match_the_snapshot(self):
         release = release_record()
