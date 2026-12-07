@@ -2175,22 +2175,27 @@ test("zero-hour package publication is authenticated and completes synchronously
       publishedAssets.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
       return Response.json({ name }, { status: 201 });
     }
-    if (target.pathname.endsWith("/releases/901/assets")) {
-      return Response.json([...publishedAssets].map(([name]) => ({ name, url: `https://api.github.com/assets/${name}` })));
+    const storedRelease = target.pathname.match(/\/releases\/(901|902)(\/assets)?$/);
+    if (storedRelease) {
+      const id = Number(storedRelease[1]);
+      const source = id === 902;
+      const assets = [...publishedAssets.keys()].filter(name => name.endsWith(source ? ".dsc" : ".deb"))
+        .map(name => ({ name, url: `https://api.github.com/assets/${name}` }));
+      if (storedRelease[2]) return Response.json(assets);
+      return Response.json({ id, tag_name: source ? "getpatched-source/1.2.3" : "getpatched/1.2.3",
+        draft: false, immutable: true, assets });
     }
-    if (target.pathname.endsWith("/releases/901")) return Response.json({ id: 901, tag_name: "getpatched-source/1.2.3", draft: false, immutable: true, assets: [...publishedAssets.keys()].map((name) => ({ name })) });
     if (target.pathname.startsWith("/assets/")) {
       const asset = publishedAssets.get(decodeURIComponent(target.pathname.slice("/assets/".length)));
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
     if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
-    if (target.pathname.endsWith("/releases/901") && options.method === "PATCH") {
-      return Response.json({ id: 901, tag_name: "getpatched/1.2.3", draft: false, immutable: true, assets: [...publishedAssets.keys()].map((name) => ({ name })) });
-    }
     if (target.pathname.endsWith("/releases") && options.method === "POST") {
+      const tag = JSON.parse(options.body).tag_name;
+      const id = tag.startsWith("getpatched-source/") ? 902 : 901;
       return Response.json({
-        id: 901, tag_name: JSON.parse(options.body).tag_name, draft: true, assets: [], owner: { login: "getpatched" }, name: "packaging-libgit2",
-        upload_url: "https://uploads.github.com/repos/getpatched/packaging-libgit2/releases/901/assets{?name,label}",
+        id, tag_name: tag, draft: true, assets: [], owner: { login: "getpatched" }, name: "packaging-libgit2",
+        upload_url: `https://uploads.github.com/repos/getpatched/packaging-libgit2/releases/${id}/assets{?name,label}`,
       });
     }
     return Response.json({});
@@ -2214,6 +2219,10 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
+    await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
+      GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
+      "release-state/pilot.json", new Date(saved.public_published_at));
+
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
     const gatedBucket = new MemoryAssetBucket(gatedRecord);
