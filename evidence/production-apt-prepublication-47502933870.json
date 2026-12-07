@@ -1,0 +1,208 @@
+{
+  "platformCommit": "16d2562cdd2dfdb56ed46100a8af1b5a4d960e67",
+  "observation": "Before completion of private staging run 47502933870 attempt 2, the GitHub releases API returned zero releases for each repository below. Versions are configured candidates.",
+  "targets": [
+    {
+      "package": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+      "binaries": [
+        "libxml2",
+        "libxml2-utils"
+      ],
+      "delayHours": 168,
+      "requiredTagExists": false
+    },
+    {
+      "package": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "binaries": [
+        "libarchive13",
+        "libarchive-tools"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": true
+    },
+    {
+      "package": "libpng1.6",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.6.37-2+getpatched1",
+      "binaries": [
+        "libpng16-16",
+        "libpng-dev",
+        "libpng-tools"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "binaries": [
+        "libgit2-28",
+        "libgit2-dev"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "binaries": [
+        "libgit2-1.1",
+        "libgit2-dev"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "binaries": [
+        "libpoppler97",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "poppler",
+      "target": "debian-bookworm-amd64",
+      "version": "22.12.0-2+deb12u3+getpatched1",
+      "binaries": [
+        "libpoppler126",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler-qt6-3",
+        "libpoppler-qt6-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "poppler",
+      "target": "debian-trixie-amd64",
+      "version": "25.03.0-5+deb13u4+getpatched1",
+      "binaries": [
+        "libpoppler147",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8t64",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1t64",
+        "libpoppler-qt5-dev",
+        "libpoppler-qt6-3t64",
+        "libpoppler-qt6-dev",
+        "libpoppler-cpp2",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "tiff",
+      "target": "ubuntu-focal-amd64",
+      "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1",
+      "binaries": [
+        "libtiff5",
+        "libtiff-tools"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "tiff",
+      "target": "debian-bookworm-amd64",
+      "version": "4.5.0-6+deb12u4+getpatched1",
+      "binaries": [
+        "libtiff-tools"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "tiff",
+      "target": "debian-trixie-amd64",
+      "version": "4.7.0-3+deb13u3+getpatched1",
+      "binaries": [
+        "libtiff-tools"
+      ],
+      "delayHours": 0,
+      "requiredTagExists": false
+    },
+    {
+      "package": "c-ares",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.15.0-1ubuntu0.5+getpatched1",
+      "binaries": [
+        "libc-ares2",
+        "libc-ares-dev"
+      ],
+      "delayHours": 168,
+      "requiredTagExists": false
+    },
+    {
+      "package": "c-ares",
+      "target": "debian-trixie-amd64",
+      "version": "1.34.5-1+deb13u1+getpatched1",
+      "binaries": [
+        "libcares2",
+        "libc-ares-dev",
+        "libc-ares2"
+      ],
+      "delayHours": 168,
+      "requiredTagExists": false
+    },
+    {
+      "package": "brotli",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.0.7-6ubuntu0.1+getpatched1",
+      "binaries": [
+        "python3-brotli",
+        "brotli",
+        "libbrotli-dev",
+        "libbrotli1"
+      ],
+      "delayHours": 168,
+      "requiredTagExists": false
+    }
+  ],
+  "observedAt": "2026-12-07T06:14:57Z",
+  "verificationRun": "https://github.com/getpatched/platform/actions/runs/47501498012/attempts/2",
+  "stagingRun": "https://github.com/getpatched/platform/actions/runs/47502933870/attempts/2",
+  "registrationError": "HTTP 503: platform package policy is unavailable",
+  "verifiedCandidateHashes": {
+    "libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4",
+    "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06",
+    "libarchive_3.4.0-2ubuntu1.5+getpatched1.debian.tar.xz": "c8d528e60d8f9ecdde4209816c6d666e0d00c25e85f14bc797d51ba31f339b65",
+    "libarchive_3.4.0-2ubuntu1.5+getpatched1.dsc": "1575d1bf600b09c879bcdae8a52900137b593eb16844e0a84e37d0a56b220a40",
+    "libarchive_3.4.0.orig.tar.gz": "8643d50ed40c759f5412a3af4e353cffbce4fdf3b5cf321cb72cacf06b2d825e",
+    "libarchive_3.4.0.orig.tar.gz.asc": "5aa9d657d9d2f2481a8dce1bab4c733cfc18657b451f6551d60f37cce4ca2f57"
+  }
+}
