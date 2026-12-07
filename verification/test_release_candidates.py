@@ -128,6 +128,10 @@ class ReleaseCandidateOutput(unittest.TestCase):
         for source, package_record in CONFIG["packages"].items():
             for target_id, package in package_record["targets"].items():
                 esm_compatibility = package.get("ubuntuProEsmCompatibility")
+                if (package["candidateStatus"] == "development-verified-production-release-pending"
+                        and target_profile(CONFIG, target_id)["repository"]["enabled"]
+                        and target_id.startswith("ubuntu-")):
+                    self.assertEqual(esm_compatibility, "not-tested-out-of-scope", (source, target_id))
                 if esm_compatibility is not None:
                     self.assertIn(esm_compatibility, {"not-tested-out-of-scope", "not-applicable"})
                 policy = source_policy(source, target_id)
