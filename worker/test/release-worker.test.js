@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
 
@@ -2099,7 +2099,7 @@ test("sponsor promotion stays closed before 168 hours and catches up after a mis
         }
         if (target.pathname.includes("/compare/getpatched%2Ffocal...")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
         if (target.pathname.includes("/releases/tags/")) {
-          return Response.json({ id: 901, tag_name: "getpatched/2.9.10-getpatched1", draft: false, immutable: true, assets: [{ name: "libxml2_amd64.deb" }] });
+          return Response.json({ id: 901, tag_name: "getpatched/2.9.10-getpatched1", draft: false, immutable: true, assets: [{ name: "libxml2_amd64.deb", url: "https://api.github.com/assets/libxml2_amd64.deb" }] });
         }
         if (target.pathname.endsWith("/releases/901/assets")) {
           return Response.json([{ name: "libxml2_amd64.deb", url: "https://api.github.com/assets/libxml2_amd64.deb" }]);
@@ -2177,7 +2177,7 @@ test("zero-hour package publication is authenticated and completes synchronously
     if (target.hostname === "uploads.github.com") {
       const name = target.searchParams.get("name");
       publishedAssets.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
-      return Response.json({ name }, { status: 201 });
+      return Response.json({ name, url: `https://api.github.com/assets/${name}` }, { status: 201 });
     }
     const storedRelease = target.pathname.match(/\/releases\/(901|902)(\/assets)?$/);
     if (storedRelease) {
@@ -2237,5 +2237,57 @@ test("zero-hour package publication is authenticated and completes synchronously
     }), { RELEASES: gatedBucket });
     assert.equal(gatedResponse.status, 409);
     assert.equal((await (await gatedBucket.get("release-state/pilot.json")).json()).state, "prepared");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("fresh Poppler-sized publication reads back every asset within the external subrequest budget", async () => {
+  const count = 12;
+  const remote = new Map();
+  const staged = new Map();
+  const requiredAssets = [];
+  for (let index = 0; index < count; index += 1) {
+    const bytes = Buffer.from(`package-${index}`);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const name = `package-${String(index).padStart(2, "0")}.deb`;
+    const r2_key = `staging/pilot/${sha256}`;
+    requiredAssets.push({ name, sha256, r2_key });
+    staged.set(r2_key, { arrayBuffer: async () => Uint8Array.from(bytes).buffer });
+  }
+  let externalRequests = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    externalRequests += target.pathname.startsWith("/assets/") ? 2 : 1;
+    if (externalRequests > 50) throw new Error("external subrequest budget exceeded");
+    if (target.pathname.includes("/releases/tags/")) return Response.json({
+      id: 901, tag_name: "getpatched/1.2.3", draft: true, assets: [],
+      upload_url: "https://uploads.github.com/repos/getpatched/packaging-poppler/releases/901/assets{?name,label}",
+    });
+    if (target.hostname === "uploads.github.com") {
+      const name = target.searchParams.get("name");
+      remote.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
+      return Response.json({ name, url: `https://api.github.com/assets/${name}` }, { status: 201 });
+    }
+    if (target.pathname.endsWith("/releases/901/assets")) {
+      return Response.json([...remote.keys()].map((name) => ({ name, url: `https://api.github.com/assets/${name}` })));
+    }
+    if (target.pathname.startsWith("/assets/")) return new Response(remote.get(target.pathname.split("/").pop()));
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases/901") && options.method === "PATCH") return Response.json({ id: 901, immutable: true });
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    await publishAssets({
+      GITHUB_API: "https://api.github.com",
+      GITHUB_TOKEN: "test-only",
+      RELEASES: { get: async (key) => staged.get(key) },
+    }, {
+      repository: "getpatched/packaging-poppler",
+      tag: "getpatched/1.2.3",
+      required_assets: requiredAssets,
+    });
+    assert.equal(remote.size, count);
+    assert.ok(externalRequests <= 50);
   } finally { globalThis.fetch = originalFetch; }
 });

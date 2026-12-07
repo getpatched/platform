@@ -2229,9 +2229,17 @@ async function sha256Hex(bytes) {
 }
 
 async function assetReadback(env, release, name) {
-  const response = await githubRequest(env, `/repos/${release.owner?.login || release.owner}/${release.name}/releases/${release.id}/assets`);
-  const assets = await response.json();
-  const asset = assets.find((candidate) => candidate.name === name);
+  let asset = release.assets?.find((candidate) => candidate.name === name && candidate.url);
+  if (!asset) {
+    let page = 1;
+    let assets;
+    do {
+      const response = await githubRequest(env, `/repos/${release.owner?.login || release.owner}/${release.name}/releases/${release.id}/assets?per_page=100&page=${page}`);
+      assets = await response.json();
+      asset = assets.find((candidate) => candidate.name === name);
+      page += 1;
+    } while (!asset && assets.length === 100);
+  }
   if (!asset) return null;
   const download = await fetch(asset.url, {
     headers: { ...githubHeaders(env, "release"), accept: "application/octet-stream" },
@@ -2316,11 +2324,21 @@ async function publishAssets(env, record) {
   const release = await ensureGithubRelease(env, record);
   const expectedAssets = canonicalAssets(record.required_assets);
   const expectedNames = new Set(expectedAssets.map((asset) => asset.name));
-  if ((release.assets || []).some((asset) => !expectedNames.has(asset.name))) {
+  const remoteAssets = [];
+  let page = 1;
+  let batch;
+  do {
+    const response = await githubRequest(env, `/repos/${owner}/${repo}/releases/${release.id}/assets?per_page=100&page=${page}`);
+    batch = await response.json();
+    remoteAssets.push(...batch);
+    page += 1;
+  } while (batch.length === 100);
+  if (remoteAssets.some((asset) => !expectedNames.has(asset.name))) {
     throw new Error("GitHub release contains assets outside the registered manifest");
   }
   for (const asset of expectedAssets) {
-    const currentHash = await assetReadback(env, { ...release, owner: { login: owner }, name: repo }, asset.name);
+    const existing = remoteAssets.find((candidate) => candidate.name === asset.name);
+    const currentHash = existing ? await assetReadback(env, { ...release, assets: [existing], owner: { login: owner }, name: repo }, asset.name) : null;
     if (currentHash) {
       if (currentHash !== asset.sha256) throw new Error(`published asset ${asset.name} differs from immutable manifest`);
       continue;
@@ -2332,12 +2350,14 @@ async function publishAssets(env, record) {
     if (await sha256Hex(bytes) !== asset.sha256) throw new Error(`staged asset ${asset.name} failed SHA-256 verification`);
     const uploadUrl = new URL(release.upload_url.replace("{?name,label}", ""));
     uploadUrl.searchParams.set("name", asset.name);
-    await githubUpload(uploadUrl, env, {
+    const uploaded = await (await githubUpload(uploadUrl, env, {
       method: "POST",
       headers: { "content-type": staged.httpMetadata?.contentType || "application/octet-stream", "content-length": String(bytes.byteLength) },
       body: bytes,
-    });
-    const readbackHash = await assetReadback(env, { ...release, owner: { login: owner }, name: repo }, asset.name);
+    })).json();
+    if (uploaded.name !== asset.name || !uploaded.url) throw new Error(`GitHub upload response is invalid for ${asset.name}`);
+    remoteAssets.push(uploaded);
+    const readbackHash = await assetReadback(env, { ...release, assets: [uploaded], owner: { login: owner }, name: repo }, asset.name);
     if (readbackHash !== asset.sha256) throw new Error(`GitHub readback hash mismatch for ${asset.name}`);
   }
   if (!release.draft) {
@@ -2612,4 +2632,4 @@ export default {
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag };
