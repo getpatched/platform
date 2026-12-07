@@ -1,5 +1,13 @@
 # GetPatched implementation status
 
+## Release verification update, 7 December 2026
+
+Focal Poppler verification [47776279166](https://github.com/getpatched/platform/actions/runs/47776279166) passed after the staging fix in [PR 145](https://github.com/getpatched/platform/pull/145). Its [staging rebuild](https://github.com/getpatched/platform/actions/runs/47778507309) is in progress.
+
+The pinned Debian security snapshots have expired metadata. [PR 146](https://github.com/getpatched/platform/pull/146) configures the Debian snapshot entries for archival use, retaining signature validation. The Debian c-ares [branch verification](https://github.com/getpatched/platform/actions/runs/47778095466) passed that earlier failure and its package regression and scan, but its clean client selected Debian's newer `1.34.9-1~deb13u1` instead of the candidate. Debian marks that newer version fixed for [CVE-2026-69184](https://security-tracker.debian.org/tracker/CVE-2026-69184) and [CVE-2026-69186](https://security-tracker.debian.org/tracker/CVE-2026-69186). Reassess the target against current source before release.
+
+Focal c-ares and Brotli builds passed [47776164323](https://github.com/getpatched/platform/actions/runs/47776164323) and [47776159021](https://github.com/getpatched/platform/actions/runs/47776159021), but the staging eligibility gate remains closed pending sponsor-flow verification. The active-sponsor test is deferred pending the sponsor account. Focal libpng [47776163969](https://github.com/getpatched/platform/actions/runs/47776163969) failed its CVE-2025-65018 baseline reproduction. Current TIFF recipe versions and binary sets do not match platform policy, so the latest builds fail identity validation.
+
 ## Production release inventory and sponsor window, 7 December 2026
 
 A clean Ubuntu Jammy amd64 client verified the archive signature and GetPatched origin, installed `libgit2-1.1` and `libgit2-dev` at `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1`, then retrieved and extracted the matching source. Both binary and all three source SHA-256 values matched the original verified build. Target-branch validation used the signed Jammy recipe. The temporary staging firewall exception was removed after both replays. [Branch validation fix](https://github.com/getpatched/platform/pull/143) · [Staging attempt 4](https://github.com/getpatched/platform/actions/runs/47764088724/attempts/4) · [Signed snapshot](https://github.com/getpatched/platform/actions/runs/47771507515)
