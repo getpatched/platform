@@ -87,6 +87,12 @@ jobs:
               --output "$response_file" "https://getpatched.dev${path}"
             grep -q 'GetPatched' "$response_file"
           done
-          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 2 --max-time 20 \
-            --output "$response_file" "https://getpatched.dev/packages.json"
-          cmp packages.json "$response_file"
+          for attempt in {1..9}; do
+            if curl --fail --silent --show-error --max-time 20 --output "$response_file" \
+                "https://getpatched.dev/packages.json" && cmp -s packages.json "$response_file"; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Deployed package policy did not match the reviewed file" >&2
+          exit 1
