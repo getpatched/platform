@@ -1951,15 +1951,10 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   const [owner, name] = repository.split("/");
   const signerResponse = await fetch(`${env.GITHUB_API}/graphql`, {
     method: "POST",
-    headers: {
-      accept: "application/vnd.github+json",
-      authorization: `Bearer ${githubToken(env, "release")}`,
-      "content-type": "application/json",
-      "x-github-api-version": "2022-11-28",
-    },
+    headers: { ...githubHeaders(env, "release"), "content-type": "application/json" },
     body: JSON.stringify({
-      query: "query($owner: String!, $name: String!, $expression: String!) { repository(owner: $owner, name: $name) { object(expression: $expression) { __typename ... on Tag { oid name tagger { email user { login } } } } } }",
-      variables: { owner, name, expression: `refs/tags/${tag}` },
+      query: "query($owner: String!, $name: String!, $oid: GitObjectID!) { repository(owner: $owner, name: $name) { object(oid: $oid) { __typename ... on Tag { oid name tagger { email user { login } } } } } }",
+      variables: { owner, name, oid: object.sha },
     }),
   });
   if (!signerResponse.ok) throw new Error(`GitHub signer lookup returned ${signerResponse.status}`);
@@ -2114,16 +2109,19 @@ function githubToken(env, purpose) {
   return token;
 }
 
+function githubHeaders(env, purpose) {
+  return {
+    accept: "application/vnd.github+json",
+    authorization: `Bearer ${githubToken(env, purpose)}`,
+    "user-agent": "getpatched-release-gateway",
+    "x-github-api-version": "2022-11-28",
+  };
+}
+
 async function githubRequest(env, path, options = {}, purpose = "release") {
-  const token = githubToken(env, purpose);
   const response = await fetch(`${env.GITHUB_API}${path}`, {
     ...options,
-    headers: {
-      accept: "application/vnd.github+json",
-      authorization: `Bearer ${token}`,
-      "x-github-api-version": "2022-11-28",
-      ...(options.headers || {}),
-    },
+    headers: { ...githubHeaders(env, purpose), ...options.headers },
   });
   if (!response.ok) throw new Error(`GitHub API returned ${response.status} for ${path}`);
   return response;
@@ -2136,12 +2134,7 @@ async function githubUpload(url, env, options = {}) {
   }
   const response = await fetch(url, {
     ...options,
-    headers: {
-      accept: "application/vnd.github+json",
-      authorization: `Bearer ${githubToken(env, "release")}`,
-      "x-github-api-version": "2022-11-28",
-      ...(options.headers || {}),
-    },
+    headers: { ...githubHeaders(env, "release"), ...options.headers },
   });
   if (!response.ok) throw new Error(`GitHub release asset upload returned ${response.status}`);
   return response;
@@ -2151,7 +2144,7 @@ async function ensureGithubRelease(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tag = encodeURIComponent(record.tag);
   const existing = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tag}`, {
-    headers: { accept: "application/vnd.github+json", authorization: `Bearer ${githubToken(env, "release")}`, "x-github-api-version": "2022-11-28" },
+    headers: githubHeaders(env, "release"),
   });
   if (existing.ok) {
     const release = await existing.json();
@@ -2172,7 +2165,7 @@ async function publishSourceAssets(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tagName = sourceReleaseTag(record);
   const lookup = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tagName.split("/").map(encodeURIComponent).join("/")}`, {
-    headers: { accept: "application/vnd.github+json", authorization: `Bearer ${githubToken(env, "release")}`, "x-github-api-version": "2022-11-28" },
+    headers: githubHeaders(env, "release"),
   });
   let release;
   if (lookup.ok) {
@@ -2226,7 +2219,7 @@ async function assetReadback(env, release, name) {
   const asset = assets.find((candidate) => candidate.name === name);
   if (!asset) return null;
   const download = await fetch(asset.url, {
-    headers: { accept: "application/octet-stream", authorization: `Bearer ${githubToken(env, "release")}`, "x-github-api-version": "2022-11-28" },
+    headers: { ...githubHeaders(env, "release"), accept: "application/octet-stream" },
     redirect: "follow",
   });
   if (!download.ok) throw new Error(`GitHub asset readback returned ${download.status}`);
