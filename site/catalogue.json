@@ -439,7 +439,7 @@
           "earlyRedistributionAllowed": false,
           "status": "development-verified-production-release-pending",
           "verification": "https://github.com/getpatched/platform/actions/runs/41162605227",
-          "ubuntuProEsmCompatibility": "not-applicable",
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
           "sourceUrl": "https://github.com/getpatched/packaging-libgit2/tree/getpatched/focal",
           "patchUrl": "https://github.com/getpatched/packaging-libgit2/blob/getpatched/focal/patches/CVE-2026-53584-focal.patch",
           "testsUrl": "https://github.com/getpatched/packaging-libgit2/tree/getpatched/focal/tests",
