@@ -2155,6 +2155,20 @@ async function githubUpload(url, env, options = {}) {
   return response;
 }
 
+async function findDraftRelease(env, repository, tag) {
+  let page = 1;
+  let releases;
+  const matches = [];
+  do {
+    const response = await githubRequest(env, `/repos/${repository}/releases?per_page=100&page=${page}`);
+    releases = await response.json();
+    matches.push(...releases.filter((release) => release.draft === true && release.tag_name === tag));
+    page += 1;
+  } while (releases.length === 100);
+  matches.sort((a, b) => a.id - b.id);
+  return matches[0] || null;
+}
+
 async function ensureGithubRelease(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tag = encodeURIComponent(record.tag);
@@ -2168,6 +2182,8 @@ async function ensureGithubRelease(env, record) {
     return release;
   }
   if (existing.status !== 404) throw new Error(`GitHub release lookup returned ${existing.status}`);
+  const draft = await findDraftRelease(env, record.repository, record.tag);
+  if (draft) return draft;
   const created = await githubRequest(env, `/repos/${owner}/${repo}/releases`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -2187,10 +2203,13 @@ async function publishSourceAssets(env, record) {
     release = await lookup.json();
     if (release.tag_name !== tagName || (!release.draft && !release.assets?.length)) throw new Error("source release tag mismatch or published release is empty");
   } else if (lookup.status === 404) {
-    release = await (await githubRequest(env, `/repos/${record.repository}/releases`, {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ tag_name: tagName, target_commitish: record.source_commit, name: `Debian source ${record.tag.slice("getpatched/".length)}`, draft: true, prerelease: false, generate_release_notes: false }),
-    })).json();
+    release = await findDraftRelease(env, record.repository, tagName);
+    if (!release) {
+      release = await (await githubRequest(env, `/repos/${record.repository}/releases`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tag_name: tagName, target_commitish: record.source_commit, name: `Debian source ${record.tag.slice("getpatched/".length)}`, draft: true, prerelease: false, generate_release_notes: false }),
+      })).json();
+    }
   } else throw new Error(`GitHub source release lookup returned ${lookup.status}`);
   const assets = canonicalAssets(record.source_assets || []);
   const allowed = new Set(assets.map((asset) => asset.name));
@@ -2632,4 +2651,4 @@ export default {
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag };

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
 
@@ -2194,6 +2194,7 @@ test("zero-hour package publication is authenticated and completes synchronously
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
     if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases") && (!options.method || options.method === "GET")) return Response.json([]);
     if (target.pathname.endsWith("/releases") && options.method === "POST") {
       const tag = JSON.parse(options.body).tag_name;
       const id = tag.startsWith("getpatched-source/") ? 902 : 901;
@@ -2289,5 +2290,24 @@ test("fresh Poppler-sized publication reads back every asset within the external
     });
     assert.equal(remote.size, count);
     assert.ok(externalRequests <= 50);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("draft discovery paginates and reuses the oldest matching release", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = new URL(String(url));
+    if (target.searchParams.get("page") === "1") {
+      return Response.json(Array.from({ length: 100 }, (_, id) => ({ id: id + 100, draft: true, tag_name: "other" })));
+    }
+    return Response.json([
+      { id: 8, draft: true, tag_name: "getpatched/example" },
+      { id: 3, draft: true, tag_name: "getpatched/example" },
+    ]);
+  };
+  try {
+    const draft = await findDraftRelease({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, "getpatched/packaging-poppler", "getpatched/example");
+    assert.equal(draft.id, 3);
   } finally { globalThis.fetch = originalFetch; }
 });
