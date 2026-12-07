@@ -1,5 +1,11 @@
 # GetPatched evidence index
 
+## Production staging checkpoint, 7 December 2026
+
+Focal amd64 libarchive version `3.4.0-2ubuntu1.5+getpatched1` passed verification and the staging rebuild. Attempt 1 encountered Cloudflare error 1010. Attempt 2 reached release registration, which returned HTTP 503 and “platform package policy is unavailable”. The deployment bundled `site/` without the root `packages.json` required by the Worker. The inventory records all 14 targets, tag presence, and expected SHA-256 hashes for both verified binaries and all four source files. [Verification](https://github.com/getpatched/platform/actions/runs/47501498012/attempts/2) · [Staging](https://github.com/getpatched/platform/actions/runs/47502933870/attempts/2) · [Inventory and hashes](evidence/production-apt-prepublication-47502933870.json)
+
+Production APT installation, source retrieval and live promotion remain pending. The authenticated active-sponsor installation test is deferred pending a sponsor account. Consumer campaign counts are 0 merged, 0 ready and patches left undetermined.
+
 ## APT preview deployment checkpoint — 5 Dec 2026 07:22 UTC
 
 - PRs [#133](https://github.com/getpatched/platform/pull/133)–[#136](https://github.com/getpatched/platform/pull/136) are merged. PR #136 merged as `f9a49edd269024f3cc7ccf461c35b48e0c220046`; it attaches the clean Focal job to the protected preview environment, retains the working Ubuntu mirrors, uses curl retry flags supported by Focal, and normalizes only `%2B` for Debian package versions. The new tests cover these constraints and still reject encoded path separators. Fresh independent review found no actionable issues; PR checks passed.

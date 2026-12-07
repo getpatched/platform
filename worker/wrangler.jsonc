@@ -32,6 +32,7 @@
     }
   },
   "vars": {
+    "GETPATCHED_RELEASE_TAG_SIGNER": "marktopper",
     "GITHUB_API": "https://api.github.com",
     "PUBLIC_ORIGIN": "https://getpatched.dev"
   }

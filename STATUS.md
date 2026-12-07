@@ -1,5 +1,11 @@
 # GetPatched implementation status
 
+## Production staging checkpoint, 7 December 2026
+
+The Focal amd64 libarchive rebuild matched the verified candidate. The signed source tag exists. Registration reached the production Worker and failed because its assets lacked the root package policy. Anonymous Focal InRelease returned HTTP 503. Of the 14 configured release targets, only Focal libarchive had its required tag. [Verification](https://github.com/getpatched/platform/actions/runs/47501498012/attempts/2) · [Staging](https://github.com/getpatched/platform/actions/runs/47502933870/attempts/2) · [Inventory and hashes](evidence/production-apt-prepublication-47502933870.json)
+
+Production APT installation, source retrieval and live promotion remain pending. The authenticated active-sponsor installation test is deferred pending a sponsor account. Consumer campaign counts are 0 merged, 0 ready and patches left undetermined.
+
 ## APT preview deployment checkpoint — 5 Dec 2026 07:22 UTC
 
 - PRs [#133](https://github.com/getpatched/platform/pull/133), [#134](https://github.com/getpatched/platform/pull/134), [#135](https://github.com/getpatched/platform/pull/135), and [#136](https://github.com/getpatched/platform/pull/136) are merged. PR #136 (`f9a49edd269024f3cc7ccf461c35b48e0c220046`) fixes the clean Focal client environment, archive and curl compatibility, and APT's percent-encoded Debian `+` package versions. Its independent review found no actionable issues; PR build and catalogue checks passed.
