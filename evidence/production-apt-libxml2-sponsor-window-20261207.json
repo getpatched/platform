@@ -1,0 +1,79 @@
+{
+  "checkedAt": "2026-12-07T07:15:26.719018+00:00",
+  "sourceVersion": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+  "publicIndexOmitsVersion": true,
+  "anonymousDenials": [
+    {
+      "url": "https://repo.getpatched.dev/pool/main/l/libxml2/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 404,
+      "redirects": 0
+    },
+    {
+      "url": "https://early.getpatched.dev/pool/main/l/libxml2/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 401,
+      "redirects": 0
+    },
+    {
+      "url": "https://early.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 401,
+      "redirects": 0
+    },
+    {
+      "url": "https://repo.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 401,
+      "redirects": 0
+    },
+    {
+      "url": "https://github.com/getpatched/packaging-libxml2/releases/download/getpatched%2Fubuntu-focal-amd64%2F2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 404,
+      "redirects": 0
+    },
+    {
+      "url": "https://repo.getpatched.dev/pool/main/l/libxml2/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 404,
+      "redirects": 0
+    },
+    {
+      "url": "https://early.getpatched.dev/pool/main/l/libxml2/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 401,
+      "redirects": 0
+    },
+    {
+      "url": "https://early.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 401,
+      "redirects": 0
+    },
+    {
+      "url": "https://repo.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 401,
+      "redirects": 0
+    },
+    {
+      "url": "https://github.com/getpatched/packaging-libxml2/releases/download/getpatched%2Fubuntu-focal-amd64%2F2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "status": 404,
+      "redirects": 0
+    },
+    {
+      "url": "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/getpatched%2Fubuntu-focal-amd64%2F2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1",
+      "status": 404,
+      "redirects": 0
+    }
+  ],
+  "publicSourceRelease": "https://github.com/getpatched/packaging-libxml2/releases/tag/getpatched-source/ubuntu-focal-amd64/2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1",
+  "verifiedSourceHashes": {
+    "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1.debian.tar.xz": "4983cd9df895e79d274a3dc7c784ed32b19b3848927dc390eaf1ea9e3c6fb197",
+    "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1.dsc": "55d976452c2d95995acb5aad7ea6f7a6400aaf493226f46b01ea488c89e700bb",
+    "libxml2_2.9.10+dfsg.orig.tar.xz": "65ee7a2f5e100c64ddf7beb92297c9b2a30b994a76cd1fab67470cf22db6b7d0"
+  },
+  "privateBinaryExpectedHashes": {
+    "libxml2-utils_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1_amd64.deb": "085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034",
+    "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1_amd64.deb": "3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610"
+  },
+  "sponsorPublishedAt": "2026-12-07T07:11:05.031Z",
+  "publicAfter": "2026-12-14T07:11:05.031Z",
+  "clockSource": "Cloudflare R2 release-state record, read only",
+  "snapshotRun": 47769782501,
+  "sourceClient": "Clean anonymous Focal amd64 client fetched all source files, matched their hashes and extracted the exact signed-release source version.",
+  "authenticatedActiveSponsor": "Deferred pending sponsor account",
+  "livePromotion": "Pending scheduled post-deadline check"
+}
