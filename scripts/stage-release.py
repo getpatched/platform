@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -37,21 +38,32 @@ def token():
 
 
 def call(endpoint, method, body=None, path=None):
-    headers = {"Authorization": "Bearer " + token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
     data = body
+    content_type = None
     if path is not None:
         data = path.read_bytes()
-        headers["Content-Type"] = "application/vnd.debian.binary-package"
-        headers["Content-Length"] = str(len(data))
+        content_type = "application/vnd.debian.binary-package"
     elif body is not None:
         data = json.dumps(body, separators=(",", ":")).encode()
-        headers["Content-Type"] = "application/json"
-    request = urllib.request.Request(endpoint, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(request, timeout=300) as response:
-            return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
-    except urllib.error.HTTPError as error:
-        raise RuntimeError(f"release Worker returned HTTP {error.code}: {error.read(1024).decode(errors='replace')}") from None
+        content_type = "application/json"
+
+    for attempt in range(5):
+        try:
+            headers = {"Authorization": "Bearer " + token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
+            if content_type:
+                headers["Content-Type"] = content_type
+            if path is not None:
+                headers["Content-Length"] = str(len(data))
+            request = urllib.request.Request(endpoint, data=data, headers=headers, method=method)
+            with urllib.request.urlopen(request, timeout=300) as response:
+                return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                raise RuntimeError(f"release Worker returned HTTP {error.code}: {error.read(1024).decode(errors='replace')}") from None
+        except (urllib.error.URLError, TimeoutError) as error:
+            if attempt == 4:
+                raise RuntimeError(f"release Worker request failed after retries: {error.reason if isinstance(error, urllib.error.URLError) else error}") from None
+        time.sleep(2 ** attempt)
 
 
 
@@ -61,6 +73,18 @@ def validate_binary_candidate(item, architecture, version):
     pattern = r"[a-z0-9][a-z0-9+.-]*_[A-Za-z0-9.+:~+-]+_" + re.escape(item["architecture"]) + r"\.deb"
     if not re.fullmatch(pattern, item["name"]):
         raise RuntimeError("candidate contains an unsafe or unexpected binary filename")
+
+
+def publish_with_progress(endpoint, release_id, action, asset_count):
+    for _ in range(max(240, asset_count + 1)):
+        status, published = call(f"{endpoint}/internal/releases/{release_id}/{action}", "POST", body={})
+        if status in (200, 201) and isinstance(published, dict):
+            return published
+        if status != 202 or not isinstance(published, dict) or published.get("publication_in_progress") is not True:
+            raise RuntimeError(f"{action} returned unexpected HTTP {status}")
+        time.sleep(5)
+    raise RuntimeError(f"{action} did not finish within the expected batches")
+
 
 
 def main():
@@ -135,18 +159,18 @@ def main():
                 raise RuntimeError(f"public source R2 staging returned unexpected HTTP {status}")
     elif saved.get("state") not in ("sponsor-period", "public"):
         raise RuntimeError("release Worker returned an unknown state")
-    status, source_publication = call(f"{endpoint}/internal/releases/{release_id}/publish-sources", "POST", body={})
-    if status != 200 or not isinstance(source_publication, dict) or not source_publication.get("source_release_tag"):
-        raise RuntimeError(f"public source release returned unexpected HTTP {status}")
+    source_publication = publish_with_progress(endpoint, release_id, "publish-sources", len(source_candidates))
+    if not source_publication.get("source_release_tag"):
+        raise RuntimeError("public source release did not return its tag")
     if policy["releaseAccess"]["sponsorDelayHours"] == 168 and saved.get("state") == "prepared":
-        status, publication = call(f"{endpoint}/internal/releases/{release_id}/publish-sponsor", "POST", body={})
-        if status not in (200, 201):
-            raise RuntimeError(f"sponsor publication returned unexpected HTTP {status}")
-        publication_state = publication.get("state")
+        publication = publish_with_progress(endpoint, release_id, "publish-sponsor", len(candidates))
+        if publication.get("state") != "sponsor-period":
+            raise RuntimeError("sponsor publication did not enter the private state")
+        publication_state = "sponsor-period (waiting for early APT snapshot)" if publication.get("sponsor_clock_pending") else publication["state"]
     elif policy["releaseAccess"]["sponsorDelayHours"] == 0 and saved.get("state") == "prepared":
-        status, published = call(f"{endpoint}/internal/releases/{release_id}/publish-now", "POST", body={})
-        if status != 200 or not isinstance(published, dict) or published.get("state") != "public":
-            raise RuntimeError(f"immediate public release returned unexpected HTTP {status}")
+        published = publish_with_progress(endpoint, release_id, "publish-now", len(candidates))
+        if published.get("state") != "public":
+            raise RuntimeError("immediate public release did not reach the public state")
         publication_state = published["state"]
     print(f"{package} {manifest['sourceVersion']}: {publication_state}; {len(candidates)} hash-verified binaries and {len(source_candidates)} source files")
 

@@ -2,9 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishSourceAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
+const fakeAssetId = (name) => Number.parseInt(createHash("sha256").update(name).digest("hex").slice(0, 12), 16);
+
 
 class MemoryBucket {
   constructor(entries = {}) {
@@ -24,8 +26,14 @@ class MemoryBucket {
     this.entries.set(key, next);
     return next;
   }
-  async list({ prefix }) {
-    return { objects: [...this.entries.entries()].filter(([key]) => key.startsWith(prefix)).map(([key, entry]) => ({ key, etag: entry.etag })), truncated: false };
+  async list({ prefix, cursor, limit = 1000 }) {
+    const objects = [...this.entries.entries()].filter(([key]) => key.startsWith(prefix))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, entry]) => ({ key, etag: entry.etag }));
+    const start = cursor ? Number(cursor) : 0;
+    const page = objects.slice(start, start + limit);
+    const truncated = start + limit < objects.length;
+    return { objects: page, truncated, ...(truncated ? { cursor: String(start + limit) } : {}) };
   }
 }
 
@@ -544,7 +552,9 @@ class MemoryAssetBucket extends MemoryBucket {
     this.assets = new Map();
   }
   async put(key, body, options) {
-    if (key.startsWith("release-state/")) return super.put(key, body, options);
+    if (key.startsWith("release-state/") || key.startsWith("release-reconciliation-lock/") ||
+        key.startsWith("release-reconciliation/") || key.startsWith("release-publication-progress/") ||
+        key.startsWith("release-draft-search/")) return super.put(key, body, options);
     if (options.onlyIf.etagDoesNotMatch === "*" && this.assets.has(key)) return null;
     const bytes = Buffer.from(await new Response(body).arrayBuffer());
     const digest = createHash("sha256").update(bytes).digest();
@@ -720,6 +730,12 @@ test("asset intake streams checksum-verified bytes to a create-only R2 key and a
   const retry = await gateway.fetch(request(), env);
   assert.equal(retry.status, 200);
   assert.equal((await retry.json()).replay, true);
+  const record = (await (await bucket.get("release-state/pilot.json")).json());
+  record.state = "sponsor-period";
+  bucket.entries.set("release-state/pilot.json", { value: record, etag: "changed" });
+  const afterTransition = await gateway.fetch(request(), env);
+  assert.equal(afterTransition.status, 200);
+  assert.equal((await afterTransition.json()).replay, true);
 });
 
 test("asset intake rejects tampered, oversized, and non-prepared payloads", async () => {
@@ -1048,11 +1064,77 @@ test("authoritative inactive sponsor snapshot removes early-access eligibility",
   } finally { globalThis.fetch = originalFetch; }
 });
 
+function installHealthyEarlySnapshot(bucket, releaseId = "pilot") {
+  const id = "focal-20261025T120000-r1-early";
+  const paths = ["dists/focal/Release", "dists/focal/InRelease", "dists/focal/Release.gpg",
+    "dists/focal/main/binary-amd64/Packages", "dists/focal/main/binary-amd64/Packages.gz", "dists/focal/main/binary-amd64/Packages.xz",
+    "dists/focal/main/source/Sources", "dists/focal/main/source/Sources.gz", "dists/focal/main/source/Sources.xz", "getpatched-archive-keyring.gpg"];
+  const files = paths.map((path) => {
+    const digest = createHash("sha256").update(path).digest();
+    bucket.assets.set(`repository-snapshots/early/${id}/${path}`, {
+      size: Buffer.byteLength(path), checksums: { sha256: digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength) },
+      customMetadata: { snapshotId: id, channel: "early", path },
+    });
+    return { path, size: Buffer.byteLength(path), sha256: digest.toString("hex") };
+  });
+  bucket.entries.set(`repository-snapshots/early/${id}.json`, { value: { id, channel: "early", release_ids: [releaseId], files }, etag: "snapshot" });
+  bucket.entries.set("repository-current/early.json", { value: { id, channel: "early" }, etag: "pointer" });
+  return id;
+}
+
+test("early snapshot replacement cannot race the clock or remove an in-window release", async () => {
+  const bytes = Buffer.from("private-package");
+  const digest = createHash("sha256").update(bytes).digest();
+  const sha256 = digest.toString("hex");
+  const record = { id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
+    required_assets: [{ name: "libxml2.deb", sha256, r2_key: `staging/pilot/${sha256}` }] };
+  const bucket = new MemoryAssetBucket(record);
+  bucket.assets.set(record.required_assets[0].r2_key, { size: bytes.length,
+    checksums: { sha256: digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength) },
+    customMetadata: { releaseId: "pilot", assetName: "libxml2.deb" } });
+  const env = { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" };
+  const sponsorRequest = () => new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
+    method: "POST", headers: { authorization: "Bearer admin-secret" },
+  });
+  assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 200);
+  const currentId = installHealthyEarlySnapshot(bucket);
+  const nextId = "focal-20261025T130000-r2-early";
+  const current = bucket.entries.get(`repository-snapshots/early/${currentId}.json`).value;
+  bucket.entries.set("release-state/another.json", { value: { ...record, id: "another", state: "public" }, etag: "another" });
+  bucket.entries.set(`repository-snapshots/early/${nextId}.json`, { value: { ...current, id: nextId, release_ids: ["another"] }, etag: "next" });
+  for (const file of current.files) {
+    const old = bucket.assets.get(`repository-snapshots/early/${currentId}/${file.path}`);
+    bucket.assets.set(`repository-snapshots/early/${nextId}/${file.path}`, { ...old, customMetadata: { ...old.customMetadata, snapshotId: nextId } });
+  }
+  const lockKey = "release-reconciliation-lock/early-focal-amd64.json";
+  bucket.entries.set(lockKey, { value: { owner: "other", expires_at: Date.now() + 60000 }, etag: "busy" });
+  assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 202);
+  assert.equal((await (await bucket.get("release-state/pilot.json")).json()).sponsor_clock_pending, true);
+
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const keyId = "snapshot-clock-race-test";
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: keyId, use: "sig", alg: "RS256" };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => String(url).includes("/.well-known/jwks") ? Response.json({ keys: [jwk] }) : Response.json({});
+  try {
+    const token = signedOidcToken(privateKey, { workflow_ref: "getpatched/platform/.github/workflows/repository-snapshot.yml@refs/heads/main", event_name: "workflow_dispatch" }, privateKey, keyId);
+    const request = () => new Request(`https://worker.test/internal/repository-snapshots/early/${nextId}/activate`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+    assert.equal((await gateway.fetch(request(), env)).status, 409);
+    bucket.entries.delete(lockKey);
+    assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 201);
+    const blocked = await gateway.fetch(request(), env);
+    assert.equal(blocked.status, 409);
+    assert.match((await blocked.json()).error, /would remove private sponsor release/);
+    assert.equal((await (await bucket.get("repository-current/early.json")).json()).id, currentId);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("sponsor publication starts an exact 168-hour clock only after every private asset passes readback", async () => {
   const digest = createHash("sha256").update("private-package").digest();
   const release = {
     id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
-    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
+    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
     required_assets: [{ name: "libxml2.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
     source_assets: [{ name: "libxml2_1.2.3.dsc", sha256: "a".repeat(64), r2_key: `staging/pilot/source/${"a".repeat(64)}` }],
   };
@@ -1069,8 +1151,24 @@ test("sponsor publication starts an exact 168-hour clock only after every privat
   const result = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
   }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", started);
-  assert.equal(result.status, 201);
-  const state = await (await bucket.get("release-state/pilot.json")).json();
+  assert.equal(result.status, 200);
+  let state = await (await bucket.get("release-state/pilot.json")).json();
+  assert.equal(state.sponsor_clock_pending, true);
+  assert.equal(state.public_after, "9999-12-31T23:59:59.999Z");
+  const snapshotId = installHealthyEarlySnapshot(bucket);
+  const metadataKey = `repository-snapshots/early/${snapshotId}/dists/focal/InRelease`;
+  const metadata = bucket.assets.get(metadataKey);
+  bucket.assets.delete(metadataKey);
+  const unhealthy = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
+    method: "POST", headers: { authorization: "Bearer admin-secret" },
+  }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", started);
+  assert.equal((await unhealthy.json()).sponsor_clock_pending, true);
+  bucket.assets.set(metadataKey, metadata);
+  const activated = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
+    method: "POST", headers: { authorization: "Bearer admin-secret" },
+  }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", started);
+  assert.equal(activated.status, 201);
+  state = await (await bucket.get("release-state/pilot.json")).json();
   assert.equal(state.sponsor_published_at, started.toISOString());
   assert.equal(state.public_after, new Date(started.getTime() + 168 * 60 * 60 * 1000).toISOString());
   assert.equal(state.sponsor_publication_complete, true);
@@ -1114,6 +1212,13 @@ test("private early asset route requires a fresh sponsor entitlement and serves 
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(response.headers.get("vary"), "Authorization");
   assert.equal(response.headers.get("accept-ranges"), "bytes");
+  const saved = bucket.entries.get("release-state/pilot.json");
+  saved.value.public_after = new Date(now.getTime() - 1000).toISOString();
+  bucket.entries.set("release-state/pilot.json", saved);
+  assert.equal((await gateway.fetch(new Request(url, {
+    headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
+  }), { RELEASES: bucket })).status, 200, "sponsors retain access while promotion is pending");
+  assert.equal((await gateway.fetch(new Request(url), { RELEASES: bucket })).status, 401);
   const anonymousRange = await gateway.fetch(new Request(url, { headers: { range: "bytes=0-1" } }), { RELEASES: bucket });
   assert.equal(anonymousRange.status, 401);
   const ranged = await gateway.fetch(new Request(url, {
@@ -1437,7 +1542,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     expiredRelease.value.public_after = new Date(Date.now() - 1000).toISOString();
     bucket.entries.set("release-state/gated.json", expiredRelease);
     const expiredActivation = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/early/${expiredEarlyId}/activate`, "POST", "{}"), env);
-    assert.equal(expiredActivation.status, 409, "an early snapshot cannot activate after a gated release reaches its public deadline");
+    assert.equal(expiredActivation.status, 201, "sponsor snapshots remain available until public promotion completes");
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -2005,6 +2110,9 @@ test("public release staging copies remain for 30 days and are deleted after an 
   let sourceTampered = false;
   globalThis.fetch = async (url) => {
     const target = new URL(String(url));
+    if (target.pathname.includes("/git/ref/tags/getpatched-source/")) return Response.json({
+      ref: "refs/tags/getpatched-source/2.9.10-getpatched1", object: { type: "commit", sha: record.source_commit },
+    });
     if (target.pathname.includes("/git/ref/tags/")) return Response.json({ ref: "refs/tags/getpatched/2.9.10-getpatched1", object: { type: "tag", sha: "d".repeat(40) } });
     if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
       __typename: "Tag", oid: "d".repeat(40), name: "getpatched/2.9.10-getpatched1", tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
@@ -2013,8 +2121,8 @@ test("public release staging copies remain for 30 days and are deleted after an 
     if (target.pathname.includes("/compare/getpatched%2Ffocal...")) return Response.json({ merge_base_commit: { sha: record.source_commit } });
     if (target.pathname.endsWith("/releases/901")) return Response.json({ id: 901, tag_name: record.tag, draft: false, immutable: true, assets: [{ name: "libxml2.deb" }] });
     if (target.pathname.endsWith("/releases/902")) return Response.json({ id: 902, tag_name: record.source_release_tag, draft: false, immutable: true, assets: [{ name: "libxml2.dsc" }] });
-    if (target.pathname.endsWith("/releases/901/assets")) return Response.json([{ name: "libxml2.deb", url: "https://api.github.com/assets/libxml2.deb" }]);
-    if (target.pathname.endsWith("/releases/902/assets")) return Response.json([{ name: "libxml2.dsc", url: "https://api.github.com/assets/libxml2.dsc" }]);
+    if (target.pathname.endsWith("/releases/901/assets")) return Response.json([{ id: fakeAssetId("libxml2.deb"), name: "libxml2.deb", state: "uploaded", url: "https://api.github.com/assets/libxml2.deb" }]);
+    if (target.pathname.endsWith("/releases/902/assets")) return Response.json([{ id: fakeAssetId("libxml2.dsc"), name: "libxml2.dsc", state: "uploaded", url: "https://api.github.com/assets/libxml2.dsc" }]);
     if (target.pathname === "/assets/libxml2.deb") return new Response(binaryBytes);
     if (target.pathname === "/assets/libxml2.dsc") return new Response(sourceTampered ? Buffer.from("altered source") : sourceBytes);
     return Response.json({});
@@ -2024,13 +2132,18 @@ test("public release staging copies remain for 30 days and are deleted after an 
     await publishOne(env, "release-state/pilot.json", new Date("2026-01-30T23:59:59.999Z"));
     assert.equal(bucket.assets.has(record.required_assets[0].r2_key), true, "copies are still available immediately before the recovery deadline");
     sourceTampered = true;
-    await assert.rejects(publishOne(env, "release-state/pilot.json", new Date("2026-01-31T00:00:00.000Z")), /source asset libxml2.dsc failed integrity audit/);
+    await assert.rejects(publishOne(env, "release-state/pilot.json", new Date("2026-01-31T00:00:00.000Z")), /readback hash mismatch for libxml2.dsc/);
     assert.equal(bucket.assets.has(record.required_assets[0].r2_key), true, "a failed public source audit preserves binary recovery data");
     assert.equal(bucket.assets.has(record.source_assets[0].r2_key), true, "a failed public source audit preserves source recovery data");
     sourceTampered = false;
     await publishOne(env, "release-state/pilot.json", new Date("2026-01-31T00:00:00.000Z"));
     assert.equal(bucket.assets.has(record.required_assets[0].r2_key), false, "binary copy is deleted at the documented deadline");
     assert.equal(bucket.assets.has(record.source_assets[0].r2_key), false, "source copy is deleted after the public source asset audit");
+    const replay = await gateway.fetch(new Request("https://worker.test/internal/releases/pilot/publish-sources", {
+      method: "POST", headers: { authorization: "Bearer admin-secret" },
+    }), { ...env, RELEASE_ADMIN_TOKEN: "admin-secret" });
+    assert.equal(replay.status, 200, await replay.clone().text());
+    assert.equal((await replay.json()).source_release_tag, record.source_release_tag);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -2042,7 +2155,7 @@ test("prepared seven-day releases cannot bypass the private sponsor publication 
       required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/libxml2" }],
     },
   });
-  await assert.rejects(publishOne({ RELEASES: bucket }, "release-state/pilot.json", new Date()), /complete private sponsor publication before reconciliation/);
+  await assert.rejects(publishOne({ RELEASES: bucket }, "release-state/pilot.json", new Date()), /verified Debian source assets are required/);
   assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
 });
 
@@ -2054,11 +2167,12 @@ test("prepared releases are not reconciled until the immutable source release is
     source_assets: [{ name: "libarchive.dsc", sha256: "c".repeat(64), r2_key: "staging/pilot/source" }],
   };
   const bucket = new MemoryBucket({ "release-state/pilot.json": record });
+  bucket.head = async () => null;
   const originalFetch = globalThis.fetch;
   let requests = 0;
   globalThis.fetch = async () => { requests += 1; throw new Error("must wait for source publication"); };
   try {
-    await publishOne({ RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, "release-state/pilot.json", new Date());
+    await assert.rejects(publishOne({ RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, "release-state/pilot.json", new Date()), /source staging is incomplete/);
     assert.equal(requests, 0);
     assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
   } finally { globalThis.fetch = originalFetch; }
@@ -2099,10 +2213,10 @@ test("sponsor promotion stays closed before 168 hours and catches up after a mis
         }
         if (target.pathname.includes("/compare/getpatched%2Ffocal...")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
         if (target.pathname.includes("/releases/tags/")) {
-          return Response.json({ id: 901, tag_name: "getpatched/2.9.10-getpatched1", draft: false, immutable: true, assets: [{ name: "libxml2_amd64.deb" }] });
+          return Response.json({ id: 901, tag_name: "getpatched/2.9.10-getpatched1", draft: false, immutable: true, assets: [{ id: fakeAssetId("libxml2_amd64.deb"), name: "libxml2_amd64.deb", state: "uploaded", url: "https://api.github.com/assets/libxml2_amd64.deb" }] });
         }
         if (target.pathname.endsWith("/releases/901/assets")) {
-          return Response.json([{ name: "libxml2_amd64.deb", url: "https://api.github.com/assets/libxml2_amd64.deb" }]);
+          return Response.json([{ id: fakeAssetId("libxml2_amd64.deb"), name: "libxml2_amd64.deb", state: "uploaded", url: "https://api.github.com/assets/libxml2_amd64.deb" }]);
         }
         if (target.pathname === "/assets/libxml2_amd64.deb") {
           assert.equal(options.headers["user-agent"], "getpatched-release-gateway");
@@ -2137,7 +2251,7 @@ test("zero-hour package publication is authenticated and completes synchronously
   const digest = createHash("sha256").update(bytes).digest();
   const release = {
     id: "pilot", state: "prepared", repository: "getpatched/packaging-libgit2", target_id: "ubuntu-jammy-amd64", tag: "getpatched/1.2.3",
-    source_commit: "b".repeat(40), staging_run_id: 40210000000, sponsor_delay_hours: 0, release_checks_passed: true,
+    source_commit: "b".repeat(40), staging_run_id: 40210000000, staging_run_ids: [40210000000, 40210000001], sponsor_delay_hours: 0, release_checks_passed: true,
     required_assets: [{ name: "libgit2.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
     source_assets: [{ name: "libgit2_1.2.3.dsc", sha256: createHash("sha256").update("source").digest("hex"), r2_key: `staging/pilot/source/${createHash("sha256").update("source").digest("hex")}` }],
   };
@@ -2157,6 +2271,15 @@ test("zero-hour package publication is authenticated and completes synchronously
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
     if (target.pathname === "/.well-known/jwks") return Response.json({ keys: [jwk] });
+    if (target.pathname.endsWith("/rulesets")) return Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+    if (target.pathname.endsWith("/rulesets/17")) return Response.json({
+      target: "tag", enforcement: "active", bypass_actors: [],
+      conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+      rules: [{ type: "update" }, { type: "deletion" }],
+    });
+    if (target.pathname.endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
+      return Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } });
+    }
     if (target.pathname.endsWith("/git/ref/tags/getpatched/1.2.3")) {
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
     }
@@ -2177,14 +2300,14 @@ test("zero-hour package publication is authenticated and completes synchronously
     if (target.hostname === "uploads.github.com") {
       const name = target.searchParams.get("name");
       publishedAssets.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
-      return Response.json({ name }, { status: 201 });
+      return Response.json({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }, { status: 201 });
     }
     const storedRelease = target.pathname.match(/\/releases\/(901|902)(\/assets)?$/);
     if (storedRelease) {
       const id = Number(storedRelease[1]);
       const source = id === 902;
       const assets = [...publishedAssets.keys()].filter(name => name.endsWith(source ? ".dsc" : ".deb"))
-        .map(name => ({ name, url: `https://api.github.com/assets/${name}` }));
+        .map(name => ({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }));
       if (storedRelease[2]) return Response.json(assets);
       return Response.json({ id, tag_name: source ? "getpatched-source/1.2.3" : "getpatched/1.2.3",
         draft: false, immutable: true, assets });
@@ -2194,6 +2317,7 @@ test("zero-hour package publication is authenticated and completes synchronously
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
     if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases") && (!options.method || options.method === "GET")) return Response.json([]);
     if (target.pathname.endsWith("/releases") && options.method === "POST") {
       const tag = JSON.parse(options.body).tag_name;
       const id = tag.startsWith("getpatched-source/") ? 902 : 901;
@@ -2211,10 +2335,19 @@ test("zero-hour package publication is authenticated and completes synchronously
     const url = "https://getpatched.dev/internal/releases/pilot/publish-now";
     assert.equal((await gateway.fetch(new Request(url, { method: "POST" }), { RELEASES: bucket })).status, 401);
     const token = signedOidcToken(privateKey, {}, privateKey, "immediate-release-test");
+    const replayToken = signedOidcToken(privateKey, { run_id: "40210000001" }, privateKey, "immediate-release-test");
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
-      method: "POST", headers: { authorization: `Bearer ${token}` },
+      method: "POST", headers: { authorization: `Bearer ${replayToken}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
     assert.equal(sourceResponse.status, 200, await sourceResponse.clone().text());
+    const lockKey = "release-reconciliation-lock/pilot.json";
+    bucket.entries.set(lockKey, { value: { owner: "scheduled", expires_at: Date.now() + 60_000 }, etag: "busy" });
+    const busy = await gateway.fetch(new Request(url, {
+      method: "POST", headers: { authorization: `Bearer ${token}` },
+    }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
+    assert.equal(busy.status, 202);
+    assert.equal((await busy.json()).publication_in_progress, true);
+    bucket.entries.delete(lockKey);
     const response = await gateway.fetch(new Request(url, {
       method: "POST", headers: { authorization: `Bearer ${token}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
@@ -2223,11 +2356,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
-    assert.equal(jammyComparisons, 1);
+    assert.equal(jammyComparisons, 2);
     await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
       GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
       "release-state/pilot.json", new Date(saved.public_published_at));
-    assert.equal(jammyComparisons, 2);
+    assert.equal(jammyComparisons, 3);
 
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
@@ -2237,5 +2370,693 @@ test("zero-hour package publication is authenticated and completes synchronously
     }), { RELEASES: gatedBucket });
     assert.equal(gatedResponse.status, 409);
     assert.equal((await (await gatedBucket.get("release-state/pilot.json")).json()).state, "prepared");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("large publication resumes verified batches and rejects asset replacement", async () => {
+  const count = 40;
+  let tampered = false;
+  const remote = new Map();
+  const staged = new MemoryAssetBucket({});
+  const requiredAssets = [];
+  for (let index = 0; index < count; index += 1) {
+    const bytes = Buffer.from(`package-${index}`);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const name = `package-${String(index).padStart(2, "0")}.deb`;
+    const r2_key = `staging/pilot/${sha256}`;
+    requiredAssets.push({ name, sha256, r2_key });
+    staged.assets.set(r2_key, { bytes });
+  }
+  let externalRequests = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    externalRequests += target.pathname.startsWith("/assets/") ? 2 : 1;
+    if (externalRequests > 50) throw new Error("external subrequest budget exceeded");
+    if (target.pathname.includes("/releases/tags/")) return Response.json({
+      id: 901, tag_name: "getpatched/1.2.3", draft: true, assets: [],
+      upload_url: "https://uploads.github.com/repos/getpatched/packaging-poppler/releases/901/assets{?name,label}",
+    });
+    if (target.hostname === "uploads.github.com") {
+      const name = target.searchParams.get("name");
+      remote.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
+      return Response.json({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }, { status: 201 });
+    }
+    if (target.pathname.endsWith("/releases/901/assets")) {
+      return Response.json([...remote.keys()].map((name) => ({ id: fakeAssetId(name) + (tampered && name === "package-00.deb" ? 1 : 0), name, state: "uploaded", url: `https://api.github.com/assets/${name}` })));
+    }
+    if (target.pathname.startsWith("/assets/")) return new Response(remote.get(target.pathname.split("/").pop()));
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases/901") && options.method === "PATCH") return Response.json({ id: 901, immutable: true });
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    const env = {
+      GITHUB_API: "https://api.github.com",
+      GITHUB_TOKEN: "test-only",
+      RELEASES: staged,
+    };
+    const record = {
+      id: "pilot", repository: "getpatched/packaging-poppler",
+      tag: "getpatched/1.2.3",
+      required_assets: requiredAssets,
+    };
+    assert.equal(await publishAssets(env, record), null);
+    assert.equal(remote.size, 4);
+    assert.ok(externalRequests <= 45);
+    externalRequests = 0;
+    tampered = true;
+    await assert.rejects(publishAssets(env, record), /verified release asset package-00.deb changed/);
+    tampered = false;
+    for (let index = 1; index < count / 4; index += 1) {
+      externalRequests = 0;
+      const result = await publishAssets(env, record);
+      assert.ok(externalRequests <= 45);
+      if (index < count / 4 - 1) assert.equal(result, null);
+      else assert.equal(result.immutable, true);
+    }
+    assert.equal(remote.size, count);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("draft discovery paginates and reuses the oldest matching release", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const target = new URL(String(url));
+    if (target.pathname.endsWith("/releases/3")) return Response.json({ id: 3, draft: true, tag_name: "getpatched/example" });
+    if (target.searchParams.get("page") === "1") {
+      return Response.json(Array.from({ length: 100 }, (_, id) => ({ id: id + 100, draft: true, tag_name: "other" })));
+    }
+    return Response.json([
+      { id: 8, draft: true, tag_name: "getpatched/example" },
+      { id: 3, draft: true, tag_name: "getpatched/example" },
+    ]);
+  };
+  try {
+    const draft = await findDraftRelease({ RELEASES: new MemoryBucket(), GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" },
+      { id: "pilot", repository: "getpatched/packaging-poppler" }, "getpatched/example", "binary");
+    assert.equal(draft.id, 3);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("source release tag must resolve to the verified source commit", async () => {
+  const originalFetch = globalThis.fetch;
+  const record = { repository: "getpatched/packaging-poppler", tag: "getpatched/1.2.3", source_commit: "a".repeat(40) };
+  try {
+    globalThis.fetch = async () => Response.json({
+      ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) },
+    });
+    await assert.rejects(verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, true), /does not point/);
+    globalThis.fetch = async () => new Response("missing", { status: 404 });
+    await verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, false);
+    await assert.rejects(verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, true), /lookup returned 404/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("source tag protection rejects inactive, bypassable and incomplete rules", async () => {
+  const originalFetch = globalThis.fetch;
+  const env = { GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+  const expected = {
+    target: "tag", enforcement: "active", bypass_actors: [],
+    conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+    rules: [{ type: "update" }, { type: "deletion" }],
+  };
+  let rule = expected;
+  globalThis.fetch = async (url) => new URL(String(url)).pathname.endsWith("/rulesets/17")
+    ? Response.json(rule)
+    : Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+  try {
+    await requireSourceTagProtection(env, "getpatched/packaging-poppler");
+    for (const invalid of [
+      { ...expected, enforcement: "disabled" },
+      { ...expected, bypass_actors: [{ actor_type: "RepositoryRole" }] },
+      { ...expected, rules: [{ type: "deletion" }] },
+      { ...expected, conditions: { ref_name: { include: ["refs/tags/getpatched-source/*"], exclude: [] } } },
+    ]) {
+      rule = invalid;
+      await assert.rejects(requireSourceTagProtection(env, "getpatched/packaging-poppler"), /incomplete or allows bypass/);
+    }
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("scheduled release reconciliation rotates records and separates sponsor requests", async () => {
+  const bytes = Buffer.from("verified package");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const asset = { name: "libxml2_amd64.deb", sha256: digest, r2_key: `staging/pilot/${digest}` };
+  const common = {
+    repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10-getpatched1",
+    source_commit: "b".repeat(40), release_checks_passed: true, sponsor_delay_hours: 168,
+    source_release_id: 902, required_assets: [asset],
+  };
+  const entries = {};
+  for (const id of ["a", "b", "c"]) {
+    entries[`release-state/${id}.json`] = {
+      ...common, id, state: "public", public_release_id: 901, verified_assets: [asset],
+    };
+  }
+  entries["release-state/z.json"] = {
+    ...common, id: "z", state: "sponsor-period", sponsor_publication_complete: true,
+    public_after: "2026-01-01T00:00:00.000Z",
+  };
+  const bucket = new MemoryBucket(entries);
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const errors = [];
+  console.error = (...args) => errors.push(args);
+  let externalRequests = 0;
+  let sponsorRequests = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    externalRequests += target.pathname.startsWith("/assets/") ? 2 : 1;
+    if (externalRequests > 50) throw new Error("external subrequest budget exceeded");
+    if (target.pathname === "/graphql") {
+      const query = JSON.parse(options.body).query;
+      if (query.includes("GetPatchedSponsorReconciliation")) {
+        sponsorRequests += 1;
+        return Response.json({ data: { organization: {
+          login: "getpatched", hasSponsorsListing: true,
+          sponsorshipsAsMaintainer: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+        } } });
+      }
+      return Response.json({ data: { repository: { object: {
+        __typename: "Tag", oid: "d".repeat(40), name: "getpatched/2.9.10-getpatched1",
+        tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
+      } } } });
+    }
+    if (target.pathname.includes("/git/ref/tags/")) return Response.json({
+      ref: "refs/tags/getpatched/2.9.10-getpatched1", object: { type: "tag", sha: "d".repeat(40) },
+    });
+    if (target.pathname.includes("/git/tags/")) return Response.json({
+      sha: "d".repeat(40), verification: { verified: true, reason: "valid" },
+      tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) },
+    });
+    if (target.pathname.includes("/compare/")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    if (target.pathname.includes("/releases/tags/") || target.pathname.endsWith("/releases/901")) {
+      return Response.json({ id: 901, tag_name: common.tag, draft: false, immutable: true,
+        assets: [{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }] });
+    }
+    if (target.pathname.endsWith("/releases/901/assets")) {
+      return Response.json([{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }]);
+    }
+    if (target.pathname.startsWith("/assets/")) return new Response(bytes);
+    throw new Error(`unexpected request: ${target}`);
+  };
+  const env = {
+    RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only",
+    GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER, SPONSOR_GRAPHQL_TOKEN: "test-only",
+  };
+  try {
+    let task;
+    await gateway.scheduled({ cron: "* * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
+    await task;
+    assert.equal((await (await bucket.get("release-state/z.json")).json()).state, "public");
+    assert.equal(sponsorRequests, 0);
+    const audited = new Set();
+    for (let index = 0; index < 10; index += 1) {
+      externalRequests = 0;
+      await gateway.scheduled({ cron: "* * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
+      await task;
+      const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+      if (cursor.kind === "audit" && cursor.audit?.last) audited.add(cursor.audit.last);
+      assert.ok(externalRequests <= 50);
+    }
+    assert.deepEqual(audited, new Set(["release-state/a.json", "release-state/b.json", "release-state/c.json", "release-state/z.json"]));
+    externalRequests = 0;
+    await gateway.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
+    await task;
+    assert.equal(sponsorRequests, 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});
+
+test("release reconciliation lease rejects overlapping publication and allows expired leases", async () => {
+  const key = "release-state/pilot.json";
+  const lockKey = "release-reconciliation-lock/pilot.json";
+  const record = {
+    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    sponsor_delay_hours: 168, release_checks_passed: true,
+    required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot/asset" }],
+  };
+  const bucket = new MemoryBucket({ [key]: record, [lockKey]: { owner: "other", expires_at: Date.now() + 60_000 } });
+  await assert.rejects(publishOne({ RELEASES: bucket }, key, new Date()), /already running/);
+  const old = bucket.entries.get(lockKey);
+  old.value.expires_at = Date.now() - 1;
+  await assert.rejects(publishOne({ RELEASES: bucket }, key, new Date()), /verified Debian source assets are required/);
+  assert.equal((await (await bucket.get(lockKey)).json()).expires_at, 0);
+});
+
+test("a failing due release does not starve another across audit cycles", async () => {
+  const bytes = Buffer.from("verified package");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const asset = { name: "libxml2_amd64.deb", sha256: digest, r2_key: `staging/pilot/${digest}` };
+  const common = {
+    repository: "getpatched/packaging-libxml2", source_commit: "b".repeat(40),
+    release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
+  };
+  const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: "2026-01-01T00:00:00.000Z" };
+  const bucket = new MemoryBucket({
+    "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad" },
+    "release-state/b.json": { ...due, id: "b", tag: "getpatched/good" },
+    "release-state/z.json": { ...common, id: "z", tag: "getpatched/good", state: "public", public_release_id: 901, verified_assets: [asset] },
+  });
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const errors = [];
+  console.error = (...args) => errors.push(args);
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    if (target.pathname.includes("/git/ref/tags/getpatched/bad")) return new Response("failure", { status: 500 });
+    if (target.pathname.includes("/git/ref/tags/")) return Response.json({
+      ref: "refs/tags/getpatched/good", object: { type: "tag", sha: "d".repeat(40) },
+    });
+    if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
+      __typename: "Tag", oid: "d".repeat(40), name: "getpatched/good",
+      tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
+    } } } });
+    if (target.pathname.includes("/git/tags/")) return Response.json({
+      sha: "d".repeat(40), verification: { verified: true, reason: "valid" },
+      tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) },
+    });
+    if (target.pathname.includes("/compare/")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    if (target.pathname.includes("/releases/tags/") || target.pathname.endsWith("/releases/901")) return Response.json({
+      id: 901, tag_name: "getpatched/good", draft: false, immutable: true,
+      assets: [{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }],
+    });
+    if (target.pathname.endsWith("/releases/901/assets")) return Response.json([{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }]);
+    if (target.pathname.startsWith("/assets/")) return new Response(bytes);
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
+    for (let index = 0; index < 3; index += 1) {
+      let task;
+      await gateway.scheduled({ cron: "* * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
+      await task;
+    }
+    assert.ok(errors.length > 0);
+    assert.equal((await (await bucket.get("release-state/a.json")).json()).state, "sponsor-period");
+    assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "public");
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});
+
+test("scheduled scan bounds R2 reads for a large release history", async () => {
+  const entries = {};
+  for (let index = 0; index < 1200; index += 1) {
+    entries[`release-state/${String(index).padStart(4, "0")}.json`] = {
+      id: `release-${index}`, state: "prepared", sponsor_delay_hours: 168,
+      release_checks_passed: false,
+    };
+  }
+  const bucket = new MemoryBucket(entries);
+  let reads = 0;
+  const get = bucket.get.bind(bucket);
+  bucket.get = async (key) => { reads += 1; return get(key); };
+  let task;
+  await gateway.scheduled({ cron: "* * * * *" }, { RELEASES: bucket }, { waitUntil: (promise) => { task = promise; } });
+  await task;
+  assert.ok(reads <= 30, `scheduled scan performed ${reads} reads`);
+  const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+  assert.equal(cursor.due.cursor, "25");
+});
+
+test("scheduled sponsor publication resumes an incomplete batch ahead of a large backlog", async () => {
+  const requiredAssets = [];
+  const staged = [];
+  for (let index = 0; index < 14; index += 1) {
+    const bytes = Buffer.from(`package-${index}`);
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const name = `package-${String(index).padStart(2, "0")}.deb`;
+    const r2_key = `staging/pilot/${digest}`;
+    requiredAssets.push({ name, sha256: digest, r2_key });
+    staged.push({ r2_key, bytes });
+  }
+  const publishedAt = "2026-01-01T00:00:00.000Z";
+  const publicAfter = "2026-01-08T00:00:00.000Z";
+  const record = {
+    id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2",
+    tag: "getpatched/2.9.10-getpatched1", source_commit: "b".repeat(40),
+    sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
+    sponsor_publication_complete: true, sponsor_published_at: publishedAt, public_after: publicAfter,
+    required_assets: requiredAssets,
+  };
+  const bucket = new MemoryAssetBucket(record);
+  for (const { r2_key, bytes } of staged) bucket.assets.set(r2_key, { bytes });
+  for (let index = 0; index < 26; index += 1) {
+    const id = `z${String(index).padStart(2, "0")}`;
+    bucket.entries.set(`release-state/${id}.json`, { value: { ...record, id }, etag: id });
+  }
+  const remote = new Map();
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  const errors = [];
+  console.error = (...args) => errors.push(args);
+  let externalRequests = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    externalRequests += target.pathname.startsWith("/assets/") ? 2 : 1;
+    if (externalRequests > 50) throw new Error("external subrequest budget exceeded");
+    if (target.pathname.includes("/git/ref/tags/")) return Response.json({
+      ref: `refs/tags/${record.tag}`, object: { type: "tag", sha: "d".repeat(40) },
+    });
+    if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
+      __typename: "Tag", oid: "d".repeat(40), name: record.tag,
+      tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
+    } } } });
+    if (target.pathname.includes("/git/tags/")) return Response.json({
+      sha: "d".repeat(40), verification: { verified: true, reason: "valid" },
+      tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) },
+    });
+    if (target.pathname.includes("/compare/")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    if (target.pathname.includes("/releases/tags/")) return Response.json({
+      id: 901, tag_name: record.tag, draft: true, assets: [],
+      upload_url: "https://uploads.github.com/repos/getpatched/packaging-libxml2/releases/901/assets{?name,label}",
+    });
+    if (target.hostname === "uploads.github.com") {
+      const name = target.searchParams.get("name");
+      remote.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
+      return Response.json({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }, { status: 201 });
+    }
+    if (target.pathname.endsWith("/releases/901/assets")) {
+      return Response.json([...remote.keys()].map((name) => ({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` })));
+    }
+    if (target.pathname.startsWith("/assets/")) return new Response(remote.get(target.pathname.split("/").pop()));
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases/901") && options.method === "PATCH") return Response.json({ id: 901, immutable: true });
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
+    const start = Date.parse(publicAfter);
+    for (let index = 0; index < 40; index += 1) {
+      externalRequests = 0;
+      await reconcileScheduledRelease(env, new Date(start + index * 60_000));
+      assert.ok(externalRequests <= 50);
+      if (index === 0) assert.equal(remote.size, 4);
+      if ((await (await bucket.get("release-state/pilot.json")).json()).state === "public") break;
+    }
+    const saved = await (await bucket.get("release-state/pilot.json")).json();
+    assert.equal(saved.state, "public", JSON.stringify({remote: remote.size, errors, cursor: bucket.entries.get("release-reconciliation/cursor.json")}));
+    assert.equal(saved.sponsor_published_at, publishedAt);
+    assert.equal(saved.public_after, publicAfter);
+    assert.equal(remote.size, 14);
+    assert.deepEqual(errors, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
+  }
+});
+
+test("only an unchanged stale empty starter asset is removed during draft recovery", async () => {
+  const bytes = Buffer.from("verified package");
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const name = "package.deb";
+  const key = `staging/pilot/${sha256}`;
+  const record = { id: "pilot", repository: "getpatched/packaging-poppler", tag: "getpatched/1.2.3",
+    required_assets: [{ name, sha256, r2_key: key }] };
+  const bucket = new MemoryAssetBucket(record);
+  bucket.assets.set(key, { bytes });
+  const originalFetch = globalThis.fetch;
+  const starter = { id: 33, name, state: "starter", size: 0, created_at: new Date(Date.now() - 17 * 60_000).toISOString() };
+  let remote = starter;
+  let changed = false;
+  let deletions = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    if (target.pathname.includes("/releases/tags/")) return Response.json({
+      id: 901, tag_name: record.tag, draft: true, assets: [],
+      upload_url: "https://uploads.github.com/repos/getpatched/packaging-poppler/releases/901/assets{?name,label}",
+    });
+    if (target.hostname === "uploads.github.com") {
+      remote = { id: 34, name, state: "uploaded", url: "https://api.github.com/assets/package.deb" };
+      return Response.json(remote, { status: 201 });
+    }
+    if (target.pathname.endsWith("/releases/901/assets")) return Response.json(remote ? [remote] : []);
+    if (target.pathname.endsWith("/releases/assets/33")) {
+      if (options.method === "DELETE") { deletions += 1; remote = null; return new Response(null, { status: 204 }); }
+      return Response.json(changed ? { ...starter, state: "uploaded" } : starter);
+    }
+    if (target.pathname === "/assets/package.deb") return new Response(bytes);
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases/901") && options.method === "PATCH") return Response.json({ id: 901, immutable: true });
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+    changed = true;
+    await assert.rejects(publishAssets(env, record), /starter asset changed/);
+    assert.equal(deletions, 0);
+    changed = false;
+    assert.equal((await publishAssets(env, record)).immutable, true);
+    assert.equal(deletions, 1);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("draft discovery repeats an empty search after an interrupted creation", async () => {
+  const bucket = new MemoryBucket();
+  const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+  const record = { id: "pilot", repository: "getpatched/packaging-poppler" };
+  const originalFetch = globalThis.fetch;
+  let created = false;
+  globalThis.fetch = async (url) => {
+    const target = new URL(String(url));
+    if (target.pathname.endsWith("/releases/17")) return Response.json({ id: 17, draft: true, tag_name: "getpatched/example" });
+    return Response.json(created ? [{ id: 17, draft: true, tag_name: "getpatched/example" }] : []);
+  };
+  try {
+    assert.equal(await findDraftRelease(env, record, "getpatched/example", "binary"), null);
+    created = true;
+    assert.equal((await findDraftRelease(env, record, "getpatched/example", "binary")).id, 17);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("scheduled recovery starts the sponsor window only after source and staged binary are complete", async () => {
+  const bytes = Buffer.from("private-package");
+  const digest = createHash("sha256").update(bytes).digest();
+  const sha256 = digest.toString("hex");
+  const record = {
+    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
+    source_release_id: 902, required_assets: [{ name: "libxml2.deb", sha256, r2_key: `staging/pilot/${sha256}` }],
+  };
+  const bucket = new MemoryAssetBucket(record);
+  const started = new Date("2026-10-25T16:00:00.000Z");
+  await assert.rejects(reconcileScheduledRelease({ RELEASES: bucket }, started), /private sponsor publication is incomplete/);
+  assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
+  bucket.assets.set(record.required_assets[0].r2_key, {
+    size: bytes.length, checksums: { sha256: digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength) },
+    customMetadata: { releaseId: "pilot", assetName: "libxml2.deb" },
+  });
+  await reconcileScheduledRelease({ RELEASES: bucket }, new Date(started.getTime() + 60_000));
+  await reconcileScheduledRelease({ RELEASES: bucket }, new Date(started.getTime() + 120_000));
+  const pending = await (await bucket.get("release-state/pilot.json")).json();
+  assert.equal(pending.sponsor_clock_pending, true);
+  installHealthyEarlySnapshot(bucket);
+  const before = Date.now();
+  for (let tick = 3; tick < 10; tick += 1) {
+    await reconcileScheduledRelease({ RELEASES: bucket }, new Date(started.getTime() + tick * 60_000));
+    if (!(await (await bucket.get("release-state/pilot.json")).json()).sponsor_clock_pending) break;
+  }
+  const after = Date.now();
+  const saved = await (await bucket.get("release-state/pilot.json")).json();
+  assert.equal(saved.state, "sponsor-period");
+  assert.ok(Date.parse(saved.sponsor_published_at) >= before && Date.parse(saved.sponsor_published_at) <= after);
+  assert.equal(Date.parse(saved.public_after) - Date.parse(saved.sponsor_published_at), 168 * 60 * 60 * 1000);
+});
+
+test("source publication resumes hash-verified batches with protected source tags", async () => {
+  const count = 16;
+  const sourceAssets = [];
+  const staged = [];
+  for (let index = 0; index < count; index += 1) {
+    const bytes = Buffer.from(`source-${index}`);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const name = `source-${String(index).padStart(2, "0")}.tar.xz`;
+    const r2_key = `staging/pilot/source/${sha256}`;
+    sourceAssets.push({ name, sha256, r2_key });
+    staged.push({ r2_key, bytes });
+  }
+  const record = { id: "pilot", repository: "getpatched/packaging-poppler", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), source_assets: sourceAssets };
+  const bucket = new MemoryAssetBucket(record);
+  for (const { r2_key, bytes } of staged) bucket.assets.set(r2_key, { bytes });
+  const remote = new Map();
+  const originalFetch = globalThis.fetch;
+  let externalRequests = 0;
+  globalThis.fetch = async (url, options = {}) => {
+    const target = new URL(String(url));
+    externalRequests += target.pathname.startsWith("/assets/") ? 2 : 1;
+    if (externalRequests > 50) throw new Error("external subrequest budget exceeded");
+    if (target.pathname.endsWith("/rulesets")) return Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+    if (target.pathname.endsWith("/rulesets/17")) return Response.json({
+      target: "tag", enforcement: "active", bypass_actors: [],
+      conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+      rules: [{ type: "update" }, { type: "deletion" }],
+    });
+    if (target.pathname.includes("/git/ref/tags/")) return Response.json({
+      ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: record.source_commit },
+    });
+    if (target.pathname.includes("/releases/tags/")) return Response.json({
+      id: 902, tag_name: "getpatched-source/1.2.3", draft: true, assets: [],
+      upload_url: "https://uploads.github.com/repos/getpatched/packaging-poppler/releases/902/assets{?name,label}",
+    });
+    if (target.hostname === "uploads.github.com") {
+      const name = target.searchParams.get("name");
+      remote.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
+      return Response.json({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }, { status: 201 });
+    }
+    if (target.pathname.endsWith("/releases/902/assets")) return Response.json([...remote.keys()].map((name) => ({
+      id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}`,
+    })));
+    if (target.pathname.startsWith("/assets/")) return new Response(remote.get(target.pathname.split("/").pop()));
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/releases/902") && options.method === "PATCH") return Response.json({ id: 902, immutable: true });
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+    for (let index = 0; index < count / 4; index += 1) {
+      externalRequests = 0;
+      const result = await publishSourceAssets(env, record);
+      assert.ok(externalRequests <= 50);
+      if (index < count / 4 - 1) assert.equal(result, null);
+      else assert.equal(result.immutable, true);
+    }
+    assert.equal(remote.size, count);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("immutable release audits resume across batches and restart after completion", async () => {
+  const count = 40;
+  const bytesByName = new Map();
+  const assets = [];
+  for (let index = 0; index < count; index += 1) {
+    const name = `package-${String(index).padStart(2, "0")}.deb`;
+    const bytes = Buffer.from(name);
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    bytesByName.set(name, bytes);
+    assets.push({ name, sha256, r2_key: `staging/pilot/${sha256}` });
+  }
+  const record = {
+    id: "pilot", state: "public", repository: "getpatched/packaging-poppler", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), sponsor_delay_hours: 0, release_checks_passed: true,
+    public_release_id: 901, required_assets: assets, verified_assets: assets,
+  };
+  const bucket = new MemoryBucket({ "release-state/pilot.json": record });
+  const originalFetch = globalThis.fetch;
+  let externalRequests = 0;
+  let downloads = 0;
+  globalThis.fetch = async (url) => {
+    const target = new URL(String(url));
+    externalRequests += target.pathname.startsWith("/assets/") ? 2 : 1;
+    if (externalRequests > 50) throw new Error("external subrequest budget exceeded");
+    if (target.pathname.includes("/git/ref/tags/")) return Response.json({
+      ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) },
+    });
+    if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
+      __typename: "Tag", oid: "d".repeat(40), name: "getpatched/1.2.3",
+      tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
+    } } } });
+    if (target.pathname.includes("/git/tags/")) return Response.json({
+      sha: "d".repeat(40), verification: { verified: true, reason: "valid" },
+      tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) },
+    });
+    if (target.pathname.includes("/compare/")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    if (target.pathname.endsWith("/releases/901")) return Response.json({ id: 901, tag_name: record.tag, draft: false, immutable: true });
+    if (target.pathname.endsWith("/releases/901/assets")) return Response.json([...bytesByName.keys()].map((name) => ({
+      id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}`,
+    })));
+    if (target.pathname.startsWith("/assets/")) { downloads += 1; return new Response(bytesByName.get(target.pathname.split("/").pop())); }
+    throw new Error(`unexpected request: ${target}`);
+  };
+  try {
+    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
+    for (let index = 0; index < count / 4; index += 1) {
+      externalRequests = 0;
+      const result = await publishOne(env, "release-state/pilot.json", new Date());
+      if (index < count / 4 - 1) assert.equal(result, false);
+      assert.ok(externalRequests <= 50);
+    }
+    assert.equal(downloads, count);
+    externalRequests = 0;
+    assert.equal(await publishOne(env, "release-state/pilot.json", new Date()), false);
+    assert.equal(downloads, count + 4);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("sponsor clock is recorded after availability and recovers interrupted clock finalization", async () => {
+  const bytes = Buffer.from("private-package");
+  const digest = createHash("sha256").update(bytes).digest();
+  const sha256 = digest.toString("hex");
+  const record = {
+    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
+    source_release_id: 902, required_assets: [{ name: "libxml2.deb", sha256, r2_key: `staging/pilot/${sha256}` }],
+  };
+  const bucket = new MemoryAssetBucket(record);
+  bucket.assets.set(record.required_assets[0].r2_key, {
+    size: bytes.length, checksums: { sha256: digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength) },
+    customMetadata: { releaseId: "pilot", assetName: "libxml2.deb" },
+  });
+  const put = bucket.put.bind(bucket);
+  let availableAt;
+  let interrupt = true;
+  bucket.put = async (key, body, options) => {
+    const value = typeof body === "string" ? JSON.parse(body) : null;
+    if (key === "release-state/pilot.json" && value?.sponsor_clock_pending === false && interrupt) throw new Error("interrupted");
+    const result = await put(key, body, options);
+    if (key === "release-state/pilot.json" && value?.sponsor_clock_pending === true) availableAt = Date.now();
+    return result;
+  };
+  const env = { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" };
+  const request = () => new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
+    method: "POST", headers: { authorization: "Bearer admin-secret" },
+  });
+  const first = await beginSponsorPublication(request(), env, "pilot");
+  assert.equal(first.status, 200);
+  installHealthyEarlySnapshot(bucket);
+  const interrupted = await beginSponsorPublication(request(), env, "pilot");
+  assert.equal(interrupted.status, 409);
+  const pending = await (await bucket.get("release-state/pilot.json")).json();
+  assert.equal(pending.sponsor_clock_pending, true);
+  assert.equal(pending.public_after, "9999-12-31T23:59:59.999Z");
+  interrupt = false;
+  const recovered = await beginSponsorPublication(request(), env, "pilot");
+  assert.equal(recovered.status, 201);
+  const saved = await (await bucket.get("release-state/pilot.json")).json();
+  assert.ok(Date.parse(saved.sponsor_published_at) >= availableAt);
+  assert.equal(Date.parse(saved.public_after) - Date.parse(saved.sponsor_published_at), 168 * 60 * 60 * 1000);
+});
+
+test("draft discovery checkpoints long release history and resumes without creating duplicates", async () => {
+  const bucket = new MemoryBucket();
+  const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+  const record = { id: "pilot", repository: "getpatched/packaging-poppler" };
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async (url) => {
+    requests += 1;
+    const target = new URL(String(url));
+    if (target.pathname.endsWith("/releases/17")) return Response.json({ id: 17, draft: true, tag_name: "getpatched/example" });
+    const page = Number(target.searchParams.get("page"));
+    if (page <= 5) return Response.json(Array.from({ length: 100 }, (_, id) => ({ id: page * 1000 + id, draft: true, tag_name: "other" })));
+    return Response.json([{ id: 17, draft: true, tag_name: "getpatched/example" }]);
+  };
+  try {
+    assert.equal(await findDraftRelease(env, record, "getpatched/example", "binary"), undefined);
+    assert.equal(requests, 5);
+    assert.equal((await findDraftRelease(env, record, "getpatched/example", "binary")).id, 17);
+    assert.equal(requests, 7);
+    assert.equal((await findDraftRelease(env, record, "getpatched/example", "binary")).id, 17);
+    assert.equal(requests, 8);
   } finally { globalThis.fetch = originalFetch; }
 });

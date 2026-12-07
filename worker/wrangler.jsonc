@@ -17,7 +17,7 @@
   "r2_buckets": [
     { "binding": "RELEASES", "bucket_name": "getpatched-release-staging" }
   ],
-  "triggers": { "crons": ["*/15 * * * *"] },
+  "triggers": { "crons": ["*/15 * * * *", "* * * * *"] },
   "observability": {
     "logs": {
       "enabled": true,

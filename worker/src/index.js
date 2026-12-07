@@ -344,7 +344,7 @@ async function snapshotEligibilityError(env, channel, releaseIds, now = Date.now
     catch (error) { return String(error.message || error); }
     if ((release.target_id || "ubuntu-focal-amd64") !== target.targetId) return `release does not match the ${suite}/${architecture} repository target: ${id}`;
     const allowed = channel === "public" ? release.state === "public" :
-      release.state === "public" || (release.state === "sponsor-period" && release.sponsor_publication_complete === true && Date.parse(release.public_after) > now);
+      release.state === "public" || (release.state === "sponsor-period" && release.sponsor_publication_complete === true && Number.isFinite(Date.parse(release.public_after)));
     if (!allowed || release.release_checks_passed !== true) return `release is not eligible for the ${channel} repository snapshot: ${id}`;
   }
   return null;
@@ -602,7 +602,7 @@ async function listSnapshotReleases(request, env, channel) {
       try { assertRelease(record); } catch { return json({ error: "stored release state failed validation" }, 503); }
       if (record.release_checks_passed !== true || (channel === "public" && record.state !== "public")) continue;
       if (channel === "early" && record.state === "sponsor-period" &&
-          (record.sponsor_publication_complete !== true || Date.parse(record.public_after) <= Date.now())) continue;
+          (record.sponsor_publication_complete !== true || !Number.isFinite(Date.parse(record.public_after)))) continue;
       const required = canonicalAssets(record.required_assets);
       const source = record.source_assets?.length ? canonicalAssets(record.source_assets) : [];
       releases.push({
@@ -632,7 +632,7 @@ async function readSnapshotReleaseAsset(request, env, channel, id, name) {
   const record = loaded.record;
   try { assertRelease(record); } catch { return json({ error: "stored release state failed validation" }, 503); }
   const eligible = record.release_checks_passed === true && (channel === "public" ? record.state === "public" :
-    record.state === "public" || (record.state === "sponsor-period" && record.sponsor_publication_complete === true && Date.parse(record.public_after) > Date.now()));
+    record.state === "public" || (record.state === "sponsor-period" && record.sponsor_publication_complete === true && Number.isFinite(Date.parse(record.public_after))));
   if (!eligible) return json({ error: "release is not eligible for the requested repository channel" }, 409);
   if (record.state !== "sponsor-period") return json({ error: "private snapshot export is only available for gated releases" }, 409);
   const asset = canonicalAssets(record.required_assets).find((candidate) => candidate.name === name);
@@ -851,6 +851,21 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
 
 async function activateRepositorySnapshot(request, env, channel, id) {
   if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot workflow identity required" }, 401);
+  if (channel !== "early") return activateRepositorySnapshotUnlocked(env, channel, id);
+  let snapshot;
+  try { snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record; }
+  catch { return json({ error: "invalid snapshot id" }, 400); }
+  if (!snapshot) return json({ error: "repository snapshot is not registered" }, 404);
+  let target;
+  try { target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64"); }
+  catch (error) { return json({ error: String(error.message || error) }, 400); }
+  try {
+    return await withReleaseLease(env, `release-reconciliation-lock/early-${target.suite}-${target.architecture}.json`,
+      () => activateRepositorySnapshotUnlocked(env, channel, id));
+  } catch (error) { return json({ error: String(error.message || error) }, error.status || 503); }
+}
+
+async function activateRepositorySnapshotUnlocked(env, channel, id) {
   let key;
   try { key = snapshotKey(channel, id); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -875,6 +890,17 @@ async function activateRepositorySnapshot(request, env, channel, id) {
   const target = repositoryTarget(suite, architecture);
   const currentKey = repositoryCurrentKey(channel, target);
   const active = await readRecord(env.RELEASES, currentKey);
+  if (channel === "early" && active?.record.id && active.record.id !== id) {
+    const previous = (await readRecord(env.RELEASES, snapshotKey(channel, active.record.id)))?.record;
+    if (!previous || !Array.isArray(previous.release_ids)) return json({ error: "active early snapshot is invalid" }, 409);
+    for (const releaseId of previous.release_ids) {
+      if (snapshot.release_ids.includes(releaseId)) continue;
+      const release = (await readRecord(env.RELEASES, stateKey(releaseId)))?.record;
+      if (!release || release.state === "sponsor-period") {
+        return json({ error: `early snapshot would remove private sponsor release: ${releaseId}` }, 409);
+      }
+    }
+  }
   if (active?.record.id === id) {
     try { await recordSnapshotActivation(env, channel, id, null, suite, architecture); }
     catch (error) { return json({ error: String(error.message || error) }, 503); }
@@ -1652,7 +1678,7 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
     } });
   }
   if (release.state !== "sponsor-period" || release.sponsor_delay_hours !== 168 || release.sponsor_publication_complete !== true ||
-      !Number.isFinite(Date.parse(release.public_after)) || now.getTime() >= Date.parse(release.public_after)) {
+      !Number.isFinite(Date.parse(release.public_after))) {
     return json({ error: "sponsor release is unavailable" }, 404);
   }
   const user = await deviceTokenUser(request, env, now);
@@ -1747,7 +1773,73 @@ async function servePoolAsset(request, env, path, channel) {
   return serveEarlyAsset(request, env, match.id, match.name, new Date(), channel);
 }
 
-async function beginSponsorPublication(request, env, id, now = new Date()) {
+async function startSponsorPublication(env, key, id, clock = () => new Date()) {
+  const loaded = await readRecord(env.RELEASES, key);
+  if (!loaded) throw requestError("release not found", 404);
+  const record = loaded.record;
+  if (record.sponsor_delay_hours !== 168 || record.release_checks_passed !== true) {
+    throw requestError("release is not eligible for sponsor publication", 409);
+  }
+  if (record.state === "sponsor-period" && record.sponsor_publication_complete === true && !record.sponsor_clock_pending) {
+    return { record, status: 200 };
+  }
+  let pending = record;
+  if (record.state === "prepared") {
+    if (!Number.isSafeInteger(record.source_release_id)) throw requestError("release and public source must be prepared", 409);
+    for (const asset of canonicalAssets(record.required_assets)) {
+      const stored = await env.RELEASES.head(asset.r2_key);
+      if (!stored || !Number.isSafeInteger(stored.size) || stored.size <= 0 || checksumHex(stored.checksums?.sha256) !== asset.sha256 ||
+          stored.customMetadata?.releaseId !== id || stored.customMetadata?.assetName !== asset.name) {
+        throw requestError(`private sponsor publication is incomplete or failed integrity check: ${asset.name}`, 409);
+      }
+    }
+    pending = await updateState(env.RELEASES, key, (current) => {
+      if (current.state === "sponsor-period" && current.sponsor_publication_complete === true) return current;
+      if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || current.release_checks_passed !== true ||
+          !Number.isSafeInteger(current.source_release_id)) {
+        throw requestError("release state changed before sponsor publication", 409);
+      }
+      return { ...current, state: "sponsor-period", sponsor_publication_complete: true,
+        sponsor_clock_pending: true, public_after: "9999-12-31T23:59:59.999Z" };
+    });
+  }
+  if (pending.state !== "sponsor-period" || pending.sponsor_publication_complete !== true) {
+    throw requestError("release and public source must be prepared", 409);
+  }
+  if (!pending.sponsor_clock_pending) return { record: pending, status: 200 };
+  const targetId = pending.target_id || "ubuntu-focal-amd64";
+  const targetEntry = Object.entries(REPOSITORY_TARGETS).flatMap(([suite, architectures]) =>
+    Object.entries(architectures).map(([architecture, target]) => ({ suite, architecture, target })))
+    .find((entry) => entry.target === targetId);
+  if (!targetEntry) throw requestError("release repository target is unsupported", 409);
+  const target = repositoryTarget(targetEntry.suite, targetEntry.architecture);
+  return withReleaseLease(env, `release-reconciliation-lock/early-${target.suite}-${target.architecture}.json`, async () => {
+  const pointer = await readRecord(env.RELEASES, repositoryCurrentKey("early", target));
+  const health = await activeSnapshotHealth(env, "early", pointer?.record.id, target.suite, target.architecture);
+  if (!health?.healthy || !health.release_ids.includes(id)) return { record: pending, status: 200 };
+  const confirmed = await readRecord(env.RELEASES, repositoryCurrentKey("early", target));
+  if (!confirmed || confirmed.etag !== pointer.etag) return { record: pending, status: 200 };
+  const publishedAt = clock();
+  const next = await updateState(env.RELEASES, key, (current) => {
+    if (current.state !== "sponsor-period" || current.sponsor_publication_complete !== true) {
+      throw requestError("release state changed before sponsor clock was recorded", 409);
+    }
+    if (!current.sponsor_clock_pending) return current;
+    return {
+      ...current, sponsor_clock_pending: false, sponsor_published_at: publishedAt.toISOString(),
+      public_after: new Date(publishedAt.getTime() + 168 * 60 * 60 * 1000).toISOString(),
+    };
+  });
+  return { record: next, status: 201 };
+  });
+}
+
+function stagingRunAuthorized(record, identity) {
+  return identity.type === "admin" || record.staging_run_id === identity.run_id ||
+    (record.staging_run_ids || []).includes(identity.run_id);
+}
+
+async function beginSponsorPublication(request, env, id, now) {
   const identity = await githubActionsIdentity(request, env);
   if (!identity || (identity.type !== "admin" && identity.workflow !== "private-staging")) {
     return json({ error: "unauthorized" }, 401);
@@ -1756,41 +1848,15 @@ async function beginSponsorPublication(request, env, id, now = new Date()) {
   try { key = stateKey(id); } catch { return json({ error: "invalid release id" }, 400); }
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) return json({ error: "release not found" }, 404);
-  const record = loaded.record;
-  if (identity.type === "github-actions" && identity.run_id !== record.staging_run_id) return json({ error: "OIDC run identity does not match staged release" }, 403);
-  if (record.sponsor_delay_hours !== 168 || record.release_checks_passed !== true) {
-    return json({ error: "release is not eligible for sponsor publication" }, 409);
-  }
-  if (record.state === "sponsor-period" && record.sponsor_publication_complete === true) {
-    return json({ id, state: record.state, sponsor_published_at: record.sponsor_published_at, public_after: record.public_after }, 200);
-  }
-  if (record.state !== "prepared") return json({ error: "release is not prepared" }, 409);
-  const assets = canonicalAssets(record.required_assets);
-  for (const asset of assets) {
-    const stored = await env.RELEASES.head(asset.r2_key);
-    if (!stored || !Number.isSafeInteger(stored.size) || stored.size <= 0 || checksumHex(stored.checksums?.sha256) !== asset.sha256 ||
-        stored.customMetadata?.releaseId !== id || stored.customMetadata?.assetName !== asset.name) {
-      return json({ error: `private sponsor publication is incomplete or failed integrity check: ${asset.name}` }, 409);
-    }
-  }
-  const publishedAt = now;
-  const publicAfter = new Date(publishedAt.getTime() + 168 * 60 * 60 * 1000);
+  if (!stagingRunAuthorized(loaded.record, identity)) return json({ error: "OIDC run identity does not match staged release" }, 403);
   try {
-    const next = await updateState(env.RELEASES, key, (current) => {
-      if (current.state === "sponsor-period" && current.sponsor_publication_complete === true) return current;
-      if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || current.release_checks_passed !== true) {
-        throw requestError("release state changed before sponsor publication", 409);
-      }
-      return {
-        ...current,
-        state: "sponsor-period",
-        sponsor_publication_complete: true,
-        sponsor_published_at: publishedAt.toISOString(),
-        public_after: publicAfter.toISOString(),
-      };
-    });
-    return json({ id, state: next.state, sponsor_published_at: next.sponsor_published_at, public_after: next.public_after }, 201);
+    const result = await withReleaseLease(env, `release-reconciliation-lock/${key.slice(STATE_PREFIX.length)}`,
+      () => startSponsorPublication(env, key, id, now ? () => now : undefined));
+    return json({ id, state: result.record.state, sponsor_clock_pending: !!result.record.sponsor_clock_pending, sponsor_published_at: result.record.sponsor_published_at, public_after: result.record.public_after }, result.status);
   } catch (error) {
+    if (error.status === 409 && error.message === "release reconciliation is already running") {
+      return json({ id, publication_in_progress: true }, 202);
+    }
     return json({ error: String(error.message || error) }, error.status || 409);
   }
 }
@@ -1803,7 +1869,7 @@ async function publishImmediateRelease(request, env, id, now = new Date()) {
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) return json({ error: "release not found" }, 404);
   const record = loaded.record;
-  if (identity.run_id !== record.staging_run_id) return json({ error: "OIDC run identity does not match staged release" }, 403);
+  if (!stagingRunAuthorized(record, identity)) return json({ error: "OIDC run identity does not match staged release" }, 403);
   if (record.sponsor_delay_hours !== 0 || record.release_checks_passed !== true) {
     return json({ error: "release is not eligible for immediate public publication" }, 409);
   }
@@ -1816,10 +1882,49 @@ async function publishImmediateRelease(request, env, id, now = new Date()) {
     }
   }
   if (record.source_release_id === undefined) return json({ error: "public Debian source release must be completed first" }, 409);
-  await publishOne(env, key, now);
+  let complete;
+  try {
+    complete = await publishOne(env, key, now);
+  } catch (error) {
+    if (error.status === 409 && error.message === "release reconciliation is already running") {
+      return json({ id, state: "prepared", publication_in_progress: true }, 202);
+    }
+    throw error;
+  }
+  if (complete === false) return json({ id, state: "prepared", publication_in_progress: true }, 202);
   const published = await readRecord(env.RELEASES, key);
   if (published?.record.state !== "public") return json({ error: "immediate public release did not reach the public state" }, 502);
   return json({ id, state: published.record.state, source_release_tag: published.record.source_release_tag, public_published_at: published.record.public_published_at }, 200);
+}
+
+async function publishSourcesForRecord(env, key, id, now) {
+  const loaded = await readRecord(env.RELEASES, key);
+  if (!loaded) throw requestError("release not found", 404);
+  const record = loaded.record;
+  if (record.state === "public" && Number.isSafeInteger(record.source_release_id)) {
+    await verifyRecordedSourceTag(env, record);
+    if (!await auditPublicSourceRelease(env, record)) return null;
+    await resetAuditProgress(env, record, "audit-source", record.source_release_id);
+    return record;
+  }
+  if (!record.release_checks_passed || !["prepared", "sponsor-period", "public"].includes(record.state)) {
+    throw requestError("source release is not eligible for publication", 409);
+  }
+  if (!Array.isArray(record.source_assets) || record.source_assets.length === 0) throw requestError("verified Debian source assets are required", 409);
+  for (const asset of canonicalAssets(record.source_assets)) {
+    const stored = await env.RELEASES.head(asset.r2_key);
+    if (!stored || !Number.isSafeInteger(stored.size) || stored.size <= 0 || checksumHex(stored.checksums?.sha256) !== asset.sha256 ||
+        stored.customMetadata?.releaseId !== id || stored.customMetadata?.assetName !== asset.name || stored.customMetadata?.assetKind !== "source") {
+      throw requestError(`source staging is incomplete or failed integrity check: ${asset.name}`, 409);
+    }
+  }
+  await verifyRecordedSourceTag(env, record);
+  const release = await publishSourceAssets(env, record);
+  if (!release) return null;
+  return updateState(env.RELEASES, key, (current) => ({
+    ...current, source_release_id: release.id, source_release_tag: release.tag_name,
+    source_release_published_at: current.source_release_published_at || now.toISOString(),
+  }));
 }
 
 async function publishPublicSources(request, env, id, now = new Date()) {
@@ -1829,25 +1934,18 @@ async function publishPublicSources(request, env, id, now = new Date()) {
   try { key = stateKey(id); } catch { return json({ error: "invalid release id" }, 400); }
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) return json({ error: "release not found" }, 404);
-  const record = loaded.record;
-  if (identity.run_id !== record.staging_run_id) return json({ error: "OIDC run identity does not match staged release" }, 403);
-  if (!record.release_checks_passed || !["prepared", "sponsor-period", "public"].includes(record.state)) return json({ error: "source release is not eligible for publication" }, 409);
-  if (!Array.isArray(record.source_assets) || record.source_assets.length === 0) return json({ error: "verified Debian source assets are required" }, 409);
-  for (const asset of canonicalAssets(record.source_assets)) {
-    const stored = await env.RELEASES.head(asset.r2_key);
-    if (!stored || !Number.isSafeInteger(stored.size) || stored.size <= 0 || checksumHex(stored.checksums?.sha256) !== asset.sha256 ||
-        stored.customMetadata?.releaseId !== id || stored.customMetadata?.assetName !== asset.name || stored.customMetadata?.assetKind !== "source") {
-      return json({ error: `source staging is incomplete or failed integrity check: ${asset.name}` }, 409);
-    }
-  }
+  if (!stagingRunAuthorized(loaded.record, identity)) return json({ error: "OIDC run identity does not match staged release" }, 403);
   try {
-    const release = await publishSourceAssets(env, record);
-    const next = await updateState(env.RELEASES, key, (current) => ({
-      ...current, source_release_id: release.id, source_release_tag: release.tag_name,
-      source_release_published_at: current.source_release_published_at || now.toISOString(),
-    }));
+    const next = await withReleaseLease(env, `release-reconciliation-lock/${key.slice(STATE_PREFIX.length)}`,
+      () => publishSourcesForRecord(env, key, id, now));
+    if (!next) return json({ id, publication_in_progress: true }, 202);
     return json({ id, source_release_id: next.source_release_id, source_release_tag: next.source_release_tag, state: next.state }, 200);
-  } catch (error) { return json({ error: String(error.message || error) }, 502); }
+  } catch (error) {
+    if (error.status === 409 && error.message === "release reconciliation is already running") {
+      return json({ id, publication_in_progress: true }, 202);
+    }
+    return json({ error: String(error.message || error) }, error.status || 502);
+  }
 }
 
 async function writeRecord(bucket, key, record, etag) {
@@ -2058,7 +2156,7 @@ async function registerRelease(request, env) {
     if (!sameRelease) return json({ error: "release id already exists with different immutable release data" }, 409);
     const next = await updateState(env.RELEASES, stateKey(record.id), (latest) => ({
       ...latest,
-      ...(identity.type === "github-actions" ? { staging_run_id: identity.run_id } : {}),
+      ...(identity.type === "github-actions" ? { staging_run_ids: [...new Set([...(latest.staging_run_ids || []), ...(latest.staging_run_id ? [latest.staging_run_id] : []), identity.run_id])] } : {}),
     }));
     return json({ id: record.id, state: next.state, replay: true }, 200);
   }
@@ -2078,10 +2176,8 @@ async function uploadReleaseAsset(request, env, id, name, kind = "binary") {
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) return json({ error: "release not found" }, 404);
   const record = loaded.record;
-  if (identity.type === "github-actions" && identity.run_id !== record.staging_run_id) return json({ error: "OIDC run identity does not match staged release" }, 403);
-  if (record.state !== "prepared" || record.release_checks_passed !== true) {
-    return json({ error: "release is not accepting staged assets" }, 409);
-  }
+  if (!stagingRunAuthorized(record, identity)) return json({ error: "OIDC run identity does not match staged release" }, 403);
+  if (record.release_checks_passed !== true) return json({ error: "release is not accepting staged assets" }, 409);
   const manifest = kind === "source" ? record.source_assets : record.required_assets;
   const asset = canonicalAssets(manifest || []).find((candidate) => candidate.name === name);
   if (!asset) return json({ error: "asset is not in the verified release manifest" }, 404);
@@ -2091,6 +2187,14 @@ async function uploadReleaseAsset(request, env, id, name, kind = "binary") {
     return json({ error: "asset size must be declared and at most 64 MiB" }, 413);
   }
   if (!request.body) return json({ error: "asset body is required" }, 400);
+  if (record.state !== "prepared") {
+    const existing = await env.RELEASES.head(asset.r2_key);
+    if (existing?.size === length && checksumHex(existing.checksums?.sha256) === asset.sha256 &&
+        existing.customMetadata?.releaseId === id && existing.customMetadata?.assetName === name) {
+      return json({ name, sha256: asset.sha256, bytes: length, stored: true, replay: true }, 200);
+    }
+    return json({ error: "release is not accepting staged assets" }, 409);
+  }
 
   const options = {
     onlyIf: { etagDoesNotMatch: "*" },
@@ -2155,6 +2259,54 @@ async function githubUpload(url, env, options = {}) {
   return response;
 }
 
+async function draftSearchState(env, record, tag, kind) {
+  const key = `release-draft-search/${record.id}/${kind}.json`;
+  const loaded = await readRecord(env.RELEASES, key);
+  const state = loaded?.record || { repository: record.repository, tag, next_page: 1, candidate_id: null, complete: false };
+  if (state.repository !== record.repository || state.tag !== tag) throw new Error("draft discovery does not match the release identity");
+  return { key, loaded, state };
+}
+
+async function findDraftRelease(env, record, tag, kind) {
+  const search = await draftSearchState(env, record, tag, kind);
+  let state = search.state;
+  if (!state.complete) {
+    for (let scanned = 0; scanned < 5; scanned += 1) {
+      const response = await githubRequest(env, `/repos/${record.repository}/releases?per_page=100&page=${state.next_page}`);
+      const releases = await response.json();
+      if (!Array.isArray(releases)) throw new Error("GitHub draft search returned invalid results");
+      const ids = releases.filter((release) => release.draft === true && release.tag_name === tag).map((release) => release.id);
+      if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) throw new Error("GitHub draft search returned an invalid release id");
+      const candidates = [state.candidate_id, ...ids].filter((id) => id !== null);
+      state = { ...state, candidate_id: candidates.length ? Math.min(...candidates) : null,
+        next_page: state.next_page + 1, complete: releases.length < 100 };
+      if (state.complete) break;
+    }
+    const finished = state.complete;
+    if (finished && state.candidate_id === null) state = { ...state, next_page: 1, complete: false };
+    const saved = await writeRecord(env.RELEASES, search.key, state, search.loaded?.etag);
+    if (!saved) throw new Error("draft discovery changed concurrently");
+    if (!finished) return undefined;
+  }
+  if (state.candidate_id === null) return null;
+  const draft = await (await githubRequest(env, `/repos/${record.repository}/releases/${state.candidate_id}`)).json();
+  if (draft.id !== state.candidate_id || draft.draft !== true || draft.tag_name !== tag) {
+    throw new Error("remembered release draft no longer matches the verified tag");
+  }
+  return draft;
+}
+
+async function rememberDraftRelease(env, record, tag, kind, release) {
+  if (!Number.isSafeInteger(release.id) || release.id <= 0 || !release.draft || release.tag_name !== tag) {
+    throw new Error("created release draft has an invalid identity");
+  }
+  const search = await draftSearchState(env, record, tag, kind);
+  const saved = await writeRecord(env.RELEASES, search.key, {
+    ...search.state, complete: true, candidate_id: release.id,
+  }, search.loaded?.etag);
+  if (!saved) throw new Error("draft discovery changed concurrently");
+}
+
 async function ensureGithubRelease(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tag = encodeURIComponent(record.tag);
@@ -2168,17 +2320,75 @@ async function ensureGithubRelease(env, record) {
     return release;
   }
   if (existing.status !== 404) throw new Error(`GitHub release lookup returned ${existing.status}`);
+  const draft = await findDraftRelease(env, record, record.tag, "binary");
+  if (draft === undefined) return null;
+  if (draft) return draft;
   const created = await githubRequest(env, `/repos/${owner}/${repo}/releases`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ tag_name: record.tag, name: record.tag, draft: true, prerelease: false, generate_release_notes: false }),
   });
-  return created.json();
+  const release = await created.json();
+  await rememberDraftRelease(env, record, record.tag, "binary", release);
+  return release;
+}
+
+async function requireSourceTagProtection(env, repository) {
+  let page = 1;
+  let rulesets;
+  do {
+    const response = await githubRequest(env, `/repos/${repository}/rulesets?targets=tag&per_page=100&page=${page}`);
+    rulesets = await response.json();
+    const matching = rulesets.find((rule) => rule.name === "Protect GetPatched source release tags" && rule.enforcement === "active");
+    if (matching) {
+      const rule = await (await githubRequest(env, `/repos/${repository}/rulesets/${matching.id}`)).json();
+      const names = new Set((rule.rules || []).map((item) => item.type));
+      const includes = rule.conditions?.ref_name?.include || [];
+      if (rule.target === "tag" && rule.enforcement === "active" &&
+          Array.isArray(rule.bypass_actors) && rule.bypass_actors.length === 0 &&
+          includes.includes("refs/tags/getpatched-source/*") &&
+          includes.includes("refs/tags/getpatched-source/**/*") &&
+          (rule.conditions?.ref_name?.exclude || []).length === 0 &&
+          names.has("update") && names.has("deletion")) return;
+      throw new Error("source release tag ruleset is incomplete or allows bypass");
+    }
+    page += 1;
+  } while (rulesets.length === 100);
+  throw new Error("source release tag protection is not configured");
+}
+
+async function verifySourceReleaseTag(env, record, required) {
+  const tagName = sourceReleaseTag(record);
+  const tagPath = tagName.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${env.GITHUB_API}/repos/${record.repository}/git/ref/tags/${tagPath}`, {
+    headers: githubHeaders(env, "release"),
+  });
+  if (response.status === 404 && !required) return false;
+  if (!response.ok) throw new Error(`source release tag lookup returned ${response.status}`);
+  const ref = await response.json();
+  let object = ref.object;
+  for (let depth = 0; object?.type === "tag" && depth < 5; depth += 1) {
+    const tag = await (await githubRequest(env, `/repos/${record.repository}/git/tags/${object.sha}`)).json();
+    object = tag.object;
+  }
+  if (ref.ref !== `refs/tags/${tagName}` || object?.type !== "commit" || object.sha !== record.source_commit) {
+    throw new Error("source release tag does not point to the verified source commit");
+  }
+  return true;
 }
 
 async function publishSourceAssets(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tagName = sourceReleaseTag(record);
+  await requireSourceTagProtection(env, record.repository);
+  if (!await verifySourceReleaseTag(env, record, false)) {
+    await githubRequest(env, `/repos/${record.repository}/git/refs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref: `refs/tags/${tagName}`, sha: record.source_commit }),
+    });
+    await verifySourceReleaseTag(env, record, true);
+  }
   const lookup = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tagName.split("/").map(encodeURIComponent).join("/")}`, {
     headers: githubHeaders(env, "release"),
   });
@@ -2187,39 +2397,29 @@ async function publishSourceAssets(env, record) {
     release = await lookup.json();
     if (release.tag_name !== tagName || (!release.draft && !release.assets?.length)) throw new Error("source release tag mismatch or published release is empty");
   } else if (lookup.status === 404) {
-    release = await (await githubRequest(env, `/repos/${record.repository}/releases`, {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ tag_name: tagName, target_commitish: record.source_commit, name: `Debian source ${record.tag.slice("getpatched/".length)}`, draft: true, prerelease: false, generate_release_notes: false }),
-    })).json();
+    release = await findDraftRelease(env, record, tagName, "source");
+    if (release === undefined) return null;
+    if (!release) {
+      release = await (await githubRequest(env, `/repos/${record.repository}/releases`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tag_name: tagName, target_commitish: record.source_commit, name: `Debian source ${record.tag.slice("getpatched/".length)}`, draft: true, prerelease: false, generate_release_notes: false }),
+      })).json();
+      await rememberDraftRelease(env, record, tagName, "source", release);
+    }
   } else throw new Error(`GitHub source release lookup returned ${lookup.status}`);
   const assets = canonicalAssets(record.source_assets || []);
-  const allowed = new Set(assets.map((asset) => asset.name));
-  if ((release.assets || []).some((asset) => !allowed.has(asset.name))) throw new Error("source release contains assets outside the verified manifest");
-  for (const asset of assets) {
-    const currentHash = await assetReadback(env, { ...release, owner: { login: owner }, name: repo }, asset.name);
-    if (currentHash) {
-      if (currentHash !== asset.sha256) throw new Error(`published source asset ${asset.name} differs from immutable manifest`);
-      continue;
-    }
-    if (!release.draft) throw new Error(`published source release is missing ${asset.name}; refusing to mutate it`);
-    const staged = await env.RELEASES.get(asset.r2_key);
-    if (!staged) throw new Error(`staged source asset ${asset.name} is missing`);
-    const bytes = await staged.arrayBuffer();
-    if (await sha256Hex(bytes) !== asset.sha256) throw new Error(`staged source asset ${asset.name} failed SHA-256 verification`);
-    const uploadUrl = new URL(release.upload_url.replace("{?name,label}", ""));
-    uploadUrl.searchParams.set("name", asset.name);
-    await githubUpload(uploadUrl, env, { method: "POST", headers: { "content-type": "application/octet-stream", "content-length": String(bytes.byteLength) }, body: bytes });
-    if (await assetReadback(env, { ...release, owner: { login: owner }, name: repo }, asset.name) !== asset.sha256) throw new Error(`GitHub readback hash mismatch for source asset ${asset.name}`);
-  }
+  if (!await syncReleaseAssets(env, record, release, assets, "source")) return null;
   if (release.draft) {
     await requireImmutableReleasesEnabled(env, record.repository);
     const finalized = await (await githubRequest(env, `/repos/${record.repository}/releases/${release.id}`, {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ draft: false }),
     })).json();
     if (finalized.immutable !== true) throw new Error("GitHub did not mark the source release immutable");
+    await verifySourceReleaseTag(env, record, true);
     return finalized;
   }
   if (release.immutable !== true) throw new Error("published source release is not immutable");
+  await verifySourceReleaseTag(env, record, true);
   return release;
 }
 
@@ -2228,10 +2428,97 @@ async function sha256Hex(bytes) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function syncReleaseAssets(env, record, release, expectedAssets, kind) {
+  const [owner, repo] = record.repository.split("/");
+  if (!Number.isSafeInteger(release.id) || release.id <= 0) throw new Error("release id is invalid");
+  const progressKey = `release-publication-progress/${record.id}/${kind}-${release.id}.json`;
+  const manifestHash = await sha256Hex(new TextEncoder().encode(JSON.stringify(expectedAssets)));
+  let saved = await readRecord(env.RELEASES, progressKey);
+  let progress = saved?.record || { release_id: release.id, manifest_sha256: manifestHash, verified: {} };
+  if (progress.release_id !== release.id || progress.manifest_sha256 !== manifestHash ||
+      !progress.verified || typeof progress.verified !== "object" || Array.isArray(progress.verified)) {
+    throw new Error("release publication progress does not match the immutable manifest");
+  }
+  const names = new Set(expectedAssets.map((asset) => asset.name));
+  const remoteAssets = [];
+  let page = 1;
+  let batch;
+  do {
+    const response = await githubRequest(env, `/repos/${owner}/${repo}/releases/${release.id}/assets?per_page=100&page=${page}`);
+    batch = await response.json();
+    if (!Array.isArray(batch) || batch.some((asset) => !names.has(asset.name))) {
+      throw new Error("GitHub release contains assets outside the verified manifest");
+    }
+    remoteAssets.push(...batch);
+    page += 1;
+  } while (batch.length === 100);
+  if (new Set(remoteAssets.map((asset) => asset.name)).size !== remoteAssets.length) throw new Error("GitHub release contains duplicate asset names");
+  let verifiedCount = 0;
+  for (const asset of expectedAssets) {
+    let remote = remoteAssets.find((candidate) => candidate.name === asset.name);
+    const checkpoint = progress.verified[asset.name];
+    if (checkpoint !== undefined) {
+      if (!remote || remote.id !== checkpoint || remote.state !== "uploaded" || !Number.isSafeInteger(checkpoint)) {
+        throw new Error(`verified release asset ${asset.name} changed`);
+      }
+      continue;
+    }
+    if (verifiedCount >= 4) return false;
+    if (remote?.state === "starter") {
+      const created = Date.parse(remote.created_at);
+      if (!release.draft || remote.size !== 0 || !Number.isSafeInteger(remote.id) || remote.id <= 0 || !Number.isFinite(created)) {
+        throw new Error(`starter asset metadata is invalid for ${asset.name}`);
+      }
+      if (Date.now() - created < 16 * 60 * 1000) return false;
+      const current = await (await githubRequest(env, `/repos/${owner}/${repo}/releases/assets/${remote.id}`)).json();
+      if (current.id !== remote.id || current.name !== asset.name || current.state !== "starter" || current.size !== 0 || current.created_at !== remote.created_at) {
+        throw new Error(`starter asset changed before recovery: ${asset.name}`);
+      }
+      await githubRequest(env, `/repos/${owner}/${repo}/releases/assets/${remote.id}`, { method: "DELETE" });
+      remote = null;
+    }
+    if (!remote) {
+      if (!release.draft) throw new Error(`published release is missing ${asset.name}; refusing to mutate it`);
+      const staged = await env.RELEASES.get(asset.r2_key);
+      if (!staged) throw new Error(`staged asset ${asset.name} is missing`);
+      const bytes = await staged.arrayBuffer();
+      if (await sha256Hex(bytes) !== asset.sha256) throw new Error(`staged asset ${asset.name} failed SHA-256 verification`);
+      const uploadUrl = new URL(release.upload_url.replace("{?name,label}", ""));
+      uploadUrl.searchParams.set("name", asset.name);
+      remote = await (await githubUpload(uploadUrl, env, {
+        method: "POST",
+        headers: { "content-type": staged.httpMetadata?.contentType || "application/octet-stream", "content-length": String(bytes.byteLength) },
+        body: bytes,
+      })).json();
+      if (remote.name !== asset.name || !remote.url) throw new Error(`GitHub upload response is invalid for ${asset.name}`);
+      remoteAssets.push(remote);
+    }
+    if (!Number.isSafeInteger(remote.id) || remote.id <= 0 || !remote.url || remote.state !== "uploaded") {
+      throw new Error(`GitHub asset metadata is invalid for ${asset.name}`);
+    }
+    const digest = await assetReadback(env, { ...release, assets: [remote], owner: { login: owner }, name: repo }, asset.name);
+    if (digest !== asset.sha256) throw new Error(`GitHub readback hash mismatch for ${asset.name}`);
+    progress = { ...progress, verified: { ...progress.verified, [asset.name]: remote.id } };
+    const written = await writeRecord(env.RELEASES, progressKey, progress, saved?.etag);
+    if (!written) throw new Error("release publication progress changed concurrently");
+    saved = { record: progress, etag: written.etag };
+    verifiedCount += 1;
+  }
+  return true;
+}
+
 async function assetReadback(env, release, name) {
-  const response = await githubRequest(env, `/repos/${release.owner?.login || release.owner}/${release.name}/releases/${release.id}/assets`);
-  const assets = await response.json();
-  const asset = assets.find((candidate) => candidate.name === name);
+  let asset = release.assets?.find((candidate) => candidate.name === name && candidate.url);
+  if (!asset) {
+    let page = 1;
+    let assets;
+    do {
+      const response = await githubRequest(env, `/repos/${release.owner?.login || release.owner}/${release.name}/releases/${release.id}/assets?per_page=100&page=${page}`);
+      assets = await response.json();
+      asset = assets.find((candidate) => candidate.name === name);
+      page += 1;
+    } while (!asset && assets.length === 100);
+  }
   if (!asset) return null;
   const download = await fetch(asset.url, {
     headers: { ...githubHeaders(env, "release"), accept: "application/octet-stream" },
@@ -2258,14 +2545,7 @@ async function auditPublicRelease(env, record) {
   }
   await verifyRecordedSourceTag(env, record);
   const expected = canonicalAssets(record.verified_assets);
-  const expectedNames = new Set(expected.map((asset) => asset.name));
-  if ((release.assets || []).length !== expected.length || (release.assets || []).some((asset) => !expectedNames.has(asset.name))) {
-    throw new Error("public GitHub release asset list differs from the verified manifest");
-  }
-  for (const asset of expected) {
-    const digest = await assetReadback(env, { ...release, owner: record.repository.split("/")[0], name: record.repository.split("/")[1] }, asset.name);
-    if (digest !== asset.sha256) throw new Error(`public release asset ${asset.name} failed integrity audit`);
-  }
+  return syncReleaseAssets(env, record, release, expected, "audit-binary");
 }
 
 async function auditPublicSourceRelease(env, record) {
@@ -2277,15 +2557,9 @@ async function auditPublicSourceRelease(env, record) {
   if (release.draft || release.immutable !== true || release.tag_name !== sourceReleaseTag(record) || release.tag_name !== record.source_release_tag) {
     throw new Error("public source release is not immutable or no longer matches its source tag");
   }
+  await verifySourceReleaseTag(env, record, true);
   const expected = canonicalAssets(record.source_assets);
-  const expectedNames = new Set(expected.map((asset) => asset.name));
-  if ((release.assets || []).length !== expected.length || (release.assets || []).some((asset) => !expectedNames.has(asset.name))) {
-    throw new Error("public source release asset list differs from the verified source manifest");
-  }
-  for (const asset of expected) {
-    const digest = await assetReadback(env, { ...release, owner: record.repository.split("/")[0], name: record.repository.split("/")[1] }, asset.name);
-    if (digest !== asset.sha256) throw new Error(`public source asset ${asset.name} failed integrity audit`);
-  }
+  return syncReleaseAssets(env, record, release, expected, "audit-source");
 }
 
 async function cleanupPublishedReleaseStaging(env, record, now) {
@@ -2298,7 +2572,7 @@ async function cleanupPublishedReleaseStaging(env, record, now) {
     throw new Error("public release staging cleanup deadline differs from the documented recovery interval");
   }
   if (now.getTime() < Date.parse(expectedCleanupAt)) return 0;
-  await auditPublicSourceRelease(env, record);
+  if (!await auditPublicSourceRelease(env, record)) return false;
   const assets = [
     ...canonicalAssets(record.required_assets).map((asset) => ({ ...asset, expected: `staging/${record.id}/${asset.sha256}` })),
     ...canonicalAssets(record.source_assets).map((asset) => ({ ...asset, expected: `staging/${record.id}/source/${asset.sha256}` })),
@@ -2314,32 +2588,9 @@ async function cleanupPublishedReleaseStaging(env, record, now) {
 async function publishAssets(env, record) {
   const [owner, repo] = record.repository.split("/");
   const release = await ensureGithubRelease(env, record);
+  if (!release) return null;
   const expectedAssets = canonicalAssets(record.required_assets);
-  const expectedNames = new Set(expectedAssets.map((asset) => asset.name));
-  if ((release.assets || []).some((asset) => !expectedNames.has(asset.name))) {
-    throw new Error("GitHub release contains assets outside the registered manifest");
-  }
-  for (const asset of expectedAssets) {
-    const currentHash = await assetReadback(env, { ...release, owner: { login: owner }, name: repo }, asset.name);
-    if (currentHash) {
-      if (currentHash !== asset.sha256) throw new Error(`published asset ${asset.name} differs from immutable manifest`);
-      continue;
-    }
-    if (!release.draft) throw new Error(`published GitHub release is missing required asset ${asset.name}; refusing to mutate it`);
-    const staged = await env.RELEASES.get(asset.r2_key);
-    if (!staged) throw new Error(`staged asset ${asset.name} is missing`);
-    const bytes = await staged.arrayBuffer();
-    if (await sha256Hex(bytes) !== asset.sha256) throw new Error(`staged asset ${asset.name} failed SHA-256 verification`);
-    const uploadUrl = new URL(release.upload_url.replace("{?name,label}", ""));
-    uploadUrl.searchParams.set("name", asset.name);
-    await githubUpload(uploadUrl, env, {
-      method: "POST",
-      headers: { "content-type": staged.httpMetadata?.contentType || "application/octet-stream", "content-length": String(bytes.byteLength) },
-      body: bytes,
-    });
-    const readbackHash = await assetReadback(env, { ...release, owner: { login: owner }, name: repo }, asset.name);
-    if (readbackHash !== asset.sha256) throw new Error(`GitHub readback hash mismatch for ${asset.name}`);
-  }
+  if (!await syncReleaseAssets(env, record, release, expectedAssets, "binary")) return null;
   if (!release.draft) {
     if (release.immutable !== true) throw new Error("published GitHub release is not immutable");
     return release;
@@ -2359,24 +2610,64 @@ function verifiedReleaseAssets(record) {
   return canonicalAssets(record.required_assets).map(({ name, sha256, r2_key }) => ({ name, sha256, r2_key }));
 }
 
+async function withReleaseLease(env, lockKey, operation) {
+  const previous = await readRecord(env.RELEASES, lockKey);
+  const started = Date.now();
+  if (previous && previous.record.expires_at > started) throw requestError("release reconciliation is already running", 409);
+  const owner = crypto.randomUUID();
+  const lease = { owner, expires_at: started + 16 * 60 * 1000 };
+  const acquired = await writeRecord(env.RELEASES, lockKey, lease, previous?.etag);
+  if (!acquired) throw requestError("release reconciliation is already running", 409);
+  try {
+    return await operation();
+  } finally {
+    const current = await readRecord(env.RELEASES, lockKey);
+    if (current?.record.owner === owner) {
+      await writeRecord(env.RELEASES, lockKey, { owner, expires_at: 0 }, current.etag);
+    }
+  }
+}
+
 async function publishOne(env, key, now) {
+  return withReleaseLease(env, `release-reconciliation-lock/${key.slice(STATE_PREFIX.length)}`,
+    () => publishOneUnlocked(env, key, now));
+}
+
+async function resetAuditProgress(env, record, kind, releaseId) {
+  if (!Number.isSafeInteger(releaseId)) return;
+  const key = `release-publication-progress/${record.id}/${kind}-${releaseId}.json`;
+  const loaded = await readRecord(env.RELEASES, key);
+  if (!loaded) return;
+  const saved = await writeRecord(env.RELEASES, key, { ...loaded.record, verified: {} }, loaded.etag);
+  if (!saved) throw new Error("audit progress changed concurrently");
+}
+
+async function publishOneUnlocked(env, key, now) {
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) return;
   const record = loaded.record;
   assertRelease(record);
   if (record.state === "public") {
-    await auditPublicRelease(env, record);
-    await cleanupPublishedReleaseStaging(env, record, now);
+    if (!await auditPublicRelease(env, record)) return false;
+    if ((await cleanupPublishedReleaseStaging(env, record, now)) === false) return false;
+    await resetAuditProgress(env, record, "audit-binary", record.public_release_id);
+    await resetAuditProgress(env, record, "audit-source", record.source_release_id);
     return;
   }
   if (!record.release_checks_passed) return;
-  if (record.state === "prepared" && record.sponsor_delay_hours === 168) {
-    throw new Error("seven-day release must complete private sponsor publication before reconciliation");
+  if (!Number.isSafeInteger(record.source_release_id)) {
+    await publishSourcesForRecord(env, key, record.id, now);
+    return false;
   }
-  if (!Number.isSafeInteger(record.source_release_id)) return;
+  if ((record.state === "prepared" && record.sponsor_delay_hours === 168) ||
+      (record.state === "sponsor-period" && record.sponsor_clock_pending)) {
+    const result = await startSponsorPublication(env, key, record.id);
+    return result.record.sponsor_clock_pending ? false : undefined;
+  }
   await verifyRecordedSourceTag(env, record);
   if (record.state === "sponsor-period" && now < parseUtc(record.public_after)) return;
   const release = await publishAssets(env, record);
+  if (!release) return false;
   await updateState(env.RELEASES, key, (current) => {
     if (current.state === "public") return current;
     if (current.state === "sponsor-period" && now < parseUtc(current.public_after)) throw new Error("promotion deadline has not arrived");
@@ -2406,6 +2697,63 @@ async function reconcile(env, now = new Date()) {
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   return failures;
+}
+
+
+async function reconcileScheduledRelease(env, now = new Date()) {
+  return withReleaseLease(env, "release-reconciliation-lock/scheduler.json",
+    () => reconcileScheduledReleaseUnlocked(env, now));
+}
+
+async function reconcileScheduledReleaseUnlocked(env, now) {
+  const cursorKey = "release-reconciliation/cursor.json";
+  const previous = await readRecord(env.RELEASES, cursorKey);
+  const state = previous?.record || {};
+  const kind = state.kind === "due" ? "audit" : "due";
+  const position = state[kind] || {};
+  const retries = Array.isArray(state.retries) ? [...state.retries] : [];
+  const readyRetry = retries.findIndex((entry) => entry.kind === kind && entry.after <= now.getTime());
+  let selected = null;
+  let nextPosition = position;
+  const retryTurnKey = `${kind}_retry_turn`;
+  if (state[retryTurnKey] && readyRetry >= 0) {
+    selected = retries.splice(readyRetry, 1)[0].key;
+  } else {
+    const options = { prefix: STATE_PREFIX, limit: 25 };
+    if (position.cursor) options.cursor = position.cursor;
+    const page = await env.RELEASES.list(options);
+    for (const item of page.objects) {
+      if ((position.last && item.key <= position.last) || retries.some((entry) => entry.key === item.key && entry.kind === kind)) continue;
+      const loaded = await readRecord(env.RELEASES, item.key);
+      const record = loaded?.record;
+      if (!record) continue;
+      const due = record.release_checks_passed &&
+        (record.state === "prepared" ||
+         (record.state === "sponsor-period" && (record.sponsor_clock_pending || now >= parseUtc(record.public_after))));
+      if ((kind === "audit" && record.state === "public") || (kind === "due" && due)) {
+        selected = item.key;
+        break;
+      }
+    }
+    nextPosition = selected
+      ? { cursor: position.cursor || null, last: selected }
+      : { cursor: page.truncated ? page.cursor : null, last: null };
+    if (!selected && readyRetry >= 0) selected = retries.splice(readyRetry, 1)[0].key;
+  }
+  let incomplete = false;
+  try {
+    if (selected) incomplete = (await publishOne(env, selected, now)) === false;
+  } catch (error) {
+    incomplete = true;
+    throw error;
+  } finally {
+    if (selected && incomplete && !retries.some((entry) => entry.key === selected && entry.kind === kind)) {
+      retries.push({ key: selected, kind, after: now.getTime() + 60_000 });
+    }
+    await writeRecord(env.RELEASES, cursorKey, {
+      ...state, kind, [kind]: nextPosition, retries, [retryTurnKey]: !state[retryTurnKey],
+    }, previous?.etag);
+  }
 }
 
 export default {
@@ -2602,14 +2950,13 @@ export default {
     if (url.pathname.endsWith(".json")) return notFoundJson(request);
     return json({ error: "not found" }, 404);
   },
-  async scheduled(_event, env, context) {
-    context.waitUntil(Promise.allSettled([reconcile(env), reconcileSponsors(env)]).then((results) => {
-      for (const [index, result] of results.entries()) {
-        if (result.status === "rejected") console.error(index === 0 ? "release reconciliation failed" : "sponsor reconciliation failed", String(result.reason?.message || result.reason));
-        else if (index === 0 && result.value.length) console.error("promotion reconciliation had failures", result.value);
-      }
-    }));
+  async scheduled(event, env, context) {
+    const now = new Date();
+    const task = event.cron === "*/15 * * * *"
+      ? reconcileSponsors(env, now)
+      : reconcileScheduledRelease(env, now);
+    context.waitUntil(task.catch((error) => console.error("scheduled reconciliation failed", String(error?.message || error))));
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishSourceAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };
