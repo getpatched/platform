@@ -75,6 +75,18 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('eligibility.get("targetId") != target', staging)
         self.assertNotIn('target_id != "ubuntu-focal-amd64"', (ROOT / "scripts/stage-release.py").read_text())
 
+    def test_staging_accepts_architecture_independent_binaries_and_rejects_mismatches(self):
+        item = {"name": "libpoppler-glib-doc_1.0_all.deb", "architecture": "all", "version": "1.0"}
+        STAGE.validate_binary_candidate(item, "amd64", "1.0")
+        for changed in (
+            {**item, "architecture": "arm64", "name": "libpoppler-glib-doc_1.0_arm64.deb"},
+            {**item, "name": "libpoppler-glib-doc_1.0_amd64.deb"},
+            {**item, "name": "../libpoppler-glib-doc_1.0_all.deb"},
+            {**item, "version": "2.0"},
+        ):
+            with self.subTest(candidate=changed), self.assertRaises(RuntimeError):
+                STAGE.validate_binary_candidate(changed, "amd64", "1.0")
+
     def test_release_endpoint_is_pinned_to_repository_hostname(self):
         self.assertEqual(STAGE.validate_endpoint("https://repo.getpatched.dev/"), "https://repo.getpatched.dev")
         for endpoint in ("http://repo.getpatched.dev", "https://getpatched.dev", "https://attacker.example", "https://repo.getpatched.dev/path"):
