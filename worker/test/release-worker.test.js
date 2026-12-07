@@ -2152,6 +2152,7 @@ test("zero-hour package publication is authenticated and completes synchronously
   const sourceDigest = createHash("sha256").update("source").digest();
   bucket.assets.set(release.source_assets[0].r2_key, { size: 1, checksums: { sha256: sourceDigest.buffer.slice(sourceDigest.byteOffset, sourceDigest.byteOffset + sourceDigest.byteLength) }, customMetadata: { releaseId: "pilot", assetName: "libgit2_1.2.3.dsc", assetKind: "source" }, bytes: Buffer.from("source") });
   const publishedAssets = new Map();
+  let jammyComparisons = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -2166,7 +2167,10 @@ test("zero-hour package publication is authenticated and completes synchronously
     if (target.pathname.includes("/git/tags/")) {
       return Response.json({ sha: "d".repeat(40), verification: { verified: true, reason: "valid" }, tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) } });
     }
-    if (target.pathname.includes("/compare/getpatched%2Fjammy...")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    if (target.pathname.includes("/compare/getpatched%2Fjammy...")) {
+      jammyComparisons++;
+      return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    }
     if (target.pathname.endsWith("/releases/tags/getpatched%2F1.2.3")) return new Response("not found", { status: 404 });
     if (target.pathname.endsWith("/releases/tags/getpatched-source%2F1.2.3")) return new Response("not found", { status: 404 });
     if (target.pathname.includes("/releases/tags/")) return new Response("not found", { status: 404 });
@@ -2219,9 +2223,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
+    assert.equal(jammyComparisons, 1);
     await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
       GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
       "release-state/pilot.json", new Date(saved.public_published_at));
+    assert.equal(jammyComparisons, 2);
 
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
