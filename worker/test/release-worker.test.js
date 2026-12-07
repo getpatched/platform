@@ -2085,7 +2085,7 @@ test("sponsor promotion stays closed before 168 hours and catches up after a mis
         required_assets: [{ name: "libxml2_amd64.deb", sha256: digest, r2_key: `staging/pilot/${digest}` }],
       } });
       let packageAssetDownloads = 0;
-      globalThis.fetch = async (url) => {
+      globalThis.fetch = async (url, options) => {
         const target = new URL(String(url));
         if (target.pathname.includes("/git/ref/tags/")) {
           return Response.json({ ref: "refs/tags/getpatched/2.9.10-getpatched1", object: { type: "tag", sha: "d".repeat(40) } });
@@ -2105,6 +2105,8 @@ test("sponsor promotion stays closed before 168 hours and catches up after a mis
           return Response.json([{ name: "libxml2_amd64.deb", url: "https://api.github.com/assets/libxml2_amd64.deb" }]);
         }
         if (target.pathname === "/assets/libxml2_amd64.deb") {
+          assert.equal(options.headers["user-agent"], "getpatched-release-gateway");
+          assert.equal(options.headers.accept, "application/octet-stream");
           packageAssetDownloads += 1;
           return new Response(bytes);
         }

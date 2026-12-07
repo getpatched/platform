@@ -2219,7 +2219,7 @@ async function assetReadback(env, release, name) {
   const asset = assets.find((candidate) => candidate.name === name);
   if (!asset) return null;
   const download = await fetch(asset.url, {
-    headers: { accept: "application/octet-stream", authorization: `Bearer ${githubToken(env, "release")}`, "x-github-api-version": "2022-11-28" },
+    headers: { ...githubHeaders(env, "release"), accept: "application/octet-stream" },
     redirect: "follow",
   });
   if (!download.ok) throw new Error(`GitHub asset readback returned ${download.status}`);
