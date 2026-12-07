@@ -61,7 +61,7 @@ class PublicCatalogueContract(unittest.TestCase):
         }
         profile = target_profile(platform, target_id)
         self.assertFalse(profile["repository"]["enabled"])
-        self.assertIn("[arch=arm64] https://snapshot.debian.org/archive/debian/20261025T000000Z/", apt_source_list(profile))
+        self.assertIn("[arch=arm64 check-valid-until=no] https://snapshot.debian.org/archive/debian/20261025T000000Z/", apt_source_list(profile))
 
     def test_debian_fastly_snapshot_mirror_is_allowed_and_keeps_snapshot_pinned(self):
         platform = deepcopy(json.loads((ROOT / "packages.json").read_text()))
