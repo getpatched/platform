@@ -2136,22 +2136,23 @@ test("zero-hour package publication is authenticated and completes synchronously
   const bytes = Buffer.from("public package bytes");
   const digest = createHash("sha256").update(bytes).digest();
   const release = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libarchive", tag: "getpatched/1.2.3",
+    id: "pilot", state: "prepared", repository: "getpatched/packaging-libgit2", target_id: "ubuntu-jammy-amd64", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), staging_run_id: 40210000000, sponsor_delay_hours: 0, release_checks_passed: true,
-    required_assets: [{ name: "libarchive.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
-    source_assets: [{ name: "libarchive_1.2.3.dsc", sha256: createHash("sha256").update("source").digest("hex"), r2_key: `staging/pilot/source/${createHash("sha256").update("source").digest("hex")}` }],
+    required_assets: [{ name: "libgit2.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
+    source_assets: [{ name: "libgit2_1.2.3.dsc", sha256: createHash("sha256").update("source").digest("hex"), r2_key: `staging/pilot/source/${createHash("sha256").update("source").digest("hex")}` }],
   };
   const bucket = new MemoryAssetBucket(release);
   bucket.assets.set(release.required_assets[0].r2_key, {
     size: bytes.length,
     checksums: { sha256: digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength) },
-    customMetadata: { releaseId: "pilot", assetName: "libarchive.deb" },
+    customMetadata: { releaseId: "pilot", assetName: "libgit2.deb" },
     httpMetadata: { contentType: "application/vnd.debian.binary-package" },
     bytes,
   });
   const sourceDigest = createHash("sha256").update("source").digest();
-  bucket.assets.set(release.source_assets[0].r2_key, { size: 1, checksums: { sha256: sourceDigest.buffer.slice(sourceDigest.byteOffset, sourceDigest.byteOffset + sourceDigest.byteLength) }, customMetadata: { releaseId: "pilot", assetName: "libarchive_1.2.3.dsc", assetKind: "source" }, bytes: Buffer.from("source") });
+  bucket.assets.set(release.source_assets[0].r2_key, { size: 1, checksums: { sha256: sourceDigest.buffer.slice(sourceDigest.byteOffset, sourceDigest.byteOffset + sourceDigest.byteLength) }, customMetadata: { releaseId: "pilot", assetName: "libgit2_1.2.3.dsc", assetKind: "source" }, bytes: Buffer.from("source") });
   const publishedAssets = new Map();
+  let jammyComparisons = 0;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -2166,7 +2167,10 @@ test("zero-hour package publication is authenticated and completes synchronously
     if (target.pathname.includes("/git/tags/")) {
       return Response.json({ sha: "d".repeat(40), verification: { verified: true, reason: "valid" }, tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) } });
     }
-    if (target.pathname.includes("/compare/getpatched%2Ffocal...")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    if (target.pathname.includes("/compare/getpatched%2Fjammy...")) {
+      jammyComparisons++;
+      return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    }
     if (target.pathname.endsWith("/releases/tags/getpatched%2F1.2.3")) return new Response("not found", { status: 404 });
     if (target.pathname.endsWith("/releases/tags/getpatched-source%2F1.2.3")) return new Response("not found", { status: 404 });
     if (target.pathname.includes("/releases/tags/")) return new Response("not found", { status: 404 });
@@ -2175,42 +2179,56 @@ test("zero-hour package publication is authenticated and completes synchronously
       publishedAssets.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
       return Response.json({ name }, { status: 201 });
     }
-    if (target.pathname.endsWith("/releases/901/assets")) {
-      return Response.json([...publishedAssets].map(([name]) => ({ name, url: `https://api.github.com/assets/${name}` })));
+    const storedRelease = target.pathname.match(/\/releases\/(901|902)(\/assets)?$/);
+    if (storedRelease) {
+      const id = Number(storedRelease[1]);
+      const source = id === 902;
+      const assets = [...publishedAssets.keys()].filter(name => name.endsWith(source ? ".dsc" : ".deb"))
+        .map(name => ({ name, url: `https://api.github.com/assets/${name}` }));
+      if (storedRelease[2]) return Response.json(assets);
+      return Response.json({ id, tag_name: source ? "getpatched-source/1.2.3" : "getpatched/1.2.3",
+        draft: false, immutable: true, assets });
     }
-    if (target.pathname.endsWith("/releases/901")) return Response.json({ id: 901, tag_name: "getpatched-source/1.2.3", draft: false, immutable: true, assets: [...publishedAssets.keys()].map((name) => ({ name })) });
     if (target.pathname.startsWith("/assets/")) {
       const asset = publishedAssets.get(decodeURIComponent(target.pathname.slice("/assets/".length)));
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
     if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
-    if (target.pathname.endsWith("/releases/901") && options.method === "PATCH") {
-      return Response.json({ id: 901, tag_name: "getpatched/1.2.3", draft: false, immutable: true, assets: [...publishedAssets.keys()].map((name) => ({ name })) });
-    }
     if (target.pathname.endsWith("/releases") && options.method === "POST") {
+      const tag = JSON.parse(options.body).tag_name;
+      const id = tag.startsWith("getpatched-source/") ? 902 : 901;
       return Response.json({
-        id: 901, tag_name: JSON.parse(options.body).tag_name, draft: true, assets: [], owner: { login: "getpatched" }, name: "packaging-libarchive",
-        upload_url: "https://uploads.github.com/repos/getpatched/packaging-libarchive/releases/901/assets{?name,label}",
+        id, tag_name: tag, draft: true, assets: [], owner: { login: "getpatched" }, name: "packaging-libgit2",
+        upload_url: `https://uploads.github.com/repos/getpatched/packaging-libgit2/releases/${id}/assets{?name,label}`,
       });
     }
     return Response.json({});
   };
   try {
+    const assets = { fetch: async () => Response.json({ targets: {
+      "ubuntu-jammy-amd64": { sourceBranch: "getpatched/jammy" },
+    } }) };
     const url = "https://getpatched.dev/internal/releases/pilot/publish-now";
     assert.equal((await gateway.fetch(new Request(url, { method: "POST" }), { RELEASES: bucket })).status, 401);
     const token = signedOidcToken(privateKey, {}, privateKey, "immediate-release-test");
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
       method: "POST", headers: { authorization: `Bearer ${token}` },
-    }), { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
+    }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
     assert.equal(sourceResponse.status, 200, await sourceResponse.clone().text());
     const response = await gateway.fetch(new Request(url, {
       method: "POST", headers: { authorization: `Bearer ${token}` },
-    }), { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
+    }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
     assert.equal(response.status, 200, await response.clone().text());
     const saved = await (await bucket.get("release-state/pilot.json")).json();
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
-    assert.deepEqual(publishedAssets.get("libarchive.deb"), bytes);
+    assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
+    assert.equal(jammyComparisons, 1);
+    await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
+      GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
+      "release-state/pilot.json", new Date(saved.public_published_at));
+    assert.equal(jammyComparisons, 2);
+
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
     const gatedBucket = new MemoryAssetBucket(gatedRecord);

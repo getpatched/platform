@@ -1974,16 +1974,31 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   return annotated;
 }
 
+async function loadPlatformPolicy(env) {
+  if (!env.ASSETS) throw requestError("platform package policy is unavailable", 503);
+  const policyResponse = await env.ASSETS.fetch(new Request("https://getpatched.dev/packages.json"));
+  if (!policyResponse.ok) throw requestError("platform package policy is unavailable", 503);
+  return policyResponse.json();
+}
+
+async function verifyRecordedSourceTag(env, record) {
+  // Records written before multi-target registration belong to Focal.
+  let branch = "getpatched/focal";
+  if (record.target_id !== undefined) {
+    const policy = await loadPlatformPolicy(env);
+    branch = policy.targets?.[record.target_id]?.sourceBranch;
+    if (!branch) throw requestError("release target has no configured source branch", 503);
+  }
+  return verifySignedSourceTag(env, record.repository, record.tag, record.source_commit, branch);
+}
+
 async function registerRelease(request, env) {
   const identity = await githubActionsIdentity(request, env);
   if (!identity || (identity.type !== "admin" && identity.workflow !== "private-staging")) {
     return json({ error: "unauthorized" }, 401);
   }
   const body = await readBoundedJson(request, MAX_REGISTRATION_BYTES);
-  if (!env.ASSETS) throw requestError("platform package policy is unavailable", 503);
-  const policyResponse = await env.ASSETS.fetch(new Request("https://getpatched.dev/packages.json"));
-  if (!policyResponse.ok) throw requestError("platform package policy is unavailable", 503);
-  const platformPolicy = await policyResponse.json();
+  const platformPolicy = await loadPlatformPolicy(env);
   const packageKey = typeof body.repository === "string" && body.repository.startsWith("getpatched/packaging-")
     ? body.repository.slice("getpatched/packaging-".length) : "";
   const targetProfile = platformPolicy.targets?.[body.target_id];
@@ -2241,7 +2256,7 @@ async function auditPublicRelease(env, record) {
   if (release.draft || release.immutable !== true || release.tag_name !== record.tag) {
     throw new Error("public GitHub release is not immutable or no longer matches its release tag");
   }
-  await verifySignedSourceTag(env, record.repository, record.tag, record.source_commit);
+  await verifyRecordedSourceTag(env, record);
   const expected = canonicalAssets(record.verified_assets);
   const expectedNames = new Set(expected.map((asset) => asset.name));
   if ((release.assets || []).length !== expected.length || (release.assets || []).some((asset) => !expectedNames.has(asset.name))) {
@@ -2359,7 +2374,7 @@ async function publishOne(env, key, now) {
     throw new Error("seven-day release must complete private sponsor publication before reconciliation");
   }
   if (!Number.isSafeInteger(record.source_release_id)) return;
-  await verifySignedSourceTag(env, record.repository, record.tag, record.source_commit);
+  await verifyRecordedSourceTag(env, record);
   if (record.state === "sponsor-period" && now < parseUtc(record.public_after)) return;
   const release = await publishAssets(env, record);
   await updateState(env.RELEASES, key, (current) => {
