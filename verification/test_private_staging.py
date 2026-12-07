@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -86,6 +87,18 @@ class PrivateStagingManifest(unittest.TestCase):
         ):
             with self.subTest(candidate=changed), self.assertRaises(RuntimeError):
                 STAGE.validate_binary_candidate(changed, "amd64", "1.0")
+
+    def test_immediate_publication_retries_only_explicit_progress(self):
+        responses = [(202, {"publication_in_progress": True}), (200, {"state": "public"})]
+        with patch.object(STAGE, "call", side_effect=responses) as call:
+            self.assertEqual(STAGE.publish_immediate("https://repo.getpatched.dev", "pilot", 2)["state"], "public")
+            self.assertEqual(call.call_count, 2)
+        with patch.object(STAGE, "call", return_value=(202, {"publication_in_progress": True})):
+            with self.assertRaisesRegex(RuntimeError, "did not finish"):
+                STAGE.publish_immediate("https://repo.getpatched.dev", "pilot", 1)
+        with patch.object(STAGE, "call", return_value=(202, {"state": "public"})):
+            with self.assertRaisesRegex(RuntimeError, "unexpected HTTP"):
+                STAGE.publish_immediate("https://repo.getpatched.dev", "pilot", 1)
 
     def test_release_endpoint_is_pinned_to_repository_hostname(self):
         self.assertEqual(STAGE.validate_endpoint("https://repo.getpatched.dev/"), "https://repo.getpatched.dev")

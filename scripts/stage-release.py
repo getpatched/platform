@@ -63,6 +63,16 @@ def validate_binary_candidate(item, architecture, version):
         raise RuntimeError("candidate contains an unsafe or unexpected binary filename")
 
 
+def publish_immediate(endpoint, release_id, candidate_count):
+    for _ in range(candidate_count + 1):
+        status, published = call(f"{endpoint}/internal/releases/{release_id}/publish-now", "POST", body={})
+        if status == 200 and isinstance(published, dict) and published.get("state") == "public":
+            return published
+        if status != 202 or not isinstance(published, dict) or published.get("publication_in_progress") is not True:
+            raise RuntimeError(f"immediate public release returned unexpected HTTP {status}")
+    raise RuntimeError("immediate public release did not finish within the expected batches")
+
+
 def main():
     manifest = json.loads(Path(os.environ["CANDIDATE_MANIFEST"]).read_text())
     config = json.loads((ROOT / "packages.json").read_text())
@@ -144,9 +154,7 @@ def main():
             raise RuntimeError(f"sponsor publication returned unexpected HTTP {status}")
         publication_state = publication.get("state")
     elif policy["releaseAccess"]["sponsorDelayHours"] == 0 and saved.get("state") == "prepared":
-        status, published = call(f"{endpoint}/internal/releases/{release_id}/publish-now", "POST", body={})
-        if status != 200 or not isinstance(published, dict) or published.get("state") != "public":
-            raise RuntimeError(f"immediate public release returned unexpected HTTP {status}")
+        published = publish_immediate(endpoint, release_id, len(candidates))
         publication_state = published["state"]
     print(f"{package} {manifest['sourceVersion']}: {publication_state}; {len(candidates)} hash-verified binaries and {len(source_candidates)} source files")
 
