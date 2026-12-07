@@ -1,5 +1,15 @@
 # GetPatched evidence index
 
+## First signed production Focal snapshot, 7 December 2026
+
+The Focal release used verification run 47501498012, staging attempt 4, and signed public snapshot `focal-20261207T064343-r47766009892-public`. The client verified archive fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`, the inline signature, and the GetPatched origin and download URIs. The two binary hashes, four source hashes, and all six index sizes and hashes matched. GitHub reports both the source and binary releases immutable. [Staging](https://github.com/getpatched/platform/actions/runs/47502933870/attempts/4) · [Publication](https://github.com/getpatched/platform/actions/runs/47766009892) · [Client and hash evidence](evidence/production-apt-focal-libarchive-47766009892.json)
+
+Production fixes included the missing policy asset, Ubuntu scope declarations, authenticated GitHub requests and annotated tag lookup, and target-qualified snapshot inputs. [PR 138](https://github.com/getpatched/platform/pull/138) · [PR 139](https://github.com/getpatched/platform/pull/139) · [PR 140](https://github.com/getpatched/platform/pull/140) · [PR 141](https://github.com/getpatched/platform/pull/141)
+
+Consumer scouting resumed after the anonymous production downloads passed. A search of 60 Dockerfile matches for `libarchive-tools` found four possible Focal consumers. Armada's complete amd64 packaging image built successfully with both reviewed SHA-256 pins. The installed versions matched, and `bsdtar --version` succeeded. One downstream change is ready for maintainer review. Campaign counts for the qualified set are **0 merged, 1 ready, 0 patches left to prepare**. The other three search matches remain unqualified. [Armada PR 235](https://github.com/armadaplatform/armada/pull/235)
+
+The authenticated active-sponsor installation test remains deferred pending the sponsor account. The isolated 168-hour boundary test passed. Live sponsor access controls and scheduled promotion require a real sponsor-first release.
+
 ## Production staging checkpoint, 7 December 2026
 
 Focal amd64 libarchive version `3.4.0-2ubuntu1.5+getpatched1` passed verification and the staging rebuild. Attempt 1 encountered Cloudflare error 1010. Attempt 2 reached release registration, which returned HTTP 503 and “platform package policy is unavailable”. The deployment bundled `site/` without the root `packages.json` required by the Worker. The inventory records all 14 targets, tag presence, and expected SHA-256 hashes for both verified binaries and all four source files. [Verification](https://github.com/getpatched/platform/actions/runs/47501498012/attempts/2) · [Staging](https://github.com/getpatched/platform/actions/runs/47502933870/attempts/2) · [Inventory and hashes](evidence/production-apt-prepublication-47502933870.json)

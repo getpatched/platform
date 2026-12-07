@@ -1,5 +1,15 @@
 # GetPatched implementation status
 
+## First signed production Focal snapshot, 7 December 2026
+
+Focal amd64 libarchive is publicly installable. GitHub published immutable source and binary releases, and the snapshot workflow activated signed public and early indexes. A clean anonymous Ubuntu 20.04 amd64 client selected GetPatched and installed both `libarchive13` and `libarchive-tools` at `3.4.0-2ubuntu1.5+getpatched1`. It retrieved and unpacked the matching source. [Staging](https://github.com/getpatched/platform/actions/runs/47502933870/attempts/4) · [Publication](https://github.com/getpatched/platform/actions/runs/47766009892) · [Client and hash evidence](evidence/production-apt-focal-libarchive-47766009892.json)
+
+Production fixes included the missing policy asset, Ubuntu scope declarations, authenticated GitHub requests and annotated tag lookup, and target-qualified snapshot inputs. [PR 138](https://github.com/getpatched/platform/pull/138) · [PR 139](https://github.com/getpatched/platform/pull/139) · [PR 140](https://github.com/getpatched/platform/pull/140) · [PR 141](https://github.com/getpatched/platform/pull/141)
+
+Consumer scouting resumed after the anonymous production downloads passed. A search of 60 Dockerfile matches for `libarchive-tools` found four possible Focal consumers. Armada's complete amd64 packaging image built successfully with both reviewed SHA-256 pins. The installed versions matched, and `bsdtar --version` succeeded. One downstream change is ready for maintainer review. Campaign counts for the qualified set are **0 merged, 1 ready, 0 patches left to prepare**. The other three search matches remain unqualified. [Armada PR 235](https://github.com/armadaplatform/armada/pull/235)
+
+The authenticated active-sponsor installation test remains deferred pending the sponsor account. The isolated 168-hour boundary test passed. Live sponsor access controls and scheduled promotion require a real sponsor-first release.
+
 ## Production staging checkpoint, 7 December 2026
 
 The Focal amd64 libarchive rebuild matched the verified candidate. The signed source tag exists. Registration reached the production Worker and failed because its assets lacked the root package policy. Anonymous Focal InRelease returned HTTP 503. Of the 14 configured release targets, only Focal libarchive had its required tag. [Verification](https://github.com/getpatched/platform/actions/runs/47501498012/attempts/2) · [Staging](https://github.com/getpatched/platform/actions/runs/47502933870/attempts/2) · [Inventory and hashes](evidence/production-apt-prepublication-47502933870.json)
