@@ -2158,15 +2158,14 @@ async function githubUpload(url, env, options = {}) {
 async function findDraftRelease(env, repository, tag) {
   let page = 1;
   let releases;
-  const matches = [];
   do {
     const response = await githubRequest(env, `/repos/${repository}/releases?per_page=100&page=${page}`);
     releases = await response.json();
-    matches.push(...releases.filter((release) => release.draft === true && release.tag_name === tag));
+    const matches = releases.filter((release) => release.draft === true && release.tag_name === tag);
+    if (matches.length) return matches.sort((a, b) => a.id - b.id)[0];
     page += 1;
   } while (releases.length === 100);
-  matches.sort((a, b) => a.id - b.id);
-  return matches[0] || null;
+  return null;
 }
 
 async function ensureGithubRelease(env, record) {
@@ -2192,9 +2191,29 @@ async function ensureGithubRelease(env, record) {
   return created.json();
 }
 
+async function verifySourceReleaseTag(env, record, required) {
+  const tagName = sourceReleaseTag(record);
+  const tagPath = tagName.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(`${env.GITHUB_API}/repos/${record.repository}/git/ref/tags/${tagPath}`, {
+    headers: githubHeaders(env, "release"),
+  });
+  if (response.status === 404 && !required) return;
+  if (!response.ok) throw new Error(`source release tag lookup returned ${response.status}`);
+  const ref = await response.json();
+  let object = ref.object;
+  for (let depth = 0; object?.type === "tag" && depth < 5; depth += 1) {
+    const tag = await (await githubRequest(env, `/repos/${record.repository}/git/tags/${object.sha}`)).json();
+    object = tag.object;
+  }
+  if (ref.ref !== `refs/tags/${tagName}` || object?.type !== "commit" || object.sha !== record.source_commit) {
+    throw new Error("source release tag does not point to the verified source commit");
+  }
+}
+
 async function publishSourceAssets(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tagName = sourceReleaseTag(record);
+  await verifySourceReleaseTag(env, record, false);
   const lookup = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tagName.split("/").map(encodeURIComponent).join("/")}`, {
     headers: githubHeaders(env, "release"),
   });
@@ -2204,6 +2223,9 @@ async function publishSourceAssets(env, record) {
     if (release.tag_name !== tagName || (!release.draft && !release.assets?.length)) throw new Error("source release tag mismatch or published release is empty");
   } else if (lookup.status === 404) {
     release = await findDraftRelease(env, record.repository, tagName);
+    if (release && release.target_commitish !== record.source_commit) {
+      throw new Error("source draft target does not match the verified source commit");
+    }
     if (!release) {
       release = await (await githubRequest(env, `/repos/${record.repository}/releases`, {
         method: "POST", headers: { "content-type": "application/json" },
@@ -2236,9 +2258,11 @@ async function publishSourceAssets(env, record) {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ draft: false }),
     })).json();
     if (finalized.immutable !== true) throw new Error("GitHub did not mark the source release immutable");
+    await verifySourceReleaseTag(env, record, true);
     return finalized;
   }
   if (release.immutable !== true) throw new Error("published source release is not immutable");
+  await verifySourceReleaseTag(env, record, true);
   return release;
 }
 
@@ -2651,4 +2675,4 @@ export default {
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };

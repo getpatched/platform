@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
 
@@ -2157,6 +2157,9 @@ test("zero-hour package publication is authenticated and completes synchronously
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
     if (target.pathname === "/.well-known/jwks") return Response.json({ keys: [jwk] });
+    if (target.pathname.endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
+      return Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } });
+    }
     if (target.pathname.endsWith("/git/ref/tags/getpatched/1.2.3")) {
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
     }
@@ -2309,5 +2312,20 @@ test("draft discovery paginates and reuses the oldest matching release", async (
   try {
     const draft = await findDraftRelease({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, "getpatched/packaging-poppler", "getpatched/example");
     assert.equal(draft.id, 3);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("source release tag must resolve to the verified source commit", async () => {
+  const originalFetch = globalThis.fetch;
+  const record = { repository: "getpatched/packaging-poppler", tag: "getpatched/1.2.3", source_commit: "a".repeat(40) };
+  try {
+    globalThis.fetch = async () => Response.json({
+      ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) },
+    });
+    await assert.rejects(verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, true), /does not point/);
+    globalThis.fetch = async () => new Response("missing", { status: 404 });
+    await verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, false);
+    await assert.rejects(verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, true), /lookup returned 404/);
   } finally { globalThis.fetch = originalFetch; }
 });
