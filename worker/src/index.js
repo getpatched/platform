@@ -2191,13 +2191,37 @@ async function ensureGithubRelease(env, record) {
   return created.json();
 }
 
+async function requireSourceTagProtection(env, repository) {
+  let page = 1;
+  let rulesets;
+  do {
+    const response = await githubRequest(env, `/repos/${repository}/rulesets?targets=tag&per_page=100&page=${page}`);
+    rulesets = await response.json();
+    const matching = rulesets.find((rule) => rule.name === "Protect GetPatched source release tags" && rule.enforcement === "active");
+    if (matching) {
+      const rule = await (await githubRequest(env, `/repos/${repository}/rulesets/${matching.id}`)).json();
+      const names = new Set((rule.rules || []).map((item) => item.type));
+      const includes = rule.conditions?.ref_name?.include || [];
+      if (rule.target === "tag" && rule.enforcement === "active" &&
+          Array.isArray(rule.bypass_actors) && rule.bypass_actors.length === 0 &&
+          includes.includes("refs/tags/getpatched-source/*") &&
+          includes.includes("refs/tags/getpatched-source/**/*") &&
+          (rule.conditions?.ref_name?.exclude || []).length === 0 &&
+          names.has("update") && names.has("deletion")) return;
+      throw new Error("source release tag ruleset is incomplete or allows bypass");
+    }
+    page += 1;
+  } while (rulesets.length === 100);
+  throw new Error("source release tag protection is not configured");
+}
+
 async function verifySourceReleaseTag(env, record, required) {
   const tagName = sourceReleaseTag(record);
   const tagPath = tagName.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(`${env.GITHUB_API}/repos/${record.repository}/git/ref/tags/${tagPath}`, {
     headers: githubHeaders(env, "release"),
   });
-  if (response.status === 404 && !required) return;
+  if (response.status === 404 && !required) return false;
   if (!response.ok) throw new Error(`source release tag lookup returned ${response.status}`);
   const ref = await response.json();
   let object = ref.object;
@@ -2208,12 +2232,21 @@ async function verifySourceReleaseTag(env, record, required) {
   if (ref.ref !== `refs/tags/${tagName}` || object?.type !== "commit" || object.sha !== record.source_commit) {
     throw new Error("source release tag does not point to the verified source commit");
   }
+  return true;
 }
 
 async function publishSourceAssets(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tagName = sourceReleaseTag(record);
-  await verifySourceReleaseTag(env, record, false);
+  await requireSourceTagProtection(env, record.repository);
+  if (!await verifySourceReleaseTag(env, record, false)) {
+    await githubRequest(env, `/repos/${record.repository}/git/refs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref: `refs/tags/${tagName}`, sha: record.source_commit }),
+    });
+    await verifySourceReleaseTag(env, record, true);
+  }
   const lookup = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tagName.split("/").map(encodeURIComponent).join("/")}`, {
     headers: githubHeaders(env, "release"),
   });
@@ -2675,4 +2708,4 @@ export default {
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };

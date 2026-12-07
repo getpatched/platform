@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
 
@@ -2157,6 +2157,12 @@ test("zero-hour package publication is authenticated and completes synchronously
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
     if (target.pathname === "/.well-known/jwks") return Response.json({ keys: [jwk] });
+    if (target.pathname.endsWith("/rulesets")) return Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+    if (target.pathname.endsWith("/rulesets/17")) return Response.json({
+      target: "tag", enforcement: "active", bypass_actors: [],
+      conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+      rules: [{ type: "update" }, { type: "deletion" }],
+    });
     if (target.pathname.endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
       return Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } });
     }
@@ -2327,5 +2333,32 @@ test("source release tag must resolve to the verified source commit", async () =
     globalThis.fetch = async () => new Response("missing", { status: 404 });
     await verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, false);
     await assert.rejects(verifySourceReleaseTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" }, record, true), /lookup returned 404/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+
+test("source tag protection rejects inactive, bypassable and incomplete rules", async () => {
+  const originalFetch = globalThis.fetch;
+  const env = { GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+  const expected = {
+    target: "tag", enforcement: "active", bypass_actors: [],
+    conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+    rules: [{ type: "update" }, { type: "deletion" }],
+  };
+  let rule = expected;
+  globalThis.fetch = async (url) => new URL(String(url)).pathname.endsWith("/rulesets/17")
+    ? Response.json(rule)
+    : Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+  try {
+    await requireSourceTagProtection(env, "getpatched/packaging-poppler");
+    for (const invalid of [
+      { ...expected, enforcement: "disabled" },
+      { ...expected, bypass_actors: [{ actor_type: "RepositoryRole" }] },
+      { ...expected, rules: [{ type: "deletion" }] },
+      { ...expected, conditions: { ref_name: { include: ["refs/tags/getpatched-source/*"], exclude: [] } } },
+    ]) {
+      rule = invalid;
+      await assert.rejects(requireSourceTagProtection(env, "getpatched/packaging-poppler"), /incomplete or allows bypass/);
+    }
   } finally { globalThis.fetch = originalFetch; }
 });
