@@ -206,9 +206,12 @@ def apt_source_list(profile, *, include_sources=True):
         if not include_sources:
             kinds = tuple(kind for kind in kinds if kind == "deb")
         components = " ".join(source["components"])
+        options = f"arch={architecture}"
+        if profile["distribution"] == "Debian":
+            options += " check-valid-until=no"
         for suite in source["suites"]:
             for kind in kinds:
-                lines.append(f"{kind} [arch={architecture}] {source['uri']} {suite} {components}")
+                lines.append(f"{kind} [{options}] {source['uri']} {suite} {components}")
     if not lines:
         raise ValueError("target APT source list would be empty")
     return "\n".join(lines) + "\n"
