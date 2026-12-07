@@ -1779,6 +1779,12 @@ test("release gate requires the named successful package job and exact tested so
   let signerLogin = TEST_RELEASE_TAG_SIGNER;
   let annotatedSha = "d".repeat(40);
   globalThis.fetch = async (url, options = {}) => {
+    assert.equal(options.headers?.["user-agent"], "getpatched-release-gateway");
+    if (String(url).endsWith("/graphql")) {
+      const { query, variables } = JSON.parse(options.body);
+      assert.match(query, /object\(oid: \$oid\)/);
+      assert.equal(variables.oid, "d".repeat(40));
+    }
     calls.push(String(url));
     authorizations.set(String(url), options.headers?.authorization);
     if (String(url).endsWith("/actions/runs/456")) {
