@@ -1,0 +1,57 @@
+{
+  "verifiedOn": "2026-12-07",
+  "suite": "focal",
+  "architecture": "amd64",
+  "source": "libarchive",
+  "sourceVersion": "3.4.0-2ubuntu1.5+getpatched1",
+  "sourceCommit": "52727b9cb976f09b3a80c9e1d25ab1459084407f",
+  "verificationRun": 47501498012,
+  "stagingRun": 47502933870,
+  "stagingAttempt": 4,
+  "snapshotRun": 47766009892,
+  "snapshotId": "focal-20261207T064343-r47766009892-public",
+  "clientImage": "ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214",
+  "fingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+  "inReleaseSHA256": "a7ef5965bbb83c02e0a2b2209ea3fd706747f1ea168905e2ea4ff99d2f533a9d",
+  "indexes": {
+    "main/binary-amd64/Packages": {
+      "sha256": "ef35b5fc2c14c27dde37fda2225325cb62363de4ea1bc57636d5589687a883bc",
+      "bytes": 4013
+    },
+    "main/binary-amd64/Packages.gz": {
+      "sha256": "744f3fc26bedb26c9b6a4eafb383cbc4185f5ca5bf31f82569bac72a1617d1cf",
+      "bytes": 1572
+    },
+    "main/binary-amd64/Packages.xz": {
+      "sha256": "1c63ff64ad3f317bb93df94bd87510c72ecd26ef7ba0d5d7dee92c8d3d861f84",
+      "bytes": 1636
+    },
+    "main/source/Sources": {
+      "sha256": "5031ab4c6105d588637f26f76c7c5f39d1fdeb7bdf3037f11483234ab6537274",
+      "bytes": 2828
+    },
+    "main/source/Sources.gz": {
+      "sha256": "9d7fe9691bbd79fe231d3dd17edba78c44e9d5bdff1e496ba2314b2b75ba920f",
+      "bytes": 1289
+    },
+    "main/source/Sources.xz": {
+      "sha256": "27727a5e4fe1b5dffb5dcada1d278acaf96422672499e1d05f6aff676f861cf4",
+      "bytes": 1308
+    }
+  },
+  "verifiedFiles": {
+    "libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4",
+    "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06",
+    "libarchive_3.4.0-2ubuntu1.5+getpatched1.debian.tar.xz": "c8d528e60d8f9ecdde4209816c6d666e0d00c25e85f14bc797d51ba31f339b65",
+    "libarchive_3.4.0-2ubuntu1.5+getpatched1.dsc": "1575d1bf600b09c879bcdae8a52900137b593eb16844e0a84e37d0a56b220a40",
+    "libarchive_3.4.0.orig.tar.gz": "8643d50ed40c759f5412a3af4e353cffbce4fdf3b5cf321cb72cacf06b2d825e",
+    "libarchive_3.4.0.orig.tar.gz.asc": "5aa9d657d9d2f2481a8dce1bab4c733cfc18657b451f6551d60f37cce4ca2f57"
+  },
+  "clientResults": [
+    "Anonymous gpgv InRelease check passed",
+    "APT candidate and download URI selected GetPatched for both binaries",
+    "Both downloaded SHA-256 values matched the verification manifest",
+    "Installed both exact versions in clean Focal amd64 client",
+    "apt-get source retrieved and unpacked libarchive; four source hashes matched"
+  ]
+}
