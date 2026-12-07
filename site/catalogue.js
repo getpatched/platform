@@ -21,7 +21,7 @@ function packageRow(item) {
     : `<span class="verification-pending">Verification pending<small>Hosted build, CVE scans, installed regressions and signed-client checks required</small></span>`;
   return `<tr data-source="${escapeHtml(item.source)}">
     <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)} source package</small></th>
-    <td class="version-cell" data-label="PACKAGE VERSION"><code>${escapeHtml(item.version)}</code><span class="unpublished-mark">NOT PUBLISHED</span></td>
+    <td class="version-cell" data-label="PACKAGE VERSION"><code>${escapeHtml(item.version)}</code></td>
     <td class="cve-cell" data-label="PATCH FOCUS">${cves}<small>Patch and regression details</small></td>
     <td class="policy-cell" data-label="BINARY ACCESS">${policy}</td>
     <td data-label="DEVELOPMENT CHECKS">${checks}</td>

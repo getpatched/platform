@@ -1,0 +1,409 @@
+{
+  "inventoryDate": "2026-12-07",
+  "targets": [
+    {
+      "source": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+      "binaryPackages": [
+        "libxml2",
+        "libxml2-utils"
+      ],
+      "delayHours": 168,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": true,
+      "verificationRun": 47762757510,
+      "stagingRun": 47764065006,
+      "stagingAttempt": 2,
+      "sourceCommit": "2c8a7611956d3906e7245740d81ddd8fefea8d3b",
+      "binarySHA256": {
+        "libxml2-utils_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1_amd64.deb": "085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034",
+        "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1_amd64.deb": "3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610"
+      },
+      "sourceSHA256": {
+        "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1.debian.tar.xz": "4983cd9df895e79d274a3dc7c784ed32b19b3848927dc390eaf1ea9e3c6fb197",
+        "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1.dsc": "55d976452c2d95995acb5aad7ea6f7a6400aaf493226f46b01ea488c89e700bb",
+        "libxml2_2.9.10+dfsg.orig.tar.xz": "65ee7a2f5e100c64ddf7beb92297c9b2a30b994a76cd1fab67470cf22db6b7d0"
+      },
+      "result": "sponsor period; public source verified and binaries denied anonymously",
+      "snapshotRun": 47769782501,
+      "sponsorPublishedAt": "2026-12-07T07:11:05.031Z",
+      "publicAfter": "2026-12-14T07:11:05.031Z"
+    },
+    {
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "binaryPackages": [
+        "libarchive13",
+        "libarchive-tools"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": true,
+      "verificationRun": 47501498012,
+      "stagingRun": 47502933870,
+      "stagingAttempt": 4,
+      "sourceCommit": "52727b9cb976f09b3a80c9e1d25ab1459084407f",
+      "binarySHA256": {
+        "libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4",
+        "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06"
+      },
+      "sourceSHA256": {
+        "libarchive_3.4.0-2ubuntu1.5+getpatched1.debian.tar.xz": "c8d528e60d8f9ecdde4209816c6d666e0d00c25e85f14bc797d51ba31f339b65",
+        "libarchive_3.4.0-2ubuntu1.5+getpatched1.dsc": "1575d1bf600b09c879bcdae8a52900137b593eb16844e0a84e37d0a56b220a40",
+        "libarchive_3.4.0.orig.tar.gz": "8643d50ed40c759f5412a3af4e353cffbce4fdf3b5cf321cb72cacf06b2d825e",
+        "libarchive_3.4.0.orig.tar.gz.asc": "5aa9d657d9d2f2481a8dce1bab4c733cfc18657b451f6551d60f37cce4ca2f57"
+      },
+      "snapshotRun": 47766009892,
+      "result": "public and installed anonymously; exact binary and source hashes verified"
+    },
+    {
+      "source": "libpng1.6",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.6.37-2+getpatched1",
+      "binaryPackages": [
+        "libpng16-16",
+        "libpng-dev",
+        "libpng-tools"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "unverified-development-candidate",
+      "repositoryEnabled": true,
+      "result": "publication gated: candidate status is unverified-development-candidate"
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "binaryPackages": [
+        "libgit2-28",
+        "libgit2-dev"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": true,
+      "verificationRun": 47766041683,
+      "stagingRun": 47766869100,
+      "stagingAttempt": 1,
+      "sourceCommit": "14ca14b74a7306e2c1fd8a049bd9d2b524afa92e",
+      "binarySHA256": {
+        "libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb": "a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320",
+        "libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb": "85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe"
+      },
+      "sourceSHA256": {
+        "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.debian.tar.xz": "7fc39d4ba3f38dcbcb93a8fbc3c8b1726a0121222ec4516d98b34e1aae952248",
+        "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.dsc": "22893388cf39d8679eeb2051a77a096e7da28c1a691d41baddbadc47055bb23d",
+        "libgit2_0.28.4+dfsg.1.orig.tar.xz": "758517d1ff5124e732e999e2e50a501cb0d3c8bdcf64d1cec404ced6235c0bb7"
+      },
+      "snapshotRun": 47767896519,
+      "result": "public and installed anonymously; exact binary and source hashes verified",
+      "anonymousClient": {
+        "image": "ubuntu:20.04",
+        "platform": "linux/amd64",
+        "exitCode": 0,
+        "transcriptExcerpt": [
+          "gpgv: Signature made Mon Dec  7 07:00:01 2026 UTC",
+          "gpgv:                using RSA key B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+          "gpgv: Good signature from \"GetPatched APT Archive Signing Key <packages@getpatched.dev>\"",
+          "Origin: GetPatched",
+          "Candidate: 0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb' libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb 407236 SHA256:a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320",
+          "Candidate: 0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb' libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb 714536 SHA256:85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe",
+          "Setting up libgit2-28:amd64 (0.28.4+dfsg.1-2ubuntu0.1+getpatched1) ...",
+          "Setting up libgit2-dev:amd64 (0.28.4+dfsg.1-2ubuntu0.1+getpatched1) ...",
+          "dpkg-source: info: extracting libgit2 in libgit2-0.28.4+dfsg.1",
+          "libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.debian.tar.xz: OK",
+          "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.dsc: OK",
+          "libgit2_0.28.4+dfsg.1.orig.tar.xz: OK"
+        ]
+      },
+      "indexReadback": {
+        "inReleaseSha256": "91336e64ae2abcf2aa83212ddb060e28cc34b2b134bed23e8f6e4aa59a3f4416",
+        "indexes": {
+          "main/binary-amd64/Packages": {
+            "bytes": 6028,
+            "sha256": "01c78da7f9c30657cd74305fbda80ab7e0173728d6c47850c709b39357e81ff8"
+          },
+          "main/binary-amd64/Packages.gz": {
+            "bytes": 2129,
+            "sha256": "5685b357fc967f1317078405b233f6ac31dfc87f121d51e9858dd4c18cd9ff44"
+          },
+          "main/binary-amd64/Packages.xz": {
+            "bytes": 2152,
+            "sha256": "f232d755261fde3713ea90b1d967f16684e807024a11e9c8c9b281d0569ba6b3"
+          },
+          "main/source/Sources": {
+            "bytes": 5202,
+            "sha256": "050d18481b636c159abcb6b23204a3d423f8fd01a52911ab2649dbb9dc2c1276"
+          },
+          "main/source/Sources.gz": {
+            "bytes": 2068,
+            "sha256": "827a1525e48df36ad24e38de1a196623b2492f29aaad42fd7c89fa661102c7cc"
+          },
+          "main/source/Sources.xz": {
+            "bytes": 2020,
+            "sha256": "6140f69fd1cfdbe1168dd28a4b5af42a01c632dd382f81c03eb0a66ade1fd644"
+          }
+        }
+      }
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "binaryPackages": [
+        "libgit2-1.1",
+        "libgit2-dev"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": true,
+      "verificationRun": 47762765701,
+      "stagingRun": 47764088724,
+      "stagingAttempt": 4,
+      "sourceCommit": "f8c519a7da2ced6d2db02065a96e84930e6b7315",
+      "binarySHA256": {
+        "libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb": "2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23",
+        "libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb": "a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f"
+      },
+      "sourceSHA256": {
+        "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.debian.tar.xz": "47f93e7abb82467c25b2b0fe35f85f5ddf7028ff400a080be474ea9a036407b1",
+        "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.dsc": "12cb99ac4b26f9f5be32dbc3f5ac1ecfa93e6acd31da825a281e0e9930d8d352",
+        "libgit2_1.1.0+dfsg.1.orig.tar.xz": "d3eba7909c5df1023c25a44ead8ee97cfc36da91a84ca50837d90f4521cf4e04"
+      },
+      "result": "public and installed anonymously; exact binary and source hashes verified",
+      "snapshotRun": 47771507515,
+      "anonymousClient": {
+        "image": "ubuntu:22.04",
+        "platform": "linux/amd64",
+        "exitCode": 0,
+        "transcriptExcerpt": [
+          "gpgv: Signature made Mon Dec  7 07:26:21 2026 UTC",
+          "gpgv:                using RSA key B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+          "gpgv: Good signature from \"GetPatched APT Archive Signing Key <packages@getpatched.dev>\"",
+          "Origin: GetPatched",
+          "Candidate: 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-1.1_1.1.0%2bdfsg.1-4.1ubuntu0.1%2bgetpatched1_amd64.deb' libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb 461818 SHA256:2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23",
+          "Candidate: 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-dev_1.1.0%2bdfsg.1-4.1ubuntu0.1%2bgetpatched1_amd64.deb' libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb 792480 SHA256:a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f",
+          "Setting up libgit2-1.1:amd64 (1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1) ...",
+          "Setting up libgit2-dev:amd64 (1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1) ...",
+          "dpkg-source: info: extracting libgit2 in libgit2-1.1.0+dfsg.1",
+          "libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.debian.tar.xz: OK",
+          "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.dsc: OK",
+          "libgit2_1.1.0+dfsg.1.orig.tar.xz: OK"
+        ]
+      },
+      "indexReadback": {
+        "inReleaseSha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e",
+        "indexes": {
+          "main/binary-amd64/Packages": {
+            "bytes": 2054,
+            "sha256": "72ecb93dec99618e5f5344345a753d506bcbabd2101f3f883c5c80d125f1fac8"
+          },
+          "main/binary-amd64/Packages.gz": {
+            "bytes": 851,
+            "sha256": "a1271ee1a1ddf60f6a9051e47ad62406e90d1f7e56a83f14a980f8a75fd745d8"
+          },
+          "main/binary-amd64/Packages.xz": {
+            "bytes": 924,
+            "sha256": "d346acba4145a7f7d53a39bfdfee51013012e8e1389362ed9f197497be5ffe7d"
+          },
+          "main/source/Sources": {
+            "bytes": 2442,
+            "sha256": "5be1d7f34b8ca4068f97fbe0b1e116f70d898a80ebeda9c7448b3b3709d34459"
+          },
+          "main/source/Sources.gz": {
+            "bytes": 1118,
+            "sha256": "c34dfafe10dea3f346100f74902f73bed4b4e3016e8da75f33f4830db9d2c4a5"
+          },
+          "main/source/Sources.xz": {
+            "bytes": 1160,
+            "sha256": "74e7834e8f795af0530695022fdd92629096e6900c2c43d1e865778146d237a9"
+          }
+        }
+      }
+    },
+    {
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "binaryPackages": [
+        "libpoppler97",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": true,
+      "verificationRun": 47766050022,
+      "stagingRun": 47768028130,
+      "stagingAttempt": 1,
+      "sourceCommit": "365355bb5f14d0971b45629f03b48f8d31279b61",
+      "binarySHA256": {
+        "gir1.2-poppler-0.18_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "08902abc23f102f3bb13a48b295390b29f4fe7c5c9344bb4de1ea8b02da84b74",
+        "libpoppler-cpp-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "0a39cb32bee3747cdf09f9862657c616fe8aafd0d893ecd03e17dbb59ec7e7f1",
+        "libpoppler-cpp0v5_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "1cd56aa1401f7adf91d7a775b3e7767ef4e3a66bec587af9de48c5aa4607a62b",
+        "libpoppler-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "71cb54080733274f2ef762d60f70c05e20660720c3a189c42a770e714200ee8c",
+        "libpoppler-glib-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "34cc9e0666577e43da55139f9ca13c0ad3e0cf3232a663c87d0b640bbf0cc98d",
+        "libpoppler-glib-doc_0.86.1-0ubuntu1.7+getpatched1_all.deb": "83f9e06b23f01ea7ef65517320e7f08bd5518d9514e50c2317c76d569504a10f",
+        "libpoppler-glib8_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "5de5188be85561fe4560a0a2947308048afe8c915b4abc4e12cf469149899331",
+        "libpoppler-private-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "9b46d7e2b6045f7ab26815cb959131bc31f994391f619a45966144e3dde3d79f",
+        "libpoppler-qt5-1_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "f24b3cb3a57ff3881de4acee3be729b0615757f0ccd971570752be7c33701755",
+        "libpoppler-qt5-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "353ea9605c2b41b3ea30e740c80fb2d471a9b9c50717cc7dfc1f4893ad62f68c",
+        "libpoppler97_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "6fb38cc3bb99bd4f682583158d2e3021903c78c4f12088c0f40c9482671c8d57",
+        "poppler-utils_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "536b0f63a28792f0097fa238e85a7dd04dca3fbe551c63342c7fbc865ec38022"
+      },
+      "sourceSHA256": {
+        "poppler_0.86.1-0ubuntu1.7+getpatched1.debian.tar.xz": "f90f0728029bc745639b89eef6b3fc388610301e97aab2279e6b857f9744754e",
+        "poppler_0.86.1-0ubuntu1.7+getpatched1.dsc": "0dc72ad57ab3decdc30a1b69c69fbbf58dc6d9a4203443387a4ce01d93d53246",
+        "poppler_0.86.1.orig.tar.xz": "af630a277c8e194c31339c5446241834aed6ed3d4b4dc7080311e51c66257f6c"
+      },
+      "result": "publication blocked; required libpoppler-glib-doc has Debian architecture all, which the staging gate rejects"
+    },
+    {
+      "source": "poppler",
+      "target": "debian-bookworm-amd64",
+      "version": "22.12.0-2+deb12u3+getpatched1",
+      "binaryPackages": [
+        "libpoppler126",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler-qt6-3",
+        "libpoppler-qt6-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": false,
+      "result": "publication gated: repository publication disabled for target"
+    },
+    {
+      "source": "poppler",
+      "target": "debian-trixie-amd64",
+      "version": "25.03.0-5+deb13u4+getpatched1",
+      "binaryPackages": [
+        "libpoppler147",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8t64",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1t64",
+        "libpoppler-qt5-dev",
+        "libpoppler-qt6-3t64",
+        "libpoppler-qt6-dev",
+        "libpoppler-cpp2",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "development-verified-production-release-pending",
+      "repositoryEnabled": false,
+      "result": "publication gated: repository publication disabled for target"
+    },
+    {
+      "source": "tiff",
+      "target": "ubuntu-focal-amd64",
+      "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1",
+      "binaryPackages": [
+        "libtiff5",
+        "libtiff-tools"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "unverified-development-candidate",
+      "repositoryEnabled": true,
+      "result": "publication gated: candidate status is unverified-development-candidate"
+    },
+    {
+      "source": "tiff",
+      "target": "debian-bookworm-amd64",
+      "version": "4.5.0-6+deb12u4+getpatched1",
+      "binaryPackages": [
+        "libtiff-tools"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "unverified-development-candidate",
+      "repositoryEnabled": false,
+      "result": "publication gated: repository publication disabled for target, candidate status is unverified-development-candidate"
+    },
+    {
+      "source": "tiff",
+      "target": "debian-trixie-amd64",
+      "version": "4.7.0-3+deb13u3+getpatched1",
+      "binaryPackages": [
+        "libtiff-tools"
+      ],
+      "delayHours": 0,
+      "candidateStatus": "unverified-development-candidate",
+      "repositoryEnabled": false,
+      "result": "publication gated: repository publication disabled for target, candidate status is unverified-development-candidate"
+    },
+    {
+      "source": "c-ares",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.15.0-1ubuntu0.5+getpatched1",
+      "binaryPackages": [
+        "libc-ares2",
+        "libc-ares-dev"
+      ],
+      "delayHours": 168,
+      "candidateStatus": "development-verified-sponsor-flow-pending",
+      "repositoryEnabled": true,
+      "result": "publication gated: candidate status is development-verified-sponsor-flow-pending"
+    },
+    {
+      "source": "c-ares",
+      "target": "debian-trixie-amd64",
+      "version": "1.34.5-1+deb13u1+getpatched1",
+      "binaryPackages": [
+        "libcares2",
+        "libc-ares-dev",
+        "libc-ares2"
+      ],
+      "delayHours": 168,
+      "candidateStatus": "development-verified-sponsor-flow-pending",
+      "repositoryEnabled": false,
+      "result": "publication gated: repository publication disabled for target, candidate status is development-verified-sponsor-flow-pending"
+    },
+    {
+      "source": "brotli",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.0.7-6ubuntu0.1+getpatched1",
+      "binaryPackages": [
+        "python3-brotli",
+        "brotli",
+        "libbrotli-dev",
+        "libbrotli1"
+      ],
+      "delayHours": 168,
+      "candidateStatus": "development-verified-sponsor-flow-pending",
+      "repositoryEnabled": true,
+      "result": "publication gated: candidate status is development-verified-sponsor-flow-pending"
+    }
+  ]
+}

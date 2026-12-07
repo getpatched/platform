@@ -283,7 +283,11 @@ class PublicCatalogueContract(unittest.TestCase):
                 branch = target_profile(platform, target_id)["sourceBranch"]
                 self.assertEqual(entry["testsUrl"], f"https://github.com/getpatched/packaging-{source}/tree/{branch}/tests")
                 self.assertEqual(entry["releasesUrl"], f"https://github.com/getpatched/packaging-{source}/releases")
-                if policy["candidateStatus"] == "development-verified-sponsor-flow-pending":
+                if (source, target_id) in {("libarchive", "ubuntu-focal-amd64"), ("libgit2", "ubuntu-focal-amd64"), ("libgit2", "ubuntu-jammy-amd64")}:
+                    self.assertEqual(entry["releaseStatus"], "Published in the public signed APT repository")
+                elif (source, target_id) == ("libxml2", "ubuntu-focal-amd64"):
+                    self.assertIn("Public eligibility begins 14 December at 07:11:05.031 UTC", entry["releaseStatus"])
+                elif policy["candidateStatus"] == "development-verified-sponsor-flow-pending":
                     self.assertEqual(entry["releaseStatus"], "No production release; sponsor flow verification pending")
                 else:
                     self.assertEqual(entry["releaseStatus"], "No production release")
@@ -291,9 +295,7 @@ class PublicCatalogueContract(unittest.TestCase):
         page = (ROOT / "site/index.html").read_text()
         self.assertIn("Hosted verification passed.", page)
         self.assertIn("Six Focal package candidates, one Debian Trixie c-ares target, two Debian Poppler targets and one Jammy libgit2 target have hosted builds", page)
-        self.assertIn("Live package publication and downloads remain disabled", page)
-        self.assertIn("no production package release has been published", page)
-        self.assertIn("Live package publication and downloads remain disabled", page)
+        self.assertIn("release links for published versions", page)
         self.assertIn("Hosted verification has passed for all six Focal candidates", page)
         self.assertIn("Ubuntu Pro/ESM compatibility is not tested or supported", page)
         self.assertIn("Each row links to its source, patch, regression tests and release history", page)

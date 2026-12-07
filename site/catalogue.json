@@ -95,7 +95,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-libxml2/blob/getpatched/focal/patches/CVE-2025-49794-49796.patch",
           "testsUrl": "https://github.com/getpatched/packaging-libxml2/tree/getpatched/focal/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-libxml2/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Sponsor window started 7 December 2026. Public eligibility begins 14 December at 07:11:05.031 UTC.",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         }
       }
@@ -178,7 +178,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-libarchive/blob/getpatched/focal/patches/CVE-2026-4111.patch",
           "testsUrl": "https://github.com/getpatched/packaging-libarchive/tree/getpatched/focal/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-libarchive/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         }
       }
@@ -444,7 +444,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-libgit2/blob/getpatched/focal/patches/CVE-2026-53584-focal.patch",
           "testsUrl": "https://github.com/getpatched/packaging-libgit2/tree/getpatched/focal/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-libgit2/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         },
         "ubuntu-jammy-amd64": {
@@ -557,7 +557,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-libgit2/blob/getpatched/jammy/patches/CVE-2026-53584-jammy.patch",
           "testsUrl": "https://github.com/getpatched/packaging-libgit2/tree/getpatched/jammy/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-libgit2/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         }
       }
