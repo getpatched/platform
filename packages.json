@@ -276,7 +276,7 @@
           "packageEcosystem": "Ubuntu:20.04:LTS",
           "packageVersion": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
           "releaseSerial": 1,
-          "ubuntuProEsmCompatibility": "not-applicable",
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
           "binaryPackages": ["libgit2-28", "libgit2-dev"],
           "targetCve": "CVE-2026-53584",
           "targetCves": ["CVE-2026-53584", "CVE-2026-53585", "CVE-2026-53586"],
@@ -341,6 +341,7 @@
     "poppler": {
       "targets": {
         "ubuntu-focal-amd64": {
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
           "baselineVersion": "0.86.1-0ubuntu1.7",
           "sourcePocket": "updates",
           "packageEcosystem": "Ubuntu:20.04:LTS",
