@@ -97,7 +97,59 @@
         "libgit2_0.28.4+dfsg.1.orig.tar.xz": "758517d1ff5124e732e999e2e50a501cb0d3c8bdcf64d1cec404ced6235c0bb7"
       },
       "snapshotRun": 47767896519,
-      "result": "public and installed anonymously; exact binary and source hashes verified"
+      "result": "public and installed anonymously; exact binary and source hashes verified",
+      "anonymousClient": {
+        "image": "ubuntu:20.04",
+        "platform": "linux/amd64",
+        "exitCode": 0,
+        "transcriptExcerpt": [
+          "gpgv: Signature made Mon Dec  7 07:00:01 2026 UTC",
+          "gpgv:                using RSA key B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+          "gpgv: Good signature from \"GetPatched APT Archive Signing Key <packages@getpatched.dev>\"",
+          "Origin: GetPatched",
+          "Candidate: 0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb' libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb 407236 SHA256:a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320",
+          "Candidate: 0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb' libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb 714536 SHA256:85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe",
+          "Setting up libgit2-28:amd64 (0.28.4+dfsg.1-2ubuntu0.1+getpatched1) ...",
+          "Setting up libgit2-dev:amd64 (0.28.4+dfsg.1-2ubuntu0.1+getpatched1) ...",
+          "dpkg-source: info: extracting libgit2 in libgit2-0.28.4+dfsg.1",
+          "libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.debian.tar.xz: OK",
+          "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.dsc: OK",
+          "libgit2_0.28.4+dfsg.1.orig.tar.xz: OK"
+        ]
+      },
+      "indexReadback": {
+        "inReleaseSha256": "91336e64ae2abcf2aa83212ddb060e28cc34b2b134bed23e8f6e4aa59a3f4416",
+        "indexes": {
+          "main/binary-amd64/Packages": {
+            "bytes": 6028,
+            "sha256": "01c78da7f9c30657cd74305fbda80ab7e0173728d6c47850c709b39357e81ff8"
+          },
+          "main/binary-amd64/Packages.gz": {
+            "bytes": 2129,
+            "sha256": "5685b357fc967f1317078405b233f6ac31dfc87f121d51e9858dd4c18cd9ff44"
+          },
+          "main/binary-amd64/Packages.xz": {
+            "bytes": 2152,
+            "sha256": "f232d755261fde3713ea90b1d967f16684e807024a11e9c8c9b281d0569ba6b3"
+          },
+          "main/source/Sources": {
+            "bytes": 5202,
+            "sha256": "050d18481b636c159abcb6b23204a3d423f8fd01a52911ab2649dbb9dc2c1276"
+          },
+          "main/source/Sources.gz": {
+            "bytes": 2068,
+            "sha256": "827a1525e48df36ad24e38de1a196623b2492f29aaad42fd7c89fa661102c7cc"
+          },
+          "main/source/Sources.xz": {
+            "bytes": 2020,
+            "sha256": "6140f69fd1cfdbe1168dd28a4b5af42a01c632dd382f81c03eb0a66ade1fd644"
+          }
+        }
+      }
     },
     {
       "source": "libgit2",
@@ -124,7 +176,59 @@
         "libgit2_1.1.0+dfsg.1.orig.tar.xz": "d3eba7909c5df1023c25a44ead8ee97cfc36da91a84ca50837d90f4521cf4e04"
       },
       "result": "public and installed anonymously; exact binary and source hashes verified",
-      "snapshotRun": 47771507515
+      "snapshotRun": 47771507515,
+      "anonymousClient": {
+        "image": "ubuntu:22.04",
+        "platform": "linux/amd64",
+        "exitCode": 0,
+        "transcriptExcerpt": [
+          "gpgv: Signature made Mon Dec  7 07:26:21 2026 UTC",
+          "gpgv:                using RSA key B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+          "gpgv: Good signature from \"GetPatched APT Archive Signing Key <packages@getpatched.dev>\"",
+          "Origin: GetPatched",
+          "Candidate: 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-1.1_1.1.0%2bdfsg.1-4.1ubuntu0.1%2bgetpatched1_amd64.deb' libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb 461818 SHA256:2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23",
+          "Candidate: 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "'https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-dev_1.1.0%2bdfsg.1-4.1ubuntu0.1%2bgetpatched1_amd64.deb' libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb 792480 SHA256:a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f",
+          "Setting up libgit2-1.1:amd64 (1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1) ...",
+          "Setting up libgit2-dev:amd64 (1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1) ...",
+          "dpkg-source: info: extracting libgit2 in libgit2-1.1.0+dfsg.1",
+          "libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb: OK",
+          "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.debian.tar.xz: OK",
+          "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.dsc: OK",
+          "libgit2_1.1.0+dfsg.1.orig.tar.xz: OK"
+        ]
+      },
+      "indexReadback": {
+        "inReleaseSha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e",
+        "indexes": {
+          "main/binary-amd64/Packages": {
+            "bytes": 2054,
+            "sha256": "72ecb93dec99618e5f5344345a753d506bcbabd2101f3f883c5c80d125f1fac8"
+          },
+          "main/binary-amd64/Packages.gz": {
+            "bytes": 851,
+            "sha256": "a1271ee1a1ddf60f6a9051e47ad62406e90d1f7e56a83f14a980f8a75fd745d8"
+          },
+          "main/binary-amd64/Packages.xz": {
+            "bytes": 924,
+            "sha256": "d346acba4145a7f7d53a39bfdfee51013012e8e1389362ed9f197497be5ffe7d"
+          },
+          "main/source/Sources": {
+            "bytes": 2442,
+            "sha256": "5be1d7f34b8ca4068f97fbe0b1e116f70d898a80ebeda9c7448b3b3709d34459"
+          },
+          "main/source/Sources.gz": {
+            "bytes": 1118,
+            "sha256": "c34dfafe10dea3f346100f74902f73bed4b4e3016e8da75f33f4830db9d2c4a5"
+          },
+          "main/source/Sources.xz": {
+            "bytes": 1160,
+            "sha256": "74e7834e8f795af0530695022fdd92629096e6900c2c43d1e865778146d237a9"
+          }
+        }
+      }
     },
     {
       "source": "poppler",
