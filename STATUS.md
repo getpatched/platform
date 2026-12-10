@@ -1,6 +1,22 @@
 # GetPatched implementation status
 
-## Release verification update, 7 December 2026
+## Live production APT checkpoint — 10 December 2026, 14:23 UTC
+
+- Production is no longer returning the earlier “repository snapshot is not available” response. `https://repo.getpatched.dev/dists/focal/InRelease` returned HTTP 200. Its signature verified with the key fetched from the public keyring endpoint; the fingerprint matched the independently pinned `site/keys/getpatched-archive-key-fingerprint.txt` value `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`. The live `main/binary-amd64/Packages` index SHA-256 matched the signed InRelease entry.
+- The public Focal amd64 index currently contains GetPatched builds of libarchive, libgit2, and Poppler, including `poppler-utils=0.86.1-0ubuntu1.7+getpatched1` and the `Architecture: all` Poppler documentation package. The signed `Sources.xz` index and all three Poppler source-file hashes also verified; exact digests are in the current evidence checkpoint in [`EVIDENCE.md`](EVIDENCE.md#live-production-apt-recheck-10-december-2026).
+- PR [#148](https://github.com/getpatched/platform/pull/148) merged as `ba25ab4026d6c68763be808245ea24418305e562`; production Worker deployment [47841835090](https://github.com/getpatched/platform/actions/runs/47841835090) succeeded. Scheduled snapshot run [48527867834](https://github.com/getpatched/platform/actions/runs/48527867834) succeeded on 10 Dec. It found the healthy active snapshots unchanged (Focal: 3 public and 4 early releases; Jammy: 1 in each channel; Debian: none), so signing/publication correctly skipped without creating a duplicate snapshot.
+- The sponsor-first libxml2 public deadline is **14 December 2026 07:11:05.031 UTC**. The pre-deadline anonymous embargo check passed and the isolated boundary test passed. The live post-deadline promotion and active-sponsor install are still pending; the sponsor test remains deferred until the account is available.
+- Repository target gates remain: Debian Bookworm/Trixie publication is disabled; libpng Focal baseline reproduction failed; TIFF targets fail package identity validation; c-ares and Brotli staging remains gated on sponsor-flow verification. Do not enable or publish these targets by changing status alone. Reassess Debian c-ares against current Debian packages before release.
+- Consumer scouting was rerun for publicly available Focal Poppler. Search found possible users, including DuskBot’s installer, which installs `poppler-utils` optionally on Ubuntu 20.04 or newer. No candidate demonstrated an amd64 Focal deployment that safely fetches GetPatched packages, so no Poppler downstream PR was opened. Armada PR [#235](https://github.com/armadaplatform/armada/pull/235) remains open and ready for maintainer review. Campaign counts: **0 merged, 1 ready, 0 patches left to prepare**.
+- The current Mac has no running Docker daemon, so a clean APT install was not repeated locally at this checkpoint. The preceding disposable Ubuntu 20.04 amd64 client run installed the exact public Poppler package and retrieved its matching source; current live signing, index, and source-file hash checks are recorded in [`EVIDENCE.md`](EVIDENCE.md#live-production-apt-recheck-10-december-2026).
+
+### Next actions
+
+1. Recheck the live sponsor-window promotion after 14 December 2026 07:11:05.031 UTC without altering the recorded start time; complete active-sponsor testing when the account is available. Continue target-specific release work only after each target passes its existing gates.
+
+## Historical release verification blockers — 7 December 2026 (superseded by the live checkpoint above)
+
+This checkpoint predates the merge and deployment of PR #148 and the current public Poppler snapshot. The following notes describe the state observed before those changes.
 
 Focal Poppler verification [47776279166](https://github.com/getpatched/platform/actions/runs/47776279166) passed after the staging fix in [PR 145](https://github.com/getpatched/platform/pull/145). Its [staging rebuild](https://github.com/getpatched/platform/actions/runs/47778507309) passed the binary comparison, then exceeded the Worker subrequest limit during publication. Both attempts exceeded the Worker subrequest limit. GitHub has three draft releases for the same tag, with 9, 0 and 9 assets as observed after the retry. [Draft PR 148](https://github.com/getpatched/platform/pull/148) addresses repeated asset requests and draft discovery; independent review identified remaining scheduler budget and retry concerns, so the change is not deployed.
 
