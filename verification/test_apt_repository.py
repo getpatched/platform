@@ -17,6 +17,13 @@ SMOKE_SPEC.loader.exec_module(SMOKE)
 
 
 class AptRepositorySmokeEvidence(unittest.TestCase):
+    def test_clean_client_discards_base_image_apt_sources_before_using_pinned_snapshot(self):
+        source = (ROOT / "scripts" / "test-apt-repository.py").read_text()
+        clear = 'rm -f /etc/apt/sources.list.d/*'
+        pinned = 'printf \'%s\' "$APT_SOURCES_B64" | base64 -d > /etc/apt/sources.list'
+        self.assertIn(clear, source)
+        self.assertLess(source.index(clear), source.index(pinned))
+
     def test_signing_fingerprint_is_parsed_from_exported_public_key(self):
         fingerprint = "0123456789ABCDEF0123456789ABCDEF01234567"
         listing = "pub:u:2048:1:ABCD:20261029::::::sc::::::\nfpr:::::::::" + fingerprint.lower() + ":\n"
