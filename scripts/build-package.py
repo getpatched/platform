@@ -149,7 +149,10 @@ def run_getpatched_scan(image, image_id, phase, output, temp, package, expected,
         raise RuntimeError("GetPatched scan identified an unexpected installed package version")
     target_findings = set(report.get("findingsById", [])) & target_cves
     finding_pairs = {(finding.get("id"), finding.get("package")) for finding in report.get("findings", [])}
-    expected_pairs = {(cve, binary) for cve in target_cves for binary in advisory_packages}
+    package_map = expected.get("advisoryPackagesByCve", {
+        cve: expected["advisoryPackages"] for cve in target_cves
+    })
+    expected_pairs = {(cve, binary) for cve, names in package_map.items() for binary in names}
     if phase == "before" and (not target_cves.issubset(target_findings) or not expected_pairs.issubset(finding_pairs)):
         raise RuntimeError("GetPatched advisory scan did not detect every target CVE for every vulnerable binary on the baseline")
     if phase == "after" and target_findings:

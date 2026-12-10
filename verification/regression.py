@@ -148,6 +148,62 @@ def tiff_cve_required(policy, cve):
     return isinstance(configured, list) and cve in configured
 
 
+def tiff_subdivision_check_succeeded(check, phase):
+    expected = 0 if phase == "baseline" else 1
+    output = check.get("stdout", "") + check.get("stderr", "")
+    return (check.get("testId") == "tiffcrop-subdivision-overflow-check"
+            and check.get("command") == ["tiffcrop", "-S", "134217729:32", "-h"]
+            and not check.get("timedOut") and check.get("returncode") == expected
+            and ((phase == "baseline" and "libtiff, version" in output.lower()
+                  and "usage: tiffcrop" in output.lower()
+                  and "limit for subdivisions" not in output.lower())
+                 or (phase == "patched" and "limit for subdivisions" in output.lower())))
+
+
+def tiff_pixarlog_check_succeeded(check, phase):
+    log = check.get("memoryLog", "")
+    stdout = check.get("stdout", "")
+    if check.get("testId") != "pixarlog-abgr-rgb-multirow-strip-overflow" or check.get("timedOut"):
+        return False
+    invalid_write_blocks = re.finditer(
+        r"(?ms)^==\d+== Invalid write of size \d+\n(?P<body>.*?)(?=^==\d+== (?:Invalid |Use of |Conditional |Syscall param |ERROR SUMMARY)|\Z)",
+        log,
+    )
+    decoder_write = any("TIFFReadEncodedStrip" in match.group("body")
+                        and "libtiff.so" in match.group("body") for match in invalid_write_blocks)
+    error_summary = re.search(r"(?m)^==\d+== ERROR SUMMARY: (\d+) errors?", log)
+    command = check.get("command", [])
+    reached_decoder = ("decode_called=1 result=" in stdout and len(command) >= 3
+                       and Path(command[-3]).name == "pixarlog-abgr" and command[-2] == "decode")
+    if phase == "baseline":
+        return (check.get("returncode") == 97 and reached_decoder and decoder_write
+                and "TIFFReadEncodedStrip" in log)
+    return (check.get("returncode") == 0 and "decode_called=1 result=-1" in stdout
+            and "Output buffer too small for PixarLog ABGR data" in check.get("stderr", "")
+            and error_summary is not None and error_summary.group(1) == "0"
+            and not decoder_write)
+
+
+def tiff_bigtiff_check_succeeded(check, phase):
+    log = check.get("memoryLog", "")
+    stderr = check.get("stderr", "")
+    error_summary = re.search(r"(?m)^==\d+== ERROR SUMMARY: (\d+) errors?", log)
+    if (check.get("testId") != "tiff2pdf-bigtiff-strip-length-truncation" or check.get("timedOut")
+            or "GETPATCHED_TIFF_MMAP_DISABLED" not in stderr
+            or "GETPATCHED_TIFF_SCRATCH_ALLOC_BOUNDED" not in stderr or error_summary is None):
+        return False
+    if phase == "baseline":
+        return (check.get("returncode") == 97 and error_summary.group(1) != "0"
+                and "Syscall param read(buf) points to unaddressable byte(s)" in log
+                and "GETPATCHED_TIFF_READ_COMPLETED" in stderr
+                and "libtiff.so" in log and "/usr/bin/tiff2pdf" in log
+                and "GETPATCHED_TIFF_ALLOCATION_REJECTED" not in stderr)
+    return (check.get("returncode") == 1 and error_summary.group(1) == "0"
+            and "GETPATCHED_TIFF_ALLOCATION_REJECTED" in stderr
+            and "GETPATCHED_TIFF_READ_COMPLETED" not in stderr
+            and "Can't allocate 4294967301 bytes" in stderr)
+
+
 def valgrind_invalid_access_blocks(log):
     pattern = re.compile(
         r"(?ms)^==\d+== (?P<kind>Invalid (?:read|write) of size \d+)\n"
@@ -749,6 +805,73 @@ def main():
             if not fixture.is_file() or not 0 < fixture.stat().st_size < 1024 * 1024:
                 raise RuntimeError("TIFF regression fixture is missing or exceeds its size bound")
             output = temp / "tiffcrop-output.tif"
+            if tiff_cve_required(policy, "CVE-2026-52490"):
+                check = execute(["tiffcrop", "-S", "134217729:32", "-h"])
+                check["cve"] = "CVE-2026-52490"
+                check["testId"] = "tiffcrop-subdivision-overflow-check"
+                check["passed"] = tiff_subdivision_check_succeeded(check, args.phase)
+                checks.append(check)
+
+            if tiff_cve_required(policy, "CVE-2026-12912"):
+                program = temp / "pixarlog-abgr"
+                image = temp / "pixarlog-abgr.tif"
+                compile_result = execute(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                                          str(fixtures / "pixarlog-abgr.c"), "-ltiff", "-o", str(program)])
+                if compile_result["returncode"] != 0:
+                    raise RuntimeError("Could not compile pinned PixarLog regression fixture: " + compile_result["stderr"][-1000:])
+                generated = execute([str(program), "generate", str(image)])
+                if generated["returncode"] != 0 or not image.is_file() or image.stat().st_size > 1024 * 1024:
+                    raise RuntimeError("Could not generate bounded PixarLog regression input")
+                memory_log = temp / "CVE-2026-12912.valgrind"
+                check = execute([
+                    "valgrind", "--tool=memcheck", "--error-exitcode=97", "--leak-check=no",
+                    "--read-var-info=yes", "--log-file=" + str(memory_log),
+                    str(program), "decode", str(image),
+                ])
+                check["memoryLog"] = memory_log.read_text() if memory_log.exists() else ""
+                check["memoryLogPath"] = str(memory_log)
+                check["cve"] = "CVE-2026-12912"
+                check["testId"] = "pixarlog-abgr-rgb-multirow-strip-overflow"
+                check["fixtureSizeBytes"] = image.stat().st_size
+                check["passed"] = tiff_pixarlog_check_succeeded(check, args.phase)
+                checks.append(check)
+
+            if tiff_cve_required(policy, "CVE-2026-18495"):
+                generator = temp / "CVE-2026-18495-bigstrip"
+                image = temp / "CVE-2026-18495-bigstrip.tif"
+                shim = temp / "CVE-2026-18495-bounded-read-shim.so"
+                compile_generator = execute(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
+                                             str(fixtures / "CVE-2026-18495-bigstrip.c"), "-o", str(generator)])
+                compile_shim = execute(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror", "-shared", "-fPIC",
+                                        str(fixtures / "CVE-2026-18495-bounded-read-shim.c"), "-ldl", "-o", str(shim)])
+                if compile_generator["returncode"] != 0 or compile_shim["returncode"] != 0:
+                    raise RuntimeError("Could not compile pinned bounded BigTIFF regression helpers")
+                generated = execute([str(generator), str(image)])
+                if generated["returncode"] != 0 or not image.is_file() or image.stat().st_size != 304:
+                    raise RuntimeError("Could not generate pinned bounded BigTIFF regression input")
+                memory_log = temp / "CVE-2026-18495.valgrind"
+                environment = dict(os.environ)
+                environment["LD_PRELOAD"] = str(shim)
+                if args.phase == "patched":
+                    environment["GETPATCHED_TIFF_ALLOC_CAP_ENABLED"] = "1"
+                else:
+                    environment.pop("GETPATCHED_TIFF_ALLOC_CAP_ENABLED", None)
+                check = execute([
+                    "valgrind", "--tool=memcheck", "--error-exitcode=97", "--leak-check=no",
+                    "--read-var-info=yes", "--log-file=" + str(memory_log),
+                    "tiff2pdf", "-m", "0", "-o", str(temp / "CVE-2026-18495-output.pdf"), str(image),
+                ], timeout=30, env=environment)
+                check["memoryLog"] = memory_log.read_text() if memory_log.exists() else ""
+                check["memoryLogPath"] = str(memory_log)
+                check["fixtureSizeBytes"] = image.stat().st_size
+                check["declaredStripBytes"] = 4294967301
+                check["allocationCapEnabled"] = args.phase == "patched"
+                check["memoryMappingDisabled"] = "GETPATCHED_TIFF_MMAP_DISABLED" in check.get("stderr", "")
+                check["cve"] = "CVE-2026-18495"
+                check["testId"] = "tiff2pdf-bigtiff-strip-length-truncation"
+                check["passed"] = tiff_bigtiff_check_succeeded(check, args.phase)
+                checks.append(check)
+
             if tiff_cve_required(policy, "CVE-2025-61143"):
                 null_dump_prefix = temp / "tiffcrop-null-output"
                 null_log = temp / "tiffcrop-null-output.valgrind"

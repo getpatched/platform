@@ -11,7 +11,9 @@ from regression import (LIBPNG_CVE_2025_65018_FIXTURE, libpng_followup_read_is_c
                         cares_regression_succeeded, consumer_version_succeeded, poppler_revision6_password_overflow_reproduced, poppler_uaf_reproduced, poppler_revision6_probe_command, schematron_baseline_reproduced,
                         tiff_baseline_reproduced, tiff_null_output_baseline_reproduced,
                         tiff_null_output_patched_succeeded, parse_callback_url,
-                        libgit2_redirect_reproduced, tiff_cve_required, execute)
+                        libgit2_redirect_reproduced, tiff_cve_required, execute,
+                        tiff_subdivision_check_succeeded, tiff_pixarlog_check_succeeded,
+                        tiff_bigtiff_check_succeeded)
 
 
 class TiffPolicySelection(unittest.TestCase):
@@ -21,6 +23,41 @@ class TiffPolicySelection(unittest.TestCase):
         self.assertFalse(tiff_cve_required(policy, "CVE-2025-61143"))
         self.assertFalse(tiff_cve_required({}, "CVE-2025-61143"))
         self.assertFalse(tiff_cve_required({"targetCves": "CVE-2025-61143"}, "CVE-2025-61143"))
+
+    def test_subdivision_regression_requires_baseline_acceptance_and_patched_rejection(self):
+        check = {"testId": "tiffcrop-subdivision-overflow-check", "timedOut": False,
+                 "command": ["tiffcrop", "-S", "134217729:32", "-h"],
+                 "returncode": 0, "stdout": "LIBTIFF, Version 4.5.0\nusage: tiffcrop"}
+        self.assertTrue(tiff_subdivision_check_succeeded(check, "baseline"))
+        check["stdout"] = "usage: tiffcrop"
+        self.assertFalse(tiff_subdivision_check_succeeded(check, "baseline"))
+        check["stdout"] = "LIBTIFF, Version 4.5.0\nusage: tiffcrop"
+        self.assertFalse(tiff_subdivision_check_succeeded(check, "patched"))
+        check.update(returncode=1, stdout="", stderr="Limit for subdivisions exceeded")
+        self.assertTrue(tiff_subdivision_check_succeeded(check, "patched"))
+
+    def test_pixarlog_regression_requires_lib_tiff_invalid_write_then_clean_rejection(self):
+        check = {"testId": "pixarlog-abgr-rgb-multirow-strip-overflow", "timedOut": False,
+                 "command": ["valgrind", "--tool=memcheck", "/tmp/pixarlog-abgr", "decode", "/tmp/pixarlog-abgr.tif"],
+                 "returncode": 97, "stdout": "decode_called=1 result=24576",
+                 "memoryLog": "==1== Invalid write of size 1\n==1==    at 0x10: decoder (in /usr/lib/libtiff.so.6)\n==1==    by 0x20: TIFFReadEncodedStrip (in /usr/lib/libtiff.so.6)\n==1== ERROR SUMMARY: 64 errors\n"}
+        self.assertTrue(tiff_pixarlog_check_succeeded(check, "baseline"))
+        check["memoryLog"] = "==1== Invalid write of size 1\n==1==    at 0x10: unrelated (in /usr/lib/libtiff.so.6)\n==1== ERROR SUMMARY: 1 errors\n"
+        self.assertFalse(tiff_pixarlog_check_succeeded(check, "baseline"))
+        check["memoryLog"] = "==1== Invalid write of size 1\n==1==    at 0x10: decoder (in /usr/lib/libtiff.so.6)\n==1==    by 0x20: TIFFReadEncodedStrip (in /usr/lib/libtiff.so.6)\n==1== ERROR SUMMARY: 64 errors\n"
+        check.update(returncode=0, stdout="decode_called=1 result=-1",
+                     stderr="Output buffer too small for PixarLog ABGR data.",
+                     memoryLog="==1== ERROR SUMMARY: 0 errors")
+        self.assertTrue(tiff_pixarlog_check_succeeded(check, "patched"))
+
+    def test_bigtiff_regression_requires_bounded_baseline_and_clean_allocation_rejection(self):
+        check = {"testId": "tiff2pdf-bigtiff-strip-length-truncation", "timedOut": False,
+                 "returncode": 97, "stderr": "GETPATCHED_TIFF_MMAP_DISABLED\nGETPATCHED_TIFF_SCRATCH_ALLOC_BOUNDED\nGETPATCHED_TIFF_READ_COMPLETED",
+                 "memoryLog": "Syscall param read(buf) points to unaddressable byte(s)\nby 0x123: in /usr/lib/libtiff.so.6\nby 0x456: in /usr/bin/tiff2pdf\n==1== ERROR SUMMARY: 1 errors"}
+        self.assertTrue(tiff_bigtiff_check_succeeded(check, "baseline"))
+        check.update(returncode=1, stderr=check["stderr"].replace("GETPATCHED_TIFF_READ_COMPLETED", "") + "\nGETPATCHED_TIFF_ALLOCATION_REJECTED\nCan't allocate 4294967301 bytes",
+                     memoryLog="==1== ERROR SUMMARY: 0 errors")
+        self.assertTrue(tiff_bigtiff_check_succeeded(check, "patched"))
 
 
 class CaresTargetRegression(unittest.TestCase):

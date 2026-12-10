@@ -392,6 +392,7 @@ def load_recipe(root, platform_config, target_id=None):
         "earlyBinaryLicenseId": early_license["licenseId"] if delay else None,
         "binaryPackages": target["binaryPackages"],
         "advisoryPackages": advisory_packages,
+        "advisoryPackagesByCve": central["advisoryPackagesByCve"],
         "builderPackages": central["builderPackages"],
         "regressionPackages": central["regressionPackages"],
         "ubuntuProEsmCompatibility": central.get("ubuntuProEsmCompatibility", "not-applicable"),

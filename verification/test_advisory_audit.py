@@ -14,6 +14,21 @@ from build_getpatched_advisory_feed import build_feed
 
 
 class AdvisoryAuditContract(unittest.TestCase):
+    def test_tiff_candidate_feed_maps_each_cve_to_only_affected_binary(self):
+        candidate = build_feed(json.loads((ROOT / "packages.json").read_text()),
+                               {("tiff", "debian-bookworm-amd64")})
+        records = {record["id"]: record for record in candidate["vulns"]}
+        expected = {
+            "CVE-2025-61144": {"libtiff-tools"},
+            "CVE-2026-52490": {"libtiff-tools"},
+            "CVE-2026-12912": {"libtiff6"},
+            "CVE-2026-18495": {"libtiff-tools"},
+        }
+        for cve, packages in expected.items():
+            affected = [item for item in records[cve]["affected"]
+                        if item["ecosystem_specific"]["target_id"] == "debian-bookworm-amd64"]
+            self.assertEqual({item["package"]["name"] for item in affected}, packages)
+
     def test_only_changed_osv_record_has_a_new_modified_timestamp(self):
         config = json.loads((ROOT / "packages.json").read_text())
         generated = build_feed(config)

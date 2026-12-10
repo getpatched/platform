@@ -134,6 +134,25 @@ def package_target_policy(config, package, target_id):
         raise ValueError(f"package {package}/{target_id} has an invalid regression package scope")
     policy = dict(policy)
     policy["advisoryPackages"] = advisory_packages
+    advisory_by_cve = policy.get("advisoryPackagesByCve")
+    target_cves = policy.get("targetCves")
+    if (not isinstance(target_cves, list) or not target_cves
+            or any(not isinstance(cve, str) or not re.fullmatch(r"CVE-[0-9]{4}-[0-9]+", cve)
+                   for cve in target_cves)
+            or len(set(target_cves)) != len(target_cves)
+            or policy.get("targetCve") not in target_cves):
+        raise ValueError(f"package {package}/{target_id} has an invalid target CVE policy")
+    if advisory_by_cve is None:
+        advisory_by_cve = {cve: advisory_packages for cve in target_cves}
+    if (not isinstance(advisory_by_cve, dict)
+            or any(not isinstance(cve, str) for cve in advisory_by_cve)
+            or set(advisory_by_cve) != set(target_cves)
+            or any(not isinstance(names, list) or not names
+                   or any(not isinstance(name, str) or name not in binary_packages for name in names)
+                   or len(set(names)) != len(names)
+                   for names in advisory_by_cve.values())):
+        raise ValueError(f"package {package}/{target_id} has an invalid CVE-specific advisory package map")
+    policy["advisoryPackagesByCve"] = advisory_by_cve
     policy["builderPackages"] = builder_packages
     policy["regressionPackages"] = regression_packages
     access = policy.get("releaseAccess")

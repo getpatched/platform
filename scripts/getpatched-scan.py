@@ -23,7 +23,8 @@ from regression import (cares_regression_succeeded, consumer_version_succeeded, 
                         schematron_baseline_reproduced, tiff_baseline_reproduced,
                         valid_tiff_baseline_stack_signature,
                         tiff_null_output_baseline_reproduced, tiff_null_output_patched_succeeded,
-                        tiff_patched_regression_succeeded)
+                        tiff_patched_regression_succeeded, tiff_subdivision_check_succeeded,
+                        tiff_pixarlog_check_succeeded, tiff_bigtiff_check_succeeded)
 
 DEFAULT_FEED = ROOT / "advisories" / "getpatched-osv.json"
 MAX_STATUS_BYTES = 16 * 1024 * 1024
@@ -354,17 +355,26 @@ def regression_verified_candidate(directory, scan_images_path, target_id, recipe
             target_checks = [cve_checks[cve] for cve in target["targetCves"]]
             null_output_check = cve_checks.get("CVE-2025-61143")
             sample_bounds_checks = [check for check in target_checks if check.get("cve") == "CVE-2025-61144"]
+            subdivision = cve_checks.get("CVE-2026-52490")
+            pixarlog = cve_checks.get("CVE-2026-12912")
+            bigtiff = cve_checks.get("CVE-2026-18495")
             if phase == "baseline":
                 if (not trusted_stack
                         or not all(tiff_baseline_reproduced(check, trusted_stack)
                             for check in sample_bounds_checks)
+                        or (subdivision is not None and not tiff_subdivision_check_succeeded(subdivision, phase))
+                        or (pixarlog is not None and not tiff_pixarlog_check_succeeded(pixarlog, phase))
+                        or (bigtiff is not None and not tiff_bigtiff_check_succeeded(bigtiff, phase))
                         or ("CVE-2025-61143" in target["targetCves"]
                             and not tiff_null_output_baseline_reproduced(null_output_check or {}))):
-                    raise ValueError("TIFF baseline evidence does not reproduce all configured tiffcrop paths")
+                    raise ValueError("TIFF baseline evidence does not reproduce every configured vulnerability")
             elif (("CVE-2025-61143" in target["targetCves"]
                    and (not null_output_check or not tiff_null_output_patched_succeeded(null_output_check)))
                   or not all(check.get("passed") is True and tiff_patched_regression_succeeded(check)
                              for check in sample_bounds_checks)
+                  or (subdivision is not None and not tiff_subdivision_check_succeeded(subdivision, phase))
+                  or (pixarlog is not None and not tiff_pixarlog_check_succeeded(pixarlog, phase))
+                  or (bigtiff is not None and not tiff_bigtiff_check_succeeded(bigtiff, phase))
                   or not any(check.get("passed") is True and check.get("returncode") == 0
                              and check.get("command", [None])[0] == "tiffinfo"
                              and "Image Width" in check.get("stdout", "") for check in checks)):
