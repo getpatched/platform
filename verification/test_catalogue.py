@@ -33,6 +33,15 @@ class PublicCatalogueContract(unittest.TestCase):
                 for name in names:
                     self.assertRegex(name, definition["items"]["pattern"])
 
+    def test_tiff_regression_packages_include_development_headers_for_all_configured_targets(self):
+        platform = json.loads((ROOT / "packages.json").read_text())
+        for target_id, target in platform["packages"]["tiff"]["targets"].items():
+            abi_package = "libtiffxx5" if target_id == "ubuntu-focal-amd64" else "libtiffxx6"
+            expected = ["libtiff-dev", abi_package]
+            self.assertEqual(target["regressionPackages"], expected)
+            self.assertNotIn("libtiff-dev", target["binaryPackages"])
+            self.assertNotIn(abi_package, target["binaryPackages"])
+
     def test_ubuntu_snapshot_source_list_emits_one_suite_per_apt_line(self):
         platform = json.loads((ROOT / "packages.json").read_text())
         profile = target_profile(platform, "ubuntu-focal-amd64")
@@ -204,6 +213,8 @@ class PublicCatalogueContract(unittest.TestCase):
         platform = json.loads((ROOT / "packages.json").read_text())
         catalogue = json.loads((ROOT / "site/catalogue.json").read_text())
         entries = {item["source"]: item for item in catalogue["packages"]}
+        self.assertNotIn("debian-trixie-amd64", platform["packages"]["c-ares"]["targets"])
+        self.assertNotIn("debian-trixie-amd64", entries["c-ares"]["targets"])
         expected_catalogue = {
             source for source, record in platform["packages"].items()
             if any(target.get("candidateStatus", "").startswith("development-verified")
@@ -211,6 +222,14 @@ class PublicCatalogueContract(unittest.TestCase):
         }
         self.assertEqual(set(entries), expected_catalogue)
         self.assertEqual(expected_catalogue, {"libxml2", "libarchive", "libgit2", "poppler", "c-ares", "brotli"})
+        feed = json.loads((ROOT / "advisories/getpatched-osv.json").read_text())
+        cares_advisory = next(item for item in feed["vulns"] if item["id"] == "CVE-2026-69184")
+        cares_targets = {
+            item["ecosystem_specific"]["target_id"]
+            for item in cares_advisory["affected"]
+            if item["database_specific"].get("source_package") == "c-ares"
+        }
+        self.assertEqual(cares_targets, {"ubuntu-focal-amd64"})
         self.assertIn("libpng1.6", set(platform["packages"]) - set(entries))
         self.assertNotIn("libgit2", set(platform["packages"]) - set(entries))
         self.assertIn("ubuntu-jammy-amd64", entries["libgit2"]["targets"])
@@ -269,7 +288,6 @@ class PublicCatalogueContract(unittest.TestCase):
                     ("poppler", "debian-bookworm-amd64"): "41518910177",
                     ("poppler", "debian-trixie-amd64"): "41531130479",
                     ("c-ares", "ubuntu-focal-amd64"): "41492142682",
-                    ("c-ares", "debian-trixie-amd64"): "41494211851",
                     ("brotli", "ubuntu-focal-amd64"): "41492184315",
                 }[(source, target_id)]
                 self.assertEqual(entry["verification"], f"https://github.com/getpatched/platform/actions/runs/{expected_run}")
@@ -294,11 +312,12 @@ class PublicCatalogueContract(unittest.TestCase):
 
         page = (ROOT / "site/index.html").read_text()
         self.assertIn("Hosted verification passed.", page)
-        self.assertIn("Six Focal package candidates, one Debian Trixie c-ares target, two Debian Poppler targets and one Jammy libgit2 target have hosted builds", page)
+        self.assertIn("Six Focal package candidates, two Debian Poppler targets and one Jammy libgit2 target have hosted builds", page)
         self.assertIn("release links for published versions", page)
         self.assertIn("Hosted verification has passed for all six Focal candidates", page)
         self.assertIn("Ubuntu Pro/ESM compatibility is not tested or supported", page)
         self.assertIn("Each row links to its source, patch, regression tests and release history", page)
+        self.assertNotIn("Debian Trixie c-ares", page)
         self.assertIn("Any sponsor delay starts only after sponsor publication", page)
         self.assertIn("temporary signed APT client smoke test", page)
         app = (ROOT / "site/catalogue.js").read_text()

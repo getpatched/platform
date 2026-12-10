@@ -127,6 +127,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 mkdir -p /tmp/getpatched-source-test
 cd /tmp/getpatched-source-test
+rm -f /etc/apt/sources.list.d/*
 printf '%s' "$APT_SOURCES_B64" | base64 -d > /etc/apt/sources.list
 printf 'deb [arch=%s signed-by=/usr/share/keyrings/getpatched-test-archive.gpg] file:/repo %s main\\n' "$ARCHITECTURE" "$SUITE" >> /etc/apt/sources.list
 printf 'deb-src [arch=%s signed-by=/usr/share/keyrings/getpatched-test-archive.gpg] file:/repo %s main\\n' "$ARCHITECTURE" "$SUITE" >> /etc/apt/sources.list

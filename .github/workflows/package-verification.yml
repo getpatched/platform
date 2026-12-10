@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       runner: ${{ steps.target.outputs.runner }}
+      source_branch: ${{ steps.target.outputs.source_branch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +43,8 @@ jobs:
             *) echo "target runner is missing or unsupported" >&2; exit 1 ;;
           esac
           echo "runner=$runner" >> "$GITHUB_OUTPUT"
+          source_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
+          echo "source_branch=$source_branch" >> "$GITHUB_OUTPUT"
   package:
     needs: resolve-target
     runs-on: ${{ needs.resolve-target.outputs.runner }}
@@ -58,23 +61,28 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: getpatched/packaging-${{ matrix.package }}
-          ref: ${{ inputs.source_commit }}
+          ref: ${{ needs.resolve-target.outputs.source_branch }}
           path: packaging
+          fetch-depth: 0
           persist-credentials: false
       - name: Verify source commit is pinned and on the target's declared branch
         env:
           SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET_ID: ${{ inputs.target_id }}
+          SOURCE_BRANCH: ${{ needs.resolve-target.outputs.source_branch }}
         run: |
           set -euo pipefail
           if [[ ! "$SOURCE_COMMIT" =~ ^[0-9a-fA-F]{40}$ ]]; then
             echo "source_commit must be a full 40-character commit SHA" >&2
             exit 1
           fi
-          test "$(git -C packaging rev-parse HEAD)" = "${SOURCE_COMMIT,,}"
-          source_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
-          git -C packaging fetch --no-tags origin "refs/heads/$source_branch"
+          expected_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
+          test "$SOURCE_BRANCH" = "$expected_branch"
+          git -C packaging fetch --no-tags origin "refs/heads/$SOURCE_BRANCH"
+          git -C packaging cat-file -e "${SOURCE_COMMIT}^{commit}"
           git -C packaging merge-base --is-ancestor "$SOURCE_COMMIT" FETCH_HEAD
+          git -C packaging checkout --detach "$SOURCE_COMMIT"
+          test "$(git -C packaging rev-parse HEAD)" = "${SOURCE_COMMIT,,}"
       - name: Build and verify without publishing binaries
         env:
           TARGET_ID: ${{ inputs.target_id }}

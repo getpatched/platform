@@ -23,6 +23,9 @@ SUMMARIES = {
     "CVE-2026-53586": "libgit2 HTTP redirect authentication can disclose credentials to another host",
     "CVE-2025-61144": "tiffcrop out-of-bounds read while producing level-2 debug output",
     "CVE-2025-61143": "tiffcrop null-pointer read when debug logging follows output-open failure",
+    "CVE-2026-52490": "tiffcrop subdivision-count overflow bypasses the configured section limit",
+    "CVE-2026-12912": "libtiff PixarLog ABGR decoding writes beyond a strip output buffer",
+    "CVE-2026-18495": "tiff2pdf truncates a BigTIFF strip length and reads beyond its allocation",
     "CVE-2025-52885": "Poppler structure-tree use-after-free on duplicate parent-tree keys",
     "CVE-2026-107705": "Poppler revision 6 PDF password-length stack buffer overflow",
     "CVE-2026-69184": "c-ares CPU exhaustion from unbounded DNS compression-pointer chains",
@@ -31,6 +34,10 @@ SUMMARIES = {
 SEVERITIES = {
     "CVE-2026-69184": "HIGH",
     "CVE-2026-111497": "CRITICAL",
+}
+LAST_MODIFIED = {
+    "default": "2026-10-30T05:38:23Z",
+    "CVE-2026-69184": "2026-12-10T15:03:29Z",
 }
 
 
@@ -54,7 +61,8 @@ def build_feed(config, verified_candidates=frozenset()):
             if cve not in SUMMARIES:
                 raise ValueError(f"no reviewed advisory summary for {cve}")
             advisory = grouped.setdefault(cve, {
-                "schema_version": "1.6.0", "id": cve, "modified": "2026-10-30T05:38:23Z",
+                "schema_version": "1.6.0", "id": cve,
+                "modified": LAST_MODIFIED.get(cve, LAST_MODIFIED["default"]),
                 "summary": SUMMARIES[cve],
                 "details": "GetPatched records exact affected package versions and exact reviewed fixes per distribution, release, and architecture. A new target or fixed package version is accepted only after its own build and regression evidence.",
                 "affected": [], "references": [],
@@ -77,7 +85,7 @@ def build_feed(config, verified_candidates=frozenset()):
                     "vendor_fixed_versions": vendor_fixed,
                     "fixed_versions": [fixed, *vendor_fixed] if candidate_verified else vendor_fixed,
                 },
-            } for binary in sorted(package["advisoryPackages"]))
+            } for binary in sorted(package["advisoryPackagesByCve"][cve]))
             reference = {"type": "ADVISORY", "url": package.get("advisories", {}).get(cve, package["advisory"])}
             if reference not in advisory["references"]:
                 advisory["references"].append(reference)

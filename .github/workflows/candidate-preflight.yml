@@ -22,8 +22,6 @@ jobs:
             target_id: ubuntu-focal-amd64
           - package: c-ares
             target_id: ubuntu-focal-amd64
-          - package: c-ares
-            target_id: debian-trixie-amd64
           - package: brotli
             target_id: ubuntu-focal-amd64
     steps:
