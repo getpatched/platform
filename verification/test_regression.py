@@ -52,12 +52,24 @@ class TiffPolicySelection(unittest.TestCase):
 
     def test_bigtiff_regression_requires_bounded_baseline_and_clean_allocation_rejection(self):
         check = {"testId": "tiff2pdf-bigtiff-strip-length-truncation", "timedOut": False,
+                 "command": ["valgrind", "--tool=memcheck", "--error-exitcode=97", "--leak-check=no",
+                            "--read-var-info=yes", "--log-file=/tmp/CVE-2026-18495.valgrind", "tiff2pdf",
+                            "-m", "0", "-o", "/tmp/CVE-2026-18495-output.pdf",
+                            "/tmp/CVE-2026-18495-bigstrip.tif"],
+                 "fixtureSizeBytes": 304, "declaredStripBytes": 4294967301,
+                 "memoryMappingDisabled": True, "allocationCapEnabled": False,
                  "returncode": 97, "stderr": "GETPATCHED_TIFF_MMAP_DISABLED\nGETPATCHED_TIFF_SCRATCH_ALLOC_BOUNDED\nGETPATCHED_TIFF_READ_COMPLETED",
                  "memoryLog": "Syscall param read(buf) points to unaddressable byte(s)\nby 0x123: in /usr/lib/libtiff.so.6\nby 0x456: in /usr/bin/tiff2pdf\n==1== ERROR SUMMARY: 1 errors"}
         self.assertTrue(tiff_bigtiff_check_succeeded(check, "baseline"))
-        check.update(returncode=1, stderr=check["stderr"].replace("GETPATCHED_TIFF_READ_COMPLETED", "") + "\nGETPATCHED_TIFF_ALLOCATION_REJECTED\nCan't allocate 4294967301 bytes",
+        check.update(returncode=1, allocationCapEnabled=True,
+                     stderr=check["stderr"].replace("GETPATCHED_TIFF_READ_COMPLETED", "") + "\nGETPATCHED_TIFF_ALLOCATION_REJECTED\nCan't allocate 4294967301 bytes",
                      memoryLog="==1== ERROR SUMMARY: 0 errors")
         self.assertTrue(tiff_bigtiff_check_succeeded(check, "patched"))
+
+    def test_bigtiff_baseline_stops_after_first_bounded_read(self):
+        runner = Path(__file__).with_name("regression.py").read_text()
+        self.assertIn('environment["GETPATCHED_TIFF_STOP_AFTER_BOUNDED_READ"] = "1"', runner)
+        self.assertIn('environment.pop("GETPATCHED_TIFF_STOP_AFTER_BOUNDED_READ", None)', runner)
 
 
 class CaresTargetRegression(unittest.TestCase):

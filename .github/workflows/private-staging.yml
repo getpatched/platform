@@ -35,21 +35,34 @@ jobs:
           RUN_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
         run: |
           test "$RUN_WORKFLOW_ID" = "395891327"
-          [[ "$RUN_TITLE" =~ ^Verify\ (libxml2|libarchive|libpng1\.6|libgit2|tiff|poppler|c-ares|brotli)\ on\ ([a-z0-9-]+)\ at\ ([0-9a-f]{40})$ ]]
+          [[ "$RUN_TITLE" =~ ^Verify\ (libxml2|libarchive|libpng1\.6|libgit2|tiff|poppler|c-ares|brotli)\ on\ ([a-z0-9-]+)\ at\ ([0-9a-fA-F]{40})$ ]]
           package="${BASH_REMATCH[1]}"
           target_id="${BASH_REMATCH[2]}"
-          source_commit="${BASH_REMATCH[3]}"
+          source_commit="${BASH_REMATCH[3],,}"
           mkdir -p "$RUNNER_TEMP/candidate"
           gh run download "$RUN_ID" --repo getpatched/platform --name "verification-${package}-${target_id}-${RUN_ID}-${RUN_ATTEMPT}" --dir "$RUNNER_TEMP/candidate"
           mkdir -p "$RUNNER_TEMP/candidate/source"
           gh run download "$RUN_ID" --repo getpatched/platform --name "source-${package}-${target_id}-${RUN_ID}-${RUN_ATTEMPT}" --dir "$RUNNER_TEMP/candidate/source"
           test -s "$RUNNER_TEMP/candidate/release-candidates.json"
           test -s "$RUNNER_TEMP/candidate/release-eligibility.json"
-          python3 - "$RUNNER_TEMP/candidate/release-eligibility.json" "$target_id" <<'PY'
+          python3 - "$RUNNER_TEMP/candidate/release-eligibility.json" "$RUNNER_TEMP/candidate/release-candidates.json" "$package" "$target_id" "$source_commit" <<'PY'
           import json, sys
-          eligibility = json.load(open(sys.argv[1]))
-          target = sys.argv[2]
+          with open(sys.argv[1]) as source:
+              eligibility = json.load(source)
+          with open(sys.argv[2]) as source:
+              candidate = json.load(source)
+          package, target, source_commit = sys.argv[3:]
+          candidate_commit = candidate.get("sourceCommit")
+          if (candidate.get("source") != package or candidate.get("targetId") != target
+                  or not isinstance(candidate_commit, str) or candidate_commit.lower() != source_commit):
+              raise SystemExit("release staging blocked: candidate manifest identity differs from its source run")
+          eligibility_commit = eligibility.get("sourceCommit")
+          if (candidate.get("sourceVersion") != eligibility.get("sourceVersion")
+                  or not isinstance(eligibility_commit, str)
+                  or candidate_commit.lower() != eligibility_commit.lower()):
+              raise SystemExit("release staging blocked: candidate manifest and eligibility evidence disagree")
           if (eligibility.get("schemaVersion") != 1 or
+              eligibility.get("source") != package or
               eligibility.get("targetId") != target or
               eligibility.get("supportScope") != target or
               eligibility.get("candidateStatus") != "development-verified-production-release-pending" or
@@ -81,12 +94,13 @@ jobs:
           package="$(cat "$RUNNER_TEMP/candidate/package-name")"
           target_id="$(cat "$RUNNER_TEMP/candidate/target-id")"
           source_commit="$(cat "$RUNNER_TEMP/candidate/source-commit")"
-          git clone --no-checkout "https://github.com/getpatched/packaging-${package}.git" packaging
-          git -C packaging fetch --no-tags origin "$source_commit"
-          git -C packaging checkout --detach "$source_commit"
           source_branch="$(python3 scripts/resolve-target-branch.py --target "$target_id")"
+          git clone --no-checkout --single-branch --branch "$source_branch" "https://github.com/getpatched/packaging-${package}.git" packaging
           git -C packaging fetch --no-tags origin "refs/heads/$source_branch"
+          git -C packaging cat-file -e "${source_commit}^{commit}"
           git -C packaging merge-base --is-ancestor "$source_commit" FETCH_HEAD
+          git -C packaging checkout --detach "$source_commit"
+          test "$(git -C packaging rev-parse HEAD)" = "${source_commit,,}"
           echo "SOURCE_COMMIT=$source_commit" >> "$GITHUB_ENV"
       - name: Rebuild in the isolated target builder and compare binary hashes
         run: |

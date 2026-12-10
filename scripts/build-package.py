@@ -201,7 +201,9 @@ def validate_release_policy(policy, config):
     return package, expected, profile
 
 
-def release_eligibility(policy, verification_checks_passed=False, publication_enabled=False):
+def release_eligibility(policy, source_commit, verification_checks_passed=False, publication_enabled=False):
+    if not isinstance(source_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", source_commit):
+        raise ValueError("release eligibility requires the exact lowercase source commit")
     checks_passed = verification_checks_passed is True
     candidate_status = policy.get("candidateStatus")
     candidate_verified = isinstance(candidate_status, str) and candidate_status.startswith("development-verified")
@@ -220,6 +222,7 @@ def release_eligibility(policy, verification_checks_passed=False, publication_en
     return {
         "schemaVersion": 1,
         "source": policy["source"],
+        "sourceCommit": source_commit,
         "targetId": policy["targetId"],
         "sourceVersion": policy["version"],
         "releaseSerial": policy["releaseSerial"],
@@ -469,7 +472,7 @@ def main():
                  "--work", str(temp), "--builder-image", name, "--base-image", profile["baseImage"],
                  "--apt-sources-b64", build_sources])
             (output / "release-eligibility.json").write_text(json.dumps(release_eligibility(
-                policy, verification_checks_passed=True, publication_enabled=profile["repository"]["enabled"]
+                policy, commit, verification_checks_passed=True, publication_enabled=profile["repository"]["enabled"]
             ), indent=2) + "\n")
             persist_release_candidates(selected, binary_manifest, output, package, policy["version"], commit, policy["targetId"], profile)
             print(package + ": target " + policy["targetId"] + " build, installed regressions, advisory comparison, consumer checks, and signed APT binary/source install passed; repository publication enabled=" + str(profile["repository"]["enabled"]).lower())

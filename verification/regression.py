@@ -177,8 +177,9 @@ def tiff_pixarlog_check_succeeded(check, phase):
                        and Path(command[-3]).name == "pixarlog-abgr" and command[-2] == "decode")
     if phase == "baseline":
         return (check.get("returncode") == 97 and reached_decoder and decoder_write
-                and "TIFFReadEncodedStrip" in log)
-    return (check.get("returncode") == 0 and "decode_called=1 result=-1" in stdout
+                and "TIFFReadEncodedStrip" in log and error_summary is not None
+                and int(error_summary.group(1)) > 0)
+    return (check.get("returncode") == 0 and reached_decoder and "decode_called=1 result=-1" in stdout
             and "Output buffer too small for PixarLog ABGR data" in check.get("stderr", "")
             and error_summary is not None and error_summary.group(1) == "0"
             and not decoder_write)
@@ -187,8 +188,19 @@ def tiff_pixarlog_check_succeeded(check, phase):
 def tiff_bigtiff_check_succeeded(check, phase):
     log = check.get("memoryLog", "")
     stderr = check.get("stderr", "")
+    command = check.get("command", [])
+    exact_command = (len(command) == 12 and Path(command[0]).name == "valgrind"
+                     and command[1:5] == ["--tool=memcheck", "--error-exitcode=97", "--leak-check=no", "--read-var-info=yes"]
+                     and command[5].startswith("--log-file=")
+                     and command[6] == "tiff2pdf" and command[7:9] == ["-m", "0"]
+                     and command[9] == "-o" and Path(command[10]).name == "CVE-2026-18495-output.pdf"
+                     and Path(command[11]).name == "CVE-2026-18495-bigstrip.tif")
     error_summary = re.search(r"(?m)^==\d+== ERROR SUMMARY: (\d+) errors?", log)
     if (check.get("testId") != "tiff2pdf-bigtiff-strip-length-truncation" or check.get("timedOut")
+            or not exact_command
+            or check.get("fixtureSizeBytes") != 304 or check.get("declaredStripBytes") != 4294967301
+            or check.get("memoryMappingDisabled") is not True
+            or check.get("allocationCapEnabled") is not (phase == "patched")
             or "GETPATCHED_TIFF_MMAP_DISABLED" not in stderr
             or "GETPATCHED_TIFF_SCRATCH_ALLOC_BOUNDED" not in stderr or error_summary is None):
         return False
@@ -852,10 +864,12 @@ def main():
                 memory_log = temp / "CVE-2026-18495.valgrind"
                 environment = dict(os.environ)
                 environment["LD_PRELOAD"] = str(shim)
+                environment.pop("GETPATCHED_TIFF_STOP_AFTER_BOUNDED_READ", None)
                 if args.phase == "patched":
                     environment["GETPATCHED_TIFF_ALLOC_CAP_ENABLED"] = "1"
                 else:
                     environment.pop("GETPATCHED_TIFF_ALLOC_CAP_ENABLED", None)
+                    environment["GETPATCHED_TIFF_STOP_AFTER_BOUNDED_READ"] = "1"
                 check = execute([
                     "valgrind", "--tool=memcheck", "--error-exitcode=97", "--leak-check=no",
                     "--read-var-info=yes", "--log-file=" + str(memory_log),
