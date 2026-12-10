@@ -33,6 +33,12 @@ class PublicCatalogueContract(unittest.TestCase):
                 for name in names:
                     self.assertRegex(name, definition["items"]["pattern"])
 
+    def test_tiff_regression_packages_include_development_headers_for_all_configured_targets(self):
+        platform = json.loads((ROOT / "packages.json").read_text())
+        for target in platform["packages"]["tiff"]["targets"].values():
+            self.assertEqual(target["regressionPackages"], ["libtiff-dev"])
+            self.assertNotIn("libtiff-dev", target["binaryPackages"])
+
     def test_ubuntu_snapshot_source_list_emits_one_suite_per_apt_line(self):
         platform = json.loads((ROOT / "packages.json").read_text())
         profile = target_profile(platform, "ubuntu-focal-amd64")
