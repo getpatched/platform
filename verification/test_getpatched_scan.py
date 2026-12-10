@@ -390,7 +390,7 @@ Architecture: i386
         self.assertEqual(records, [])
 
     def test_unverified_candidate_requires_version_match_and_regression_evidence(self):
-        candidate = "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1"
+        candidate = "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
 
         with tempfile.TemporaryDirectory(prefix="getpatched-tiff-regression-proof-") as directory:
             proof = Path(directory)
@@ -509,10 +509,10 @@ Architecture: i386
             self.make_tiff_recipe(recipe_directory)
             (Path(directory) / "images.json").write_text(json.dumps({"baselineImageId": "image-baseline", "patchedImageId": "image-patched"}))
             (Path(directory) / "policy.json").write_text(json.dumps({"source": "tiff", "targetId": "ubuntu-focal-amd64"}))
-            (Path(directory) / "status").write_text("Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched1\nArchitecture: amd64\n")
+            (Path(directory) / "status").write_text("Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched2\nArchitecture: amd64\n")
             for phase, version, code, log in (("baseline", "4.1.0+git191117-2ubuntu0.20.04.14", 97,
                                                TIFF_BASELINE_LOG),
-                                              ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1", 0,
+                                              ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2", 0,
                                               TIFF_PATCHED_LOG)):
                 is_baseline = phase == "baseline"
                 null_log_path = str(Path(directory) / "null-output.log")
@@ -583,7 +583,7 @@ raise SystemExit(3)
     def test_candidate_generic_passing_reports_without_target_cve_proof_are_rejected(self):
         with tempfile.TemporaryDirectory(prefix="getpatched-tiff-regression-proof-") as directory:
             proof = Path(directory)
-            for phase, version in (("baseline", "4.1.0+git191117-2ubuntu0.20.04.14"), ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1")):
+            for phase, version in (("baseline", "4.1.0+git191117-2ubuntu0.20.04.14"), ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2")):
                 (proof / f"{phase}-regression.json").write_text(json.dumps({
                     "runner": "getpatched-platform-regression/1",
                     "runnerSha256": hashlib.sha256((ROOT / "verification/regression.py").read_bytes()).hexdigest(),
@@ -599,10 +599,10 @@ raise SystemExit(3)
             policy_file = proof / "package-policy.json"
             policy_file.write_text(json.dumps({"source": "tiff", "targetId": "ubuntu-focal-amd64",
                                                "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
-                                               "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1"}))
+                                               "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"}))
             docker_stub = self.docker_stub(proof, proof)
             result = self.scan(
-                "Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched1\nArchitecture: amd64\n",
+                "Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched2\nArchitecture: amd64\n",
                 target_id="ubuntu-focal-amd64", regression_directory=proof, image_id="image-patched",
                 regression_phase="after", scan_images=scan_images, recipe_directory=proof,
                 policy_file=policy_file, docker_stub_dir=docker_stub, docker_report_dir=proof,
@@ -615,7 +615,7 @@ raise SystemExit(3)
             proof = Path(directory)
             recipe_directory = proof / "recipe"
             self.make_tiff_recipe(recipe_directory)
-            for phase, version in (("baseline", "4.1.0+git191117-2ubuntu0.20.04.14"), ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1")):
+            for phase, version in (("baseline", "4.1.0+git191117-2ubuntu0.20.04.14"), ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2")):
                 checks = [{"cve": "CVE-2025-61144", "passed": True, "returncode": 97 if phase == "baseline" else 0,
                            "timedOut": False, "command": TIFF_BASELINE_COMMAND,
                            "memoryLog": (TIFF_BASELINE_LOG if phase == "baseline" else TIFF_PATCHED_LOG),
@@ -649,8 +649,8 @@ raise SystemExit(3)
             (Path(directory) / "patched-regression.json").write_bytes((proof / "patched-regression.json").read_bytes())
             (proof / "scan-images.json").write_text(json.dumps({"baselineImageId": "image-baseline", "patchedImageId": "image-patched"}))
             (proof / "package-policy.json").write_text(json.dumps({"source": "tiff", "targetId": "ubuntu-focal-amd64",
-                "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14", "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1"}))
-            (proof / "patched-status.txt").write_text("Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched1\nArchitecture: amd64\n")
+                "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14", "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"}))
+            (proof / "patched-status.txt").write_text("Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched2\nArchitecture: amd64\n")
             stub = proof / "bin"
             stub.mkdir()
             docker = stub / "docker"
@@ -686,7 +686,7 @@ raise SystemExit(3)
 ''')
             docker.chmod(0o755)
             result = self.scan(
-                "Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched1\nArchitecture: amd64\n",
+                "Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched2\nArchitecture: amd64\n",
                 target_id="ubuntu-focal-amd64", regression_directory=proof, image_id="image-patched",
                 regression_phase="after", scan_images=proof / "scan-images.json", recipe_directory=recipe_directory,
                 policy_file=proof / "package-policy.json", docker_stub_dir=stub, docker_report_dir=proof,
@@ -699,7 +699,7 @@ raise SystemExit(3)
         with tempfile.TemporaryDirectory(prefix="getpatched-forged-regression-proof-") as directory:
             proof = Path(directory)
             for phase, version in (("baseline", "4.1.0+git191117-2ubuntu0.20.04.14"),
-                                   ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1")):
+                                   ("patched", "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2")):
                 (proof / f"{phase}-regression.json").write_text(json.dumps({
                     "runner": "getpatched-platform-regression/1",
                     "runnerSha256": hashlib.sha256((ROOT / "verification/regression.py").read_bytes()).hexdigest(),
@@ -718,14 +718,14 @@ raise SystemExit(3)
             policy_file = proof / "package-policy.json"
             policy_file.write_text(json.dumps({"source": "tiff", "targetId": "ubuntu-focal-amd64",
                                                "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
-                                               "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched1"}))
+                                               "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"}))
             stub = proof / "bin"
             stub.mkdir()
             docker = stub / "docker"
             docker.write_text("#!" + sys.executable + "\nraise SystemExit(1)\n")
             docker.chmod(0o755)
             result = self.scan(
-                "Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched1\nArchitecture: amd64\n",
+                "Package: libtiff-tools\nStatus: install ok installed\nVersion: 4.1.0+git191117-2ubuntu0.20.04.14+getpatched2\nArchitecture: amd64\n",
                 target_id="ubuntu-focal-amd64", regression_directory=proof, image_id="invented-patched",
                 regression_phase="after", scan_images=scan_images, recipe_directory=proof,
                 policy_file=policy_file, docker_stub_dir=stub,

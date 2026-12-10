@@ -121,7 +121,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertIn('"brotli"', baseline_cli)
         self.assertIn('"--build-arg", "REGRESSION_PACKAGES=" + " ".join(package["regressionPackages"])', baseline_cli)
         preflight = (ROOT / ".github/workflows/candidate-preflight.yml").read_text()
-        for package, target in (("c-ares", "ubuntu-focal-amd64"), ("c-ares", "debian-trixie-amd64"), ("brotli", "ubuntu-focal-amd64")):
+        for package, target in (("c-ares", "ubuntu-focal-amd64"), ("brotli", "ubuntu-focal-amd64")):
             self.assertIn(f"package: {package}\n            target_id: {target}", preflight)
         staging = (ROOT / ".github/workflows/private-staging.yml").read_text()
         self.assertIn("poppler|c-ares|brotli", staging)

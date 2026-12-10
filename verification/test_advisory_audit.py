@@ -14,6 +14,15 @@ from build_getpatched_advisory_feed import build_feed
 
 
 class AdvisoryAuditContract(unittest.TestCase):
+    def test_only_changed_osv_record_has_a_new_modified_timestamp(self):
+        config = json.loads((ROOT / "packages.json").read_text())
+        generated = build_feed(config)
+        stored = json.loads((ROOT / "advisories/getpatched-osv.json").read_text())
+        self.assertEqual(generated, stored)
+        modified = {item["id"]: item["modified"] for item in generated["vulns"]}
+        self.assertEqual(modified["CVE-2026-69184"], "2026-12-10T15:03:29Z")
+        self.assertEqual(modified["CVE-2025-49794"], "2026-10-30T05:38:23Z")
+
     def invoke(self, fixture, output):
         return subprocess.run(
             [sys.executable, str(AUDIT), "--input", str(fixture), "--output", str(output)],

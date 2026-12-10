@@ -32,6 +32,10 @@ SEVERITIES = {
     "CVE-2026-69184": "HIGH",
     "CVE-2026-111497": "CRITICAL",
 }
+LAST_MODIFIED = {
+    "default": "2026-10-30T05:38:23Z",
+    "CVE-2026-69184": "2026-12-10T15:03:29Z",
+}
 
 
 def build_feed(config, verified_candidates=frozenset()):
@@ -54,7 +58,8 @@ def build_feed(config, verified_candidates=frozenset()):
             if cve not in SUMMARIES:
                 raise ValueError(f"no reviewed advisory summary for {cve}")
             advisory = grouped.setdefault(cve, {
-                "schema_version": "1.6.0", "id": cve, "modified": "2026-10-30T05:38:23Z",
+                "schema_version": "1.6.0", "id": cve,
+                "modified": LAST_MODIFIED.get(cve, LAST_MODIFIED["default"]),
                 "summary": SUMMARIES[cve],
                 "details": "GetPatched records exact affected package versions and exact reviewed fixes per distribution, release, and architecture. A new target or fixed package version is accepted only after its own build and regression evidence.",
                 "affected": [], "references": [],
