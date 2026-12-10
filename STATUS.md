@@ -1,5 +1,19 @@
 # GetPatched implementation status
 
+## Current package-pipeline checkpoint — 10 December 2026, 17:55 UTC
+
+- PR [#150](https://github.com/getpatched/platform/pull/150) is open at `b04209bc2bb81a47bc4c2a8de9aaa684380e2775`; local required platform checks previously passed and merge state was clean before this final commit. No production binary, index, or release was published, and this branch has not been merged or deployed.
+- The newly reviewed clean-client fix removes inherited `/etc/apt/sources.list.d/*` entries before writing the pinned snapshot sources. Focused source-isolation/catalogue checks passed (12 tests), Python compilation and `git diff --check` passed. One signing test in the broader 21-test run hit the known local `gpg-agent` startup error.
+- Fresh non-publishing Bookworm run [48608546461](https://github.com/getpatched/platform/actions/runs/48608546461) completed successfully on this head. It verified the declared branch and pinned source commit, built `4.5.0-6+deb12u4+getpatched5`, reproduced four configured CVE regressions on baseline and passed their patched checks, cleared all four configured CVEs in the package-aware scan, and completed the isolated signed APT binary and source retrieval checks. `InRelease`, detached Release signature, and by-hash SHA-256 checks passed using a temporary test key; the repository and key were discarded. Raw Trivy still reports TIFF target CVEs on candidate packages, so `candidateVerified=false` and `releaseEligible=false` remain correctly recorded. No artifacts were published. Previous run [48606579056](https://github.com/getpatched/platform/actions/runs/48606579056) failed the client check because an inherited Debian Security source supplied a newer package than the pinned snapshot.
+- Focal remains blocked because protected recipe commit `da8955ebbd8c73e0aabb49bc6b9e7c5e8c56dcdc` is not retrievable as a Git commit (GitHub commits API returned 422). Trixie built and passed installed checks in [48602951165](https://github.com/getpatched/platform/actions/runs/48602951165), but raw Trivy still reports target CVEs; retain those findings and keep the candidate unverified and Debian publication disabled.
+- TIFF policy and regression-only test dependencies are in PR #150; they are not added to runtime package lists. The platform's active matrix remains 13 target rows across 8 public package repositories, amd64 only. No kernel ABI targets are configured.
+- Consumer scouting was not repeated for TIFF because no matching TIFF package is publicly accessible from this candidate. Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare** (Armada PR #235 is ready for maintainer review).
+
+### Next actions
+
+1. Obtain a valid protected Focal source commit from the packaging-tiff owner, then update the platform pin under review. Resolve Trixie's raw scanner findings before considering any Debian release. Do not publish production artifacts while these gates are open.
+2. Recheck the real sponsor-window transition after 14 December 2026 07:11:05.031 UTC and complete sponsor-client testing after the sponsor account is available.
+
 ## Live production APT checkpoint — 10 December 2026, 14:23 UTC
 
 - Production is no longer returning the earlier “repository snapshot is not available” response. `https://repo.getpatched.dev/dists/focal/InRelease` returned HTTP 200. Its signature verified with the key fetched from the public keyring endpoint; the fingerprint matched the independently pinned `site/keys/getpatched-archive-key-fingerprint.txt` value `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`. The live `main/binary-amd64/Packages` index SHA-256 matched the signed InRelease entry.
