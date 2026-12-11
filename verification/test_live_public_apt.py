@@ -30,6 +30,45 @@ class LivePublicAptMetadata(unittest.TestCase):
             self.assertTrue(line.endswith("\\"), f"Docker argument line does not continue: {line}")
             self.assertFalse(line.endswith("\\\\"), f"Docker argument line has an escaped continuation: {line}")
 
+    def test_apt_policy_checks_candidate_priority_and_public_origin_separately(self):
+        script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
+        self.assertIn('grep -Fq "Candidate: $GETPATCHED_VERSION"', script)
+        marker = 'awk -v version="$GETPATCHED_VERSION" \'\n'
+        start = script.index(marker) + len(marker)
+        end = script.index("\n  '\n", start)
+        awk_program = script[start:end]
+        version = "3.4.0-2ubuntu1.5+getpatched1"
+        valid = (
+            f"Candidate: {version}\nVersion table:\n  {version} 990\n"
+            "    500 https://repo.getpatched.dev focal/main amd64 Packages\n"
+            "  3.4.0-2ubuntu1.5 500\n"
+            "    500 https://snapshot.ubuntu.com focal-updates/universe amd64 Packages\n"
+        )
+        result = subprocess.run(["awk", "-v", f"version={version}", awk_program],
+                                input=valid, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        installed = valid.replace(f"  {version} 990\n", f" *** {version} 990\n")
+        result = subprocess.run(["awk", "-v", f"version={version}", awk_program],
+                                input=installed, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        misleading = valid.replace(
+            "    500 https://repo.getpatched.dev focal/main amd64 Packages\n",
+            "    500 https://snapshot.ubuntu.com focal/main amd64 Packages\n",
+        ).replace(
+            "    500 https://snapshot.ubuntu.com focal-updates/universe amd64 Packages\n",
+            "    500 https://repo.getpatched.dev focal/main amd64 Packages\n",
+        )
+        result = subprocess.run(["awk", "-v", f"version={version}", awk_program],
+                                input=misleading, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_clean_client_checks_dsc_from_signed_manifest_without_plain_header_grep(self):
+        script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
+        self.assertIn("mapfile -t descriptor_files < <(cut -f1 /evidence/source-artifacts.tsv", script)
+        self.assertIn("done < /evidence/source-artifacts.tsv", script)
+        self.assertNotIn('grep -Fx "Source:', script)
+        self.assertNotIn('grep -Fx "Version:', script)
+
     def test_ubuntu_valid_until_is_disabled_only_for_the_immutable_snapshot_source(self):
         profile = LIVE_APT.target_profile(
             json.loads((ROOT / "packages.json").read_text()), "ubuntu-focal-amd64"

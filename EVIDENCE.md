@@ -1,4 +1,26 @@
 # GetPatched evidence index
+## Final review of client policy matcher — 11 December 2026, 09:02 UTC
+
+- The fresh independent review of the final local diff found no actionable findings. It confirmed the candidate version and 990 priority are associated with the matching GetPatched Focal entry for both installed and uninstalled APT policy rows, clear-signed source descriptors remain supported through the authenticated manifest, and the workflow remains read-only.
+- Focused local tests pass 15/15; Python compilation, client Bash syntax, and `git diff --check` pass. The reviewer did not run CI or the workflow. The next hosted attempt must still establish exact package installation and source retrieval from a clean client.
+
+## APT policy matcher installed-version case — 11 December 2026, 09:01 UTC
+
+- The latest independent review noted that `apt-cache policy` prefixes an installed version row with `***`. The matcher now recognizes both `version 990` and `*** version 990` rows before associating the GetPatched Focal index line. The regression test exercises both passing forms and rejects a misleading table where the GetPatched URL belongs only to a different version.
+- The clean client currently checks policy before installing target packages, so the installed form was not the cause of the 08:52 failures. This hardening is local only pending fresh review and hosted rerun; no publication occurred.
+
+## Client verifier hardening — 11 December 2026, 08:59 UTC
+
+- A fresh review identified that independent checks for candidate version, 990 priority, and GetPatched URL did not link the version row to its repository row. The client now uses the APT policy table's version-row boundary and requires the GetPatched Focal entry beneath the exact candidate version at priority 990; positive and misleading-output fixtures cover both outcomes.
+- A further review found that plain `Source:` / `Version:` greps in the client would reject clear-signed `.dsc` files. Removed those greps: the metadata verifier checks descriptor identity after handling clear-sign envelopes, while the client requires the single expected `.dsc` in the authenticated source manifest and verifies exact filenames, sizes, and hashes for every file retrieved by `apt-get source`.
+- The changes have passed the local focused suite, Python compilation, Bash syntax, and diff checks. Fresh independent review is pending. No new hosted client run has been dispatched; the previous failed runs are not install/source evidence, and no package publication occurred.
+
+## APT client policy-output correction — 11 December 2026, 08:53 UTC
+
+- Post-merge runs [libarchive 48748727390](https://github.com/getpatched/platform/actions/runs/48748727390), [libgit2 48748717368](https://github.com/getpatched/platform/actions/runs/48748717368), and [Poppler 48748727402](https://github.com/getpatched/platform/actions/runs/48748727402) all passed live key/signature/index/artifact checks and the pinned-client shell syntax check. The client successfully refreshed signed Ubuntu and GetPatched indexes. Each then failed because the verifier expected the priority `990` adjacent to the repository URL. APT prints `Candidate: <version>`, `<version> 990`, and the repository URL separately; this is normal policy output, not a package-channel or access failure.
+- Updated `scripts/verify-live-public-apt-client.sh` to assert the exact candidate version, its 990 pin, and the GetPatched Focal URL independently. Added a focused regression assertion. Local focused tests and hosted validation of the corrected policy check are pending; the 08:52 runs did not download or install target packages and did not retrieve source. No publication occurred.
+- The 08:52 scheduled snapshot slot was absent. The latest scheduled snapshot run remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC; latest manual inventory and `workflow_run` events are recorded above. The cause remains unconfirmed.
+
 ## Clean-client verifier failure and correction — 11 December 2026, 08:44 UTC
 
 - Three manual public-client runs at 08:40 UTC ([libarchive 48746871334](https://github.com/getpatched/platform/actions/runs/48746871334), [libgit2 48746872795](https://github.com/getpatched/platform/actions/runs/48746872795), [Poppler 48746872414](https://github.com/getpatched/platform/actions/runs/48746872414)) all reached the pinned Ubuntu Focal container and failed with `%snPin:: -c: line 13: syntax error: unexpected end of file`. The inline `docker -c '…'` shell contained unescaped single quotes. The workflow’s separate metadata verifier ran before this client step; its checks completed, but these runs do not establish APT installation or source retrieval.

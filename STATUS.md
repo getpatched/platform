@@ -1,4 +1,23 @@
 # GetPatched implementation status
+## Current release-pipeline checkpoint — 11 December 2026, 09:02 UTC
+
+- The APT policy matcher and clear-signed descriptor handling received a fresh independent review with **no actionable findings**. The local focused suite passes 15 tests, including positive/negative policy-table rows, clear-signed descriptor parsing, Docker continuation syntax, and exact artifact inventory checks. Hosted install/source validation remains pending; previous hosted runs are not counted as installation evidence.
+
+## Current release-pipeline checkpoint — 11 December 2026, 09:01 UTC
+
+- **Policy matcher review fix:** a fresh review identified APT's installed-version row form (`*** <version> 990`). The matcher now handles both installed and uninstalled rows, and fixtures cover successful checks for each plus an origin/version mismatch. The current workflow checks before installing target packages, but the matcher is now state-tolerant. The fresh follow-up review completed at 09:02 UTC with no actionable findings; hosted rerun remains pending.
+
+## Current release-pipeline checkpoint — 11 December 2026, 08:59 UTC
+
+- **Verifier hardening after fresh review:** the policy matcher now associates the exact target version's 990 priority row with its GetPatched `focal/main` index line; positive and misleading-policy fixtures are tested. A further review identified that bare `.dsc` header greps would reject clear-signed descriptors. The client now requires exactly one `.dsc` listed in the authenticated source manifest and validates all retrieved files against signed-index size and hashes; descriptor identity remains checked by the metadata verifier after clear-sign unwrapping. Local checks pass; another fresh independent review and hosted rerun are pending.
+- The 08:52 client attempts ([48748727390](https://github.com/getpatched/platform/actions/runs/48748727390), [48748717368](https://github.com/getpatched/platform/actions/runs/48748717368), [48748727402](https://github.com/getpatched/platform/actions/runs/48748727402)) verified signatures/indexes/artifacts but did not install target packages or retrieve source because of the policy-output assertion. No publication occurred.
+
+## Current release-pipeline checkpoint — 11 December 2026, 08:53 UTC
+
+- **Clean-client retry — 11 December 2026, 08:52 UTC:** libarchive [48748727390](https://github.com/getpatched/platform/actions/runs/48748727390), libgit2 [48748717368](https://github.com/getpatched/platform/actions/runs/48748717368), and Poppler [48748727402](https://github.com/getpatched/platform/actions/runs/48748727402) all passed pinned-key, InRelease, signed-index, and artifact-integrity verification and started clean Focal clients. They stopped at an incorrect policy-output assertion. APT showed each exact candidate at priority 990 and the public repository URL on a separate line with origin priority 500; the package version was not downloaded/installed and source was not retrieved. The verifier now checks candidate/version priority and repository URL independently; fix pending fresh review and another hosted run. No package or index was published.
+- **Schedule check — 08:53 UTC:** the latest schedule query still shows no scheduled snapshot run after 03:55 UTC [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451). The 08:52 slot is also absent. The manual and `workflow_run` invocations remain distinct. Root cause remains unproven; GitHub Actions support investigation or explicit approval for an external scheduler is needed.
+- Public artifact integrity checks passed for all three packages, but hosted install/source evidence remains outstanding. Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**. Production and sponsor publication state is unchanged.
+
 ## Current release-pipeline checkpoint — 11 December 2026, 08:44 UTC
 
 - **First hosted clean-client attempt — 11 December 2026, 08:40 UTC:** all three main-only verifier runs ([libarchive 48746871334](https://github.com/getpatched/platform/actions/runs/48746871334), [libgit2 48746872795](https://github.com/getpatched/platform/actions/runs/48746872795), [Poppler 48746872414](https://github.com/getpatched/platform/actions/runs/48746872414)) independently verified the public live metadata step and started a clean pinned Focal container. Each failed in the inline container shell at the APT pin step because nested single quotes terminated the `docker -c` script (`syntax error: unexpected end of file`). The target packages were not downloaded, installed, or source-retrieved. No repository write or publication occurred.
