@@ -1,8 +1,11 @@
+from datetime import datetime, timedelta
 import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +35,60 @@ class LivePublicAptMetadata(unittest.TestCase):
         script = ROOT / "scripts" / "verify-live-public-apt-client.sh"
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_archive_keyring_allows_subkeys_but_rejects_extra_primary_keys(self):
+        pinned = "A" * 40
+        other = "B" * 40
+        listing = f"pub:\nfpr:::::::::{pinned}:\nsub:\nfpr:::::::::{other}:\n"
+        self.assertEqual(LIVE_APT.archive_key_fingerprint(listing, pinned), pinned)
+        with self.assertRaisesRegex(ValueError, "only the independently pinned primary key"):
+            LIVE_APT.archive_key_fingerprint(listing + f"pub:\nfpr:::::::::{other}:\n", pinned)
+        with self.assertRaisesRegex(ValueError, "only the independently pinned primary key"):
+            LIVE_APT.archive_key_fingerprint(listing, other)
+
+    def test_promotion_requires_recorded_target_version_and_elapsed_deadline(self):
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target_id = "ubuntu-focal-amd64"
+        target = LIVE_APT.live_target_policy(policy, "libxml2", target_id, promotion=True)
+        version = target["target"]["packageVersion"]
+        deadline = datetime.fromisoformat("2026-12-14T07:11:05.031Z")
+        with self.assertRaisesRegex(ValueError, "window is open"):
+            LIVE_APT.promotion_window("libxml2", target_id, version, deadline - timedelta(microseconds=1))
+        with self.assertRaisesRegex(ValueError, "configured version"):
+            LIVE_APT.promotion_window("libxml2", target_id, "different-version", deadline)
+        with self.assertRaisesRegex(ValueError, "no recorded sponsor window"):
+            LIVE_APT.promotion_window("brotli", target_id, version, deadline)
+        self.assertEqual(LIVE_APT.promotion_window("libxml2", target_id, version, deadline)[1], deadline)
+
+    def test_promotion_checks_staged_hashes_and_immutable_release_timestamp(self):
+        source, target_id = "libxml2", "ubuntu-focal-amd64"
+        version = "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1"
+        evidence, deadline = LIVE_APT.promotion_window(source, target_id, version,
+                                                       datetime.fromisoformat("2026-12-14T07:12:00Z"))
+        indexes = [evidence[key] for key in ("privateBinaryExpectedHashes", "verifiedSourceHashes")]
+        binaries, sources = [[{"filename": name, "sha256": digest} for name, digest in index.items()]
+                             for index in indexes]
+        binary_published = "2026-12-14T07:11:06Z"
+
+        def fake_fetch(url, path):
+            prefix = "getpatched" if path.name.startswith("promotion-binary") else "getpatched-source"
+            index = indexes[0 if prefix == "getpatched" else 1]
+            path.write_text(json.dumps({
+                "tag_name": f"{prefix}/{target_id}/{version}", "draft": False, "immutable": True,
+                "published_at": binary_published if prefix == "getpatched" else "2026-12-07T07:00:00Z",
+                "html_url": url, "assets": [{"name": name, "digest": f"sha256:{digest}"}
+                                            for name, digest in index.items()],
+            }))
+
+        with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
+            args = (source, target_id, version, evidence, deadline, binaries, sources, Path(temporary))
+            self.assertEqual(LIVE_APT.verify_promoted_release(*args)["publicAfter"], evidence["publicAfter"])
+            binary_published = "2026-12-14T07:11:05Z"
+            with self.assertRaisesRegex(ValueError, "does not prove publication"):
+                LIVE_APT.verify_promoted_release(*args)
+            binaries[0]["sha256"] = "0" * 64
+            with self.assertRaisesRegex(ValueError, "differ from recorded sponsor-window hashes"):
+                LIVE_APT.verify_promoted_release(*args)
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()

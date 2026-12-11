@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify live public APT metadata and prepare an isolated client check."""
 import argparse
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import lzma
@@ -76,6 +77,27 @@ def verify_file(url, destination, expected_sha256, expected_size):
     if len(data) != expected_size or actual != expected_sha256:
         raise ValueError(f"download does not match signed index metadata: {url}")
     return {"url": url, "size": len(data), "sha256": actual}
+
+
+def archive_key_fingerprint(show_key, expected):
+    primary = []
+    awaiting_fingerprint = False
+    keys = 0
+    for line in show_key.splitlines():
+        fields = line.split(":")
+        if fields[0] in {"sec", "ssb"}:
+            raise ValueError("live archive keyring must contain public key material only")
+        if fields[0] == "pub":
+            keys += 1
+            awaiting_fingerprint = True
+        elif fields[0] == "sub":
+            awaiting_fingerprint = False
+        elif fields[0] == "fpr" and awaiting_fingerprint and len(fields) > 9:
+            primary.append(fields[9].upper())
+            awaiting_fingerprint = False
+    if keys != 1 or primary != [expected] or not re.fullmatch(r"[0-9A-F]{40}", expected):
+        raise ValueError("live archive keyring must contain only the independently pinned primary key")
+    return primary[0]
 
 
 def safe_pool_path(path):
@@ -176,7 +198,7 @@ def client_apt_source_list(profile):
     return lines
 
 
-def live_target_policy(config, source, target_id):
+def live_target_policy(config, source, target_id, *, promotion=False):
     """Resolve a configured target only when its public APT route is enabled."""
     if not isinstance(source, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", source):
         raise ValueError("source name is invalid")
@@ -188,19 +210,68 @@ def live_target_policy(config, source, target_id):
     if not isinstance(target, dict):
         raise ValueError(f"source {source} is not configured for target {target_id}")
     access = target.get("releaseAccess", {})
+    expected_policy, expected_delay = ("sponsor-first", 168) if promotion else ("public-after-checks", 0)
     if (profile["repository"].get("enabled") is not True
-            or access.get("policy") != "public-after-checks"
-            or access.get("sponsorDelayHours") != 0):
-        raise ValueError("selected source and target are not configured for immediate public access")
+            or access.get("policy") != expected_policy
+            or access.get("sponsorDelayHours") != expected_delay):
+        raise ValueError("selected source and target are not configured for "
+                         + ("sponsor-first promotion" if promotion else "immediate public access"))
     return {"profile": profile, "target": target, "suite": profile["codename"],
             "architecture": profile["architecture"]}
 
 
+def promotion_window(source, target_id, version, now):
+    if (source, target_id) != ("libxml2", "ubuntu-focal-amd64"):
+        raise ValueError("no recorded sponsor window for this source and target")
+    evidence_path = Path(__file__).resolve().parents[1] / "evidence/production-apt-libxml2-sponsor-window-20261207.json"
+    evidence = json.loads(evidence_path.read_text())
+    def timestamp(value):
+        parsed = datetime.fromisoformat(value)
+        if parsed.utcoffset() != timedelta(0):
+            raise ValueError("promotion timestamps must be UTC")
+        return parsed
+
+    deadline = timestamp(evidence["publicAfter"])
+    if evidence["sourceVersion"] != version or deadline - timestamp(evidence["sponsorPublishedAt"]) != timedelta(hours=168):
+        raise ValueError("recorded sponsor window does not match the configured version and 168-hour delay")
+    if now < deadline:
+        raise ValueError(f"sponsor window is open until {evidence['publicAfter']}")
+    return evidence, deadline
+
+
+def verify_promoted_release(source, target_id, version, evidence, deadline, binary_assets, source_assets, temporary):
+    repository = f"https://api.github.com/repos/getpatched/packaging-{source}/releases/tags"
+    releases = {}
+    for kind, prefix, artifacts, expected in (
+        ("binary", "getpatched", binary_assets, evidence["privateBinaryExpectedHashes"]),
+        ("source", "getpatched-source", source_assets, evidence["verifiedSourceHashes"]),
+    ):
+        if {item["filename"]: item["sha256"] for item in artifacts} != expected:
+            raise ValueError(f"public {kind} artifacts differ from recorded sponsor-window hashes")
+        tag = f"{prefix}/{target_id}/{version}"
+        response = temporary / f"promotion-{kind}-release.json"
+        fetch(f"{repository}/{quote(tag, safe='')}", response)
+        release = json.loads(response.read_text())
+        if release["tag_name"] != tag or release["immutable"] is not True or release["draft"] is not False:
+            raise ValueError(f"GitHub {kind} release is not the expected public immutable release")
+        published = datetime.fromisoformat(release["published_at"])
+        if kind == "binary" and published < deadline:
+            raise ValueError("GitHub binary release timestamp does not prove publication after the sponsor deadline")
+        assets = release["assets"]
+        expected_assets = {name: f"sha256:{digest}" for name, digest in expected.items()}
+        if len(assets) != len(expected_assets) or {a["name"]: a["digest"] for a in assets} != expected_assets:
+            raise ValueError(f"GitHub {kind} release asset digests differ from recorded hashes")
+        releases[kind] = {"url": release["html_url"], "publishedAt": release["published_at"]}
+    return {"sponsorPublishedAt": evidence["sponsorPublishedAt"], "publicAfter": evidence["publicAfter"],
+            "binaryTimestampPrecision": "seconds", "immutableReleases": releases}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, help="configured source package with immediate public access")
+    parser.add_argument("--source", required=True, help="configured source package to verify")
     parser.add_argument("--target-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     state_path = args.output / "metadata-verification-state.json"
@@ -224,10 +295,13 @@ def main():
 def verify_live_source(args):
 
     policy = json.loads(Path("packages.json").read_text())
-    selected = live_target_policy(policy, args.source, args.target_id)
+    selected = live_target_policy(policy, args.source, args.target_id, promotion=args.verify_promotion)
     profile, target = selected["profile"], selected["target"]
     suite, architecture = selected["suite"], selected["architecture"]
     access = target["releaseAccess"]
+    promotion = None
+    if args.verify_promotion:
+        promotion = promotion_window(args.source, args.target_id, target["packageVersion"], datetime.now(timezone.utc))
 
     with tempfile.TemporaryDirectory(prefix="getpatched-live-apt-") as temporary:
         temp = Path(temporary)
@@ -240,10 +314,7 @@ def verify_live_source(args):
         fetch(KEY_URL, key)
         expected_fingerprint = Path("site/keys/getpatched-archive-key-fingerprint.txt").read_text().strip().upper()
         show_key = run(["gpg", "--batch", "--with-colons", "--show-keys", str(key)]).stdout
-        actual_fingerprint = next((line.split(":")[9].upper() for line in show_key.splitlines()
-                                   if line.startswith("fpr:") and len(line.split(":")) > 9), "")
-        if not re.fullmatch(r"[0-9A-F]{40}", expected_fingerprint) or actual_fingerprint != expected_fingerprint:
-            raise ValueError("live archive key does not match the independently pinned primary fingerprint")
+        actual_fingerprint = archive_key_fingerprint(show_key, expected_fingerprint)
         run(["gpg", "--batch", "--yes", "--dearmor", "--output", str(keyring), str(key)])
         fetch(f"{REPOSITORY}/dists/{suite}/InRelease", inrelease)
         run(["gpgv", "--output", str(release_path), "--keyring", str(keyring), str(inrelease)])
@@ -311,6 +382,11 @@ def verify_live_source(args):
             source_record, (download_dir / descriptor_asset["filename"]).read_text(),
             args.source, version, expected_binaries,
         )
+        promotion_result = None
+        if promotion:
+            evidence, deadline = promotion
+            promotion_result = verify_promoted_release(args.source, args.target_id, version, evidence, deadline,
+                                                       artifact_records, source_assets, temp)
 
         source_lines = client_apt_source_list(profile)
         source_lines.extend([
@@ -339,6 +415,8 @@ def verify_live_source(args):
             "accessPolicy": access["policy"],
             "publication": "read-only verification of the currently served public snapshot",
         }
+        if promotion_result:
+            result["promotion"] = promotion_result
         (args.output / "metadata-verification.json").write_text(json.dumps(result, indent=2) + "\n")
         (args.output / "metadata-verification-state.json").write_text(json.dumps({
             "phase": "metadata-validation", "status": "passed",

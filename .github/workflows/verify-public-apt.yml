@@ -13,6 +13,10 @@ on:
         type: choice
         required: true
         options: [ubuntu-focal-amd64, ubuntu-jammy-amd64]
+      verify_promotion:
+        description: Verify the recorded libxml2 sponsor promotion after its deadline
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,7 +39,14 @@ jobs:
         env:
           SOURCE: ${{ inputs.source }}
           TARGET_ID: ${{ inputs.target_id }}
-        run: python3 scripts/verify-live-public-apt.py --source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt"
+          VERIFY_PROMOTION: ${{ inputs.verify_promotion }}
+        shell: bash
+        run: |
+          args=(--source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt")
+          if [[ "$VERIFY_PROMOTION" == true ]]; then
+            args+=(--verify-promotion)
+          fi
+          python3 scripts/verify-live-public-apt.py "${args[@]}"
 
       - name: Install exact packages and retrieve exact source in a clean target client
         env:
