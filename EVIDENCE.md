@@ -1,5 +1,18 @@
 # GetPatched evidence index
 
+## Authenticated sponsor promotion readiness — 11 December 2026, 20:46 UTC
+
+Platform PR #234 added aggregate sponsor countdown status to the existing inventory-only operation. Independent review, 48 focused local tests, and hosted Platform quality passed. The protected hosted dispatch ran against the existing Worker and skipped index assembly, signing, publication, rollback, and retention. [Implementation](https://github.com/getpatched/platform/pull/234) · [Main quality](https://github.com/getpatched/platform/actions/runs/48872256635) · [Inventory logs](https://github.com/getpatched/platform/actions/runs/48872283125/job/150291689564)
+
+| Suite (amd64) | Public records | Early records | Awaiting clock | Within window | Due | Unrecognized deadline | Snapshot status |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Focal | 3 | 4 | 0 | 1 | 0 | 0 | Both current |
+| Jammy | 1 | 1 | 0 | 0 | 0 | 0 | Both current |
+| Bookworm | 0 | 0 | 0 | 0 | 0 | 0 | Both unavailable |
+| Trixie | 0 | 0 | 0 | 0 | 0 | 0 | Both unavailable |
+
+Sponsor counts describe eligible records returned by the Worker at the time of the check. The log omits private identities and timestamps. The real 168-hour transition and authenticated sponsor installation remain unverified. [Operational interpretation](docs/operations-runbook.md#current-verified-state) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json)
+
 ## Debian CI build-input rollout — 11 December 2026
 
 - The OpenSSH Trixie amd64 job passed the build, temporary signed APT install, installed smoke, and paired scans for `1:10.0p1-7+deb13u4+getpatched1`. It retained a version 1 build-input report under the existing dependency profile. The report matched the tested merge checkout `24abb26076121a17f803e46529a011905596ff89`, tooling and Platform commits, the four exact source assets, and the digest of the 484-row builder inventory. The merged commit `0d066efeaf59c80e1a93f73b2d42edf625e47a6d` has the same tree as the tested checkout. [OpenSSH merge](https://github.com/getpatched/packaging-openssh/pull/3) · [OpenSSH build inputs](https://github.com/getpatched/packaging-openssh/actions/runs/48867577020/artifacts/16567155616)
