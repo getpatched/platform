@@ -2730,104 +2730,70 @@ test("release reconciliation lease rejects overlapping publication and allows ex
   assert.equal((await (await bucket.get(lockKey)).json()).expires_at, 0);
 });
 
-test("invalid sponsor deadline does not starve due releases or public audits", async () => {
-  const record = {
-    state: "sponsor-period", sponsor_delay_hours: 168, release_checks_passed: true,
-    repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3", id: "invalid-deadline",
-    source_commit: "b".repeat(40), required_assets: [{
-      name: "libxml2_amd64.deb", sha256: "c".repeat(64), r2_key: "staging/pilot/asset",
-    }],
-    sponsor_publication_complete: true, public_after: "invalid",
-  };
-  const bucket = new MemoryBucket({
-    "release-state/a.json": record,
-    "release-state/b.json": { ...record, id: "prepared", tag: "getpatched/2.0.0", state: "prepared" },
-    "release-state/c.json": { ...record, id: "public", tag: "getpatched/3.0.0", state: "public" },
-  });
-  const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
-  const now = new Date("2026-12-14T07:11:05.031Z");
-  const originalFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url) => {
-    calls.push(String(url));
-    return new Response("synthetic upstream failure", { status: 500 });
-  };
-  try {
-    await assert.rejects(reconcileScheduledRelease(env, now), /timestamps must include a valid UTC offset/);
-    assert.deepEqual(calls, []);
-    let cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
-    assert.equal(cursor.due.last, "release-state/a.json");
-    assert.equal(cursor.retries[0].key, "release-state/a.json");
-
-    await assert.rejects(reconcileScheduledRelease(env, now));
-    cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
-    assert.equal(cursor.audit.last, "release-state/c.json");
-
-    await assert.rejects(reconcileScheduledRelease(env, now));
-    cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
-    assert.equal(cursor.due.last, "release-state/b.json");
-    assert.deepEqual(await (await bucket.get("release-state/a.json")).json(), record);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("a failing due release does not starve another across audit cycles", async () => {
-  const bytes = Buffer.from("verified package");
-  const digest = createHash("sha256").update(bytes).digest("hex");
-  const asset = { name: "libxml2_amd64.deb", sha256: digest, r2_key: `staging/pilot/${digest}` };
-  const common = {
-    repository: "getpatched/packaging-libxml2", source_commit: "b".repeat(40),
-    release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
-  };
-  const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: "2026-01-01T00:00:00.000Z" };
-  const bucket = new MemoryBucket({
-    "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad" },
-    "release-state/b.json": { ...due, id: "b", tag: "getpatched/good" },
-    "release-state/z.json": { ...common, id: "z", tag: "getpatched/good", state: "public", public_release_id: 901, verified_assets: [asset] },
-  });
-  const originalFetch = globalThis.fetch;
-  const originalError = console.error;
-  const errors = [];
-  console.error = (...args) => errors.push(args);
-  globalThis.fetch = async (url, options = {}) => {
-    const target = new URL(String(url));
-    if (target.pathname.includes("/git/ref/tags/getpatched/bad")) return new Response("failure", { status: 500 });
-    if (target.pathname.includes("/git/ref/tags/")) return Response.json({
-      ref: "refs/tags/getpatched/good", object: { type: "tag", sha: "d".repeat(40) },
+for (const failure of ["invalid sponsor deadline", "tag lookup failure"]) {
+  test(`${failure} does not starve due releases or public audits`, async () => {
+    const bytes = Buffer.from("verified package");
+    const digest = createHash("sha256").update(bytes).digest("hex");
+    const asset = { name: "libxml2_amd64.deb", sha256: digest, r2_key: `staging/pilot/${digest}` };
+    const common = {
+      repository: "getpatched/packaging-libxml2", source_commit: "b".repeat(40),
+      release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
+    };
+    const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: "2026-01-01T00:00:00.000Z" };
+    const bucket = new MemoryBucket({
+      "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad",
+        ...(failure === "invalid sponsor deadline" ? { public_after: "invalid" } : {}) },
+      "release-state/b.json": { ...due, id: "b", tag: "getpatched/good" },
+      "release-state/z.json": { ...common, id: "z", tag: "getpatched/good", state: "public", public_release_id: 901, verified_assets: [asset] },
     });
-    if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
-      __typename: "Tag", oid: "d".repeat(40), name: "getpatched/good",
-      tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
-    } } } });
-    if (target.pathname.includes("/git/tags/")) return Response.json({
-      sha: "d".repeat(40), verification: { verified: true, reason: "valid" },
-      tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) },
-    });
-    if (target.pathname.includes("/compare/")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
-    if (target.pathname.includes("/releases/tags/") || target.pathname.endsWith("/releases/901")) return Response.json({
-      id: 901, tag_name: "getpatched/good", draft: false, immutable: true,
-      assets: [{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }],
-    });
-    if (target.pathname.endsWith("/releases/901/assets")) return Response.json([{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }]);
-    if (target.pathname.startsWith("/assets/")) return new Response(bytes);
-    throw new Error(`unexpected request: ${target}`);
-  };
-  try {
-    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
-    for (let index = 0; index < 3; index += 1) {
-      let task;
-      await gateway.scheduled({ cron: "* * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
-      await task;
+    const blocked = await (await bucket.get("release-state/a.json")).json();
+    const originalFetch = globalThis.fetch;
+    const requests = [];
+    globalThis.fetch = async (url, options = {}) => {
+      const target = new URL(String(url));
+      requests.push(target.pathname);
+      if (target.pathname.includes("/git/ref/tags/getpatched/bad")) return new Response("failure", { status: 500 });
+      if (target.pathname.includes("/git/ref/tags/")) return Response.json({
+        ref: "refs/tags/getpatched/good", object: { type: "tag", sha: "d".repeat(40) },
+      });
+      if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
+        __typename: "Tag", oid: "d".repeat(40), name: "getpatched/good",
+        tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
+      } } } });
+      if (target.pathname.includes("/git/tags/")) return Response.json({
+        sha: "d".repeat(40), verification: { verified: true, reason: "valid" },
+        tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) },
+      });
+      if (target.pathname.includes("/compare/")) return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+      if (target.pathname.includes("/releases/tags/") || target.pathname.endsWith("/releases/901")) return Response.json({
+        id: 901, tag_name: "getpatched/good", draft: false, immutable: true,
+        assets: [{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }],
+      });
+      if (target.pathname.endsWith("/releases/901/assets")) return Response.json([{ id: fakeAssetId(asset.name), name: asset.name, state: "uploaded", url: `https://api.github.com/assets/${asset.name}` }]);
+      if (target.pathname.startsWith("/assets/")) return new Response(bytes);
+      throw new Error(`unexpected request: ${target}`);
+    };
+    try {
+      const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
+      const now = new Date(due.public_after);
+      const expectedError = failure === "invalid sponsor deadline" ? /valid UTC offset/ : /500/;
+      await assert.rejects(reconcileScheduledRelease(env, now), expectedError);
+      if (failure === "invalid sponsor deadline") assert.deepEqual(requests, []);
+      const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+      assert.equal(cursor.due.last, "release-state/a.json");
+      assert.equal(cursor.retries[0].key, "release-state/a.json");
+
+      await reconcileScheduledRelease(env, now);
+      assert.ok(requests.some((path) => path.endsWith("/releases/901")));
+      assert.ok(requests.some((path) => path.startsWith("/assets/")));
+      await reconcileScheduledRelease(env, now);
+      assert.deepEqual(await (await bucket.get("release-state/a.json")).json(), blocked);
+      assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "public");
+    } finally {
+      globalThis.fetch = originalFetch;
     }
-    assert.ok(errors.length > 0);
-    assert.equal((await (await bucket.get("release-state/a.json")).json()).state, "sponsor-period");
-    assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "public");
-  } finally {
-    globalThis.fetch = originalFetch;
-    console.error = originalError;
-  }
-});
+  });
+}
 
 test("scheduled scan bounds R2 reads for a large release history", async () => {
   const entries = {};
