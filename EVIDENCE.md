@@ -1,4 +1,10 @@
 # GetPatched evidence index
+## Org gate and authenticated inventory — 11 December 2026, 09:18–09:22 UTC
+
+- GitHub org settings showed `GETPATCHED_REPOSITORY_ENABLED=true`, visibility `Selected repositories`, with `platform` as the sole selected repository. This matches the workflow’s required gate. The setting was inspected but not modified. The CLI’s org-variable API returned 403 because its credential lacks org-admin or Actions-variable read scope; repository-scoped Actions variables are empty.
+- Read-only [snapshot workflow run 48752811674](https://github.com/getpatched/platform/actions/runs/48752811674) passed and reported authenticated inventory reachable for `public focal/amd64` with 3 release records. The workflow explicitly skipped index tool installation, assembly/staging, signing, publication, and retention. This does not inspect sponsor-private inventory or other suites.
+- Snapshot schedule YAML is active with quarter-hour cron slots. At 09:22 UTC no schedule-origin run existed for that slot; the last observed schedule-origin run remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC. The organization gate is true and the read-only manual job passed, so the current evidence points to missing GitHub scheduled-event delivery, not a disabled repository flag. No scheduler or production action was added.
+
 ## Successful clean public APT client runs — 11 December 2026, 09:07–09:10 UTC
 
 - Three manual verification runs passed end to end using the pinned Ubuntu 20.04 amd64 image. In each, the live public archive key matched independently pinned fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`; `InRelease` verified; `Packages.xz` and `Sources.xz` matched the signed release hashes/sizes; package and source assets matched authenticated index hashes/sizes; the exact public package versions installed in the clean client; and source retrieval/extraction passed.
