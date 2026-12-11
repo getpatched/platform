@@ -28,6 +28,8 @@
     ],
     "archiveSnapshot": "20261030T000000Z",
     "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+    "runnerCaBundleSource": "linux-system-default",
+    "runnerCaBundleSha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6",
     "recipeCommit": "6134e3872ef8b6c535656288e06d6001d682da9e",
     "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
     "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
