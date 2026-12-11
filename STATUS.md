@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Current release-pipeline checkpoint — 11 December 2026, 06:14 UTC
+
+- Upstream issue #755 clarified that the original reporter harness allocates an 8-bit RGBA-sized buffer but does not set `image.format` before `png_image_finish_read`; the attached PNG is incomplete and noninterlaced. A downstream maintainer could not trigger the write with several valid 16-bit Adam7 variants and says the advisory ImageMagick command did not produce the required RGB16 Adam7 image. The maintainer confirms the attached file was not the actual trigger and calls for a valid 16-bit interlaced test. The advisory describes expected conditions but provides no image bytes. This leaves the baseline gate unresolved; it does not show the CVE is absent.
+
+
 ## Current release-pipeline checkpoint — 11 December 2026, 04:45 UTC
 
 - Upstream libpng issue [#755](https://github.com/pnggroup/libpng/issues/755) explains why the original public reproducer was insufficient: maintainers clarified that its attached PNG is incomplete and noninterlaced. The public Focal recipe branch separately supplies a deterministic CVE-specific RGB16 Adam7 fixture; its output matches the regression's pinned SHA-256 `9deb34ada9b550df50181e4cd8c947303fd7b2881f61f3f16efa249d845e9905`. The exact hosted baseline report in [platform run 48671254595](https://github.com/getpatched/platform/actions/runs/48671254595) confirms installed Ubuntu Focal amd64 `libpng1.6=1.6.37-2`, but Valgrind reports `result=within-output-buffer` and zero errors, so the baseline gate correctly fails. A local ASan build from the manifest-pinned Ubuntu source archives plus Ubuntu's patch series also exits cleanly on that exact fixture; this macOS arm64 result is diagnostic and does not replace the target run. The issue's later comments say upstream could not reproduce with the simple generated image or attempted variants. Do not weaken the gate or infer the CVE is absent; obtain the actual triggering bytes or independently establish a working trigger on the pinned Focal binary.
