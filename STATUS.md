@@ -1,9 +1,9 @@
 # GetPatched implementation status
-## Current release-pipeline checkpoint — 11 December 2026, 11:01 UTC
+## Current release-pipeline checkpoint — 11 December 2026, 11:07 UTC
 
 - [Read-only inventory run 48768741919](https://github.com/getpatched/platform/actions/runs/48768741919) passed for all suites/channels: public/early counts are Focal 3/4, Jammy 1/1, Bookworm 0/0, Trixie 0/0. Index-tool installation, assembly/staging, signing, publication, and retention skipped. This proves authenticated inventory reachability, not sponsor-client access.
 - Anonymous `HEAD https://early.getpatched.dev/dists/focal/InRelease` returned HTTP 401 with `private, no-store` caching and `Vary: Authorization`. Sponsor-client verification remains deferred until an account is available.
-- The latest schedule-origin snapshot remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC. No production packages or indexes were published by this diagnostic. Campaign counts: **0 merged, 1 ready, 0 patches left to prepare**.
+- The latest schedule-origin snapshot remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC; the 11:07 cron slot produced no Actions run when checked at 11:07 UTC. No production packages or indexes were published by this diagnostic. Campaign counts: **0 merged, 1 ready, 0 patches left to prepare**.
 
 ## Current release-pipeline checkpoint — 11 December 2026, 10:50 UTC
 
