@@ -181,6 +181,27 @@ function parseUtc(value) {
   return parsed;
 }
 
+function parseSponsorDeadline(value) {
+  const parts = typeof value === "string" && value.match(
+    /^(\d{4}|[+-]\d{6})(?:-(\d{2})(?:-(\d{2}))?)?[Tt ](\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/,
+  );
+  if (!parts) throw new Error("sponsor deadline must be an ISO timestamp with a valid UTC offset");
+  const [, year, month = "01", day = "01", hoursMinutes, seconds = "00", fraction = "", offset] = parts;
+  const date = `${year}-${month}-${day}`;
+  // Gregorian dates repeat every 400 years. Validate the calendar within Date's range.
+  const calendarYear = 2400 + Number(year) % 400;
+  const calendarDate = new Date(Date.UTC(calendarYear, Number(month) - 1, Number(day)));
+  if (calendarDate.getUTCMonth() !== Number(month) - 1 || calendarDate.getUTCDate() !== Number(day) ||
+      (hoursMinutes === "24:00" && /[1-9]/.test(fraction))) {
+    throw new Error("sponsor deadline must contain a valid calendar date and time");
+  }
+  const deadline = parseUtc(`${date}T${hoursMinutes}:${seconds}${fraction.slice(0, 4)}${offset}`);
+  // The clock has millisecond resolution. Never promote before a finer-grained stored deadline.
+  if (/[1-9]/.test(fraction.slice(4))) deadline.setTime(deadline.getTime() + 1);
+  if (!Number.isFinite(deadline.getTime())) throw new Error("sponsor deadline exceeds the supported date range");
+  return deadline;
+}
+
 function canonicalAssets(assets) {
   if (!Array.isArray(assets) || assets.length === 0) throw new Error("assets must be a non-empty array");
   const names = new Set();
@@ -2698,6 +2719,8 @@ async function publishOneUnlocked(env, key, now) {
     return;
   }
   if (!record.release_checks_passed) return;
+  const sponsorDeadline = record.state === "sponsor-period" && !record.sponsor_clock_pending
+    ? parseSponsorDeadline(record.public_after) : null;
   if (!Number.isSafeInteger(record.source_release_id)) {
     await publishSourcesForRecord(env, key, record.id, now);
     return false;
@@ -2708,12 +2731,12 @@ async function publishOneUnlocked(env, key, now) {
     return result.record.sponsor_clock_pending ? false : undefined;
   }
   await verifyRecordedSourceTag(env, record);
-  if (record.state === "sponsor-period" && now < parseUtc(record.public_after)) return;
+  if (sponsorDeadline && now < sponsorDeadline) return;
   const release = await publishAssets(env, record);
   if (!release) return false;
   await updateState(env.RELEASES, key, (current) => {
     if (current.state === "public") return current;
-    if (current.state === "sponsor-period" && now < parseUtc(current.public_after)) throw new Error("promotion deadline has not arrived");
+    if (current.state === "sponsor-period" && now < parseSponsorDeadline(current.public_after)) throw new Error("promotion deadline has not arrived");
     if (current.state === "sponsor-period" && JSON.stringify(verifiedReleaseAssets(current)) !== JSON.stringify(verifiedReleaseAssets(record))) {
       throw new Error("asset manifest changed during promotion");
     }
@@ -2748,6 +2771,19 @@ async function reconcileScheduledRelease(env, now = new Date()) {
     () => reconcileScheduledReleaseUnlocked(env, now));
 }
 
+function dueForReconciliation(record, now) {
+  if (!record.release_checks_passed) return false;
+  if (record.state === "prepared") return true;
+  if (record.state !== "sponsor-period") return false;
+  if (record.sponsor_clock_pending) return true;
+  try {
+    return now >= parseSponsorDeadline(record.public_after);
+  } catch {
+    // Let publishOne fail closed inside the per-release retry path so the cursor can advance.
+    return true;
+  }
+}
+
 async function reconcileScheduledReleaseUnlocked(env, now) {
   const cursorKey = "release-reconciliation/cursor.json";
   const previous = await readRecord(env.RELEASES, cursorKey);
@@ -2767,13 +2803,17 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
     const page = await env.RELEASES.list(options);
     for (const item of page.objects) {
       if ((position.last && item.key <= position.last) || retries.some((entry) => entry.key === item.key && entry.kind === kind)) continue;
-      const loaded = await readRecord(env.RELEASES, item.key);
+      let loaded;
+      try {
+        loaded = await readRecord(env.RELEASES, item.key);
+      } catch {
+        // Retry an unreadable release individually. Page and cursor reads still fail the scan.
+        selected = item.key;
+        break;
+      }
       const record = loaded?.record;
       if (!record) continue;
-      const due = record.release_checks_passed &&
-        (record.state === "prepared" ||
-         (record.state === "sponsor-period" && (record.sponsor_clock_pending || now >= parseUtc(record.public_after))));
-      if ((kind === "audit" && record.state === "public") || (kind === "due" && due)) {
+      if (kind === "audit" ? record.state === "public" : dueForReconciliation(record, now)) {
         selected = item.key;
         break;
       }
