@@ -3,7 +3,7 @@
 ## TIFF Bookworm security refresh and APT recheck — 11 December 2026
 
 - The Bookworm TIFF candidate built against signed Debian security source `4.5.0-6+deb12u5`, passed 99 upstream tests and the temporary signed APT install, and reported zero new findings in paired Trivy scans. It remains on verification branches. Exact installed regression and advisory evidence is still required, and Trivy still lists CVE-2025-61144 on both the vendor and candidate packages. [Hosted CI](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262)
-- The Focal and Jammy public signatures and index hashes still match. Anonymous libxml2 downloads remain gated until the recorded `2026-12-14T07:11:05.031Z` deadline. Sponsor-authenticated verification remains deferred. GitHub has yet to deliver another snapshot schedule run after 03:55 UTC. [Public metadata and sponsor-window evidence](EVIDENCE.md#public-apt-metadata-recheck--11-december-2026-18081811-utc) · [Last scheduled run](https://github.com/getpatched/platform/actions/runs/48709351451)
+- The Focal and Jammy public signatures and index hashes still match. The staged libxml2 binary returned 401 on the sponsor route and 404 on the public route. Public promotion remains to be verified after the `2026-12-14T07:11:05.031Z` deadline. Sponsor-authenticated verification remains deferred. As of 18:14 UTC, GitHub's last snapshot schedule run was still the 03:55 UTC run. [Public metadata and sponsor-window evidence](EVIDENCE.md#public-apt-metadata-recheck--11-december-2026-18081811-utc) · [Last scheduled run](https://github.com/getpatched/platform/actions/runs/48709351451)
 
 ## Package release gate reconciled with candidate-preflight scan — 11 December 2026
 
