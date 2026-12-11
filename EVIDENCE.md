@@ -1,4 +1,11 @@
 # GetPatched evidence index
+## Fresh Trivy database and scanner upgrade did not recognize Focal baselines — 11 December 2026, 12:57–13:01 UTC
+
+- Nonpublishing baseline-preflight run [48787267455](https://github.com/getpatched/platform/actions/runs/48787267455) completed with failure for all four configured Ubuntu Focal candidates: libarchive, libxml2, c-ares, and brotli. Each `run-baseline.py` check failed closed because its target CVE was absent from the raw baseline Trivy report; no candidate was treated as clean or release-eligible.
+- The experiment used Trivy 0.77.0 pinned by image digest and the current Trivy DB pinned by OCI digest (`sha256:7aa9d72caebac5c80cc6129eaac278e45f1ab8d48ea8c609b773e4bd4f83a916`; expanded DB SHA-256 `432099b4d195ac132386e795b2acacece2e47a31019bdc32c72c7674192464d7`). The logs confirm the new image and database were fetched. The libxml2 report contained the expected Ubuntu 20.04 packages/versions but zero vulnerabilities and the scanner warned Focal is unsupported. Thus neither the stale database pin nor the old scanner alone explains the missing target findings.
+- This run was diagnostic only: baseline recognition failed and no package, index, signing key, or release was published. The scanner/baseline gates remain unchanged. A supported, independently evidenced source for Focal/ESM baseline advisories or an explicitly supported target is still needed before these candidates can pass.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Candidate baseline recognition and all-suite inventory — 11 December 2026, 12:08–12:15 UTC
 
 - The read-only all-suite inventory [48779712350](https://github.com/getpatched/platform/actions/runs/48779712350) passed: public/early records Focal 3/4, Jammy 1/1, Bookworm 0/0, Trixie 0/0. Index generation/staging, signing, publication, and retention did not run.
