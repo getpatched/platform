@@ -20,7 +20,7 @@ At `2026-12-11T21:42:31Z`, a separate read-only production check found the same 
 
 At 21:45 UTC the authenticated inventory reported current Focal and Jammy snapshots in both channels, with public/early counts of 3/4 and 1/1 respectively. One eligible Focal release remained within its sponsor window. Bookworm and Trixie had zero eligible records and no usable active snapshot. Signing, publishing, rollback and retention were skipped. These package and inventory runs made no changes to production publication. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48882206292)
 
-Poppler's separate upstream-suite expansion remains open. Its Trixie OpenPGP signing failure is recorded in the previous checkpoint and is outside these successful runs of the current Package CI suites. [Upstream-suite expansion](https://github.com/getpatched/packaging-poppler/pull/19) · [Debian compatibility report](https://bugs.debian.org/1105820)
+Poppler's separate upstream-suite expansion remains open. Its Trixie OpenPGP signature-verification failure is recorded in the previous checkpoint and is outside these successful runs of the current Package CI suites. [Upstream-suite expansion](https://github.com/getpatched/packaging-poppler/pull/19) · [Debian compatibility report](https://bugs.debian.org/1105820)
 
 ## Libarchive and libgit2 build inputs — 11 December 2026
 
