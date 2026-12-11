@@ -2745,7 +2745,7 @@ for (const [failure, invalidDeadline, expectedError] of [
       release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
     };
     const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true,
-      public_after: failure === "tag lookup failure" ? "2026-01-01T01:00+01:00" : "2026-01-01T01:00:00.000123+01:00" };
+      public_after: failure === "tag lookup failure" ? "2026-01-01 01:00+01:00" : "2026-01-01t01:00:00.000123+01:00" };
     const bucket = new MemoryBucket({
       "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad",
         ...(invalidDeadline === null ? {} : { public_after: invalidDeadline }) },
