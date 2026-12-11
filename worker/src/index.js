@@ -2141,6 +2141,9 @@ async function registerRelease(request, env) {
   if (!configured || typeof sourceBranch !== "string" || !/^getpatched\/[a-z0-9-]+$/.test(sourceBranch)) {
     throw requestError("release package target or source branch is not configured", 422);
   }
+  if (targetProfile.repository?.enabled !== true) {
+    throw requestError("repository publication is disabled for this target", 422);
+  }
   if (packageTarget.candidateStatus !== "development-verified-production-release-pending") {
     throw requestError("package candidate has not passed its verification gates", 422);
   }

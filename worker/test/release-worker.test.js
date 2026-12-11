@@ -789,14 +789,14 @@ test("release registration JSON has a bounded streaming body", async () => {
 });
 
 test("release registration fails closed on missing, unverified, or invalid package policy", async () => {
-  const policyResponse = (releaseAccess, candidateStatus = "development-verified-production-release-pending", packageName = "libxml2", targetId = "ubuntu-focal-amd64") => ({
-    targets: { [targetId]: { sourceBranch: "getpatched/focal" } },
+  const policyResponse = (releaseAccess, candidateStatus = "development-verified-production-release-pending", packageName = "libxml2", targetId = "ubuntu-focal-amd64", repository = { enabled: true }) => ({
+    targets: { [targetId]: { sourceBranch: "getpatched/focal", repository } },
     packages: { [packageName]: { targets: { [targetId]: { releaseAccess, candidateStatus } } } },
   });
-  const makeEnv = (releaseAccess, candidateStatus, packageName, targetId) => ({
+  const makeEnv = (releaseAccess, candidateStatus, packageName, targetId, repository) => ({
     RELEASES: new MemoryBucket(),
     RELEASE_ADMIN_TOKEN: "secret-test",
-    ASSETS: { fetch: async () => Response.json(policyResponse(releaseAccess, candidateStatus, packageName, targetId)) },
+    ASSETS: { fetch: async () => Response.json(policyResponse(releaseAccess, candidateStatus, packageName, targetId, repository)) },
   });
   const registration = {
     id: "libxml2-policy-test", repository: "getpatched/packaging-libxml2",
@@ -817,6 +817,13 @@ test("release registration fails closed on missing, unverified, or invalid packa
   const request = () => new Request("https://worker.test/internal/releases", {
     method: "POST", headers: { authorization: "Bearer secret-test" }, body: JSON.stringify(registration),
   });
+  for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
+    const env = makeEnv(valid, undefined, "libxml2", "ubuntu-focal-amd64", repository);
+    const disabled = await gateway.fetch(request(), env);
+    assert.equal(disabled.status, 422);
+    assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
+    assert.equal(env.RELEASES.entries.size, 0);
+  }
   const badConfig = await gateway.fetch(request(), makeEnv({ ...valid, earlyRedistributionAllowed: true }));
   assert.equal(badConfig.status, 503);
 
