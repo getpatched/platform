@@ -2730,6 +2730,48 @@ test("release reconciliation lease rejects overlapping publication and allows ex
   assert.equal((await (await bucket.get(lockKey)).json()).expires_at, 0);
 });
 
+test("invalid sponsor deadline does not starve due releases or public audits", async () => {
+  const record = {
+    state: "sponsor-period", sponsor_delay_hours: 168, release_checks_passed: true,
+    repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3", id: "invalid-deadline",
+    source_commit: "b".repeat(40), required_assets: [{
+      name: "libxml2_amd64.deb", sha256: "c".repeat(64), r2_key: "staging/pilot/asset",
+    }],
+    sponsor_publication_complete: true, public_after: "invalid",
+  };
+  const bucket = new MemoryBucket({
+    "release-state/a.json": record,
+    "release-state/b.json": { ...record, id: "prepared", tag: "getpatched/2.0.0", state: "prepared" },
+    "release-state/c.json": { ...record, id: "public", tag: "getpatched/3.0.0", state: "public" },
+  });
+  const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+  const now = new Date("2026-12-14T07:11:05.031Z");
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(String(url));
+    return new Response("synthetic upstream failure", { status: 500 });
+  };
+  try {
+    await assert.rejects(reconcileScheduledRelease(env, now), /timestamps must include a valid UTC offset/);
+    assert.deepEqual(calls, []);
+    let cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+    assert.equal(cursor.due.last, "release-state/a.json");
+    assert.equal(cursor.retries[0].key, "release-state/a.json");
+
+    await assert.rejects(reconcileScheduledRelease(env, now));
+    cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+    assert.equal(cursor.audit.last, "release-state/c.json");
+
+    await assert.rejects(reconcileScheduledRelease(env, now));
+    cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+    assert.equal(cursor.due.last, "release-state/b.json");
+    assert.deepEqual(await (await bucket.get("release-state/a.json")).json(), record);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("a failing due release does not starve another across audit cycles", async () => {
   const bytes = Buffer.from("verified package");
   const digest = createHash("sha256").update(bytes).digest("hex");

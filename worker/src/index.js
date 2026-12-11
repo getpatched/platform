@@ -2698,6 +2698,8 @@ async function publishOneUnlocked(env, key, now) {
     return;
   }
   if (!record.release_checks_passed) return;
+  const sponsorDeadline = record.state === "sponsor-period" && !record.sponsor_clock_pending
+    ? parseUtc(record.public_after) : null;
   if (!Number.isSafeInteger(record.source_release_id)) {
     await publishSourcesForRecord(env, key, record.id, now);
     return false;
@@ -2708,7 +2710,7 @@ async function publishOneUnlocked(env, key, now) {
     return result.record.sponsor_clock_pending ? false : undefined;
   }
   await verifyRecordedSourceTag(env, record);
-  if (record.state === "sponsor-period" && now < parseUtc(record.public_after)) return;
+  if (sponsorDeadline && now < sponsorDeadline) return;
   const release = await publishAssets(env, record);
   if (!release) return false;
   await updateState(env.RELEASES, key, (current) => {
@@ -2748,6 +2750,19 @@ async function reconcileScheduledRelease(env, now = new Date()) {
     () => reconcileScheduledReleaseUnlocked(env, now));
 }
 
+function dueForReconciliation(record, now) {
+  if (!record.release_checks_passed) return false;
+  if (record.state === "prepared") return true;
+  if (record.state !== "sponsor-period") return false;
+  if (record.sponsor_clock_pending) return true;
+  try {
+    return now >= parseUtc(record.public_after);
+  } catch {
+    // Let publishOne fail closed inside the per-release retry path so the cursor can advance.
+    return true;
+  }
+}
+
 async function reconcileScheduledReleaseUnlocked(env, now) {
   const cursorKey = "release-reconciliation/cursor.json";
   const previous = await readRecord(env.RELEASES, cursorKey);
@@ -2770,10 +2785,7 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
       const loaded = await readRecord(env.RELEASES, item.key);
       const record = loaded?.record;
       if (!record) continue;
-      const due = record.release_checks_passed &&
-        (record.state === "prepared" ||
-         (record.state === "sponsor-period" && (record.sponsor_clock_pending || now >= parseUtc(record.public_after))));
-      if ((kind === "audit" && record.state === "public") || (kind === "due" && due)) {
+      if (kind === "audit" ? record.state === "public" : dueForReconciliation(record, now)) {
         selected = item.key;
         break;
       }
