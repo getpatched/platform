@@ -1,4 +1,11 @@
 # GetPatched implementation status
+## Focal baseline scanner experiment — 11 December 2026, 12:57–13:01 UTC
+
+- The nonpublishing diagnostic run [48787267455](https://github.com/getpatched/platform/actions/runs/48787267455) failed closed for all four configured Focal candidates after upgrading the pinned scanner to Trivy 0.77.0 and refreshing the database pin. The raw libxml2 scan identified the expected Ubuntu 20.04 package versions but contained zero findings; logs retained the unsupported-Focal coverage warning. This falsifies stale DB and old scanner version as sufficient explanations, but does not establish that the image is free of the configured CVEs.
+- `run-baseline.py` remains strict: absent target-CVE evidence is a failed baseline-recognition check. No scanner, baseline, or release gate was relaxed. No package or production repository artifact was published. The diagnostic pin changes are not merged or deployed.
+- Next, determine whether supported Ubuntu Pro ESM advisory data can provide reproducible baseline evidence without weakening Trivy scanning, or keep these Focal targets blocked until an accepted evidence source/target exists. Also continue the independent schedule-delivery and sponsor/168-hour investigations.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Baseline scan and snapshot schedule rechecked — 11 December 2026, 12:15 UTC
 
 - The latest read-only all-suite inventory [48779712350](https://github.com/getpatched/platform/actions/runs/48779712350) passed: public/early release records are Focal 3/4, Jammy 1/1, Bookworm 0/0, and Trixie 0/0. Index generation/staging, signing, publication, and retention were skipped by the explicit inventory-only operation.
