@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Debian vendor baseline refresh — 11 December 2026
+
+- Apache HTTP Server and FFmpeg have Trixie amd64 CI PRs for the newer vendor sources `2.4.72-1~deb13u1` and `7:7.1.6-0+deb13u1`. Debian archive signatures, all eight source hashes, and the versions of all 13 vendor binaries configured for paired scanning matched the pinned snapshots. These are unpatched vendor rebuilds outside Platform release policy. [Apache PR](https://github.com/getpatched/packaging-apache2/pull/3) · [FFmpeg PR](https://github.com/getpatched/packaging-ffmpeg/pull/3)
+- Apache's first final-revision run reached the install smoke test, then timed out acquiring the pinned Trivy image. At 20:04 UTC the same-revision retry and FFmpeg's first final-revision build were running. [Apache retry](https://github.com/getpatched/packaging-apache2/actions/runs/48863822794/attempts/2) · [FFmpeg CI](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
+
 ## Libxml2 promotion checkpoint — 11 December 2026
 
 - The public verifier now retains the independently checkable GitHub release tags, publication times, immutability flags, and asset digests before verifying signed APT metadata. The hosted guard rejected the check because the window remains open until `2026-12-14T07:11:05.031Z`. Separate anonymous requests returned 404 for the staged binary on the public host and 401 on the sponsor host. Active-sponsor verification remains deferred. [Verifier update](https://github.com/getpatched/platform/pull/228) · [Hosted guard check](https://github.com/getpatched/platform/actions/runs/48860044514) · [Anonymous requests](EVIDENCE.md#libxml2-promotion-checkpoint--11-december-2026)
