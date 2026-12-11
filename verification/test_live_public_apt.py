@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta
+import hashlib
 import importlib.util
 import json
+import lzma
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,6 +19,34 @@ SPEC.loader.exec_module(LIVE_APT)
 
 
 class LivePublicAptMetadata(unittest.TestCase):
+    def test_signed_indexes_use_only_signed_content_addresses(self):
+        index_contents = {
+            "main/binary-amd64/Packages.xz": "Package: test-binary\n",
+            "main/source/Sources.xz": "Package: test-source\n",
+        }
+        payloads = {}
+        release_lines = ["Acquire-By-Hash: yes", "SHA256:"]
+        for path, content in index_contents.items():
+            payload = lzma.compress(content.encode())
+            digest = hashlib.sha256(payload).hexdigest()
+            release_lines.append(f" {digest} {len(payload)} {path}")
+            payloads[f"{LIVE_APT.REPOSITORY}/dists/focal/{Path(path).parent}/by-hash/SHA256/{digest}"] = payload
+        release = "\n".join(release_lines) + "\n"
+
+        def fake_fetch(url, path):
+            path.write_bytes(payloads[url])
+
+        with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
+            indexes, artifacts = LIVE_APT.verify_signed_indexes("focal", "amd64", release, Path(temporary))
+            self.assertEqual(indexes, index_contents)
+            self.assertEqual({row["url"] for row in artifacts}, set(payloads))
+            self.assertEqual({row["path"] for row in artifacts}, set(index_contents))
+            with self.assertRaisesRegex(ValueError, "does not enable by-hash"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release.replace(": yes", ": no"), Path(temporary))
+            payloads[next(iter(payloads))] = b"wrong index"
+            with self.assertRaisesRegex(ValueError, "does not match signed index metadata"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release, Path(temporary))
+
     def test_live_target_selection_requires_enabled_immediate_public_policy(self):
         policy = json.loads((ROOT / "packages.json").read_text())
         target = LIVE_APT.live_target_policy(policy, "libgit2", "ubuntu-jammy-amd64")
