@@ -22,7 +22,21 @@ cd /tmp/getpatched-package-downloads
 for package in "${packages[@]}"; do
   policy="$(apt-cache policy "$package")"
   printf '%s\n' "$policy"
-  printf '%s\n' "$policy" | grep -Fq "990 https://repo.getpatched.dev"
+  printf '%s\n' "$policy" | grep -Fq "Candidate: $GETPATCHED_VERSION"
+  printf '%s\n' "$policy" | awk -v version="$GETPATCHED_VERSION" '
+    NF == 2 && $2 ~ /^[0-9]+$/ {
+      in_candidate = ($1 == version && $2 == "990")
+      next
+    }
+    NF == 3 && $1 == "***" && $3 ~ /^[0-9]+$/ {
+      in_candidate = ($2 == version && $3 == "990")
+      next
+    }
+    in_candidate && $2 == "https://repo.getpatched.dev" && $3 == "focal/main" {
+      found = 1
+    }
+    END { exit !found }
+  '
   apt-get download "${package}=${GETPATCHED_VERSION}"
 done
 
@@ -52,10 +66,11 @@ cd /tmp/getpatched-source
 apt-get source "${GETPATCHED_SOURCE}=${GETPATCHED_VERSION}"
 extracted="$(find . -mindepth 1 -maxdepth 1 -type d -name "${GETPATCHED_SOURCE}-*" -print -quit)"
 test -n "$extracted"
-dsc="$(find . -mindepth 1 -maxdepth 1 -type f -name "*.dsc" -print -quit)"
-test -n "$dsc"
-grep -Fx "Source: $GETPATCHED_SOURCE" "$dsc"
-grep -Fx "Version: $GETPATCHED_VERSION" "$dsc"
+mapfile -t descriptor_files < <(cut -f1 /evidence/source-artifacts.tsv | grep -E '\.dsc$')
+test "${#descriptor_files[@]}" -eq 1
+test -f "${descriptor_files[0]}"
+# The metadata verifier checked the descriptor's source/version. The exact
+# signed-index hash check below authenticates the descriptor retrieved by apt.
 while IFS=$'\t' read -r filename expected_size expected_sha256; do
   test -n "$filename"
   [[ "$filename" =~ ^[A-Za-z0-9.+_~-]+$ ]]
