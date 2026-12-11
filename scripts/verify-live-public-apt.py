@@ -257,9 +257,13 @@ def verify_promoted_release(source, target_id, version, evidence, deadline, temp
             raise ValueError("GitHub binary release timestamp does not prove publication after the sponsor deadline")
         assets = release["assets"]
         expected_assets = {name: f"sha256:{digest}" for name, digest in expected.items()}
-        if len(assets) != len(expected_assets) or {a["name"]: a["digest"] for a in assets} != expected_assets:
+        observed_assets = {asset["name"]: asset["digest"] for asset in assets}
+        if len(assets) != len(expected_assets) or observed_assets != expected_assets:
             raise ValueError(f"GitHub {kind} release asset digests differ from recorded hashes")
-        releases[kind] = {"url": release["html_url"], "publishedAt": release["published_at"]}
+        releases[kind] = {"url": release["html_url"], "tag": tag, "publishedAt": release["published_at"],
+                          "immutable": release["immutable"], "assetSha256": {
+                              name: digest.removeprefix("sha256:") for name, digest in observed_assets.items()
+                          }}
     return {"sponsorPublishedAt": evidence["sponsorPublishedAt"], "publicAfter": evidence["publicAfter"],
             "binaryTimestampPrecision": "seconds", "immutableReleases": releases}
 

@@ -82,7 +82,13 @@ class LivePublicAptMetadata(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
             args = (source, target_id, version, evidence, deadline, Path(temporary))
-            self.assertEqual(LIVE_APT.verify_promoted_release(*args)["publicAfter"], evidence["publicAfter"])
+            result = LIVE_APT.verify_promoted_release(*args)
+            self.assertEqual(result["publicAfter"], evidence["publicAfter"])
+            for kind, prefix, index in zip(("binary", "source"), ("getpatched", "getpatched-source"), indexes):
+                release = result["immutableReleases"][kind]
+                self.assertEqual(release["assetSha256"], index)
+                self.assertEqual(release["tag"], f"{prefix}/{target_id}/{version}")
+                self.assertTrue(release["immutable"])
             binary_published = "2026-12-14T07:11:05Z"
             with self.assertRaisesRegex(ValueError, "does not prove publication"):
                 LIVE_APT.verify_promoted_release(*args)
