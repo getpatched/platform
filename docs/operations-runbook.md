@@ -2,7 +2,7 @@
 
 ## Current state — 11 December 2026
 
-The production signed APT archive serves libarchive, libgit2, and Poppler on Ubuntu Focal amd64 and libgit2 on Ubuntu Jammy amd64. Clean clients verified the pinned key, signed indexes, exact binary installations, and matching sources for all four targets. Debian Bookworm and Trixie publication is disabled in platform policy. Anonymous requests for staged Focal libxml2 remain denied. The authenticated sponsor test and public promotion after 168 hours remain pending. [Client instructions](public-apt.md) · [Production verification](../EVIDENCE.md#sponsor-release-queue--11-december-2026) · [Platform policy](../packages.json)
+The production signed APT archive serves libarchive, libgit2, and Poppler on Ubuntu Focal amd64 and libgit2 on Ubuntu Jammy amd64. Clean clients verified the pinned key, signed indexes, exact binary installations, and matching sources for all four published package and target combinations. Debian Bookworm and Trixie publication is disabled in platform policy. Anonymous requests for staged Focal libxml2 remain denied. The authenticated sponsor test and public promotion after 168 hours remain pending. [Client instructions](public-apt.md) · [Production verification](../EVIDENCE.md#sponsor-release-queue--11-december-2026) · [Platform policy](../packages.json)
 
 The website and Worker deployment history below remains useful as historical evidence. The canonical Worker origin was added in PR [#65](https://github.com/getpatched/platform/pull/65); current repository publication state is described above rather than inferred from the October deployment responses.
 

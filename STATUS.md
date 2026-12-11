@@ -3,7 +3,7 @@
 ## Public download and package CI checks — 11 December 2026
 
 - All 17 active public package repository default branches now keep required build-input reports for successful Package CI. ImageMagick's historical Trixie build passed, and Debian's newer fixed version remains the supported choice. [Build inputs](EVIDENCE.md#imagemagick-build-provenance--11-december-2026)
-- The public APT guide passed exact binary installation and matching source retrieval on all four public Ubuntu amd64 targets. Debian publication remains disabled. No production package, index, signing key, or release was published during these checks. [Public guide client results](EVIDENCE.md#public-apt-guide-check--11-december-2026) · [Platform policy](packages.json)
+- The public APT guide passed exact binary installation and matching source retrieval for all four published package and target combinations on Ubuntu amd64. Debian publication remains disabled. No production package, index, signing key, or release was published during these checks. [Public guide client results](EVIDENCE.md#public-apt-guide-check--11-december-2026) · [Platform policy](packages.json)
 
 ## TIFF and libpng build provenance — 11 December 2026
 
