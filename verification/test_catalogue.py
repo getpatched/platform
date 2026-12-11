@@ -46,6 +46,7 @@ class PublicCatalogueContract(unittest.TestCase):
         platform = json.loads((ROOT / "packages.json").read_text())
         target = platform["packages"]["tiff"]["targets"]["debian-trixie-amd64"]
         self.assertIn("libtiff6", target["binaryPackages"])
+        self.assertEqual(target["advisoryPackages"], ["libtiff-tools"])
 
     def test_ubuntu_snapshot_source_list_emits_one_suite_per_apt_line(self):
         platform = json.loads((ROOT / "packages.json").read_text())
