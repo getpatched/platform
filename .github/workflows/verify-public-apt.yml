@@ -1,0 +1,129 @@
+name: Verify public APT client
+run-name: Verify public Focal APT - ${{ inputs.source }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Publicly available Focal source package to install and retrieve
+        type: choice
+        required: true
+        options: [libarchive, libgit2, poppler]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-public-client:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out platform policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify live signatures, indexes, and immutable artifacts
+        env:
+          SOURCE: ${{ inputs.source }}
+        run: python3 scripts/verify-live-public-apt.py --source "$SOURCE" --output "$RUNNER_TEMP/live-apt"
+
+      - name: Install exact packages and retrieve exact source in a clean Focal client
+        env:
+          SOURCE: ${{ inputs.source }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t client_input < "$RUNNER_TEMP/live-apt/client-input.tsv"
+          test "${#client_input[@]}" -eq 3
+          source_name="${client_input[0]}"
+          version="${client_input[1]}"
+          binary_packages="${client_input[2]}"
+          [[ "$source_name" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]
+          [[ "$version" =~ ^[0-9A-Za-z.+:~_-]+$ ]]
+          read -r -a packages <<< "$binary_packages"
+          ((${#packages[@]} > 0))
+          for package in "${packages[@]}"; do
+            [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]
+          done
+          FOCAL_IMAGE="$(python3 -c 'import json; print(json.load(open("packages.json"))["targets"]["ubuntu-focal-amd64"]["baseImage"])')"
+          [[ "$FOCAL_IMAGE" =~ ^ubuntu:20\.04@sha256:[0-9a-f]{64}$ ]]
+          docker run --rm --pull always --platform linux/amd64 \
+            --mount "type=bind,source=$RUNNER_TEMP/live-apt/sources.list,target=/tmp/getpatched-sources.list,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/live-apt/archive-keyring.gpg,target=/usr/share/keyrings/getpatched-archive.gpg,readonly" \
+            --mount "type=bind,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/getpatched-runner-ca.crt,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP/live-apt,target=/evidence" \
+            --env GETPATCHED_SOURCE="$source_name" \
+            --env GETPATCHED_VERSION="$version" \
+            --env GETPATCHED_BINARY_PACKAGES="$binary_packages" \
+            --entrypoint /bin/bash "$FOCAL_IMAGE" -euo pipefail -c '
+              export DEBIAN_FRONTEND=noninteractive
+              mkdir -p /etc/ssl/certs
+              cp /tmp/getpatched-runner-ca.crt /etc/ssl/certs/ca-certificates.crt
+              chmod 0644 /etc/ssl/certs/ca-certificates.crt
+              rm -f /etc/apt/sources.list.d/*
+              cp /tmp/getpatched-sources.list /etc/apt/sources.list
+              apt-get update
+              apt-get install --yes --no-install-recommends dpkg-dev
+              read -r -a packages <<< "$GETPATCHED_BINARY_PACKAGES"
+              : > /etc/apt/preferences.d/getpatched-public.pref
+              for package in "${packages[@]}"; do
+                printf 'Package: %s\nPin: origin "repo.getpatched.dev"\nPin-Priority: 990\n\n' "$package" \
+                  >> /etc/apt/preferences.d/getpatched-public.pref
+              done
+              mkdir -m 1777 /tmp/getpatched-package-downloads && cd /tmp/getpatched-package-downloads
+              for package in "${packages[@]}"; do
+                policy="$(apt-cache policy "$package")"
+                printf '%s\n' "$policy"
+                printf '%s\n' "$policy" | grep -Fq '990 https://repo.getpatched.dev'
+                apt-get download "${package}=${GETPATCHED_VERSION}"
+              done
+              deb_files=()
+              while IFS=$'\t' read -r package filename expected_size expected_sha256; do
+                test -n "$package"
+                [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]
+                [[ "$filename" =~ ^[A-Za-z0-9.+_~-]+\.deb$ ]]
+                actual_size="$(stat -c %s -- "$filename")"
+                actual_sha256="$(sha256sum -- "$filename" | cut -d" " -f1)"
+                test "$actual_size" = "$expected_size"
+                test "$actual_sha256" = "$expected_sha256"
+                deb_files+=("./$filename")
+              done < /evidence/binary-artifacts.tsv
+              test "${#deb_files[@]}" -eq "${#packages[@]}"
+              apt-get install --yes --no-install-recommends "${deb_files[@]}"
+              for package in "${packages[@]}"; do
+                installed="$(dpkg-query -W -f="\${Version}" "$package")"
+                test "$installed" = "$GETPATCHED_VERSION"
+                dpkg-query -W -f="\${db:Status-Status} \${Version}\\n" "$package" | grep -Fx "installed $GETPATCHED_VERSION"
+              done
+              mkdir -m 1777 /tmp/getpatched-source && cd /tmp/getpatched-source
+              apt-get source "${GETPATCHED_SOURCE}=${GETPATCHED_VERSION}"
+              extracted="$(find . -mindepth 1 -maxdepth 1 -type d -name "${GETPATCHED_SOURCE}-*" -print -quit)"
+              test -n "$extracted"
+              dsc="$(find . -mindepth 1 -maxdepth 1 -type f -name "*.dsc" -print -quit)"
+              test -n "$dsc"
+              grep -Fx "Source: $GETPATCHED_SOURCE" "$dsc"
+              grep -Fx "Version: $GETPATCHED_VERSION" "$dsc"
+              while IFS=$'\t' read -r filename expected_size expected_sha256; do
+                test -n "$filename"
+                [[ "$filename" =~ ^[A-Za-z0-9.+_~-]+$ ]]
+                actual_size="$(stat -c %s -- "$filename")"
+                actual_sha256="$(sha256sum -- "$filename" | cut -d" " -f1)"
+                test "$actual_size" = "$expected_size"
+                test "$actual_sha256" = "$expected_sha256"
+              done < /evidence/source-artifacts.tsv
+              mapfile -t expected_source_files < <(cut -f1 /evidence/source-artifacts.tsv | sort)
+              mapfile -t downloaded_source_files < <(find . -maxdepth 1 -type f -printf "%f\n" | sort)
+              test "${expected_source_files[*]}" = "${downloaded_source_files[*]}"
+              printf "%s\n" "source=$GETPATCHED_SOURCE" "version=$GETPATCHED_VERSION" "installed_packages=${packages[*]}" "source_retrieval=passed" > /evidence/client-result.txt
+            ' 2>&1 | tee "$RUNNER_TEMP/live-apt/client.log"
+
+      - name: Retain live client evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: live-public-apt-${{ inputs.source }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/live-apt/
+          if-no-files-found: error
+          retention-days: 30

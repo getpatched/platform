@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Verify live public Focal APT metadata and prepare an isolated client check."""
+import argparse
+import hashlib
+import json
+import lzma
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from platform_policy import apt_source_list, target_profile
+
+
+REPOSITORY = "https://repo.getpatched.dev"
+KEY_URL = "https://getpatched.dev/keys/getpatched-archive-key.asc"
+TARGET_ID = "ubuntu-focal-amd64"
+PUBLIC_SOURCES = {"libarchive", "libgit2", "poppler"}
+
+
+def run(command):
+    try:
+        return subprocess.run(command, check=True, capture_output=True, text=True)
+    except subprocess.CalledProcessError as exc:
+        diagnostic = (exc.stderr or exc.stdout or "").strip()[-1500:]
+        detail = f": {diagnostic}" if diagnostic else ""
+        raise RuntimeError(f"{command[0]} failed with status {exc.returncode}{detail}") from exc
+
+
+def fetch(url, destination):
+    run(["curl", "--fail", "--silent", "--show-error", "--location", "--max-redirs", "3",
+         "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
+         "--max-time", "180", "--retry", "5", "--retry-delay", "2",
+         "--output", str(destination), url])
+
+
+def paragraphs(text):
+    for block in re.split(r"\n\s*\n", text.strip()):
+        fields = {}
+        key = None
+        for line in block.splitlines():
+            if line[:1].isspace():
+                if key is not None and line.strip():
+                    fields[key] = (fields[key] + "\n" + line[1:]).lstrip("\n")
+                continue
+            if ":" not in line:
+                raise ValueError("malformed Debian control paragraph")
+            key, value = line.split(":", 1)
+            fields[key] = value.lstrip()
+        if fields:
+            yield fields
+
+
+def signed_sha256_entries(release):
+    lines = release.splitlines()
+    try:
+        start = lines.index("SHA256:") + 1
+    except ValueError as exc:
+        raise ValueError("signed Release metadata has no SHA256 section") from exc
+    entries = {}
+    for line in lines[start:]:
+        if not line.startswith(" "):
+            break
+        digest, size, path = line.split()
+        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not size.isdecimal():
+            raise ValueError("signed Release has a malformed SHA256 entry")
+        entries[path] = (digest, int(size))
+    return entries
+
+
+def verify_file(url, destination, expected_sha256, expected_size):
+    fetch(url, destination)
+    data = destination.read_bytes()
+    actual = hashlib.sha256(data).hexdigest()
+    if len(data) != expected_size or actual != expected_sha256:
+        raise ValueError(f"download does not match signed index metadata: {url}")
+    return {"url": url, "size": len(data), "sha256": actual}
+
+
+def safe_pool_path(path):
+    parts = Path(path).parts
+    if not path.startswith("pool/") or path.startswith("/") or ".." in parts:
+        raise ValueError("APT index contains an unsafe artifact path")
+    return quote(path, safe="/-._~")
+
+
+def source_name(fields):
+    value = fields.get("Source", fields.get("Package", ""))
+    return value.split(" ", 1)[0]
+
+
+def configured_binary_version(package_records, expected_version):
+    versions = {fields.get("Version") for fields in package_records}
+    if len(versions) != 1 or None in versions or "+getpatched" not in next(iter(versions)):
+        raise ValueError("live public binary records do not share one GetPatched version")
+    version = next(iter(versions))
+    if version != expected_version:
+        raise ValueError("live public binary version does not match the configured target version")
+    return version
+
+
+def validate_source_binaries(source_record, expected_binaries):
+    source_binaries = set(source_record.get("Binary", "").replace(",", " ").split())
+    if not expected_binaries.issubset(source_binaries):
+        raise ValueError("live source record does not declare every configured binary package")
+    return source_binaries
+
+
+def checksum_entries(fields, key, digest_length):
+    entries = {}
+    for line in fields.get(key, "").splitlines():
+        if not line.strip():
+            continue
+        digest, size, filename = line.split()
+        if (len(digest) != digest_length or not re.fullmatch(r"[0-9a-f]+", digest)
+                or not size.isdecimal() or filename in entries):
+            raise ValueError(f"source descriptor has malformed or duplicate {key} entries")
+        entries[filename] = (digest, int(size))
+    return entries
+
+
+def source_descriptor_payload(descriptor):
+    descriptor = descriptor.replace("\r\n", "\n")
+    begin = "-----BEGIN PGP SIGNED MESSAGE-----\n"
+    signature = "-----BEGIN PGP SIGNATURE-----"
+    if not descriptor.startswith(begin):
+        if "-----BEGIN PGP " in descriptor:
+            raise ValueError("source descriptor has an unsupported or incomplete PGP envelope")
+        return descriptor, "plain"
+    if signature not in descriptor:
+        raise ValueError("clear-signed source descriptor is missing its signature block")
+    header, body = descriptor[len(begin):].split("\n\n", 1)
+    if not any(line.startswith("Hash: ") for line in header.splitlines()):
+        raise ValueError("clear-signed source descriptor is missing its hash declaration")
+    payload, signature_block = body.split(signature, 1)
+    if "-----END PGP SIGNATURE-----" not in signature_block:
+        raise ValueError("clear-signed source descriptor has an incomplete signature block")
+    cleartext = "\n".join(line[2:] if line.startswith("- ") else line for line in payload.splitlines())
+    return cleartext, "clear-signed"
+
+
+def validate_source_descriptor(source_record, descriptor, source, version, expected_binaries):
+    payload, encoding = source_descriptor_payload(descriptor)
+    dsc = next(paragraphs(payload))
+    if dsc.get("Source") != source or dsc.get("Version") != version:
+        raise ValueError("retrieved source descriptor identity differs from the signed source index")
+    descriptor_binaries = set(dsc.get("Binary", "").replace(",", " ").split())
+    if not expected_binaries.issubset(descriptor_binaries):
+        raise ValueError("retrieved source descriptor does not declare every configured binary")
+    dsc_sha = checksum_entries(dsc, "Checksums-Sha256", 64)
+    dsc_md5 = checksum_entries(dsc, "Files", 32)
+    index_sha = checksum_entries(source_record, "Checksums-Sha256", 64)
+    index_md5 = checksum_entries(source_record, "Files", 32)
+    dsc_files = [name for name in index_sha if name.endswith(".dsc")]
+    if len(dsc_files) != 1:
+        raise ValueError("signed source index must contain exactly one source descriptor")
+    index_sources = {name: record for name, record in index_sha.items() if name != dsc_files[0]}
+    index_source_md5 = {name: record for name, record in index_md5.items() if name != dsc_files[0]}
+    if dsc_sha != index_sources or dsc_md5 != index_source_md5:
+        raise ValueError("source descriptor archive checksums differ from the signed source index")
+    if set(dsc_sha) != set(dsc_md5) or any(dsc_sha[name][1] != dsc_md5[name][1] for name in dsc_sha):
+        raise ValueError("source descriptor SHA-256 and Files inventories are inconsistent")
+    return encoding
+
+
+def client_apt_source_list(profile):
+    lines = apt_source_list(profile, include_sources=True).strip().splitlines()
+    for source in profile["aptSources"]:
+        if profile["distribution"] != "Ubuntu" or not source["uri"].startswith("https://snapshot.ubuntu.com/"):
+            continue
+        # This source is an immutable timestamped snapshot. Skip its expiry date only; APT signature checks stay enabled.
+        option = f"[arch={profile['architecture']}]"
+        replacement = f"[arch={profile['architecture']} check-valid-until=no]"
+        lines = [line.replace(option, replacement, 1) if source["uri"] in line else line for line in lines]
+    return lines
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, choices=sorted(PUBLIC_SOURCES))
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    state_path = args.output / "metadata-verification-state.json"
+    state_path.write_text(json.dumps({
+        "phase": "metadata-validation", "status": "running",
+        "source": args.source, "targetId": TARGET_ID,
+    }) + "\n")
+    try:
+        verify_live_source(args)
+    except Exception as exc:
+        failure = {
+            "phase": "metadata-validation", "status": "failed",
+            "source": args.source, "targetId": TARGET_ID,
+            "errorType": type(exc).__name__, "error": str(exc),
+        }
+        (args.output / "verification-failure.json").write_text(json.dumps(failure, indent=2) + "\n")
+        state_path.write_text(json.dumps(failure, indent=2) + "\n")
+        raise
+
+
+def verify_live_source(args):
+
+    policy = json.loads(Path("packages.json").read_text())
+    profile = target_profile(policy, TARGET_ID)
+    target = policy["packages"][args.source]["targets"][TARGET_ID]
+    access = target.get("releaseAccess", {})
+    if (profile["repository"].get("enabled") is not True
+            or access.get("policy") != "public-after-checks"
+            or access.get("sponsorDelayHours") != 0):
+        raise ValueError("selected source is not configured for immediate public Focal access")
+
+    with tempfile.TemporaryDirectory(prefix="getpatched-live-apt-") as temporary:
+        temp = Path(temporary)
+        download_dir = temp / "downloaded"
+        download_dir.mkdir()
+        key = temp / "archive-key.asc"
+        keyring = args.output / "archive-keyring.gpg"
+        inrelease = temp / "InRelease"
+        release_path = temp / "Release"
+        fetch(KEY_URL, key)
+        expected_fingerprint = Path("site/keys/getpatched-archive-key-fingerprint.txt").read_text().strip().upper()
+        show_key = run(["gpg", "--batch", "--with-colons", "--show-keys", str(key)]).stdout
+        actual_fingerprint = next((line.split(":")[9].upper() for line in show_key.splitlines()
+                                   if line.startswith("fpr:") and len(line.split(":")) > 9), "")
+        if not re.fullmatch(r"[0-9A-F]{40}", expected_fingerprint) or actual_fingerprint != expected_fingerprint:
+            raise ValueError("live archive key does not match the independently pinned primary fingerprint")
+        run(["gpg", "--batch", "--yes", "--dearmor", "--output", str(keyring), str(key)])
+        fetch(f"{REPOSITORY}/dists/focal/InRelease", inrelease)
+        run(["gpgv", "--output", str(release_path), "--keyring", str(keyring), str(inrelease)])
+        release = release_path.read_text()
+        signed = signed_sha256_entries(release)
+
+        indexes = {}
+        index_artifacts = []
+        for path in ("main/binary-amd64/Packages.xz", "main/source/Sources.xz"):
+            if path not in signed:
+                raise ValueError(f"signed Release does not list required index {path}")
+            digest, size = signed[path]
+            compressed = download_dir / Path(path).name
+            record = verify_file(f"{REPOSITORY}/dists/focal/{path}", compressed, digest, size)
+            record["path"] = path
+            index_artifacts.append(record)
+            indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
+
+        expected_binaries = set(target["binaryPackages"])
+        package_records = [fields for fields in paragraphs(indexes["main/binary-amd64/Packages.xz"])
+                           if source_name(fields) == args.source
+                           and fields.get("Architecture") in {"amd64", "all"}
+                           and fields.get("Version") == target.get("packageVersion")]
+        if {fields.get("Package") for fields in package_records} != expected_binaries:
+            raise ValueError("live public binary index does not contain exactly the configured package set")
+        version = configured_binary_version(package_records, target.get("packageVersion"))
+        artifact_records = []
+        for fields in package_records:
+            path = safe_pool_path(fields["Filename"])
+            filename = Path(fields["Filename"]).name
+            if not re.fullmatch(r"[A-Za-z0-9.+_~-]+\.deb", filename):
+                raise ValueError("binary index contains an unsafe package filename")
+            artifact_records.append(verify_file(
+                f"{REPOSITORY}/{path}", download_dir / Path(path).name,
+                fields["SHA256"], int(fields["Size"]),
+            ) | {"package": fields["Package"], "version": fields["Version"], "filename": filename})
+
+        source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
+                          if fields.get("Package") == args.source and fields.get("Version") == version]
+        if len(source_records) != 1:
+            raise ValueError("live public source index does not contain the exact binary source version")
+        source_record = source_records[0]
+        source_binaries = validate_source_binaries(source_record, expected_binaries)
+        directory = source_record.get("Directory", "")
+        if not directory or ".." in Path(directory).parts or directory.startswith("/"):
+            raise ValueError("source index contains an unsafe source directory")
+        source_assets = []
+        checksums = source_record.get("Checksums-Sha256", "")
+        for line in checksums.splitlines():
+            if not line.strip():
+                continue
+            digest, size, filename = line.split()
+            if (Path(filename).name != filename
+                    or not re.fullmatch(r"[A-Za-z0-9.+_~-]+", filename)):
+                raise ValueError("source index contains an unsafe artifact filename")
+            path = safe_pool_path(f"{directory}/{filename}")
+            source_assets.append(verify_file(
+                f"{REPOSITORY}/{path}", download_dir / filename, digest, int(size),
+            ) | {"filename": filename})
+        if not source_assets or not any(item["filename"].endswith(".dsc") for item in source_assets):
+            raise ValueError("signed source index is missing the complete source package")
+        descriptor_asset = next(item for item in source_assets if item["filename"].endswith(".dsc"))
+        # The complete descriptor hash was checked against the authenticated Sources index before parsing.
+        descriptor_encoding = validate_source_descriptor(
+            source_record, (download_dir / descriptor_asset["filename"]).read_text(),
+            args.source, version, expected_binaries,
+        )
+
+        source_lines = client_apt_source_list(profile)
+        source_lines.extend([
+            f"deb [arch={profile['architecture']} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} focal main",
+            f"deb-src [arch={profile['architecture']} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} focal main",
+        ])
+        (args.output / "sources.list").write_text("\n".join(source_lines) + "\n")
+        (args.output / "client-input.tsv").write_text(
+            f"{args.source}\n{version}\n{' '.join(sorted(expected_binaries))}\n")
+        (args.output / "binary-artifacts.tsv").write_text("".join(
+            f"{item['package']}\t{item['filename']}\t{item['size']}\t{item['sha256']}\n"
+            for item in artifact_records
+        ))
+        (args.output / "source-artifacts.tsv").write_text("".join(
+            f"{item['filename']}\t{item['size']}\t{item['sha256']}\n" for item in source_assets
+        ))
+        result = {
+            "source": args.source, "targetId": TARGET_ID, "suite": "focal", "architecture": "amd64",
+            "version": version, "keyFingerprint": actual_fingerprint, "signatureVerified": True,
+            "inReleaseSha256": hashlib.sha256(inrelease.read_bytes()).hexdigest(),
+            "releaseSha256": hashlib.sha256(release_path.read_bytes()).hexdigest(),
+            "indexArtifacts": index_artifacts,
+            "binaryArtifacts": artifact_records, "sourceArtifacts": source_assets,
+            "sourceIndexBinaries": sorted(source_binaries),
+            "sourceDescriptorEncoding": descriptor_encoding,
+            "accessPolicy": access["policy"],
+            "publication": "read-only verification of the currently served public snapshot",
+        }
+        (args.output / "metadata-verification.json").write_text(json.dumps(result, indent=2) + "\n")
+        (args.output / "metadata-verification-state.json").write_text(json.dumps({
+            "phase": "metadata-validation", "status": "passed",
+            "source": args.source, "targetId": TARGET_ID,
+            "version": version,
+        }, indent=2) + "\n")
+    print(f"Verified signed public Focal {args.source} {version}: {len(artifact_records)} binaries and {len(source_assets)} source assets match their indexes")
+
+
+if __name__ == "__main__":
+    main()
