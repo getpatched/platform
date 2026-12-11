@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Poppler upstream suite compatibility — 11 December 2026
+
+- Stock Debian Trixie amd64 rejected the pinned upstream Poppler OpenPGP test fixture after importing the test’s public key. The expanded upstream suite remains gated on [Poppler PR #19](https://github.com/getpatched/packaging-poppler/pull/19). The existing Focal public release remains available. [Compatibility evidence](EVIDENCE.md#poppler-openpgp-compatibility--11-december-2026)
+
 ## Public download and package CI checks — 11 December 2026
 
 - All 17 active public package repository default branches now keep required build-input reports for successful Package CI. ImageMagick's historical Trixie build passed, and Debian's newer fixed version remains the supported choice. [Build inputs](EVIDENCE.md#imagemagick-build-provenance--11-december-2026)
