@@ -106,6 +106,7 @@ def persist_release_candidates(selected, binary_manifest, output, package, versi
         "source": package,
         "sourceVersion": version,
         "sourceCommit": source_commit,
+        "platformPolicySha256": sha256(ROOT / "packages.json"),
         "targetId": target_id,
         "distribution": profile["codename"],
         "architecture": profile["architecture"],

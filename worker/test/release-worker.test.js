@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishSourceAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, immutableReleaseDataMatches, parseUtc, publishAssets, publishSourceAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
 const fakeAssetId = (name) => Number.parseInt(createHash("sha256").update(name).digest("hex").slice(0, 12), 16);
@@ -885,6 +885,19 @@ test("release repository allowlist enforces the configured sponsor delay for eac
       required_assets: [{ name: "x.deb", sha256: "b".repeat(64), r2_key: "staging/x" }],
     }), /release target is not configured for this package repository/);
   }
+});
+
+test("immutable release replay remains compatible with legacy records without policy digests", () => {
+  const legacy = {
+    repository: "getpatched/packaging-libarchive", tag: "getpatched/ubuntu-focal-amd64/1.2.3",
+    source_commit: "a".repeat(40), sponsor_delay_hours: 0,
+    required_assets: [{ name: "libarchive.deb", sha256: "b".repeat(64), r2_key: "staging/release/b" }],
+    source_assets: [{ name: "libarchive.dsc", sha256: "c".repeat(64), r2_key: "staging/release/source/c" }],
+  };
+  const candidate = { ...legacy, platform_policy_sha256: "d".repeat(64) };
+  assert.equal(immutableReleaseDataMatches(legacy, candidate), true);
+  assert.equal(immutableReleaseDataMatches({ ...legacy, platform_policy_sha256: "e".repeat(64) }, candidate), false);
+  assert.equal(immutableReleaseDataMatches({ ...legacy, source_commit: "f".repeat(40) }, candidate), false);
 });
 
 test("GitHub webhook signature uses the documented HMAC SHA-256 scheme", async () => {
@@ -1880,6 +1893,8 @@ test("release gate requires the named successful package job and exact tested so
   const originalFetch = globalThis.fetch;
   const calls = [];
   const authorizations = new Map();
+  const policyBytes = Buffer.from('{"policy":true}');
+  const policyDigest = createHash("sha256").update(policyBytes).digest("hex");
   let displayTitle = `Verify libxml2 on ubuntu-focal-amd64 at ${"b".repeat(40)}`;
   let signerLogin = TEST_RELEASE_TAG_SIGNER;
   let annotatedSha = "d".repeat(40);
@@ -1899,6 +1914,9 @@ test("release gate requires the named successful package job and exact tested so
         display_title: displayTitle, head_sha: "c".repeat(40), updated_at: "2026-10-25T14:00:00Z", run_attempt: 2,
       });
     }
+    if (String(url).includes("/contents/packages.json?ref=")) {
+      return Response.json({ encoding: "base64", content: policyBytes.toString("base64") });
+    }
     if (String(url).endsWith("/jobs?per_page=100")) {
       return Response.json({ jobs: [{ id: 9, name: "package (libxml2)", run_attempt: 2, conclusion: "success" }] });
     }
@@ -1917,46 +1935,52 @@ test("release gate requires the named successful package job and exact tested so
   try {
     const verified = await verifyPackageRun(
       { GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
-      "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456,
+      "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", policyDigest,
     );
     assert.equal(verified.job_id, 9);
     assert.equal(verified.run_id, 456);
-    assert.equal(calls.length, 6);
+    assert.equal(verified.platform_policy_sha256, policyDigest);
+    assert.equal(calls.length, 7);
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/platform/actions/runs/456"), "Bearer actions-only");
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/platform/actions/runs/456/jobs?per_page=100"), "Bearer actions-only");
+    assert.equal(authorizations.get(`https://api.github.com/repos/getpatched/platform/contents/packages.json?ref=${"c".repeat(40)}`), "Bearer actions-only");
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/git/ref/tags/getpatched/1.2.3"), "Bearer release-only");
     assert.equal(authorizations.get("https://api.github.com/graphql"), "Bearer release-only");
+    await assert.rejects(
+      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),
+      /candidate platform policy digest does not match/,
+    );
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456),
       /GitHub actions token is not configured/,
     );
     annotatedSha = "e".repeat(40);
     await assert.rejects(
-      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456),
+      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", policyDigest),
       /signed package tag must verify/,
     );
     annotatedSha = "d".repeat(40);
     signerLogin = "unexpected-maintainer";
     await assert.rejects(
-      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456),
+      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", policyDigest),
       /configured GitHub account/,
     );
     signerLogin = TEST_RELEASE_TAG_SIGNER;
     const savedLogin = signerLogin;
     signerLogin = null;
     await assert.rejects(
-      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456),
+      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", policyDigest),
       /configured GitHub account/,
     );
     signerLogin = savedLogin;
     displayTitle = `Verify all at ${"b".repeat(40)}`;
     await assert.rejects(
-      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456),
+      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", policyDigest),
       /successful package-verification dispatch/,
     );
     displayTitle = `Verify libxml2 at ${"b".repeat(40)}`;
     await assert.rejects(
-      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "a".repeat(40), "getpatched/1.2.3", 456),
+      verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "a".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", policyDigest),
       /successful package-verification dispatch/,
     );
   } finally {
