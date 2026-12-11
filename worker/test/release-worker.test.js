@@ -2744,7 +2744,8 @@ for (const [failure, invalidDeadline, expectedError] of [
       repository: "getpatched/packaging-libxml2", source_commit: "b".repeat(40),
       release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
     };
-    const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: "2026-01-01T01:00:00.000123+01:00" };
+    const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true,
+      public_after: failure === "tag lookup failure" ? "2026-01-01T01:00+01:00" : "2026-01-01T01:00:00.000123+01:00" };
     const bucket = new MemoryBucket({
       "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad",
         ...(invalidDeadline === null ? {} : { public_after: invalidDeadline }) },
@@ -2780,9 +2781,9 @@ for (const [failure, invalidDeadline, expectedError] of [
     };
     try {
       const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
-      const before = new Date("2026-01-01T00:00:00.000Z");
-      const now = new Date("2026-01-01T00:00:00.001Z");
-      await publishOne(env, "release-state/b.json", before);
+      const deadline = failure === "tag lookup failure" ? "2026-01-01T00:00:00.000Z" : "2026-01-01T00:00:00.001Z";
+      const now = new Date(deadline);
+      await publishOne(env, "release-state/b.json", new Date(now.getTime() - 1));
       assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "sponsor-period");
       requests.length = 0;
       await assert.rejects(reconcileScheduledRelease(env, now), expectedError);

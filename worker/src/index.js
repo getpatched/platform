@@ -183,10 +183,11 @@ function parseUtc(value) {
 
 function parseSponsorDeadline(value) {
   const parts = typeof value === "string" && value.match(
-    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/,
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/,
   );
   if (!parts) throw new Error("sponsor deadline must be an ISO timestamp with a valid UTC offset");
-  const [, date, time, fraction = "", offset] = parts;
+  const [, date, hoursMinutes, seconds = "00", fraction = "", offset] = parts;
+  const time = `${hoursMinutes}:${seconds}`;
   const wallTime = parseUtc(`${date}T${time}Z`);
   if (!wallTime.toISOString().startsWith(`${date}T${time}.`)) {
     throw new Error("sponsor deadline must contain a valid calendar date and time");
