@@ -71,9 +71,13 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check authenticated Focal inventory
+      - name: Check authenticated inventory for every suite and channel
         if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory'
-        run: python3 scripts/build-apt-snapshot.py --suite focal --channel public --inventory-only
+        run: |
+          set -euo pipefail
+          for suite in focal jammy bookworm trixie; do
+            python3 scripts/build-apt-snapshot.py --suite "$suite" --channel both --inventory-only
+          done
       - name: Install Ubuntu and Debian repository metadata tools
         if: github.event_name != 'workflow_dispatch' || inputs.operation == 'publish'
         run: |

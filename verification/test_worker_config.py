@@ -46,6 +46,19 @@ class WorkerRouteConfig(unittest.TestCase):
         self.assertIn('"suite": row["suite"], "architecture": row["architecture"]', workflow)
         self.assertIn("needs.build-indexes.outputs.snapshot_ids != '[]'", workflow)
 
+    def test_manual_inventory_checks_every_suite_and_channel_without_assembly(self):
+        workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
+        self.assertIn(
+            "if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory'\n"
+            "        run: |\n"
+            "          set -euo pipefail\n"
+            "          for suite in focal jammy bookworm trixie; do",
+            workflow,
+        )
+        self.assertIn('python3 scripts/build-apt-snapshot.py --suite "$suite" --channel both --inventory-only', workflow)
+        self.assertIn("          done\n      - name: Install Ubuntu and Debian repository metadata tools", workflow)
+        self.assertNotIn("run: python3 scripts/build-apt-snapshot.py --suite focal --channel public --inventory-only", workflow)
+
     def test_snapshot_retention_is_weekly_or_manual_and_runs_in_the_protected_signing_environment(self):
         workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
         self.assertIn('- cron: "25 3 * * 0"', workflow)
