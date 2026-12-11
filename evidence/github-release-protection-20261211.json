@@ -1,0 +1,142 @@
+{
+  "checkedAt": "2026-12-11T23:36:16Z",
+  "source": "Read-only GitHub repository settings API",
+  "repositories": [
+    {
+      "repository": "getpatched/packaging-libxml2",
+      "immutableReleasesEnabled": true,
+      "sourceTagRuleset": {
+        "id": 28934140,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-libarchive",
+      "immutableReleasesEnabled": true,
+      "sourceTagRuleset": {
+        "id": 28934362,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-libpng1.6",
+      "immutableReleasesEnabled": false,
+      "sourceTagRuleset": {
+        "id": 28934622,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-libgit2",
+      "immutableReleasesEnabled": true,
+      "sourceTagRuleset": {
+        "id": 28934442,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-poppler",
+      "immutableReleasesEnabled": true,
+      "sourceTagRuleset": {
+        "id": 28924380,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-tiff",
+      "immutableReleasesEnabled": false,
+      "sourceTagRuleset": {
+        "id": 28934513,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-c-ares",
+      "immutableReleasesEnabled": false,
+      "sourceTagRuleset": {
+        "id": 28934734,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    },
+    {
+      "repository": "getpatched/packaging-brotli",
+      "immutableReleasesEnabled": false,
+      "sourceTagRuleset": {
+        "id": 28934788,
+        "enforcement": "active",
+        "target": "tag",
+        "updatesRestricted": true,
+        "deletionsRestricted": true,
+        "includes": [
+          "refs/tags/getpatched-source/*",
+          "refs/tags/getpatched-source/**/*"
+        ],
+        "exclusions": 0,
+        "bypassActors": 0
+      }
+    }
+  ]
+}
