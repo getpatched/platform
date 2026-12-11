@@ -63,7 +63,7 @@ jobs:
           repository: getpatched/packaging-${{ matrix.package }}
           ref: ${{ needs.resolve-target.outputs.source_branch }}
           path: packaging
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
       - name: Verify source commit is pinned and on the target's declared branch
         env:
@@ -78,7 +78,7 @@ jobs:
           fi
           expected_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
           test "$SOURCE_BRANCH" = "$expected_branch"
-          git -C packaging fetch --no-tags origin "refs/heads/$SOURCE_BRANCH"
+          git -C packaging fetch --unshallow --no-tags origin "refs/heads/$SOURCE_BRANCH"
           git -C packaging cat-file -e "${SOURCE_COMMIT}^{commit}"
           git -C packaging merge-base --is-ancestor "$SOURCE_COMMIT" FETCH_HEAD
           git -C packaging checkout --detach "$SOURCE_COMMIT"

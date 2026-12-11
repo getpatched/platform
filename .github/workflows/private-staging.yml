@@ -95,8 +95,8 @@ jobs:
           target_id="$(cat "$RUNNER_TEMP/candidate/target-id")"
           source_commit="$(cat "$RUNNER_TEMP/candidate/source-commit")"
           source_branch="$(python3 scripts/resolve-target-branch.py --target "$target_id")"
-          git clone --no-checkout --single-branch --branch "$source_branch" "https://github.com/getpatched/packaging-${package}.git" packaging
-          git -C packaging fetch --no-tags origin "refs/heads/$source_branch"
+          git clone --depth=1 --no-checkout --single-branch --branch "$source_branch" "https://github.com/getpatched/packaging-${package}.git" packaging
+          git -C packaging fetch --unshallow --no-tags origin "refs/heads/$source_branch"
           git -C packaging cat-file -e "${source_commit}^{commit}"
           git -C packaging merge-base --is-ancestor "$source_commit" FETCH_HEAD
           git -C packaging checkout --detach "$source_commit"
