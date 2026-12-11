@@ -1,5 +1,27 @@
 # GetPatched evidence index
 
+## Poppler and sponsor-policy package builds — 11 December 2026
+
+The nine reviewed CI updates passed all 21 amd64 target jobs, including the configured tests, exact installation through a temporary signed APT repository, and paired scans. The required build-input bundles matched exact source hash and size pins, the hosted recipe commits, the shared tooling commit, the pinned base image and archive snapshot, and the SHA-256 of each toolchain inventory. Every listed branch matches its tested Git tree. [Shared tooling](https://github.com/getpatched/actions/pull/12)
+
+| Package and branch | Passed builds | Hosted run |
+| --- | --- | --- |
+| [c-ares Focal branch](https://github.com/getpatched/packaging-c-ares/pull/20) | Focal | [48881635156](https://github.com/getpatched/packaging-c-ares/actions/runs/48881635156#artifacts) |
+| [Brotli Focal branch](https://github.com/getpatched/packaging-brotli/pull/9) | Focal | [48881636929](https://github.com/getpatched/packaging-brotli/actions/runs/48881636929#artifacts) |
+| [libxml2 Focal branch](https://github.com/getpatched/packaging-libxml2/pull/35) | Focal, Bookworm, Trixie | [48881643035](https://github.com/getpatched/packaging-libxml2/actions/runs/48881643035#artifacts) |
+| [libxml2 Bookworm branch](https://github.com/getpatched/packaging-libxml2/pull/36) | Focal, Bookworm, Trixie | [48882066486](https://github.com/getpatched/packaging-libxml2/actions/runs/48882066486#artifacts) |
+| [libxml2 Trixie branch](https://github.com/getpatched/packaging-libxml2/pull/37) | Focal, Bookworm, Trixie | [48882073135](https://github.com/getpatched/packaging-libxml2/actions/runs/48882073135#artifacts) |
+| [Poppler main](https://github.com/getpatched/packaging-poppler/pull/21) | Focal, Bookworm, Trixie | [48881428767](https://github.com/getpatched/packaging-poppler/actions/runs/48881428767#artifacts) |
+| [Poppler Focal branch](https://github.com/getpatched/packaging-poppler/pull/24) | Focal | [48881437306](https://github.com/getpatched/packaging-poppler/actions/runs/48881437306#artifacts) |
+| [Poppler Bookworm branch](https://github.com/getpatched/packaging-poppler/pull/23) | Focal, Bookworm, Trixie | [48881437287](https://github.com/getpatched/packaging-poppler/actions/runs/48881437287#artifacts) |
+| [Poppler Trixie branch](https://github.com/getpatched/packaging-poppler/pull/22) | Focal, Bookworm, Trixie | [48881437394](https://github.com/getpatched/packaging-poppler/actions/runs/48881437394#artifacts) |
+
+At `2026-12-11T21:42:31Z`, a separate read-only production check found the same Focal and Jammy `InRelease` hashes as the preceding checkpoint. Anonymous GETs to the 10 recorded libxml2 binary paths and the exact binary release API route matched the 401 or 404 statuses in the sponsor record, with zero redirects. The separate preview health probe returned 200. [Public hash baseline](#sponsor-release-queue--11-december-2026) · [Probed URLs and expected statuses](evidence/production-apt-libxml2-sponsor-window-20261207.json)
+
+At 21:45 UTC the authenticated inventory reported current Focal and Jammy snapshots in both channels, with public/early counts of 3/4 and 1/1 respectively. One eligible Focal release remained within its sponsor window. Bookworm and Trixie had zero eligible records and no usable active snapshot. Signing, publishing, rollback and retention were skipped. These package and inventory runs made no changes to production publication. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48882206292)
+
+Poppler's separate upstream-suite expansion remains open. Its Trixie OpenPGP signature-verification failure is recorded in the previous checkpoint and is outside these successful runs of the current Package CI suites. [Upstream-suite expansion](https://github.com/getpatched/packaging-poppler/pull/19) · [Debian compatibility report](https://bugs.debian.org/1105820)
+
 ## Libarchive and libgit2 build inputs — 11 December 2026
 
 Five independently reviewed workflow-pin PRs passed all eight configured target jobs. Package CI built and tested the recipes, installed the exact candidates through a temporary signed APT repository, and ran paired scans. The required build-input bundles matched the source pins, exact PR merge commits, shared tooling commit, pinned base image and archive snapshot, and SHA-256 of each toolchain inventory. Every merged branch has the exact tested Git tree. [Shared tooling](https://github.com/getpatched/actions/pull/12)
