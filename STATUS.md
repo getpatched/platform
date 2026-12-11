@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Sponsor promotion readiness — 11 December 2026, 20:46 UTC
+
+- The authenticated read-only inventory reports one eligible Focal amd64 release within its sponsor window. It reports no eligible releases awaiting the sponsor clock or due for promotion across the four suites. Public and early Focal and Jammy snapshots match their eligible inventory. Bookworm and Trixie have zero eligible records and no active snapshots. Signing and publishing were skipped. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48872283125)
+- The actual libxml2 public promotion remains to be verified after `2026-12-14T07:11:05.031Z`. Authenticated active-sponsor verification remains deferred. GitHub's last schedule-origin snapshot run remains the December 11 run at 03:55 UTC. Downstream campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Last scheduled run](https://github.com/getpatched/platform/actions/runs/48709351451) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Debian CI build-input rollout — 11 December 2026
 
 - OpenSSH and BIND 9 passed their Trixie amd64 package builds, temporary signed APT installs, and paired scans. Their verified build-input reports match the pinned sources and builder inventories, and both `main` branches have the exact tested Git trees. BIND 9 passed on retry after Docker Hub returned HTTP 500 while resolving the BuildKit frontend. [OpenSSH merge](https://github.com/getpatched/packaging-openssh/pull/3) · [BIND 9 merge](https://github.com/getpatched/packaging-bind9/pull/3)
