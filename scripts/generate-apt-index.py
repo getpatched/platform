@@ -8,6 +8,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+PROVENANCE_SIDECAR_NAMES = ("build-provenance.json", "source-provenance.json")
+
 
 def run(command, *, cwd, stdout=None):
     return subprocess.run(command, cwd=cwd, check=True, stdout=stdout)
@@ -79,6 +81,12 @@ def rewrite_release_checksums(release_path, dist, architecture="amd64"):
     return release_sha256_entries(release_path.read_text())
 
 
+def assert_provenance_excluded(source_index):
+    contents = Path(source_index).read_text()
+    if any(name in contents for name in PROVENANCE_SIDECAR_NAMES):
+        raise ValueError("immutable provenance sidecars must not be added to Debian Sources metadata")
+
+
 def write_by_hash(dist, entries):
     for relative, (digest, _size) in entries.items():
         source = dist / relative
@@ -148,6 +156,7 @@ def generate(repo, suite, architecture, component, description):
         run(["dpkg-scanpackages", "--arch", architecture, "pool", "/dev/null"], cwd=repo, stdout=output)
     with source_index.open("wb") as output:
         run(["apt-ftparchive", "sources", "pool"], cwd=repo, stdout=output)
+    assert_provenance_excluded(source_index)
     indexed = (binary_index, source_index)
     for path in indexed:
         raw = path.read_bytes()

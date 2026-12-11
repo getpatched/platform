@@ -68,6 +68,14 @@ class SnapshotAssemblyContract(unittest.TestCase):
         BUILD.validate_release(release_record("sponsor-period"))
         BUILD.validate_release(dict(release_record(), tag="getpatched/+1"))
 
+    def test_immutable_provenance_sidecars_are_allowed_as_source_pool_assets(self):
+        release = release_record()
+        release["source_assets"].extend([
+            {"name": "build-provenance.json", "sha256": "d" * 64},
+            {"name": "source-provenance.json", "sha256": "e" * 64},
+        ])
+        BUILD.validate_release(release)
+
     def test_target_qualified_tags_must_match_the_snapshot(self):
         release = release_record()
         release["tag"] = "getpatched/ubuntu-focal-amd64/3.4.0-2ubuntu1.5+getpatched1"
@@ -162,11 +170,17 @@ class SnapshotAssemblyContract(unittest.TestCase):
         descriptor = {"name": "libarchive_3.4.0.dsc", "sha256": "c" * 64}
         shared = {"name": "libarchive_3.4.0.orig.tar.xz", "sha256": hashlib.sha256(b"shared upstream source").hexdigest()}
         first["source_assets"] = [descriptor, shared]
+        first["source_assets"].extend([
+            {"name": "build-provenance.json", "sha256": "d" * 64},
+            {"name": "source-provenance.json", "sha256": "e" * 64},
+        ])
         second["source_assets"] = [{"name": "libarchive_3.4.0+getpatched2.dsc", "sha256": "e" * 64}, shared]
         release_records = [first, second]
         source_downloads = []
+        downloaded_assets = []
 
         def download(_endpoint, _channel, _release, asset, target, **_kwargs):
+            downloaded_assets.append(asset["name"])
             if asset["name"].endswith((".dsc", ".orig.tar.xz")):
                 if asset["name"].endswith(".orig.tar.xz"):
                     source_downloads.append(asset["name"])
@@ -185,6 +199,8 @@ class SnapshotAssemblyContract(unittest.TestCase):
 
         self.assertFalse(result["unchanged"])
         self.assertEqual(source_downloads, ["libarchive_3.4.0.orig.tar.xz"])
+        self.assertIn("build-provenance.json", downloaded_assets)
+        self.assertIn("source-provenance.json", downloaded_assets)
 
     def test_public_download_follows_github_release_redirects_but_private_download_does_not(self):
         class Response:

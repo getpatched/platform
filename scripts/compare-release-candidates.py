@@ -13,6 +13,7 @@ def canonical(path):
         "sourceVersion": manifest["sourceVersion"],
         "sourceCommit": manifest["sourceCommit"],
         "platformPolicySha256": manifest["platformPolicySha256"],
+        "targetId": manifest["targetId"],
         "distribution": manifest["distribution"],
         "architecture": manifest["architecture"],
         "packages": [

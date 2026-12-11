@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -54,6 +55,41 @@ class AptRepositoryIndex(unittest.TestCase):
             f" {digest} {index.stat().st_size} main/binary-amd64/Packages.gz\n"
             f" {'0' * 64} 123 Release\n"
         )
+
+    def test_provenance_sidecars_are_forbidden_from_debian_sources_metadata(self):
+        source_index = Path(self.temp.name) / "Sources"
+        source_index.write_text("Package: libarchive\nFiles:\n a 1 libarchive.dsc\n")
+        GENERATOR.assert_provenance_excluded(source_index)
+        for name in GENERATOR.PROVENANCE_SIDECAR_NAMES:
+            source_index.write_text(f"Package: libarchive\nFiles:\n a 1 {name}\n")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "must not be added to Debian Sources"):
+                GENERATOR.assert_provenance_excluded(source_index)
+
+    @unittest.skipUnless(shutil.which("apt-ftparchive"), "apt-utils is not installed")
+    def test_real_apt_ftparchive_ignores_provenance_sidecars(self):
+        repository = Path(self.temp.name) / "repository"
+        pool = repository / "pool/main/s/sidecar-test"
+        pool.mkdir(parents=True)
+        original = pool / "sidecar-test_1.0.orig.tar.xz"
+        debian = pool / "sidecar-test_1.0-1.debian.tar.xz"
+        original.write_bytes(b"upstream")
+        debian.write_bytes(b"debian")
+        (pool / "build-provenance.json").write_text('{"build":true}\n')
+        (pool / "source-provenance.json").write_text('{"source":true}\n')
+        dsc = pool / "sidecar-test_1.0-1.dsc"
+        dsc.write_text(
+            "Format: 3.0 (quilt)\nSource: sidecar-test\nBinary: sidecar-test\n"
+            "Architecture: any\nVersion: 1.0-1\nMaintainer: Test <test@example.invalid>\n"
+            "Files:\n " + hashlib.md5(original.read_bytes()).hexdigest() + f" {original.stat().st_size} sidecar-test_1.0.orig.tar.xz\n"
+            " " + hashlib.md5(debian.read_bytes()).hexdigest() + f" {debian.stat().st_size} sidecar-test_1.0-1.debian.tar.xz\n"
+            "Checksums-Sha256:\n " + hashlib.sha256(original.read_bytes()).hexdigest() + f" {original.stat().st_size} sidecar-test_1.0.orig.tar.xz\n"
+            " " + hashlib.sha256(debian.read_bytes()).hexdigest() + f" {debian.stat().st_size} sidecar-test_1.0-1.debian.tar.xz\n"
+        )
+        result = subprocess.run(["apt-ftparchive", "sources", "pool"], cwd=repository, check=True, capture_output=True, text=True)
+        source_index = Path(self.temp.name) / "Generated-Sources"
+        source_index.write_text(result.stdout)
+        self.assertIn("Package: sidecar-test", result.stdout)
+        GENERATOR.assert_provenance_excluded(source_index)
 
     def test_release_has_only_verified_index_checksums_and_hash_paths(self):
         entries = GENERATOR.rewrite_release_checksums(self.release, self.dist)

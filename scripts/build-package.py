@@ -102,6 +102,12 @@ def persist_release_candidates(selected, binary_manifest, output, package, versi
             "bytes": path.stat().st_size,
             "sha256": sha256(path),
         })
+    provenance_candidates = []
+    for name in ("build-provenance.json", "source-provenance.json"):
+        path = output / name
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f"immutable provenance document is missing: {name}")
+        provenance_candidates.append({"name": name, "bytes": path.stat().st_size, "sha256": sha256(path)})
     (output / "release-candidates.json").write_text(json.dumps({
         "source": package,
         "sourceVersion": version,
@@ -113,6 +119,7 @@ def persist_release_candidates(selected, binary_manifest, output, package, versi
         "publication": "not published; runner-local candidates for a protected staging job",
         "packages": release_candidates,
         "sourceFiles": source_candidates,
+        "provenanceFiles": provenance_candidates,
     }, indent=2) + "\n")
 
 
@@ -345,6 +352,7 @@ def main():
             result = {"source": package, "version": policy["version"], "sourceCommit": commit, "targetId": policy["targetId"], "baseImage": profile["baseImage"], "scannerImage": scanner["image"], "runnerCaBundleSource": ca_bundle_source, "runnerCaBundleSha256": ca_bundle_sha256, "archiveSnapshot": profile["archiveSnapshot"], "builderImageId": builder, "toolchainInventory": "build-toolchain.tsv", "publication": "none; binary outputs remained inside the disposable container"}
             result.update({
                 "targetId": recipe["target"]["id"],
+                "platformPolicySha256": source_provenance["platformPolicySha256"],
                 "releaseSerial": policy["releaseSerial"],
                 "sourceDescriptor": {"name": recipe["descriptor"]["name"], "sha256": recipe["descriptor"]["sha256"]},
                 "downloadedSourceAssets": downloaded_sources,
@@ -352,6 +360,7 @@ def main():
                 "recipeManifestSha256": source_provenance["recipeManifestSha256"],
             })
             (output / "build-provenance.json").write_text(json.dumps(result, indent=2) + "\n")
+            shutil.copyfile(provenance_path, output / "source-provenance.json")
             (output / "build-container-id.txt").write_text(run(["docker", "container", "inspect", container, "--format", "{{.Id}}"], capture_output=True, text=True).stdout.strip() + "\n")
             debs = temp / "patched-debs"
             debs.mkdir()
