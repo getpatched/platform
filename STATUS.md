@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## TIFF and libpng build provenance — 11 December 2026
+
+- All four TIFF branches and both libpng branches require verified build-input reports. Their 14 amd64 jobs passed on Focal, Bookworm, and Trixie. Every merged tree matches its tested tree. These were package CI jobs using temporary signed APT repositories. [Build and provenance evidence](EVIDENCE.md#tiff-and-libpng-build-provenance--11-december-2026)
+- The public Focal and Jammy signed indexes still serve four verified package targets. Debian publication remains disabled. GitHub's last schedule-origin snapshot run is 03:55 UTC. Libxml2 becomes eligible for public promotion at `2026-12-14T07:11:05.031Z`. Live promotion remains unverified, and authenticated sponsor testing remains deferred. Campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Last scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Poppler and sponsor-policy package builds — 11 December 2026
 
 - The c-ares and Brotli Focal branches, all three maintained libxml2 branches, and Poppler's `main` and maintained Focal, Bookworm, and Trixie branches now require verified build-input and toolchain reports. All 21 target jobs passed. Each merged branch matches its tested Git tree. These were package CI jobs using temporary signed APT repositories. [Build and provenance evidence](EVIDENCE.md#poppler-and-sponsor-policy-package-builds--11-december-2026)
