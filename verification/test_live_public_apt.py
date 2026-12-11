@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import unittest
 
 
@@ -13,6 +14,22 @@ SPEC.loader.exec_module(LIVE_APT)
 
 
 class LivePublicAptMetadata(unittest.TestCase):
+    def test_clean_client_script_passes_bash_parser(self):
+        script = ROOT / "scripts" / "verify-live-public-apt-client.sh"
+        result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_clean_client_docker_invocation_has_single_line_continuations(self):
+        workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()
+        lines = workflow.splitlines()
+        start = next(index for index, line in enumerate(lines) if "docker run --rm --pull always" in line)
+        end = next(index for index, line in enumerate(lines[start:], start)
+                   if '2>&1 | tee "$RUNNER_TEMP/live-apt/client.log"' in line)
+        invocation = lines[start:end]
+        for line in invocation:
+            self.assertTrue(line.endswith("\\"), f"Docker argument line does not continue: {line}")
+            self.assertFalse(line.endswith("\\\\"), f"Docker argument line has an escaped continuation: {line}")
+
     def test_ubuntu_valid_until_is_disabled_only_for_the_immutable_snapshot_source(self):
         profile = LIVE_APT.target_profile(
             json.loads((ROOT / "packages.json").read_text()), "ubuntu-focal-amd64"
