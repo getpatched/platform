@@ -2,7 +2,7 @@
 
 ## Libarchive and libgit2 build inputs — 11 December 2026
 
-Five independently reviewed workflow-pin PRs passed all eight configured target jobs. Package CI built and tested the recipes, installed the exact candidates through a temporary signed APT repository, and ran paired scans. The required build-input bundles matched the source pins, exact PR merge commits, shared tooling commit, build profile, and SHA-256 of each toolchain inventory. Every merged branch has the exact tested Git tree. [Shared tooling](https://github.com/getpatched/actions/pull/12)
+Five independently reviewed workflow-pin PRs passed all eight configured target jobs. Package CI built and tested the recipes, installed the exact candidates through a temporary signed APT repository, and ran paired scans. The required build-input bundles matched the source pins, exact PR merge commits, shared tooling commit, pinned base image and archive snapshot, and SHA-256 of each toolchain inventory. Every merged branch has the exact tested Git tree. [Shared tooling](https://github.com/getpatched/actions/pull/12)
 
 | Package and branch | Passed amd64 builds | Hosted run |
 | --- | --- | --- |
