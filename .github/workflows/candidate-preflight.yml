@@ -35,11 +35,20 @@ jobs:
           test "${#profile[@]}" -eq 3
           image="getpatched-tiff-baseline:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           trap 'docker image rm "$image" >/dev/null 2>&1 || true' EXIT
-          docker build --no-cache --platform "${profile[1]}" --tag "$image"             --file build/packaging.Containerfile             --secret id=runner-ca,src=/etc/ssl/certs/ca-certificates.crt             --build-arg "BASE_IMAGE=${profile[0]}"             --build-arg "APT_SOURCES_B64=${profile[2]}"             --build-arg SOURCE_PACKAGE=tiff             --build-arg EXPECTED_VERSION=4.5.0-6+deb12u5             --build-arg 'BINARY_PACKAGES=libtiff6 libtiff-tools libtiffxx6'             --build-arg BUILDER_PACKAGES=libtiff-dev .
-          docker run --rm --platform "${profile[1]}" --entrypoint bash "$image" -euo pipefail -c '
+          docker build --no-cache --platform "${profile[1]}" --tag "$image" \
+            --file build/packaging.Containerfile \
+            --secret id=runner-ca,src=/etc/ssl/certs/ca-certificates.crt \
+            --build-arg "BASE_IMAGE=${profile[0]}" \
+            --build-arg "APT_SOURCES_B64=${profile[2]}" \
+            --build-arg SOURCE_PACKAGE=tiff=4.5.0-6+deb12u5 \
+            --build-arg EXPECTED_VERSION=4.5.0-6+deb12u5 \
+            --build-arg 'BINARY_PACKAGES=libtiff6 libtiff-tools libtiffxx6' \
+            --build-arg BUILDER_PACKAGES=libtiff-dev .
+          docker run --rm --network none --platform "${profile[1]}" --entrypoint bash "$image" -euo pipefail -c '
             for package in libtiff6 libtiff-tools libtiffxx6 libtiff-dev; do
               version="$(dpkg-query -W -f="${Version}" "$package")"
               test "$version" = "4.5.0-6+deb12u5"
+              test "$(dpkg-query -W -f="${db:Status-Status}" "$package")" = installed
               printf "%s\t%s\n" "$package" "$version"
             done
           '
