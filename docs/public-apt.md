@@ -61,15 +61,21 @@ version=1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1
     printf 'The configured APT sources do not select %s. Review the available versions.\n' "$version" >&2
     exit 1
   fi
-  apt-get --simulate install --no-remove "$binary=$version"
+  sudo apt-get --simulate install --no-remove "$binary=$version"
+  read -r -p 'Proceed with this installation? [y/N] ' answer
+  case "$answer" in
+    y|Y|yes|YES) ;;
+    *) exit 0 ;;
+  esac
+  sudo apt-get --assume-yes -o APT::Get::allow-downgrades=false \
+    install --no-remove "$binary=$version"
+  dpkg-query -W -f='${Version}\n' "$binary"
 )
 ```
 
-After reviewing the simulation, install the exact package. Run source retrieval as your regular user in a writable directory. `dpkg-dev` provides the extractor if it is missing.
+Run source retrieval as your regular user in a writable directory. `dpkg-dev` provides the extractor if it is missing.
 
 ```bash
-sudo apt-get install --no-remove "$binary=$version"
-dpkg-query -W -f='${Version}\n' "$binary"
 apt-get source "$source_package=$version"
 ```
 
