@@ -241,6 +241,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
             self.assertEqual(report["publication"], "not published; runner-local candidates for a protected staging job")
             self.assertEqual(report["sourceCommit"], "a" * 40)
             self.assertEqual(report["targetId"], TARGET_ID)
+            self.assertEqual(report["platformPolicySha256"], BUILD_PACKAGE.sha256(BUILD_PACKAGE.ROOT / "packages.json"))
             self.assertEqual(report["sourceFiles"], [{
                 "name": name,
                 "bytes": len(content),

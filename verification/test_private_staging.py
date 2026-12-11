@@ -25,6 +25,7 @@ class PrivateStagingManifest(unittest.TestCase):
         self.expected = {
             "source": "libarchive", "sourceVersion": "3.4.0-2ubuntu1.5+getpatched1",
             "sourceCommit": "a" * 40, "distribution": "focal", "architecture": "amd64",
+            "platformPolicySha256": "d" * 64,
             "publication": "runner local output", "packages": [{
                 "name": "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb",
                 "package": "libarchive13", "version": "3.4.0-2ubuntu1.5+getpatched1",
@@ -56,6 +57,10 @@ class PrivateStagingManifest(unittest.TestCase):
     def test_source_package_hash_mismatch_is_rejected(self):
         altered = {**self.expected, "sourceFiles": [{**self.expected["sourceFiles"][0], "sha256": "d" * 64}]}
         self.rebuilt_path.write_text(json.dumps(altered))
+        self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
+
+    def test_platform_policy_digest_mismatch_is_rejected(self):
+        self.rebuilt_path.write_text(json.dumps({**self.expected, "platformPolicySha256": "e" * 64}))
         self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
 
     def test_staging_downloads_the_complete_source_artifact_into_the_manifest_source_directory(self):

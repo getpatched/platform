@@ -1985,6 +1985,7 @@ function assertRelease(record) {
   const configuredRepository = approvedRepositories.get(record.repository);
   if (!configuredRepository) throw new Error("repository is not an approved package repository");
   if (typeof record.tag !== "string" || !/^getpatched\/(?:[a-z0-9-]+\/)?[A-Za-z0-9.+~-]+$/.test(record.tag)) throw new Error("invalid immutable release tag");
+  if (record.platform_policy_sha256 !== undefined && !/^[a-f0-9]{64}$/.test(record.platform_policy_sha256)) throw new Error("invalid immutable platform policy digest");
   const targetId = record.target_id || "ubuntu-focal-amd64";
   const supportedTargetIds = new Set(Object.values(REPOSITORY_TARGETS).flatMap((architectures) => Object.values(architectures)));
   if (!supportedTargetIds.has(targetId)) throw new Error("release target is not a configured repository suite and architecture");
@@ -2003,7 +2004,15 @@ function packageName(repository) {
   return repository.slice("getpatched/packaging-".length);
 }
 
-async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targetId = "ubuntu-focal-amd64", sourceBranch = "getpatched/focal") {
+function immutableReleaseDataMatches(current, candidate) {
+  return current.repository === candidate.repository && current.tag === candidate.tag && current.source_commit === candidate.source_commit &&
+    (current.platform_policy_sha256 === undefined || current.platform_policy_sha256 === candidate.platform_policy_sha256) &&
+    current.sponsor_delay_hours === candidate.sponsor_delay_hours &&
+    JSON.stringify(canonicalAssets(current.required_assets)) === JSON.stringify(canonicalAssets(candidate.required_assets)) &&
+    JSON.stringify(canonicalAssets(current.source_assets || [])) === JSON.stringify(canonicalAssets(candidate.source_assets));
+}
+
+async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targetId = "ubuntu-focal-amd64", sourceBranch = "getpatched/focal", expectedPolicySha256) {
   if (!Number.isSafeInteger(runId) || runId <= 0) throw new Error("verification_run_id must be a positive integer");
   if (typeof sourceCommit !== "string" || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("source_commit must be a full Git commit SHA");
   const runResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}`, {}, "actions");
@@ -2013,6 +2022,13 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   if (run.event !== "workflow_dispatch" || run.conclusion !== "success" || run.head_branch !== "main" || run.path !== expectedPath || run.display_title !== expectedTitle) {
     throw new Error("verification run must be a successful package-verification dispatch from main");
   }
+  if (typeof run.head_sha !== "string" || !/^[a-f0-9]{40}$/.test(run.head_sha)) throw new Error("verification run platform commit is invalid");
+  const policyResponse = await githubRequest(env, `/repos/getpatched/platform/contents/packages.json?ref=${run.head_sha}`, {}, "actions");
+  const policyFile = await policyResponse.json();
+  if (policyFile.encoding !== "base64" || typeof policyFile.content !== "string") throw new Error("verified platform policy contents are unavailable");
+  const policyBytes = Uint8Array.from(atob(policyFile.content.replace(/\s/g, "")), (character) => character.charCodeAt(0));
+  const platformPolicySha256 = await sha256Hex(policyBytes);
+  if (platformPolicySha256 !== expectedPolicySha256) throw new Error("candidate platform policy digest does not match the verified run commit");
   const jobsResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}/jobs?per_page=100`, {}, "actions");
   const jobs = await jobsResponse.json();
   const requiredJob = `package (${packageName(repository)})`;
@@ -2026,6 +2042,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
     completed_at: run.updated_at,
     job_name: job.name,
     job_id: job.id,
+    platform_policy_sha256: platformPolicySha256,
   };
 }
 
@@ -2133,6 +2150,7 @@ async function registerRelease(request, env) {
     tag: body.tag,
     target_id: body.target_id || "ubuntu-focal-amd64",
     source_commit: body.source_commit,
+    platform_policy_sha256: body.platform_policy_sha256,
     sponsor_delay_hours: body.sponsor_delay_hours,
     early_binary_license_id: body.early_binary_license_id,
     public_contribution_spdx: body.public_contribution_spdx,
@@ -2142,17 +2160,15 @@ async function registerRelease(request, env) {
     created_at: new Date().toISOString(),
     ...(identity.type === "github-actions" ? { staging_run_id: identity.run_id } : {}),
   };
+  if (!/^[a-f0-9]{64}$/.test(record.platform_policy_sha256 || "")) return json({ error: "platform_policy_sha256 must be a lowercase SHA-256 digest" }, 422);
   assertRelease(record);
-  const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch);
+  const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   record.release_checks_passed = true;
   record.verification = verifiedRun;
   const existing = await readRecord(env.RELEASES, stateKey(record.id));
   if (existing) {
     const current = existing.record;
-    const sameRelease = current.repository === record.repository && current.tag === record.tag && current.source_commit === record.source_commit &&
-      current.sponsor_delay_hours === record.sponsor_delay_hours &&
-      JSON.stringify(canonicalAssets(current.required_assets)) === JSON.stringify(canonicalAssets(record.required_assets)) &&
-      JSON.stringify(canonicalAssets(current.source_assets || [])) === JSON.stringify(canonicalAssets(record.source_assets));
+    const sameRelease = immutableReleaseDataMatches(current, record);
     if (!sameRelease) return json({ error: "release id already exists with different immutable release data" }, 409);
     const next = await updateState(env.RELEASES, stateKey(record.id), (latest) => ({
       ...latest,
@@ -2959,4 +2975,4 @@ export default {
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, parseUtc, publishAssets, publishSourceAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, immutableReleaseDataMatches, parseUtc, publishAssets, publishSourceAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };

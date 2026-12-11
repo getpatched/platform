@@ -135,6 +135,7 @@ def main():
         "tag": f"getpatched/{target_id}/{manifest['sourceVersion']}",
         "target_id": target_id,
         "source_commit": manifest["sourceCommit"],
+        "platform_policy_sha256": manifest["platformPolicySha256"],
         "sponsor_delay_hours": policy["releaseAccess"]["sponsorDelayHours"],
         "early_binary_license_id": policy["releaseAccess"]["earlyBinaryLicenseId"],
         "public_contribution_spdx": policy["releaseAccess"]["publicContributionSpdx"],
