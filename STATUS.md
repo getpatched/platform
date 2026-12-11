@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Libarchive and libgit2 build inputs — 11 December 2026
+
+- Both maintained libarchive branches and all three libgit2 branches now require verified build-input and toolchain reports. Eight amd64 target jobs passed their builds, tests, temporary signed APT installs, and paired scans across Focal, Jammy, and Trixie. Each merged branch has the tested Git tree. These jobs are package CI and made no production release changes. [Build and provenance evidence](EVIDENCE.md#libarchive-and-libgit2-build-inputs--11-december-2026)
+- Public Focal and Jammy `InRelease` hashes remain unchanged as of 21:30 UTC. GitHub's last schedule-origin snapshot run is still 03:55 UTC. Libxml2 becomes eligible for promotion at `2026-12-14T07:11:05.031Z`. Live promotion remains unverified, and authenticated sponsor testing remains deferred. Campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Last scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Sponsor release queue — 11 December 2026
 
 - The deployed Worker retries individual records with invalid sponsor deadlines or unreadable storage bodies while continuing to process healthy promotions and public audits. The change passed independent review, 88 Worker tests, and the production route checks. Focal and Jammy `InRelease` hashes stayed the same, and the staged libxml2 binary still denies anonymous access. [Worker fix](https://github.com/getpatched/platform/pull/236) · [Protected deployment](https://github.com/getpatched/platform/actions/runs/48876235526)
