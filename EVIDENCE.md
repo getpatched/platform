@@ -1,4 +1,10 @@
 # GetPatched evidence index
+## Focal libgit2 consumer scout — 11 December 2026, 07:35 UTC
+
+- The current catalogue configures public `libgit2-28` only for `ubuntu-focal-amd64` at `0.28.4+dfsg.1-2ubuntu0.1+getpatched1`; prior signed-index verification at 06:24 confirmed production metadata integrity and the public package record.
+- [bat issue #969](https://github.com/sharkdp/bat/issues/969) includes a historical Pop!_OS 20.04 x86_64 `apt install bat` transcript that pulled Ubuntu Focal `libgit2-28`. However, current [bat CI](https://github.com/sharkdp/bat/blob/master/.github/workflows/CICD.yml) runs `ubuntu-latest` and builds with Cargo; it does not install/test the matching Focal binary package. Arm's [Horizon EDA test workflow](https://github.com/ArmDeveloperEcosystem/ecosystem-dashboard-for-arm/blob/main/.github/workflows/test-horizon-eda.yml) explicitly downloads Focal `libgit2-28`, but on `ubuntu-24.04-arm` for arm64, which does not match GetPatched's configured amd64 target. Neither candidate qualifies, so no downstream PR was opened and no downstream source was modified.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Snapshot schedule delivery — 11 December 2026, 06:35 UTC
 
 - GitHub's workflow API reports `.github/workflows/repository-snapshot.yml` active. Its latest `schedule` run is [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451), created 03:55 UTC. The 05:01 run [48717598516](https://github.com/getpatched/platform/actions/runs/48717598516) was `workflow_dispatch`; [48724411294](https://github.com/getpatched/platform/actions/runs/48724411294) at 05:56 and [48727324951](https://github.com/getpatched/platform/actions/runs/48727324951) at 06:18 were `workflow_run` triggers and were skipped by the explicit success filter. They are expected skips, not failed schedule executions.
