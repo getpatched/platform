@@ -20,7 +20,8 @@ SNAPSHOT_TARGETS = {
 }
 
 
-def rollback(endpoint, channel, snapshot_id, target_id="ubuntu-focal-amd64", *, expected_active_id=None):
+def rollback(endpoint, channel, snapshot_id, target_id="ubuntu-focal-amd64", *,
+             expected_active_id=None, expected_active_etag=None):
     if channel not in {"public", "early"}:
         raise ValueError("channel must be public or early")
     prefix = SNAPSHOT_TARGETS.get(target_id)
@@ -31,11 +32,15 @@ def rollback(endpoint, channel, snapshot_id, target_id="ubuntu-focal-amd64", *, 
     expected = pattern.fullmatch(expected_active_id) if isinstance(expected_active_id, str) else None
     if not expected or expected.group(1) != channel:
         raise ValueError("expected active snapshot ID must match the selected target and channel")
+    if not isinstance(expected_active_etag, str) or not re.fullmatch(r"[!-~]{1,256}", expected_active_etag):
+        raise ValueError("expected active pointer ETag is required")
     parsed = urllib.parse.urlsplit(endpoint)
     if parsed.scheme != "https" or parsed.hostname != "repo.getpatched.dev" or parsed.path not in ("", "/") or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("snapshot rollback endpoint must be the configured HTTPS repo.getpatched.dev gateway")
     url = endpoint.rstrip("/") + f"/internal/repository-snapshots/{channel}/{snapshot_id}/rollback"
-    status, result = PUBLISH.call(url, "POST", body={"expected_active_id": expected_active_id})
+    status, result = PUBLISH.call(url, "POST", body={
+        "expected_active_id": expected_active_id, "expected_active_etag": expected_active_etag,
+    })
     if (status not in (200, 201) or not isinstance(result, dict) or result.get("id") != snapshot_id or
             result.get("channel") != channel or result.get("active") is not True):
         raise RuntimeError("Worker did not confirm activation of the requested retained snapshot")
@@ -48,11 +53,13 @@ def main():
     parser.add_argument("--channel", default=os.environ.get("GETPATCHED_ROLLBACK_CHANNEL"))
     parser.add_argument("--snapshot-id", default=os.environ.get("GETPATCHED_ROLLBACK_SNAPSHOT_ID"))
     parser.add_argument("--expected-active-id", default=os.environ.get("GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ID"))
+    parser.add_argument("--expected-active-etag", default=os.environ.get("GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ETAG"))
     parser.add_argument("--target", default=os.environ.get("GETPATCHED_ROLLBACK_TARGET", "ubuntu-focal-amd64"),
                         choices=tuple(SNAPSHOT_TARGETS))
     args = parser.parse_args()
     PUBLISH.validate_identity()
-    result = rollback(args.endpoint, args.channel, args.snapshot_id, args.target, expected_active_id=args.expected_active_id)
+    result = rollback(args.endpoint, args.channel, args.snapshot_id, args.target,
+                      expected_active_id=args.expected_active_id, expected_active_etag=args.expected_active_etag)
     print(f"reactivated retained {result['channel']} {args.target} snapshot {result['id']}")
 
 

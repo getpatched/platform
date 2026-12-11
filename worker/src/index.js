@@ -873,10 +873,15 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
 async function activateRepositorySnapshot(request, env, channel, id, guarded = false) {
   if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot workflow identity required" }, 401);
   let expectedActiveId;
+  let expectedActiveEtag;
   if (guarded) {
     const body = await readBoundedJson(request, MAX_REGISTRATION_BYTES);
     expectedActiveId = body?.expected_active_id;
+    expectedActiveEtag = body?.expected_active_etag;
     if (typeof expectedActiveId !== "string") return json({ error: "expected active snapshot ID is required" }, 400);
+    if (typeof expectedActiveEtag !== "string" || !/^[!-~]{1,256}$/.test(expectedActiveEtag)) {
+      return json({ error: "expected active pointer ETag is required" }, 400);
+    }
   }
   let snapshot;
   try { snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record; }
@@ -887,11 +892,11 @@ async function activateRepositorySnapshot(request, env, channel, id, guarded = f
   catch (error) { return json({ error: String(error.message || error) }, 400); }
   try {
     return await withReleaseLease(env, `release-reconciliation-lock/${channel}-${target.suite}-${target.architecture}.json`,
-      () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId));
+      () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag));
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 503); }
 }
 
-async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId) {
+async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag) {
   let key;
   try { key = snapshotKey(channel, id); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -919,7 +924,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   const target = repositoryTarget(suite, architecture);
   const currentKey = repositoryCurrentKey(channel, target);
   const active = await readRecord(env.RELEASES, currentKey);
-  if (expectedActiveId !== undefined && active?.record.id !== expectedActiveId) {
+  if (expectedActiveId !== undefined && (active?.record.id !== expectedActiveId || active.etag !== expectedActiveEtag)) {
     return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
   }
   if (channel === "early" && active?.record.id && active.record.id !== id) {
@@ -939,7 +944,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
-  const next = { id, channel, activated_at: new Date().toISOString() };
+  const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID() };
   const saved = await writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
   if (!saved) return json({ error: "repository pointer changed concurrently; retry activation" }, 409);
   try { await recordSnapshotActivation(env, channel, id, active?.record.id || null, suite, architecture); }

@@ -107,24 +107,24 @@ class AptSnapshotPublisher(unittest.TestCase):
     def test_rollback_only_activates_a_matching_retained_snapshot_without_uploading_bytes(self):
         snapshot_id = "focal-20261025T120000-r123-public"
         with patch.object(ROLLBACK.PUBLISH, "call", return_value=(201, {"id": snapshot_id, "channel": "public", "active": True, "cleanup_pending": False})) as call:
-            result = ROLLBACK.rollback("https://repo.getpatched.dev", "public", snapshot_id, expected_active_id=snapshot_id)
+            result = ROLLBACK.rollback("https://repo.getpatched.dev", "public", snapshot_id, expected_active_id=snapshot_id, expected_active_etag="pointer-etag")
         self.assertEqual(result, {"id": snapshot_id, "channel": "public", "active": True, "cleanup_pending": False})
         call.assert_called_once_with(
             f"https://repo.getpatched.dev/internal/repository-snapshots/public/{snapshot_id}/rollback", "POST",
-            body={"expected_active_id": snapshot_id},
+            body={"expected_active_id": snapshot_id, "expected_active_etag": "pointer-etag"},
         )
 
     def test_rollback_accepts_jammy_snapshot_for_jammy_target(self):
         snapshot_id = "jammy-amd64-20261025T120000-r125-public"
         result_body = {"id": snapshot_id, "channel": "public", "active": True, "cleanup_pending": False}
         with patch.object(ROLLBACK.PUBLISH, "call", return_value=(201, result_body)):
-            result = ROLLBACK.rollback("https://repo.getpatched.dev", "public", snapshot_id, "ubuntu-jammy-amd64", expected_active_id=snapshot_id)
+            result = ROLLBACK.rollback("https://repo.getpatched.dev", "public", snapshot_id, "ubuntu-jammy-amd64", expected_active_id=snapshot_id, expected_active_etag="pointer-etag")
         self.assertEqual(result["id"], snapshot_id)
 
     def test_rollback_accepts_target_specific_debian_snapshot(self):
         snapshot_id = "bookworm-amd64-20261025T120000-r123-public"
         with patch.object(ROLLBACK.PUBLISH, "call", return_value=(201, {"id": snapshot_id, "channel": "public", "active": True})):
-            result = ROLLBACK.rollback("https://repo.getpatched.dev", "public", snapshot_id, "debian-bookworm-amd64", expected_active_id=snapshot_id)
+            result = ROLLBACK.rollback("https://repo.getpatched.dev", "public", snapshot_id, "debian-bookworm-amd64", expected_active_id=snapshot_id, expected_active_etag="pointer-etag")
         self.assertEqual(result["id"], snapshot_id)
 
     def test_rollback_requires_snapshot_id_to_match_selected_target(self):
@@ -135,7 +135,7 @@ class AptSnapshotPublisher(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "selected target and channel"):
             ROLLBACK.rollback("https://repo.getpatched.dev", "early", "focal-20261025T120000-r123-public")
         with self.assertRaisesRegex(ValueError, "configured HTTPS"):
-            ROLLBACK.rollback("https://attacker.example", "public", "focal-20261025T120000-r123-public", expected_active_id="focal-20261025T120000-r123-public")
+            ROLLBACK.rollback("https://attacker.example", "public", "focal-20261025T120000-r123-public", expected_active_id="focal-20261025T120000-r123-public", expected_active_etag="pointer-etag")
 
     def test_rollback_requires_expected_active_id_from_the_same_channel_and_target(self):
         retained = "focal-20261025T120000-r123-public"

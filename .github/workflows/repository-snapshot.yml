@@ -36,6 +36,10 @@ on:
         description: Observed active snapshot ID for the same channel and target when requesting rollback
         type: string
         required: false
+      rollback_expected_active_etag:
+        description: Unquoted R2 ETag of the observed active pointer object
+        type: string
+        required: false
       force_refresh:
         description: Rebuild metadata even when the active package set is unchanged
         type: boolean
@@ -198,4 +202,5 @@ jobs:
           GETPATCHED_ROLLBACK_TARGET: ${{ inputs.rollback_target }}
           GETPATCHED_ROLLBACK_SNAPSHOT_ID: ${{ inputs.rollback_snapshot_id }}
           GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ID: ${{ inputs.rollback_expected_active_id }}
+          GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ETAG: ${{ inputs.rollback_expected_active_etag }}
         run: python3 scripts/rollback-apt-snapshot.py

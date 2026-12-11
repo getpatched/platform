@@ -37,6 +37,8 @@ class WorkerRouteConfig(unittest.TestCase):
         self.assertIn("rollback_target:", workflow)
         self.assertIn("options: [ubuntu-focal-amd64, ubuntu-jammy-amd64, debian-bookworm-amd64, debian-trixie-amd64]", workflow)
         self.assertIn("GETPATCHED_ROLLBACK_TARGET: ${{ inputs.rollback_target }}", workflow)
+        self.assertIn("GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ID: ${{ inputs.rollback_expected_active_id }}", workflow)
+        self.assertIn("GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ETAG: ${{ inputs.rollback_expected_active_etag }}", workflow)
         self.assertIn("python3 scripts/rollback-apt-snapshot.py", workflow)
 
     def test_snapshot_workflow_skips_signing_when_both_channels_are_unchanged(self):
