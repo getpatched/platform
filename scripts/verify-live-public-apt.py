@@ -239,15 +239,13 @@ def promotion_window(source, target_id, version, now):
     return evidence, deadline
 
 
-def verify_promoted_release(source, target_id, version, evidence, deadline, binary_assets, source_assets, temporary):
+def verify_promoted_release(source, target_id, version, evidence, deadline, temporary):
     repository = f"https://api.github.com/repos/getpatched/packaging-{source}/releases/tags"
     releases = {}
-    for kind, prefix, artifacts, expected in (
-        ("binary", "getpatched", binary_assets, evidence["privateBinaryExpectedHashes"]),
-        ("source", "getpatched-source", source_assets, evidence["verifiedSourceHashes"]),
+    for kind, prefix, expected in (
+        ("binary", "getpatched", evidence["privateBinaryExpectedHashes"]),
+        ("source", "getpatched-source", evidence["verifiedSourceHashes"]),
     ):
-        if {item["filename"]: item["sha256"] for item in artifacts} != expected:
-            raise ValueError(f"public {kind} artifacts differ from recorded sponsor-window hashes")
         tag = f"{prefix}/{target_id}/{version}"
         response = temporary / f"promotion-{kind}-release.json"
         fetch(f"{repository}/{quote(tag, safe='')}", response)
@@ -259,11 +257,24 @@ def verify_promoted_release(source, target_id, version, evidence, deadline, bina
             raise ValueError("GitHub binary release timestamp does not prove publication after the sponsor deadline")
         assets = release["assets"]
         expected_assets = {name: f"sha256:{digest}" for name, digest in expected.items()}
-        if len(assets) != len(expected_assets) or {a["name"]: a["digest"] for a in assets} != expected_assets:
+        observed_assets = {asset["name"]: asset["digest"] for asset in assets}
+        if len(assets) != len(expected_assets) or observed_assets != expected_assets:
             raise ValueError(f"GitHub {kind} release asset digests differ from recorded hashes")
-        releases[kind] = {"url": release["html_url"], "publishedAt": release["published_at"]}
+        releases[kind] = {"url": release["html_url"], "tag": tag, "publishedAt": release["published_at"],
+                          "immutable": release["immutable"], "assetSha256": {
+                              name: digest.removeprefix("sha256:") for name, digest in observed_assets.items()
+                          }}
     return {"sponsorPublishedAt": evidence["sponsorPublishedAt"], "publicAfter": evidence["publicAfter"],
             "binaryTimestampPrecision": "seconds", "immutableReleases": releases}
+
+
+def verify_promoted_apt_artifacts(evidence, binary_assets, source_assets):
+    for kind, artifacts, expected in (
+        ("binary", binary_assets, evidence["privateBinaryExpectedHashes"]),
+        ("source", source_assets, evidence["verifiedSourceHashes"]),
+    ):
+        if len(artifacts) != len(expected) or {item["filename"]: item["sha256"] for item in artifacts} != expected:
+            raise ValueError(f"public APT {kind} artifacts differ from recorded sponsor-window hashes")
 
 
 def main():
@@ -274,6 +285,7 @@ def main():
     parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
+    (args.output / "promotion-release-verification.json").unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
     state_path.write_text(json.dumps({
         "phase": "metadata-validation", "status": "running",
@@ -301,10 +313,22 @@ def verify_live_source(args):
     access = target["releaseAccess"]
     promotion = None
     if args.verify_promotion:
-        promotion = promotion_window(args.source, args.target_id, target["packageVersion"], datetime.now(timezone.utc))
+        promotion = promotion_window(args.source, args.target_id, target["packageVersion"],
+                                     datetime.now(timezone.utc))
 
     with tempfile.TemporaryDirectory(prefix="getpatched-live-apt-") as temporary:
         temp = Path(temporary)
+        promotion_result = None
+        if promotion:
+            evidence, deadline = promotion
+            promotion_result = verify_promoted_release(args.source, args.target_id, target["packageVersion"],
+                                                       evidence, deadline, temp)
+            (args.output / "promotion-release-verification.json").write_text(json.dumps({
+                "source": args.source, "targetId": args.target_id, "version": target["packageVersion"],
+                **promotion_result,
+            }, indent=2) + "\n")
+            print("Verified immutable GitHub releases and recorded sponsor-window digests", flush=True)
+
         download_dir = temp / "downloaded"
         download_dir.mkdir()
         key = temp / "archive-key.asc"
@@ -382,11 +406,8 @@ def verify_live_source(args):
             source_record, (download_dir / descriptor_asset["filename"]).read_text(),
             args.source, version, expected_binaries,
         )
-        promotion_result = None
         if promotion:
-            evidence, deadline = promotion
-            promotion_result = verify_promoted_release(args.source, args.target_id, version, evidence, deadline,
-                                                       artifact_records, source_assets, temp)
+            verify_promoted_apt_artifacts(evidence, artifact_records, source_assets)
 
         source_lines = client_apt_source_list(profile)
         source_lines.extend([
