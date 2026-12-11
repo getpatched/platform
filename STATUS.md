@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Release registration policy — 11 December 2026
+
+- The deployed Worker requires explicit target publication permission before creating a release record. Identical retries for an existing record still require signature and verification checks and must match its target and immutable data. Public indexes were unchanged after deployment. [Worker PR](https://github.com/getpatched/platform/pull/244) · [Verification evidence](EVIDENCE.md#release-registration-policy--11-december-2026)
+- GitHub release immutability is disabled on four configured package repositories: c-ares, Brotli, libpng1.6, and TIFF. Their source-tag protections are active. Repo-level immutability remains a separate release prerequisite. [GitHub release immutability](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
+
 ## Poppler upstream suite compatibility — 11 December 2026
 
 - Stock Debian Trixie amd64 rejected the pinned upstream Poppler OpenPGP test fixture after importing the test’s public key. The expanded upstream suite remains gated on [Poppler PR #19](https://github.com/getpatched/packaging-poppler/pull/19). The existing Focal public release remains available. [Compatibility evidence](EVIDENCE.md#poppler-openpgp-compatibility--11-december-2026)
