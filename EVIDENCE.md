@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Curl build evidence — 11 December 2026, 19:25 UTC
+
+Curl's hosted Trixie amd64 job passed the package build, install tests, paired scans, and required build-input upload for `8.14.1-2+deb13u7+getpatched1`. The report matched the tested recipe revision `fe287eefb87d882f6ff04c8be8a376e2158bdd03`, shared tooling revision `89123d6f7940454f2c18495f95023df5f4d69754`, Platform policy digest, four source asset size and hash pins, and the SHA-256 of the 303-row build-toolchain inventory. The merged revision `85184e4da404dedf77628ab4124ad5d9aaab3ff0` has the same Git tree as the tested revision. Curl remains outside Platform release policy. [Workflow update](https://github.com/getpatched/packaging-curl/pull/10) · [Hosted report](https://github.com/getpatched/packaging-curl/actions/runs/48854702063#artifacts)
+
 ## Authenticated snapshot readiness — 11 December 2026, 19:15 UTC
 
 The inventory-only operation on Platform `691118aa34e1b0795545b8219e92beb206dcc348` used the existing protected `getpatched-index-build` identity. It did not download packages, assemble indexes, sign, publish, roll back, or prune. [Inventory implementation](https://github.com/getpatched/platform/pull/225) · [Hosted run](https://github.com/getpatched/platform/actions/runs/48856058517) · [Post-merge quality check](https://github.com/getpatched/platform/actions/runs/48856029429)
@@ -14,8 +18,6 @@ The inventory-only operation on Platform `691118aa34e1b0795545b8219e92beb206dcc3
 The run confirms that healthy active Focal and Jammy snapshots match release-state inventory at that time. The public verifier separately checks signatures, exact packages and source retrieval from a clean client. Sponsor-authenticated installation and public promotion after the real 168-hour deadline remain pending. [Public APT check](https://github.com/getpatched/platform/actions/workflows/verify-public-apt.yml) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json)
 
 Python msgpack adopted the merged shared action in the default branch and both maintained Debian branches. Six required build-input artifacts matched the tested merge revisions, three exact source asset pins per target, target and versions, and the inventory hashes. Each Bookworm `1.0.3-2+getpatched1` report listed 247 installed builder packages, and each Trixie `1.0.3-3+getpatched1` report listed 242. The workflows ran the existing build/install tests and paired scans in disposable environments. They did not run Platform staging or publication. [Default-branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854716806) · [Bookworm branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854725700) · [Trixie branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854738871)
-
-Curl's hosted Trixie amd64 job passed the package build, install tests, paired scans, and required build-input upload for `8.14.1-2+deb13u7+getpatched1`. The report matched the tested recipe revision `fe287eefb87d882f6ff04c8be8a376e2158bdd03`, shared tooling revision `89123d6f7940454f2c18495f95023df5f4d69754`, Platform policy digest, four source asset size and hash pins, and the SHA-256 of the 303-row build-toolchain inventory. The merged revision `85184e4da404dedf77628ab4124ad5d9aaab3ff0` has the same Git tree as the tested revision. Curl remains outside Platform release policy. [Workflow update](https://github.com/getpatched/packaging-curl/pull/10) · [Hosted report](https://github.com/getpatched/packaging-curl/actions/runs/48854702063#artifacts)
 
 ## Public package repository coverage — 11 December 2026
 
