@@ -741,3 +741,14 @@ The advisory scanner now treats an exact reviewed vulnerable baseline as affecte
 ### Next actions
 
 1. Investigate libarchive's upstream timestamp-test failure without weakening the test gate, then submit the reviewed Worker retry and evidence update through normal PR checks. After merge, verify the Worker deployment and its checks without invoking package publication. Ask GitHub Support to investigate the missing scheduled-event delivery; validate sponsor access and the actual 168-hour transition only when a sponsor account and elapsed live deadline are available.
+
+## Signer lookup retry merged and deployed — 11 December 2026, 12:34 UTC
+
+- PR [#191](https://github.com/getpatched/platform/pull/191) merged as `637910dec80c1481bfbe818e439b4ffd6b316ff6` after required build and catalogue checks passed. Fresh independent review found no actionable findings.
+- Main platform quality [48783350585](https://github.com/getpatched/platform/actions/runs/48783350585) passed. Production Worker deployment and public-route smoke check [48783350648](https://github.com/getpatched/platform/actions/runs/48783350648) passed. This deployed the bounded, fail-closed signer lookup retry; no package publication workflow was triggered.
+- After deployment, public `focal/InRelease` returned HTTP 200. Anonymous early `InRelease` remained 404, as expected. The latest private-staging runs remain earlier failures [48767274965](https://github.com/getpatched/platform/actions/runs/48767274965) and [48765460985](https://github.com/getpatched/platform/actions/runs/48765460985); no new package staging or release was performed to retest the retry.
+- The Worker test suite passed 72/72 on the final reviewed diff, including transient 504/408/429 recovery, retry exhaustion, 403 non-retry, and over-budget `Retry-After` fail-closed behavior.
+
+### Next actions
+
+1. Use a safe nonpublishing integration path to exercise the deployed transient signer retry; do not trigger main package staging just to test it. Continue investigation of the missing GitHub scheduled-event delivery and the libarchive timestamp-test failure. Sponsor-only access and real 168-hour promotion still require the sponsor account and elapsed live time.
