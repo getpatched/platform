@@ -1,5 +1,21 @@
 # GetPatched evidence index
 
+## Libarchive and libgit2 build inputs — 11 December 2026
+
+Five independently reviewed workflow-pin PRs passed all eight configured target jobs. Package CI built and tested the recipes, installed the exact candidates through a temporary signed APT repository, and ran paired scans. The required build-input bundles matched the source pins, exact PR merge commits, shared tooling commit, build profile, and SHA-256 of each toolchain inventory. Every merged branch has the exact tested Git tree. [Shared tooling](https://github.com/getpatched/actions/pull/12)
+
+| Package and branch | Passed amd64 builds | Hosted run |
+| --- | --- | --- |
+| [libarchive Focal branch](https://github.com/getpatched/packaging-libarchive/pull/24) | Focal, Trixie | [48878544875](https://github.com/getpatched/packaging-libarchive/actions/runs/48878544875#artifacts) |
+| [libarchive Trixie branch](https://github.com/getpatched/packaging-libarchive/pull/23) | Focal, Trixie | [48878533778](https://github.com/getpatched/packaging-libarchive/actions/runs/48878533778#artifacts) |
+| [libgit2 main](https://github.com/getpatched/packaging-libgit2/pull/20) | Focal | [48878707174](https://github.com/getpatched/packaging-libgit2/actions/runs/48878707174#artifacts) |
+| [libgit2 Focal branch](https://github.com/getpatched/packaging-libgit2/pull/19) | Focal | [48878702155](https://github.com/getpatched/packaging-libgit2/actions/runs/48878702155#artifacts) |
+| [libgit2 Jammy branch](https://github.com/getpatched/packaging-libgit2/pull/21) | Focal, Jammy | [48878707625](https://github.com/getpatched/packaging-libgit2/actions/runs/48878707625#artifacts) |
+
+The verified libarchive build was `3.4.0-2ubuntu1.5+getpatched1` on Focal and `3.7.4-4+deb13u1+getpatched1` on Trixie. Libgit2 built `0.28.4+dfsg.1-2ubuntu0.1+getpatched1` on Focal and `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1` on Jammy. These runs made no changes to production publication. A read-only fetch at 21:30 UTC matched the previously recorded Focal and Jammy `InRelease` hashes. GitHub still showed the December 11 snapshot event at 03:55 UTC as the latest and no scheduled event for the diagnostic. [Public hash baseline](#sponsor-release-queue--11-december-2026) · [Scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451) · [Diagnostic history](https://github.com/getpatched/platform/actions/workflows/snapshot-schedule-health.yml)
+
+Poppler's separate upstream-suite expansion remains open. Its Trixie job imported the pinned OpenPGP test key successfully, but GPGME rejected the test signature data and the signer-name assertion failed. Focal and Bookworm passed on that PR. [Poppler test PR](https://github.com/getpatched/packaging-poppler/pull/19) · [Trixie failure](https://github.com/getpatched/packaging-poppler/actions/runs/45770074725/job/139740373299)
+
 ## Sponsor release queue — 11 December 2026
 
 - PR #236 routes release records with invalid sponsor deadlines or unreadable storage bodies through per-record retries. The saved queue position lets later records proceed. The Worker validates the deadline before attempting promotion and rounds sub-millisecond deadlines up to the next clock tick. Tag, asset, and release protections still apply. The final independent review found no actionable issues. All 88 Worker tests passed locally and in the hosted checks. [Worker fix](https://github.com/getpatched/platform/pull/236) · [Required checks](https://github.com/getpatched/platform/actions/runs/48875903529)
