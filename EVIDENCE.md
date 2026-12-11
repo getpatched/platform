@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Public APT guide check — 11 December 2026
+
+The published Bash examples configured the live signed archive from scratch in disposable Ubuntu Focal and Jammy `linux/amd64` containers. The containers used the policy-pinned Ubuntu images, the default Ubuntu archives, and an unprivileged user with `sudo`. The Focal rerun initialized `tzdata` before executing the examples so its package configuration would run unattended. The guide selected and installed the exact documented versions of `libarchive-tools`, `libgit2-28`, and `poppler-utils` on Focal and `libgit2-1.1` on Jammy. Source retrieval extracted the exact corresponding source package for each target. The separate hosted client runs verified every indexed binary and source artifact against signed metadata. [Public guide](docs/public-apt.md) · [Hosted verification evidence](#sponsor-release-queue--11-december-2026)
+
 ## TIFF and libpng build provenance — 11 December 2026
 
 The six reviewed CI updates passed 14 amd64 jobs covering the existing package tests, signed temporary APT installation, and paired scans. The reports match the hosted recipe commits, verified source sizes and digests, pinned base image and archive snapshot, reusable tooling commit, and toolchain digests. The merged trees match the tested trees. The checked input values are recorded alongside the hosted artifacts. [Verified build inputs](evidence/tiff-libpng-ci-build-inputs-20261211.json) · [Shared tooling](https://github.com/getpatched/actions/pull/12)
