@@ -1,5 +1,12 @@
 # GetPatched implementation status
 
+## Public package repository coverage — 11 December 2026
+
+- The organization has 17 public `packaging-*` repositories. Platform release policy covers 13 amd64 targets across eight repositories. Expat, Python msgpack, curl, and ImageMagick define six additional patched Debian recipe targets. OpenSSH, Apache HTTP Server, FFmpeg, BIND 9, and PackageKit each have a Trixie amd64 vendor baseline recipe without patches or release policy. [Target inventory and build evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
+- Expat and Python msgpack passed fresh Bookworm and Trixie package builds and signed temporary APT installation. Their paired Trivy scans still report the tracked CVEs. Debian's signed Trixie update includes both ImageMagick fixes and supersedes the historical GetPatched version. [Expat CI](https://github.com/getpatched/packaging-expat/actions/runs/48846425062) · [Python msgpack CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) · [ImageMagick vendor update](https://github.com/getpatched/packaging-imagemagick/pull/10)
+- Public Focal and Jammy `InRelease` and preview health returned 200. Bookworm and Trixie `InRelease` returned 503. Those suites remain disabled in Platform policy. No production package, index, or release was published. Downstream campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Platform policy](packages.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+- At 18:29 UTC the last snapshot schedule run was still the 03:55 UTC run. The separate schedule diagnostic had no schedule-origin run. The staged libxml2 public promotion remains to be verified after the real sponsor window ends. [Snapshot workflow history](https://github.com/getpatched/platform/actions/workflows/repository-snapshot.yml) · [Schedule diagnostic history](https://github.com/getpatched/platform/actions/workflows/snapshot-schedule-health.yml)
+
 ## TIFF Bookworm security refresh and APT recheck — 11 December 2026
 
 - The Bookworm TIFF candidate built against signed Debian security source `4.5.0-6+deb12u5`, passed 99 upstream tests and the temporary signed APT install, and reported zero new findings in paired Trivy scans. It remains on verification branches. Exact installed regression and advisory evidence is still required, and Trivy still lists CVE-2025-61144 on both the vendor and candidate packages. [Hosted CI](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262)

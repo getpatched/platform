@@ -1,4 +1,34 @@
 # GetPatched evidence index
+
+## Public package repository coverage — 11 December 2026
+
+The public organization inventory contains 17 active `packaging-*` repositories. `packages.json` defines 13 release-policy targets, all amd64, across eight of them. The other nine repositories have `Package CI` workflows and 11 Debian amd64 recipe targets. Their December 8 scheduled runs executed the matrix jobs under `drift`, which query signed source indexes and simulate dependency resolution. They skipped the separate `package` job that actually builds and tests packages. [Organization package repositories](https://github.com/orgs/getpatched/repositories?q=packaging-) · [Platform package policy](packages.json)
+
+| Patched recipe outside release policy | Target | Current recipe version | Evidence |
+| --- | --- | --- | --- |
+| Expat | Bookworm amd64 | `2.5.0-1+deb12u5+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-expat/actions/runs/48846425062) |
+| Expat | Trixie amd64 | `2.9.0-1~deb13u1+getpatched2` | [Current Package CI](https://github.com/getpatched/packaging-expat/actions/runs/48846425062) |
+| Python msgpack | Bookworm amd64 | `1.0.3-2+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) |
+| Python msgpack | Trixie amd64 | `1.0.3-3+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) |
+| curl | Trixie amd64 | `8.14.1-2+deb13u7+getpatched1` | Recipe validation passed. The build was still running at 18:29 UTC. [Package CI](https://github.com/getpatched/packaging-curl/actions/runs/48846436562) |
+| ImageMagick | Trixie amd64 | `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2` | [Historical verification](https://github.com/getpatched/platform/actions/runs/42369255337) · [Newer vendor fix](https://security-tracker.debian.org/tracker/DSA-6698-1) |
+
+- Expat Package CI ran at recipe commit `921540caa65b9f60d0fe1f66d70133878c0b14d0`. Both targets passed their declared upstream suite, temporary signed APT install, and compatibility hook. Trivy reported the same CVE-2026-117610 and CVE-2026-113351 entries for baseline and candidate. [Expat artifacts](https://github.com/getpatched/packaging-expat/actions/runs/48846425062#artifacts)
+- Python msgpack Package CI ran at recipe commit `62f2ba4359c72b3c84c7ac9e25ff5e0f1e28295b`. Both targets passed 117 upstream tests, the temporary signed APT install, and compatibility checks. Debian's installed `python3` autopkgtest passed and is marked superficial. The scanner used exact vendor binary rebuilds `1.0.3-2+b1` and `1.0.3-3+b4`. It still reports CVE-2026-57585 on both candidate versions. [Python msgpack artifacts](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925#artifacts)
+- ImageMagick's `+deb13u13+getpatched2` candidate sorts below Debian's signed Trixie `+deb13u15` source and amd64 binaries. The security source and binary indexes matched the hashes and sizes in the verified `trixie-security` `InRelease` (SHA-256 `714a8a95f50c5aa56652a281b77432bc81f02496880eb6a3e2413c74bf93a587`). Debian fixed CVE-2026-116159 in `+deb13u14` and CVE-2026-119124 in `+deb13u15`. The historical package remains unpublished. [Debian CVE record](https://security-tracker.debian.org/tracker/CVE-2026-116159) · [Debian security advisory](https://security-tracker.debian.org/tracker/DSA-6698-1) · [ImageMagick README update](https://github.com/getpatched/packaging-imagemagick/pull/10)
+
+The five Trixie amd64 `ci-baseline` recipes select no patches and declare no release access. The newest source versions in the signed Trixie main and security indexes checked on 11 December are listed below. Both `InRelease` signatures and the referenced source-index hashes and sizes validated against Debian archive keys.
+
+| Repository | Recipe baseline | Newest source in the checked indexes | December 8 drift run |
+| --- | --- | --- | --- |
+| OpenSSH | `1:10.0p1-7+deb13u4` | `1:10.0p1-7+deb13u4` | [48112023615](https://github.com/getpatched/packaging-openssh/actions/runs/48112023615) |
+| Apache HTTP Server | `2.4.69-1~deb13u1` | `2.4.72-1~deb13u1` | [48111815989](https://github.com/getpatched/packaging-apache2/actions/runs/48111815989) |
+| FFmpeg | `7:7.1.5-0+deb13u1` | `7:7.1.6-0+deb13u1` | [48111514629](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48111514629) |
+| BIND 9 | `1:9.20.30-1~deb13u1` | `1:9.20.30-1~deb13u1` | [48112275125](https://github.com/getpatched/packaging-bind9/actions/runs/48112275125) |
+| PackageKit | `1.3.1-1+deb13u1` | `1.3.1-1+deb13u1` | [48112394496](https://github.com/getpatched/packaging-packagekit/actions/runs/48112394496) |
+
+Expat, Python msgpack, and curl require a release-policy review before integration. The current Platform workflow inputs, staging validation, Worker repository allowlist, and snapshot inventory do not accept these repositories. Each candidate also needs current release-verifier evidence. Bookworm and Trixie publication gates are disabled. The baseline-only repositories remain vendor build checks. No new downstream matching package became public during this audit.
+
 ## Candidate-preflight failure is separate from package release eligibility — 11 December 2026
 
 - Code review of current main shows `.github/workflows/candidate-preflight.yml` is `workflow_dispatch` only and is not a dependency in `package-verification.yml` or `private-staging.yml`. Its failure in [run 48787267455](https://github.com/getpatched/platform/actions/runs/48787267455) means raw Trivy did not recognize the configured target CVEs; it is not a clean-baseline result and does not by itself block the release workflow.
