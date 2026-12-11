@@ -112,7 +112,7 @@
     }
   },
   "scanner": {
-    "image": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "image": "mirror.gcr.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36",
     "databaseReference": "mirror.gcr.io/aquasec/trivy-db@sha256:7aa9d72caebac5c80cc6129eaac278e45f1ab8d48ea8c609b773e4bd4f83a916",
     "databaseSha256": "432099b4d195ac132386e795b2acacece2e47a31019bdc32c72c7674192464d7"
   },
