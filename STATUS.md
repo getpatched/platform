@@ -752,3 +752,13 @@ The advisory scanner now treats an exact reviewed vulnerable baseline as affecte
 ### Next actions
 
 1. Use a safe nonpublishing integration path to exercise the deployed transient signer retry; do not trigger main package staging just to test it. Continue investigation of the missing GitHub scheduled-event delivery and the libarchive timestamp-test failure. Sponsor-only access and real 168-hour promotion still require the sponsor account and elapsed live time.
+
+## Current-source libarchive rerun — 11 December 2026, 12:44 UTC
+
+- Nonpublishing Focal amd64 verification [48783934877](https://github.com/getpatched/platform/actions/runs/48783934877) passed against recipe commit `358394ab03cf7554b31349e54c177a4a87cbd77`. The earlier transient `cpio/test/test_option_c` timestamp assertion failure did not recur.
+- The successful run built the candidate, passed upstream tests and installed regressions, completed advisory comparison and consumer checks, and used a clean target client to verify signed temporary APT metadata, install exact binaries, and fetch the source package. Run artifacts include the verification report and complete source package. Because it ran on the isolated non-main ref, private staging was not triggered; no production artifact was published.
+- This does not resolve the distinct candidate baseline-preflight issue: Trivy's raw scan still lacked target-CVE findings and Ubuntu 20.04 coverage is warned unsupported. Keep that scan gate unresolved.
+
+### Next actions
+
+1. Investigate Trivy baseline recognition and unsupported Focal coverage without weakening the scanner/baseline gates; record a supported, evidence-backed baseline result before package release. Continue tracking the missing scheduled events and sponsor/168-hour acceptance.
