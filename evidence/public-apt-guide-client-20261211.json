@@ -1,0 +1,48 @@
+{
+  "checkedDate": "2026-12-11",
+  "execution": "Local disposable Docker Linux amd64 clients, using the default Ubuntu archives and an unprivileged user with sudo",
+  "guideCommit": "c5b922ef812c36c895f562bc80ec494264098a06",
+  "guideSha256": "04fd7f2f923668c8d7b20c9d9f93ae42d473876a4dd3e631f8c044fee14678ea",
+  "targets": [
+    {
+      "targetId": "ubuntu-focal-amd64",
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "binary": "libarchive-tools",
+      "installedVersion": "3.4.0-2ubuntu1.5+getpatched1",
+      "source": "libarchive",
+      "retrievedSourceVersion": "3.4.0-2ubuntu1.5+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Configured tzdata before replay"
+    },
+    {
+      "targetId": "ubuntu-focal-amd64",
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "binary": "libgit2-28",
+      "installedVersion": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "source": "libgit2",
+      "retrievedSourceVersion": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Configured tzdata before replay"
+    },
+    {
+      "targetId": "ubuntu-focal-amd64",
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "binary": "poppler-utils",
+      "installedVersion": "0.86.1-0ubuntu1.7+getpatched1",
+      "source": "poppler",
+      "retrievedSourceVersion": "0.86.1-0ubuntu1.7+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Configured tzdata before replay"
+    },
+    {
+      "targetId": "ubuntu-jammy-amd64",
+      "baseImage": "ubuntu:22.04@sha256:076e7bf82319619f28dd0aa9c02ab34b055ad37100395b4f49a2ffba04fb5e11",
+      "binary": "libgit2-1.1",
+      "installedVersion": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "source": "libgit2",
+      "retrievedSourceVersion": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Standard guide prerequisites"
+    }
+  ]
+}
