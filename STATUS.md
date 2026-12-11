@@ -3,7 +3,7 @@
 ## Release registration policy — 11 December 2026
 
 - The deployed Worker requires explicit target publication permission before creating a release record. Identical retries for an existing record still require signature and verification checks and must match its target and immutable data. Public indexes were unchanged after deployment. [Worker PR](https://github.com/getpatched/platform/pull/244) · [Verification evidence](EVIDENCE.md#release-registration-policy--11-december-2026)
-- GitHub release immutability is disabled on four configured package repositories: c-ares, Brotli, libpng1.6, and TIFF. Their source-tag protections are active. Repo-level immutability remains a separate release prerequisite. [GitHub release immutability](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
+- The December 11 settings check found GitHub release immutability disabled on four configured package repositories: c-ares, Brotli, libpng1.6, and TIFF. Their source-tag protections are active. Repo-level immutability remains a separate release prerequisite. [Repository settings audit](evidence/github-release-protection-20261211.json) · [GitHub release immutability](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
 
 ## Poppler upstream suite compatibility — 11 December 2026
 
