@@ -32,6 +32,10 @@ on:
         description: Exact retained target snapshot ID for the selected channel
         type: string
         required: false
+      rollback_expected_active_id:
+        description: Observed active snapshot ID for the same channel and target when requesting rollback
+        type: string
+        required: false
       force_refresh:
         description: Rebuild metadata even when the active package set is unchanged
         type: boolean
@@ -193,4 +197,5 @@ jobs:
           GETPATCHED_ROLLBACK_CHANNEL: ${{ inputs.rollback_channel }}
           GETPATCHED_ROLLBACK_TARGET: ${{ inputs.rollback_target }}
           GETPATCHED_ROLLBACK_SNAPSHOT_ID: ${{ inputs.rollback_snapshot_id }}
+          GETPATCHED_ROLLBACK_EXPECTED_ACTIVE_ID: ${{ inputs.rollback_expected_active_id }}
         run: python3 scripts/rollback-apt-snapshot.py

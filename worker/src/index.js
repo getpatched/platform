@@ -870,9 +870,14 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
   return json({ error: "snapshot object already exists with different content or failed R2 checksum validation" }, 409);
 }
 
-async function activateRepositorySnapshot(request, env, channel, id) {
+async function activateRepositorySnapshot(request, env, channel, id, guarded = false) {
   if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot workflow identity required" }, 401);
-  if (channel !== "early") return activateRepositorySnapshotUnlocked(env, channel, id);
+  let expectedActiveId;
+  if (guarded) {
+    const body = await readBoundedJson(request, MAX_REGISTRATION_BYTES);
+    expectedActiveId = body?.expected_active_id;
+    if (typeof expectedActiveId !== "string") return json({ error: "expected active snapshot ID is required" }, 400);
+  }
   let snapshot;
   try { snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record; }
   catch { return json({ error: "invalid snapshot id" }, 400); }
@@ -881,12 +886,12 @@ async function activateRepositorySnapshot(request, env, channel, id) {
   try { target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64"); }
   catch (error) { return json({ error: String(error.message || error) }, 400); }
   try {
-    return await withReleaseLease(env, `release-reconciliation-lock/early-${target.suite}-${target.architecture}.json`,
-      () => activateRepositorySnapshotUnlocked(env, channel, id));
+    return await withReleaseLease(env, `release-reconciliation-lock/${channel}-${target.suite}-${target.architecture}.json`,
+      () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId));
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 503); }
 }
 
-async function activateRepositorySnapshotUnlocked(env, channel, id) {
+async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId) {
   let key;
   try { key = snapshotKey(channel, id); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -895,6 +900,9 @@ async function activateRepositorySnapshotUnlocked(env, channel, id) {
   const suite = snapshot.suite || "focal";
   const architecture = snapshot.architecture || "amd64";
   if (!validSnapshotId(id, channel, suite, architecture)) return json({ error: "snapshot ID does not match its repository target and channel" }, 400);
+  if (expectedActiveId !== undefined && !validSnapshotId(expectedActiveId, channel, suite, architecture)) {
+    return json({ error: "expected active snapshot ID does not match its repository target and channel" }, 400);
+  }
   let normalizedFiles;
   try { normalizedFiles = canonicalSnapshotFiles(snapshot.files, suite, architecture); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -911,6 +919,9 @@ async function activateRepositorySnapshotUnlocked(env, channel, id) {
   const target = repositoryTarget(suite, architecture);
   const currentKey = repositoryCurrentKey(channel, target);
   const active = await readRecord(env.RELEASES, currentKey);
+  if (expectedActiveId !== undefined && active?.record.id !== expectedActiveId) {
+    return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
+  }
   if (channel === "early" && active?.record.id && active.record.id !== id) {
     const previous = (await readRecord(env.RELEASES, snapshotKey(channel, active.record.id)))?.record;
     if (!previous || !Array.isArray(previous.release_ids)) return json({ error: "active early snapshot is invalid" }, 409);
@@ -2938,9 +2949,10 @@ export default {
       try { return await registerRepositorySnapshotBuild(request, env, snapshotBuildRegistrationRoute[1]); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
-    const snapshotActivationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/activate$/);
+    const snapshotActivationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/(activate|rollback)$/);
     if (request.method === "POST" && snapshotActivationRoute) {
-      try { return await activateRepositorySnapshot(request, env, snapshotActivationRoute[1], snapshotActivationRoute[2]); }
+      const [, channel, id, operation] = snapshotActivationRoute;
+      try { return await activateRepositorySnapshot(request, env, channel, id, operation === "rollback"); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)$/);
