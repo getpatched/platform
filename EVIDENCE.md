@@ -1,4 +1,12 @@
 # GetPatched evidence index
+## Policy digest binding merged and deployed — 11 December 2026, 11:29–11:30 UTC
+
+- [PR #186](https://github.com/getpatched/platform/pull/186) merged as `fd76ca85c2715efe13ffd8c2a7f806e01e71442e`. It adds the `packages.json` SHA-256 to candidate manifests, includes it in protected-rebuild equality checks, and makes the Worker fetch and hash that exact file at the successful verification run's `head_sha` before persisting the digest in new immutable release records. Existing records without the field stay unchanged and remain replay-compatible.
+- Fresh independent review found no actionable findings. Local focused verification passed: 22 Python tests across `verification.test_release_candidates` and `verification.test_private_staging`; 70 Worker tests; Python compilation; and `git diff --check`.
+- Production [Worker deployment run 48773573831](https://github.com/getpatched/platform/actions/runs/48773573831) passed the full verification job, Wrangler deploy, and website/package-policy smoke checks. This deployed registration path has not yet been exercised by a live package release. No production binary, APT index, signing key, or package release was published.
+- Full `build-provenance.json` and `source-provenance.json` documents remain on 30-day Actions artifact retention; this change directly binds the platform policy digest but does not make the complete generated evidence permanently available. Schedule delivery remains unresolved; latest scheduled snapshot run is [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC. Sponsor-account and real 168-hour transition checks remain deferred.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Authenticated all-suite inventory and anonymous early-channel boundary — 11 December 2026, 11:07 UTC
 
 - The read-only inventory diagnostic merged in [PR #183](https://github.com/getpatched/platform/pull/183), commit `f3e86f60002ada7a773d4c0e2826554d1d45c2df`; independent review found no actionable findings and PR build/catalogue checks passed.
