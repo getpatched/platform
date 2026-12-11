@@ -1,14 +1,18 @@
 name: Verify public APT client
-run-name: Verify public Focal APT - ${{ inputs.source }}
+run-name: Verify ${{ inputs.target_id }} public APT - ${{ inputs.source }}
 
 on:
   workflow_dispatch:
     inputs:
       source:
-        description: Publicly available Focal source package to install and retrieve
+        description: Publicly available source package to install and retrieve
+        type: string
+        required: true
+      target_id:
+        description: Configured target (source and public access are validated against policy)
         type: choice
         required: true
-        options: [libarchive, libgit2, poppler]
+        options: [ubuntu-focal-amd64, ubuntu-jammy-amd64]
 
 permissions:
   contents: read
@@ -30,29 +34,37 @@ jobs:
       - name: Verify live signatures, indexes, and immutable artifacts
         env:
           SOURCE: ${{ inputs.source }}
-        run: python3 scripts/verify-live-public-apt.py --source "$SOURCE" --output "$RUNNER_TEMP/live-apt"
+          TARGET_ID: ${{ inputs.target_id }}
+        run: python3 scripts/verify-live-public-apt.py --source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt"
 
-      - name: Install exact packages and retrieve exact source in a clean Focal client
+      - name: Install exact packages and retrieve exact source in a clean target client
         env:
           SOURCE: ${{ inputs.source }}
+          TARGET_ID: ${{ inputs.target_id }}
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t client_input < "$RUNNER_TEMP/live-apt/client-input.tsv"
-          test "${#client_input[@]}" -eq 3
+          test "${#client_input[@]}" -eq 5
           source_name="${client_input[0]}"
           version="${client_input[1]}"
           binary_packages="${client_input[2]}"
+          suite="${client_input[3]}"
+          architecture="${client_input[4]}"
           [[ "$source_name" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]
           [[ "$version" =~ ^[0-9A-Za-z.+:~_-]+$ ]]
+          [[ "$suite" =~ ^[a-z0-9]+$ ]]
+          [[ "$architecture" =~ ^(amd64|arm64)$ ]]
           read -r -a packages <<< "$binary_packages"
           ((${#packages[@]} > 0))
           for package in "${packages[@]}"; do
             [[ "$package" =~ ^[a-z0-9][a-z0-9+.-]*$ ]]
           done
-          FOCAL_IMAGE="$(python3 -c 'import json; print(json.load(open("packages.json"))["targets"]["ubuntu-focal-amd64"]["baseImage"])')"
-          [[ "$FOCAL_IMAGE" =~ ^ubuntu:20\.04@sha256:[0-9a-f]{64}$ ]]
-          docker run --rm --pull always --platform linux/amd64 \
+          TARGET_IMAGE="$(python3 -c 'import json,sys; print(json.load(open("packages.json"))["targets"][sys.argv[1]]["baseImage"])' "$TARGET_ID")"
+          TARGET_PLATFORM="$(python3 -c 'import json,sys; print(json.load(open("packages.json"))["targets"][sys.argv[1]]["build"]["containerPlatform"])' "$TARGET_ID")"
+          [[ "$TARGET_IMAGE" =~ ^(ubuntu|debian):[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}$ ]]
+          [[ "$TARGET_PLATFORM" = "linux/$architecture" ]]
+          docker run --rm --pull always --platform "$TARGET_PLATFORM" \
             --mount "type=bind,source=$RUNNER_TEMP/live-apt/sources.list,target=/tmp/getpatched-sources.list,readonly" \
             --mount "type=bind,source=$RUNNER_TEMP/live-apt/archive-keyring.gpg,target=/usr/share/keyrings/getpatched-archive.gpg,readonly" \
             --mount "type=bind,source=/etc/ssl/certs/ca-certificates.crt,target=/tmp/getpatched-runner-ca.crt,readonly" \
@@ -60,8 +72,9 @@ jobs:
             --env GETPATCHED_SOURCE="$source_name" \
             --env GETPATCHED_VERSION="$version" \
             --env GETPATCHED_BINARY_PACKAGES="$binary_packages" \
+            --env GETPATCHED_SUITE="$suite" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/scripts/verify-live-public-apt-client.sh,target=/tmp/verify-live-public-apt-client.sh,readonly" \
-          --entrypoint /bin/bash "$FOCAL_IMAGE" -euo pipefail /tmp/verify-live-public-apt-client.sh \
+          --entrypoint /bin/bash "$TARGET_IMAGE" -euo pipefail /tmp/verify-live-public-apt-client.sh \
           2>&1 | tee "$RUNNER_TEMP/live-apt/client.log"
 
       - name: Retain live client evidence

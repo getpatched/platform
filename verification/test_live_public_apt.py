@@ -14,6 +14,20 @@ SPEC.loader.exec_module(LIVE_APT)
 
 
 class LivePublicAptMetadata(unittest.TestCase):
+    def test_live_target_selection_requires_enabled_immediate_public_policy(self):
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = LIVE_APT.live_target_policy(policy, "libgit2", "ubuntu-jammy-amd64")
+        self.assertEqual(target["profile"]["codename"], "jammy")
+        self.assertEqual(target["suite"], "jammy")
+        for source in ("libarchive", "libpng1.6", "tiff"):
+            self.assertEqual(
+                LIVE_APT.live_target_policy(policy, source, "ubuntu-focal-amd64")["suite"], "focal"
+            )
+        with self.assertRaisesRegex(ValueError, "immediate public"):
+            LIVE_APT.live_target_policy(policy, "libxml2", "ubuntu-focal-amd64")
+        with self.assertRaisesRegex(ValueError, "immediate public"):
+            LIVE_APT.live_target_policy(policy, "poppler", "debian-bookworm-amd64")
+
     def test_clean_client_script_passes_bash_parser(self):
         script = ROOT / "scripts" / "verify-live-public-apt-client.sh"
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
@@ -33,7 +47,7 @@ class LivePublicAptMetadata(unittest.TestCase):
     def test_apt_policy_checks_candidate_priority_and_public_origin_separately(self):
         script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
         self.assertIn('grep -Fq "Candidate: $GETPATCHED_VERSION"', script)
-        marker = 'awk -v version="$GETPATCHED_VERSION" \'\n'
+        marker = 'awk -v version="$GETPATCHED_VERSION" -v suite="$GETPATCHED_SUITE" \'\n'
         start = script.index(marker) + len(marker)
         end = script.index("\n  '\n", start)
         awk_program = script[start:end]
@@ -44,11 +58,18 @@ class LivePublicAptMetadata(unittest.TestCase):
             "  3.4.0-2ubuntu1.5 500\n"
             "    500 https://snapshot.ubuntu.com focal-updates/universe amd64 Packages\n"
         )
-        result = subprocess.run(["awk", "-v", f"version={version}", awk_program],
+        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=focal", awk_program],
                                 input=valid, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+        jammy = valid.replace("focal/main", "jammy/main").replace("focal-updates", "jammy-updates")
+        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=jammy", awk_program],
+                                input=jammy, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=jammy", awk_program],
+                                input=valid, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
         installed = valid.replace(f"  {version} 990\n", f" *** {version} 990\n")
-        result = subprocess.run(["awk", "-v", f"version={version}", awk_program],
+        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=focal", awk_program],
                                 input=installed, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         misleading = valid.replace(
@@ -58,7 +79,7 @@ class LivePublicAptMetadata(unittest.TestCase):
             "    500 https://snapshot.ubuntu.com focal-updates/universe amd64 Packages\n",
             "    500 https://repo.getpatched.dev focal/main amd64 Packages\n",
         )
-        result = subprocess.run(["awk", "-v", f"version={version}", awk_program],
+        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=focal", awk_program],
                                 input=misleading, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
 

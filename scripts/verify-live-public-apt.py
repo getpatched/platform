@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify live public Focal APT metadata and prepare an isolated client check."""
+"""Verify live public APT metadata and prepare an isolated client check."""
 import argparse
 import hashlib
 import json
@@ -17,8 +17,6 @@ from platform_policy import apt_source_list, target_profile
 
 REPOSITORY = "https://repo.getpatched.dev"
 KEY_URL = "https://getpatched.dev/keys/getpatched-archive-key.asc"
-TARGET_ID = "ubuntu-focal-amd64"
-PUBLIC_SOURCES = {"libarchive", "libgit2", "poppler"}
 
 
 def run(command):
@@ -178,23 +176,44 @@ def client_apt_source_list(profile):
     return lines
 
 
+def live_target_policy(config, source, target_id):
+    """Resolve a configured target only when its public APT route is enabled."""
+    if not isinstance(source, str) or not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*", source):
+        raise ValueError("source name is invalid")
+    profile = target_profile(config, target_id)
+    packages = config.get("packages", {})
+    package = packages.get(source) if isinstance(packages, dict) else None
+    targets = package.get("targets") if isinstance(package, dict) else None
+    target = targets.get(target_id) if isinstance(targets, dict) else None
+    if not isinstance(target, dict):
+        raise ValueError(f"source {source} is not configured for target {target_id}")
+    access = target.get("releaseAccess", {})
+    if (profile["repository"].get("enabled") is not True
+            or access.get("policy") != "public-after-checks"
+            or access.get("sponsorDelayHours") != 0):
+        raise ValueError("selected source and target are not configured for immediate public access")
+    return {"profile": profile, "target": target, "suite": profile["codename"],
+            "architecture": profile["architecture"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, choices=sorted(PUBLIC_SOURCES))
+    parser.add_argument("--source", required=True, help="configured source package with immediate public access")
+    parser.add_argument("--target-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     state_path = args.output / "metadata-verification-state.json"
     state_path.write_text(json.dumps({
         "phase": "metadata-validation", "status": "running",
-        "source": args.source, "targetId": TARGET_ID,
+        "source": args.source, "targetId": args.target_id,
     }) + "\n")
     try:
         verify_live_source(args)
     except Exception as exc:
         failure = {
             "phase": "metadata-validation", "status": "failed",
-            "source": args.source, "targetId": TARGET_ID,
+            "source": args.source, "targetId": args.target_id,
             "errorType": type(exc).__name__, "error": str(exc),
         }
         (args.output / "verification-failure.json").write_text(json.dumps(failure, indent=2) + "\n")
@@ -205,13 +224,10 @@ def main():
 def verify_live_source(args):
 
     policy = json.loads(Path("packages.json").read_text())
-    profile = target_profile(policy, TARGET_ID)
-    target = policy["packages"][args.source]["targets"][TARGET_ID]
-    access = target.get("releaseAccess", {})
-    if (profile["repository"].get("enabled") is not True
-            or access.get("policy") != "public-after-checks"
-            or access.get("sponsorDelayHours") != 0):
-        raise ValueError("selected source is not configured for immediate public Focal access")
+    selected = live_target_policy(policy, args.source, args.target_id)
+    profile, target = selected["profile"], selected["target"]
+    suite, architecture = selected["suite"], selected["architecture"]
+    access = target["releaseAccess"]
 
     with tempfile.TemporaryDirectory(prefix="getpatched-live-apt-") as temporary:
         temp = Path(temporary)
@@ -229,27 +245,27 @@ def verify_live_source(args):
         if not re.fullmatch(r"[0-9A-F]{40}", expected_fingerprint) or actual_fingerprint != expected_fingerprint:
             raise ValueError("live archive key does not match the independently pinned primary fingerprint")
         run(["gpg", "--batch", "--yes", "--dearmor", "--output", str(keyring), str(key)])
-        fetch(f"{REPOSITORY}/dists/focal/InRelease", inrelease)
+        fetch(f"{REPOSITORY}/dists/{suite}/InRelease", inrelease)
         run(["gpgv", "--output", str(release_path), "--keyring", str(keyring), str(inrelease)])
         release = release_path.read_text()
         signed = signed_sha256_entries(release)
 
         indexes = {}
         index_artifacts = []
-        for path in ("main/binary-amd64/Packages.xz", "main/source/Sources.xz"):
+        for path in (f"main/binary-{architecture}/Packages.xz", "main/source/Sources.xz"):
             if path not in signed:
                 raise ValueError(f"signed Release does not list required index {path}")
             digest, size = signed[path]
             compressed = download_dir / Path(path).name
-            record = verify_file(f"{REPOSITORY}/dists/focal/{path}", compressed, digest, size)
+            record = verify_file(f"{REPOSITORY}/dists/{suite}/{path}", compressed, digest, size)
             record["path"] = path
             index_artifacts.append(record)
             indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
 
         expected_binaries = set(target["binaryPackages"])
-        package_records = [fields for fields in paragraphs(indexes["main/binary-amd64/Packages.xz"])
+        package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
                            if source_name(fields) == args.source
-                           and fields.get("Architecture") in {"amd64", "all"}
+                           and fields.get("Architecture") in {architecture, "all"}
                            and fields.get("Version") == target.get("packageVersion")]
         if {fields.get("Package") for fields in package_records} != expected_binaries:
             raise ValueError("live public binary index does not contain exactly the configured package set")
@@ -298,12 +314,12 @@ def verify_live_source(args):
 
         source_lines = client_apt_source_list(profile)
         source_lines.extend([
-            f"deb [arch={profile['architecture']} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} focal main",
-            f"deb-src [arch={profile['architecture']} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} focal main",
+            f"deb [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
+            f"deb-src [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
         ])
         (args.output / "sources.list").write_text("\n".join(source_lines) + "\n")
         (args.output / "client-input.tsv").write_text(
-            f"{args.source}\n{version}\n{' '.join(sorted(expected_binaries))}\n")
+            f"{args.source}\n{version}\n{' '.join(sorted(expected_binaries))}\n{suite}\n{architecture}\n")
         (args.output / "binary-artifacts.tsv").write_text("".join(
             f"{item['package']}\t{item['filename']}\t{item['size']}\t{item['sha256']}\n"
             for item in artifact_records
@@ -312,7 +328,7 @@ def verify_live_source(args):
             f"{item['filename']}\t{item['size']}\t{item['sha256']}\n" for item in source_assets
         ))
         result = {
-            "source": args.source, "targetId": TARGET_ID, "suite": "focal", "architecture": "amd64",
+            "source": args.source, "targetId": args.target_id, "suite": suite, "architecture": architecture,
             "version": version, "keyFingerprint": actual_fingerprint, "signatureVerified": True,
             "inReleaseSha256": hashlib.sha256(inrelease.read_bytes()).hexdigest(),
             "releaseSha256": hashlib.sha256(release_path.read_bytes()).hexdigest(),
@@ -326,10 +342,10 @@ def verify_live_source(args):
         (args.output / "metadata-verification.json").write_text(json.dumps(result, indent=2) + "\n")
         (args.output / "metadata-verification-state.json").write_text(json.dumps({
             "phase": "metadata-validation", "status": "passed",
-            "source": args.source, "targetId": TARGET_ID,
+            "source": args.source, "targetId": args.target_id,
             "version": version,
         }, indent=2) + "\n")
-    print(f"Verified signed public Focal {args.source} {version}: {len(artifact_records)} binaries and {len(source_assets)} source assets match their indexes")
+    print(f"Verified signed public {suite}/{architecture} {args.source} {version}: {len(artifact_records)} binaries and {len(source_assets)} source assets match their indexes")
 
 
 if __name__ == "__main__":
