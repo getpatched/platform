@@ -2009,6 +2009,100 @@ test("signed source tag must point to the tested commit", async () => {
   }
 });
 
+test("signed source tag verification retries transient GitHub GraphQL failures without relaxing signer checks", async () => {
+  const originalFetch = globalThis.fetch;
+  let graphqlAttempts = 0;
+  const graphqlFailures = [504, 408, 429];
+  let comparisonRequests = 0;
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.endsWith("/git/ref/tags/getpatched/1.2.3")) {
+      return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
+    }
+    if (value.includes("/git/tags/")) {
+      return Response.json({ sha: "d".repeat(40), verification: { verified: true, reason: "valid" }, tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) } });
+    }
+    if (value.endsWith("/graphql")) {
+      graphqlAttempts += 1;
+      const failureStatus = graphqlFailures[graphqlAttempts - 1];
+      if (failureStatus) return new Response("transient GitHub response", {
+        status: failureStatus,
+        headers: failureStatus === 429 ? { "retry-after": "1" } : undefined,
+      });
+      return Response.json({ data: { repository: { object: {
+        __typename: "Tag", oid: "d".repeat(40), name: "getpatched/1.2.3",
+        tagger: { email: "releases@getpatched.dev", user: { login: TEST_RELEASE_TAG_SIGNER } },
+      } } } });
+    }
+    if (value.includes("/compare/")) {
+      comparisonRequests += 1;
+      return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+    }
+    throw new Error(`unexpected GitHub request: ${value}`);
+  };
+  try {
+    const startedAt = Date.now();
+    await verifySignedSourceTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "getpatched/1.2.3", "b".repeat(40));
+    assert.equal(graphqlAttempts, 4);
+    assert.equal(comparisonRequests, 1);
+    assert.ok(Date.now() - startedAt >= 1500, "honors the bounded Retry-After delay for HTTP 429");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("signed source tag verification remains fail-closed after bounded retries and does not retry authorization errors", async () => {
+  const originalFetch = globalThis.fetch;
+  let graphqlAttempts = 0;
+  let graphqlStatus = 504;
+  let retryAfter = null;
+  let comparisonRequests = 0;
+  globalThis.fetch = async (url) => {
+    const value = String(url);
+    if (value.endsWith("/git/ref/tags/getpatched/1.2.3")) {
+      return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
+    }
+    if (value.includes("/git/tags/")) {
+      return Response.json({ sha: "d".repeat(40), verification: { verified: true, reason: "valid" }, tagger: { email: "releases@getpatched.dev" }, object: { type: "commit", sha: "b".repeat(40) } });
+    }
+    if (value.endsWith("/graphql")) {
+      graphqlAttempts += 1;
+      return new Response("upstream response", { status: graphqlStatus, headers: retryAfter ? { "retry-after": retryAfter } : undefined });
+    }
+    if (value.includes("/compare/")) comparisonRequests += 1;
+    return Response.json({ merge_base_commit: { sha: "b".repeat(40) } });
+  };
+  try {
+    await assert.rejects(
+      verifySignedSourceTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "getpatched/1.2.3", "b".repeat(40)),
+      /GitHub signer lookup returned 504/,
+    );
+    assert.equal(graphqlAttempts, 4);
+    assert.equal(comparisonRequests, 0);
+
+    graphqlStatus = 403;
+    graphqlAttempts = 0;
+    await assert.rejects(
+      verifySignedSourceTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "getpatched/1.2.3", "b".repeat(40)),
+      /GitHub signer lookup returned 403/,
+    );
+    assert.equal(graphqlAttempts, 1);
+    assert.equal(comparisonRequests, 0);
+
+    graphqlStatus = 429;
+    retryAfter = "30";
+    graphqlAttempts = 0;
+    await assert.rejects(
+      verifySignedSourceTag({ GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "getpatched/1.2.3", "b".repeat(40)),
+      /GitHub signer lookup returned 429/,
+    );
+    assert.equal(graphqlAttempts, 1, "does not retry before an over-budget Retry-After interval");
+    assert.equal(comparisonRequests, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("release-tag verification fails closed without the approved signer account", async () => {
   const originalFetch = globalThis.fetch;
   let requests = 0;
