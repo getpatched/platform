@@ -2,7 +2,7 @@
 
 ## Debian CI build-input rollout — 11 December 2026
 
-- OpenSSH Trixie amd64 passed its package build, temporary signed APT install, and paired scans. Its verified build-input report records the four source pins and 484-package builder inventory, and `main` contains the exact tested Git tree. BIND 9's same-revision retry was running after Docker Hub returned HTTP 500 for the pinned BuildKit frontend. [OpenSSH merge](https://github.com/getpatched/packaging-openssh/pull/3) · [OpenSSH CI](https://github.com/getpatched/packaging-openssh/actions/runs/48867577020) · [BIND 9 retry](https://github.com/getpatched/packaging-bind9/actions/runs/48867595926/attempts/2)
+- OpenSSH and BIND 9 passed their Trixie amd64 package builds, temporary signed APT installs, and paired scans. Their verified build-input reports match the pinned sources and builder inventories, and both `main` branches have the exact tested Git trees. BIND 9 passed on retry after Docker Hub returned HTTP 500 while resolving the BuildKit frontend. [OpenSSH merge](https://github.com/getpatched/packaging-openssh/pull/3) · [BIND 9 merge](https://github.com/getpatched/packaging-bind9/pull/3)
 - The updated Apache and FFmpeg source pins match Debian's current signed Trixie indexes, and both dependency simulations passed. FFmpeg's full package CI was still running. These vendor baselines are CI-only. No production publication was triggered. [Apache drift](https://github.com/getpatched/packaging-apache2/actions/runs/48866476690) · [FFmpeg drift](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48866482915) · [FFmpeg build](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
 
 ## Debian vendor baseline refresh — 11 December 2026
