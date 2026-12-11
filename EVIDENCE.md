@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Curl build evidence — 11 December 2026, 19:25 UTC
+
+Curl's hosted Trixie amd64 job passed the package build, install tests, paired scans, and required build-input upload for `8.14.1-2+deb13u7+getpatched1`. The report matched the tested recipe revision `fe287eefb87d882f6ff04c8be8a376e2158bdd03`, shared tooling revision `89123d6f7940454f2c18495f95023df5f4d69754`, Platform policy digest, four source asset size and hash pins, and the SHA-256 of the 303-row build-toolchain inventory. The merged revision `85184e4da404dedf77628ab4124ad5d9aaab3ff0` has the same Git tree as the tested revision. Curl remains outside Platform release policy. [Workflow update](https://github.com/getpatched/packaging-curl/pull/10) · [Hosted report](https://github.com/getpatched/packaging-curl/actions/runs/48854702063#artifacts)
+
 ## Authenticated snapshot readiness — 11 December 2026, 19:15 UTC
 
 The inventory-only operation on Platform `691118aa34e1b0795545b8219e92beb206dcc348` used the existing protected `getpatched-index-build` identity. It did not download packages, assemble indexes, sign, publish, roll back, or prune. [Inventory implementation](https://github.com/getpatched/platform/pull/225) · [Hosted run](https://github.com/getpatched/platform/actions/runs/48856058517) · [Post-merge quality check](https://github.com/getpatched/platform/actions/runs/48856029429)
@@ -25,7 +29,7 @@ The public organization inventory contains 17 active `packaging-*` repositories.
 | Expat | Trixie amd64 | `2.9.0-1~deb13u1+getpatched2` | [Maintained-branch CI](https://github.com/getpatched/packaging-expat/actions/runs/48852739839) |
 | Python msgpack | Bookworm amd64 | `1.0.3-2+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) |
 | Python msgpack | Trixie amd64 | `1.0.3-3+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) |
-| curl | Trixie amd64 | `8.14.1-2+deb13u7+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-curl/actions/runs/48846436562) |
+| curl | Trixie amd64 | `8.14.1-2+deb13u7+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-curl/actions/runs/48854702063) |
 | ImageMagick | Trixie amd64 | `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2` | [Historical verification](https://github.com/getpatched/platform/actions/runs/42369255337) · [Newer vendor fix](https://security-tracker.debian.org/tracker/DSA-6698-1) |
 
 - Expat's original default-branch Package CI ran at recipe commit `921540caa65b9f60d0fe1f66d70133878c0b14d0` and built Bookworm `+getpatched1` and Trixie `+getpatched2`. Both targets ran their declared upstream suite and passed temporary signed APT install and compatibility checks. Trivy reported the same CVE-2026-117610 and CVE-2026-113351 entries for baseline and candidate. The maintained Bookworm recipe adds CVE-2026-41080 at `+getpatched2` and retains its own CI evidence. [Default-branch Expat CI](https://github.com/getpatched/packaging-expat/actions/runs/48846425062#artifacts) · [Maintained Bookworm recipe](https://github.com/getpatched/packaging-expat/blob/getpatched/debian-bookworm/targets/debian/bookworm-amd64.json)
