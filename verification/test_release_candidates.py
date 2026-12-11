@@ -223,6 +223,15 @@ class ReleaseCandidateOutput(unittest.TestCase):
             }
             for name, content in source_files.items():
                 (source / name).write_bytes(content)
+            policy_digest = BUILD_PACKAGE.sha256(BUILD_PACKAGE.ROOT / "packages.json")
+            (output / "build-provenance.json").write_text(json.dumps({
+                "source": "libarchive", "version": "3.4.0-2ubuntu1.5+getpatched1", "sourceCommit": "a" * 40,
+                "targetId": TARGET_ID, "platformPolicySha256": policy_digest,
+            }) + "\n")
+            (output / "source-provenance.json").write_text(json.dumps({
+                "source": "libarchive", "packageVersion": "3.4.0-2ubuntu1.5+getpatched1", "recipeCommit": "a" * 40,
+                "targetId": TARGET_ID, "platformPolicySha256": policy_digest,
+            }) + "\n")
             digest = BUILD_PACKAGE.sha256(binary)
             manifest = {"source": "libarchive", "targetId": TARGET_ID, "version": "3.4.0-2ubuntu1.5+getpatched1", "architecture": "amd64", "packages": [{
                 "name": binary.name,
@@ -242,6 +251,8 @@ class ReleaseCandidateOutput(unittest.TestCase):
             self.assertEqual(report["sourceCommit"], "a" * 40)
             self.assertEqual(report["targetId"], TARGET_ID)
             self.assertEqual(report["platformPolicySha256"], BUILD_PACKAGE.sha256(BUILD_PACKAGE.ROOT / "packages.json"))
+            self.assertEqual({item["name"] for item in report["provenanceFiles"]}, {"build-provenance.json", "source-provenance.json"})
+            self.assertTrue(all(item["sha256"] == BUILD_PACKAGE.sha256(output / item["name"]) for item in report["provenanceFiles"]))
             self.assertEqual(report["sourceFiles"], [{
                 "name": name,
                 "bytes": len(content),

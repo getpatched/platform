@@ -75,6 +75,45 @@ def validate_binary_candidate(item, architecture, version):
         raise RuntimeError("candidate contains an unsafe or unexpected binary filename")
 
 
+def validate_provenance_candidates(manifest, directory):
+    expected_names = {"build-provenance.json", "source-provenance.json"}
+    candidates = manifest.get("provenanceFiles")
+    if not isinstance(candidates, list) or {item.get("name") for item in candidates if isinstance(item, dict)} != expected_names or len(candidates) != len(expected_names):
+        raise RuntimeError("candidate manifest must include both immutable provenance documents")
+    directory = Path(directory)
+    paths = {}
+    documents = {}
+    for item in candidates:
+        path = directory / item["name"]
+        if path.is_symlink() or not path.is_file():
+            raise RuntimeError(f"immutable provenance document is missing or not a regular file: {item['name']}")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest != item.get("sha256") or path.stat().st_size != item.get("bytes"):
+            raise RuntimeError(f"candidate provenance failed local manifest verification: {item['name']}")
+        try:
+            documents[item["name"]] = json.loads(path.read_text())
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            raise RuntimeError(f"candidate provenance is not valid JSON: {item['name']}") from None
+        paths[item["name"]] = path
+
+    package = manifest["source"]
+    target = manifest["targetId"]
+    commit = manifest["sourceCommit"].lower()
+    version = manifest["sourceVersion"]
+    policy_digest = manifest["platformPolicySha256"]
+    build = documents["build-provenance.json"]
+    source = documents["source-provenance.json"]
+    if (build.get("source") != package or build.get("version") != version or
+            str(build.get("sourceCommit", "")).lower() != commit or build.get("targetId") != target or
+            build.get("platformPolicySha256") != policy_digest):
+        raise RuntimeError("build provenance identity does not match the candidate release")
+    if (source.get("source") != package or source.get("packageVersion") != version or
+            str(source.get("recipeCommit", "")).lower() != commit or source.get("targetId") != target or
+            source.get("platformPolicySha256") != policy_digest):
+        raise RuntimeError("source provenance identity does not match the candidate release")
+    return candidates, paths
+
+
 def publish_with_progress(endpoint, release_id, action, asset_count):
     for _ in range(max(240, asset_count + 1)):
         status, published = call(f"{endpoint}/internal/releases/{release_id}/{action}", "POST", body={})
@@ -124,6 +163,12 @@ def main():
         if digest != item["sha256"] or source_file.stat().st_size != item["bytes"]:
             raise RuntimeError(f"candidate source file failed local manifest verification: {item['name']}")
 
+    provenance_directory = Path(os.environ.get("PROVENANCE_DIRECTORY", Path(os.environ["CANDIDATE_MANIFEST"]).parent))
+    provenance_candidates, provenance_paths = validate_provenance_candidates(manifest, provenance_directory)
+    source_asset_candidates = source_candidates + provenance_candidates
+    source_asset_paths = {item["name"]: source_directory / item["name"] for item in source_candidates}
+    source_asset_paths.update(provenance_paths)
+
     endpoint = validate_endpoint(os.environ["GETPATCHED_RELEASE_ENDPOINT"])
     source_repo = f"getpatched/packaging-{package}"
     release_id = f"{package}-{target_id}-{manifest['sourceVersion'].lower()}"
@@ -141,7 +186,7 @@ def main():
         "public_contribution_spdx": policy["releaseAccess"]["publicContributionSpdx"],
         "verification_run_id": int(os.environ["VERIFICATION_RUN_ID"]),
         "required_assets": assets,
-        "source_assets": [{"name": item["name"], "sha256": item["sha256"]} for item in source_candidates],
+        "source_assets": [{"name": item["name"], "sha256": item["sha256"]} for item in source_asset_candidates],
     }
     status, saved = call(endpoint + "/internal/releases", "POST", body=registration)
     if status not in (200, 201) or not isinstance(saved, dict):
@@ -153,14 +198,14 @@ def main():
             status, _ = call(f"{endpoint}/internal/releases/{release_id}/assets/{urllib.parse.quote(item['name'])}", "PUT", path=path)
             if status not in (200, 201):
                 raise RuntimeError(f"private R2 staging returned unexpected HTTP {status}")
-        for item in source_candidates:
-            path = source_directory / item["name"]
+        for item in source_asset_candidates:
+            path = source_asset_paths[item["name"]]
             status, _ = call(f"{endpoint}/internal/releases/{release_id}/source-assets/{urllib.parse.quote(item['name'])}", "PUT", path=path)
             if status not in (200, 201):
                 raise RuntimeError(f"public source R2 staging returned unexpected HTTP {status}")
     elif saved.get("state") not in ("sponsor-period", "public"):
         raise RuntimeError("release Worker returned an unknown state")
-    source_publication = publish_with_progress(endpoint, release_id, "publish-sources", len(source_candidates))
+    source_publication = publish_with_progress(endpoint, release_id, "publish-sources", len(source_asset_candidates))
     if not source_publication.get("source_release_tag"):
         raise RuntimeError("public source release did not return its tag")
     if policy["releaseAccess"]["sponsorDelayHours"] == 168 and saved.get("state") == "prepared":
@@ -173,7 +218,7 @@ def main():
         if published.get("state") != "public":
             raise RuntimeError("immediate public release did not reach the public state")
         publication_state = published["state"]
-    print(f"{package} {manifest['sourceVersion']}: {publication_state}; {len(candidates)} hash-verified binaries and {len(source_candidates)} source files")
+    print(f"{package} {manifest['sourceVersion']}: {publication_state}; {len(candidates)} hash-verified binaries, {len(source_candidates)} Debian source files, and {len(provenance_candidates)} immutable provenance documents")
 
 
 if __name__ == "__main__":

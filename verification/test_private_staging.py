@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -25,6 +26,7 @@ class PrivateStagingManifest(unittest.TestCase):
         self.expected = {
             "source": "libarchive", "sourceVersion": "3.4.0-2ubuntu1.5+getpatched1",
             "sourceCommit": "a" * 40, "distribution": "focal", "architecture": "amd64",
+            "targetId": "ubuntu-focal-amd64",
             "platformPolicySha256": "d" * 64,
             "publication": "runner local output", "packages": [{
                 "name": "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb",
@@ -35,6 +37,23 @@ class PrivateStagingManifest(unittest.TestCase):
                 "name": "libarchive_3.4.0-2ubuntu1.5+getpatched1.dsc", "bytes": 456, "sha256": "c" * 64,
             }],
         }
+        build_provenance = {
+            "source": "libarchive", "version": self.expected["sourceVersion"],
+            "sourceCommit": self.expected["sourceCommit"], "targetId": self.expected["targetId"],
+            "platformPolicySha256": self.expected["platformPolicySha256"],
+        }
+        source_provenance = {
+            "source": "libarchive", "packageVersion": self.expected["sourceVersion"],
+            "recipeCommit": self.expected["sourceCommit"], "targetId": self.expected["targetId"],
+            "platformPolicySha256": self.expected["platformPolicySha256"],
+        }
+        self.provenance = {}
+        for name, document in (("build-provenance.json", build_provenance), ("source-provenance.json", source_provenance)):
+            path = self.root / name
+            data = (json.dumps(document) + "\n").encode()
+            path.write_bytes(data)
+            self.provenance[name] = {"name": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+        self.expected["provenanceFiles"] = list(self.provenance.values())
         self.expected_path = self.root / "expected.json"
         self.expected_path.write_text(json.dumps(self.expected))
         self.rebuilt_path = self.root / "rebuilt.json"
@@ -49,7 +68,7 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
 
     def test_source_commit_or_candidate_name_mismatch_is_rejected(self):
-        for field, value in (("sourceCommit", "d" * 40), ("sourceVersion", "3.4.0-2ubuntu1.5+getpatched2")):
+        for field, value in (("sourceCommit", "d" * 40), ("sourceVersion", "3.4.0-2ubuntu1.5+getpatched2"), ("targetId", "ubuntu-jammy-amd64")):
             altered = {**self.expected, field: value}
             self.rebuilt_path.write_text(json.dumps(altered))
             self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
@@ -62,6 +81,16 @@ class PrivateStagingManifest(unittest.TestCase):
     def test_platform_policy_digest_mismatch_is_rejected(self):
         self.rebuilt_path.write_text(json.dumps({**self.expected, "platformPolicySha256": "e" * 64}))
         self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
+
+    def test_provenance_candidates_are_hash_checked_and_bound_to_candidate_identity(self):
+        candidates, paths = STAGE.validate_provenance_candidates(self.expected, self.root)
+        self.assertEqual({item["name"] for item in candidates}, set(self.provenance))
+        self.assertEqual(set(paths), set(self.provenance))
+        document = json.loads(paths["source-provenance.json"].read_text())
+        document["platformPolicySha256"] = "e" * 64
+        paths["source-provenance.json"].write_text(json.dumps(document) + "\n")
+        with self.assertRaisesRegex(RuntimeError, "failed local manifest verification"):
+            STAGE.validate_provenance_candidates(self.expected, self.root)
 
     def test_staging_downloads_the_complete_source_artifact_into_the_manifest_source_directory(self):
         producer = (ROOT / ".github/workflows/package-verification.yml").read_text()
