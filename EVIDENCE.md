@@ -1,5 +1,20 @@
 # GetPatched evidence index
 
+## Authenticated snapshot readiness — 11 December 2026, 19:15 UTC
+
+The inventory-only operation on Platform `691118aa34e1b0795545b8219e92beb206dcc348` used the existing protected `getpatched-index-build` identity. It did not download packages, assemble indexes, sign, publish, roll back, or prune. [Inventory implementation](https://github.com/getpatched/platform/pull/225) · [Hosted run](https://github.com/getpatched/platform/actions/runs/48856058517) · [Post-merge quality check](https://github.com/getpatched/platform/actions/runs/48856029429)
+
+| Suite (amd64) | Public releases | Early releases | Active snapshot status |
+| --- | ---: | ---: | --- |
+| Focal | 3 | 4 | Both current |
+| Jammy | 1 | 1 | Both current |
+| Bookworm | 0 | 0 | Both unavailable |
+| Trixie | 0 | 0 | Both unavailable |
+
+The run confirms that healthy active Focal and Jammy snapshots match release-state inventory at that time. The public verifier separately checks signatures, exact packages and source retrieval from a clean client. Sponsor-authenticated installation and public promotion after the real 168-hour deadline remain pending. [Public APT check](https://github.com/getpatched/platform/actions/workflows/verify-public-apt.yml) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json)
+
+Python msgpack adopted the merged shared action in the default branch and both maintained Debian branches. Six artifacts matched the tested merge revisions, three exact source asset pins per target, target and versions, and the inventory hashes. Each Bookworm `1.0.3-2+getpatched1` report listed 247 installed builder packages, and each Trixie `1.0.3-3+getpatched1` report listed 242. The workflows ran the existing build/install tests and paired scans in disposable environments. They did not run Platform staging or publication. [Default-branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854716806) · [Bookworm branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854725700) · [Trixie branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854738871)
+
 ## Public package repository coverage — 11 December 2026
 
 The public organization inventory contains 17 active `packaging-*` repositories. `packages.json` defines 13 release-policy targets, all amd64, across eight of them. The other nine repositories have `Package CI` workflows and 11 Debian amd64 recipe targets. Their December 8 scheduled runs executed the matrix jobs under `drift`, which query signed source indexes and simulate dependency resolution. They skipped the separate `package` job that actually builds and tests packages. [Organization package repositories](https://github.com/orgs/getpatched/repositories?q=packaging-) · [Platform package policy](packages.json)

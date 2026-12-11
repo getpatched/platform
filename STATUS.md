@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Snapshot inventory readiness — 11 December 2026, 19:15 UTC
+
+- The authenticated read-only inventory reports that the active public and early snapshots match eligible release inventory for Focal and Jammy amd64. Bookworm and Trixie each returned zero eligible releases and unavailable active snapshots. The operation ran no index assembly, signing, publishing, rollback, or retention. [Inventory run](https://github.com/getpatched/platform/actions/runs/48856058517)
+- Python msgpack's default and maintained Debian branches now retain required source and toolchain evidence from verified package builds. The three caller PRs passed both Debian package jobs and produced six validated artifacts. Debian publication remains disabled. [Default-branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854716806) · [Bookworm branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854725700) · [Trixie branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854738871)
+
 ## Public package repository coverage — 11 December 2026
 
 - The organization has 17 public `packaging-*` repositories. Platform release policy covers 13 amd64 targets across eight repositories. Expat, Python msgpack, curl, and ImageMagick define six additional patched Debian recipe targets. OpenSSH, Apache HTTP Server, FFmpeg, BIND 9, and PackageKit each have a Trixie amd64 vendor baseline recipe without patches or release policy. [Target inventory and build evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
