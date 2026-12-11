@@ -3,6 +3,7 @@
 ## Debian vendor baseline refresh — 11 December 2026
 
 - Apache HTTP Server and FFmpeg have Trixie amd64 CI PRs for the newer vendor sources `2.4.72-1~deb13u1` and `7:7.1.6-0+deb13u1`. Debian archive signatures, all eight source hashes, and the versions of all 13 paired-scan binaries matched the pinned snapshots. These are unpatched vendor rebuilds outside Platform release policy. [Apache PR](https://github.com/getpatched/packaging-apache2/pull/3) · [FFmpeg PR](https://github.com/getpatched/packaging-ffmpeg/pull/3)
+- At 20:02 UTC the final-revision Package CI builds were running for both recipes. [Apache CI](https://github.com/getpatched/packaging-apache2/actions/runs/48863822794) · [FFmpeg CI](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
 
 ## Libxml2 promotion checkpoint — 11 December 2026
 
