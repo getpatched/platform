@@ -111,7 +111,8 @@ def sponsor_promotion_status(releases, now, suite, architecture):
         if deadline == PENDING_SPONSOR_DEADLINE:
             pending += 1
         elif not isinstance(deadline, str) or not re.fullmatch(
-                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})",
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
+                r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
                 deadline):
             unknown += 1
         else:
@@ -124,8 +125,8 @@ def sponsor_promotion_status(releases, now, suite, architecture):
                 due += 1
             else:
                 active += 1
-    return (f"Sponsor promotion for {suite}/{architecture}: {pending} awaiting clock, {active} within window, "
-            f"{due} due, {unknown} invalid or missing deadline")
+    return (f"Sponsor promotion in {suite}/{architecture} inventory: {pending} awaiting clock, {active} within window, "
+            f"{due} due, {unknown} with unrecognized deadlines")
 
 
 def validate_release(release, suite="focal", architecture="amd64"):

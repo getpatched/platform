@@ -172,12 +172,13 @@ class SnapshotAssemblyContract(unittest.TestCase):
             {**private, "public_after": "2026-12-14T08:11:05.030+01:00"},
             {**private, "public_after": "2026-12-14T07:11:05.031"},
             {**private, "public_after": "2026-13-14T07:11:05.031Z"},
+            {**private, "public_after": "2026-12-14T07:11:05.031+00:60"},
             private,
             {**release_record(), "public_after": "2026-12-14T07:11:05.030Z"},
         ]
         self.assertEqual(BUILD.sponsor_promotion_status(records, now, "jammy", "amd64"),
-                         "Sponsor promotion for jammy/amd64: 1 awaiting clock, 1 within window, "
-                         "2 due, 3 invalid or missing deadline")
+                         "Sponsor promotion in jammy/amd64 inventory: 1 awaiting clock, 1 within window, "
+                         "2 due, 4 with unrecognized deadlines")
 
     def test_inventory_only_reports_both_channels_without_building(self):
         output = io.StringIO()
@@ -196,7 +197,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertEqual(output.getvalue().splitlines(), [
             "Authenticated inventory for public jammy/amd64: 0 release records, active snapshot unavailable",
             "Authenticated inventory for early jammy/amd64: 0 release records, active snapshot unavailable",
-            "Sponsor promotion for jammy/amd64: 0 awaiting clock, 0 within window, 0 due, 0 invalid or missing deadline",
+            "Sponsor promotion in jammy/amd64 inventory: 0 awaiting clock, 0 within window, 0 due, 0 with unrecognized deadlines",
         ])
 
     def test_unchanged_channel_skips_download_index_generation_and_staging(self):
