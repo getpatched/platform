@@ -1,5 +1,7 @@
-import importlib.util
+from contextlib import redirect_stdout
 import hashlib
+import importlib.util
+import io
 from pathlib import Path
 import subprocess
 import sys
@@ -127,6 +129,57 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "release_ids": ["another-release"]}))
         self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "id": "untrusted"}))
         self.assertFalse(BUILD.snapshot_inventory_matches(releases, None))
+
+    def test_inventory_status_distinguishes_index_lag_from_unavailable_metadata(self):
+        releases = [release_record()]
+        active = {"id": "focal-20261025T120000-r123-public", "release_ids": [releases[0]["id"]], "healthy": True}
+        for records, snapshot, expected in (
+            (releases, active, "current snapshot"),
+            (releases + [dict(release_record(), id="libarchive-new")], active, "snapshot inventory differs from eligible releases"),
+            (releases, {**active, "healthy": False}, "unhealthy snapshot"),
+            (releases, {**active, "id": active["id"].replace("public", "early")}, "unhealthy snapshot"),
+            (releases, {**active, "release_ids": active["release_ids"] * 2}, "unhealthy snapshot"),
+            (releases, {**active, "release_ids": []}, "unhealthy snapshot"),
+            (releases, {**active, "release_ids": [f"release-{i}" for i in range(33)]}, "unhealthy snapshot"),
+            (releases, None, "active snapshot unavailable"),
+            ([], None, "active snapshot unavailable"),
+        ):
+            with self.subTest(expected=expected):
+                result = BUILD.inventory_status({"releases": records, "active_snapshot": snapshot}, "public", "focal", "amd64")
+                self.assertEqual(result, f"Authenticated inventory for public focal/amd64: {len(records)} release records, {expected}")
+
+    def test_inventory_status_does_not_report_private_release_details(self):
+        private = release_record("sponsor-period")
+        result = BUILD.inventory_status({"releases": [private], "active_snapshot": None}, "early", "focal", "amd64")
+        self.assertNotIn(private["id"], result)
+        self.assertNotIn(private["tag"], result)
+        with self.assertRaisesRegex(ValueError, "release that is not public"):
+            BUILD.inventory_status({"releases": [private], "active_snapshot": None}, "public", "focal", "amd64")
+
+    def test_inventory_status_accepts_legacy_records_without_source_assets(self):
+        release = {**release_record(), "source_assets": []}
+        active = {"id": "focal-20261025T120000-r123-public", "release_ids": [release["id"]], "healthy": True}
+        self.assertIn("current snapshot", BUILD.inventory_status(
+            {"releases": [release], "active_snapshot": active}, "public", "focal", "amd64"))
+
+    def test_inventory_only_reports_both_channels_without_building(self):
+        output = io.StringIO()
+        inventory = {"releases": [], "active_snapshot": None}
+        with (
+            patch.object(sys, "argv", ["build-apt-snapshot.py", "--inventory-only", "--suite", "jammy"]),
+            patch.object(BUILD.PUBLISH, "validate_identity") as validate_identity,
+            patch.object(BUILD, "fetch_inventory", return_value=inventory) as fetch,
+            patch.object(BUILD, "assemble_channel") as assemble,
+            redirect_stdout(output),
+        ):
+            BUILD.main()
+        validate_identity.assert_called_once()
+        self.assertEqual(fetch.call_count, 2)
+        assemble.assert_not_called()
+        self.assertEqual(output.getvalue().splitlines(), [
+            "Authenticated inventory for public jammy/amd64: 0 release records, active snapshot unavailable",
+            "Authenticated inventory for early jammy/amd64: 0 release records, active snapshot unavailable",
+        ])
 
     def test_unchanged_channel_skips_download_index_generation_and_staging(self):
         releases = [release_record()]

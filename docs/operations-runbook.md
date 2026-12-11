@@ -68,6 +68,15 @@ After the libxml2 sponsor window ends on 14 December 2026 at 07:11:05.031 UTC, d
 
 **Check APT snapshot schedule delivery** runs at minute 41 UTC and can also be dispatched from `main`. It reports the latest scheduled snapshot run and fails when that run is more than 75 minutes old or absent. A scheduled diagnostic run that finds stale snapshot history confirms GitHub delivered the diagnostic event while the publisher's schedule remains behind. If the diagnostic's own scheduled runs are absent, check both histories externally. This workflow has only Actions read access. Its result checks event delivery. Use the public APT client verifier separately to check actual publication.
 
+To check whether the active APT indexes match release inventory, dispatch **Publish signed APT repository snapshots** from `main` with operation `inventory`. It reports aggregate release counts and snapshot status for each channel and suite.
+
+- `current snapshot` means the healthy active snapshot covers the exact eligible release set.
+- `snapshot inventory differs from eligible releases` means the healthy active snapshot covers a different release set.
+- `active snapshot unavailable` means the Worker returned inventory successfully without usable active snapshot metadata. The release count shows whether eligible releases exist.
+- `unhealthy snapshot` means the reported metadata failed identity, integrity, or eligibility checks even though the inventory request succeeded.
+
+An HTTP error fails the inventory request. Use the public client verifier to confirm an exact release is downloadable after promotion. The inventory operation does not build, sign, or publish indexes.
+
 Local Worker and route tests cover snapshot eligibility, gated pool access, public redirects after promotion, immutable manifests, builder/signer role separation, atomic activation, and switching back to a prior immutable snapshot. The protected manual rollback workflow is implemented; a live rollback has not been exercised. Deployment history and the current live repository evidence are linked above.
 
 The production public clean-client proof covers Ubuntu Focal amd64 libarchive, libgit2, and Poppler plus Ubuntu Jammy amd64 libgit2; the latest Jammy run [48757805900](https://github.com/getpatched/platform/actions/runs/48757805900) verifies signed metadata and indexes, exact package hashes, installation, and source retrieval. See [EVIDENCE.md](../EVIDENCE.md) for run details. Anonymous early access returned HTTP 401 in prior checks. Sponsor-authenticated installation and the real 168-hour public promotion remain pending. The snapshot schedule remains unreliable: the last observed schedule-origin run is [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC; no event for the 09:52 slot was visible at 09:52:47 UTC. The 09:46 `workflow_run` skip is a separate expected upstream gate. The precise GitHub schedule-delivery cause remains unconfirmed.
