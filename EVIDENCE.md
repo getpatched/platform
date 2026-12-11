@@ -1,4 +1,11 @@
 # GetPatched evidence index
+## Organization variable confirmed; scheduled events still absent — 11 December 2026, 13:05–13:10 UTC
+
+- The GitHub organization Actions variables page showed `GETPATCHED_REPOSITORY_ENABLED=true` with exactly one selected repository, `getpatched/platform`; no repository-level variable override exists. This rules out a false value or wrong repository scope as the reason scheduled runs are not appearing.
+- After the configured 13:07 UTC cron slot, the latest schedule-origin run was still [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC. Read-only Actions history contained no later schedule event; GitHub Support still needs to investigate schedule delivery.
+- At 13:05 UTC the public Focal `InRelease` endpoint returned HTTP 200 and anonymous early `InRelease` returned HTTP 404. This HTTP observation does not replace signed clean-client verification; the existing public package clean-client evidence remains as listed below. No index or package was published in this check.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Fresh Trivy database and scanner upgrade did not recognize Focal baselines — 11 December 2026, 12:57–13:01 UTC
 
 - Nonpublishing baseline-preflight run [48787267455](https://github.com/getpatched/platform/actions/runs/48787267455) completed with failure for all four configured Ubuntu Focal candidates: libarchive, libxml2, c-ares, and brotli. Each `run-baseline.py` check failed closed because its target CVE was absent from the raw baseline Trivy report; no candidate was treated as clean or release-eligible.
