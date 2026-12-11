@@ -13,6 +13,8 @@ Run these commands in Bash on a supported Ubuntu amd64 client with `curl`, `gpg`
 
 Verify the archive fingerprint through a trusted copy of the GetPatched policy before running the setup. The script checks the OS and architecture and accepts exactly one primary public key with the expected fingerprint. APT uses that key only for the GetPatched source. [Pinned fingerprint](../site/keys/getpatched-archive-key-fingerprint.txt)
 
+Adding this source makes its packages eligible during normal APT upgrades.
+
 ```bash
 (
   set -euo pipefail
