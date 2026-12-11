@@ -1,4 +1,10 @@
 # GetPatched implementation status
+## Organization variable and schedule recheck — 11 December 2026, 13:05–13:10 UTC
+
+- The logged-in GitHub organization settings page confirms `GETPATCHED_REPOSITORY_ENABLED=true`, scoped to the single selected repository `getpatched/platform`. The repository has no repository-level override. This confirms the snapshot publisher enablement variable is true and correctly scoped.
+- After the 13:07 UTC cron slot, the latest schedule-origin event remained [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451), created at 03:55 UTC. A read-only Actions history query showed no subsequent scheduled event. The public Focal `InRelease` endpoint returned HTTP 200 at 13:05 UTC and anonymous early metadata returned 404. Schedule delivery remains an external GitHub Actions issue; the true enablement variable does not explain the missing runs.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Focal baseline scanner experiment — 11 December 2026, 12:57–13:01 UTC
 
 - The nonpublishing diagnostic run [48787267455](https://github.com/getpatched/platform/actions/runs/48787267455) failed closed for all four configured Focal candidates after upgrading the pinned scanner to Trivy 0.77.0 and refreshing the database pin. The raw libxml2 scan identified the expected Ubuntu 20.04 package versions but contained zero findings; logs retained the unsupported-Focal coverage warning. This falsifies stale DB and old scanner version as sufficient explanations, but does not establish that the image is free of the configured CVEs.
