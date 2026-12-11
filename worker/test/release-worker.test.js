@@ -2730,11 +2730,12 @@ test("release reconciliation lease rejects overlapping publication and allows ex
   assert.equal((await (await bucket.get(lockKey)).json()).expires_at, 0);
 });
 
-for (const [failure, invalidDeadline, expectedError] of [
-  ["missing UTC offset", "2026-01-01T00:00:00", /valid UTC offset/],
-  ["non-string deadline", ["2026-01-01T00:00:00.000Z"], /valid UTC offset/],
-  ["invalid calendar date", "2025-02-29T00:00:00.000Z", /valid calendar date/],
-  ["tag lookup failure", null, /500/],
+for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMilliseconds] of [
+  ["missing UTC offset", "2026-01-01T00:00:00", /valid UTC offset/, "2026-01-01t01:00:00.000123+01:00", 1],
+  ["non-string deadline", ["2026-01-01T00:00:00.000Z"], /valid UTC offset/, "+002026-01-01T00:00:00Z", 0],
+  ["invalid calendar date", "2025-02-29T00:00:00.000Z", /valid calendar date/, "2025-12-31T24:00:00Z", 0],
+  ["invalid record JSON", null, SyntaxError, "2026-01-01T00:00:00Z", 0],
+  ["tag lookup failure", null, /500/, "2026-01-01 01:00+01:00", 0],
 ]) {
   test(`${failure} does not starve due releases or public audits`, async () => {
     const bytes = Buffer.from("verified package");
@@ -2744,8 +2745,7 @@ for (const [failure, invalidDeadline, expectedError] of [
       repository: "getpatched/packaging-libxml2", source_commit: "b".repeat(40),
       release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
     };
-    const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true,
-      public_after: failure === "tag lookup failure" ? "2026-01-01 01:00+01:00" : "2026-01-01t01:00:00.000123+01:00" };
+    const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: healthyDeadline };
     const bucket = new MemoryBucket({
       "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad",
         ...(invalidDeadline === null ? {} : { public_after: invalidDeadline }) },
@@ -2753,6 +2753,14 @@ for (const [failure, invalidDeadline, expectedError] of [
       "release-state/z.json": { ...common, id: "z", tag: "getpatched/good", state: "public", public_release_id: 901, verified_assets: [asset] },
     });
     const blocked = await (await bucket.get("release-state/a.json")).json();
+    const invalidJson = expectedError === SyntaxError;
+    if (invalidJson) {
+      const get = bucket.get.bind(bucket);
+      bucket.get = async (key) => {
+        const object = await get(key);
+        return key === "release-state/a.json" ? { ...object, json: async () => JSON.parse("{") } : object;
+      };
+    }
     const originalFetch = globalThis.fetch;
     const requests = [];
     globalThis.fetch = async (url, options = {}) => {
@@ -2781,22 +2789,27 @@ for (const [failure, invalidDeadline, expectedError] of [
     };
     try {
       const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
-      const deadline = failure === "tag lookup failure" ? "2026-01-01T00:00:00.000Z" : "2026-01-01T00:00:00.001Z";
-      const now = new Date(deadline);
+      const now = new Date(Date.UTC(2026, 0, 1, 0, 0, 0, roundedMilliseconds));
       await publishOne(env, "release-state/b.json", new Date(now.getTime() - 1));
       assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "sponsor-period");
       requests.length = 0;
       await assert.rejects(reconcileScheduledRelease(env, now), expectedError);
-      if (invalidDeadline !== null) assert.deepEqual(requests, []);
+      if (invalidDeadline !== null || invalidJson) assert.deepEqual(requests, []);
       const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
       assert.equal(cursor.due.last, "release-state/a.json");
       assert.equal(cursor.retries[0].key, "release-state/a.json");
 
-      await reconcileScheduledRelease(env, now);
+      if (invalidJson) await assert.rejects(reconcileScheduledRelease(env, now), SyntaxError);
+      else await reconcileScheduledRelease(env, now);
+      if (invalidJson) {
+        await reconcileScheduledRelease(env, now);
+        requests.length = 0;
+        await reconcileScheduledRelease(env, now);
+      }
       assert.ok(requests.some((path) => path.endsWith("/releases/901")));
       assert.ok(requests.some((path) => path.startsWith("/assets/")));
-      await reconcileScheduledRelease(env, now);
-      assert.deepEqual(await (await bucket.get("release-state/a.json")).json(), blocked);
+      if (!invalidJson) await reconcileScheduledRelease(env, now);
+      assert.deepEqual(bucket.entries.get("release-state/a.json").value, blocked);
       assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "public");
     } finally {
       globalThis.fetch = originalFetch;
