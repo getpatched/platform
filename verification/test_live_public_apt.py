@@ -81,14 +81,51 @@ class LivePublicAptMetadata(unittest.TestCase):
             }))
 
         with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
-            args = (source, target_id, version, evidence, deadline, binaries, sources, Path(temporary))
+            args = (source, target_id, version, evidence, deadline, Path(temporary))
             self.assertEqual(LIVE_APT.verify_promoted_release(*args)["publicAfter"], evidence["publicAfter"])
             binary_published = "2026-12-14T07:11:05Z"
             with self.assertRaisesRegex(ValueError, "does not prove publication"):
                 LIVE_APT.verify_promoted_release(*args)
-            binaries[0]["sha256"] = "0" * 64
-            with self.assertRaisesRegex(ValueError, "differ from recorded sponsor-window hashes"):
-                LIVE_APT.verify_promoted_release(*args)
+
+        LIVE_APT.verify_promoted_apt_artifacts(evidence, binaries, sources)
+        with self.assertRaisesRegex(ValueError, "public APT binary artifacts differ"):
+            LIVE_APT.verify_promoted_apt_artifacts(evidence, binaries + binaries[:1], sources)
+        binaries[0]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "public APT binary artifacts differ"):
+            LIVE_APT.verify_promoted_apt_artifacts(evidence, binaries, sources)
+
+    def test_promotion_checkpoint_survives_apt_failure_and_is_cleared_on_retry(self):
+        source, target_id = "libxml2", "ubuntu-focal-amd64"
+        evidence, deadline = LIVE_APT.promotion_window(
+            source, target_id, "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+            datetime.fromisoformat("2026-12-14T07:12:00Z"),
+        )
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
+                         "--target-id", target_id, "--verify-promotion", "--output", temporary]),
+            patch.object(LIVE_APT, "promotion_window", return_value=(evidence, deadline)),
+            patch.object(LIVE_APT, "verify_promoted_release",
+                         return_value={"publicAfter": evidence["publicAfter"]}) as verify_release,
+            patch.object(LIVE_APT, "fetch", side_effect=RuntimeError("APT unavailable")) as fetch,
+        ):
+            output = Path(temporary)
+            checkpoint = output / "promotion-release-verification.json"
+            with self.assertRaisesRegex(RuntimeError, "APT unavailable"):
+                LIVE_APT.main()
+            result = json.loads(checkpoint.read_text())
+            self.assertEqual(result["publicAfter"], evidence["publicAfter"])
+            self.assertEqual(result["version"], evidence["sourceVersion"])
+            self.assertEqual(result["targetId"], target_id)
+            self.assertEqual(json.loads((output / "metadata-verification-state.json").read_text())["status"], "failed")
+            self.assertFalse((output / "client-input.tsv").exists())
+
+            fetch.reset_mock()
+            verify_release.side_effect = RuntimeError("immutable release unavailable")
+            with self.assertRaisesRegex(RuntimeError, "immutable release unavailable"):
+                LIVE_APT.main()
+            fetch.assert_not_called()
+            self.assertFalse(checkpoint.exists())
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()
