@@ -1,4 +1,4 @@
-name: Candidate baseline scans
+name: Verify Bookworm TIFF vendor dependencies
 
 on:
   workflow_dispatch:
@@ -7,44 +7,39 @@ permissions:
   contents: read
 
 jobs:
-  baseline:
-    name: ${{ matrix.target_id }} - ${{ matrix.package }}
+  verify-bookworm-tiff:
+    if: github.ref == 'refs/heads/verify/bookworm-tiff-dependency-closure'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - package: libxml2
-            target_id: ubuntu-focal-amd64
-          - package: libarchive
-            target_id: ubuntu-focal-amd64
-          - package: c-ares
-            target_id: ubuntu-focal-amd64
-          - package: brotli
-            target_id: ubuntu-focal-amd64
+    timeout-minutes: 30
     steps:
-      - name: Check out public build recipes
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Build public baseline and scan
-        run: python3 scripts/run-baseline.py --package '${{ matrix.package }}' --target '${{ matrix.target_id }}' --output evidence
-      - name: Preserve scan reports only
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: baseline-${{ matrix.package }}-${{ matrix.target_id }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/*.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Preserve exact reusable vulnerability database
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scanner-db-${{ matrix.package }}-${{ matrix.target_id }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: evidence/scanner-db/*
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 30
+      - name: Install exact vendor packages and build dependencies in the normal target builder
+        shell: bash
+        run: |
+          set -euo pipefail
+          readarray -t profile < <(python3 -B - <<'PY'
+          import json, sys
+          sys.path.insert(0, "scripts")
+          from platform_policy import apt_source_list_b64, target_profile
+          cfg = json.load(open("packages.json"))
+          profile = target_profile(cfg, "debian-bookworm-amd64")
+          assert profile["archiveSnapshot"] == "20261203T232339Z"
+          assert profile["repository"]["enabled"] is False
+          print(profile["baseImage"])
+          print(profile["build"]["containerPlatform"])
+          print(apt_source_list_b64(profile))
+          PY
+          )
+          test "${#profile[@]}" -eq 3
+          image="getpatched-tiff-baseline:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker image rm "$image" >/dev/null 2>&1 || true' EXIT
+          docker build --no-cache --platform "${profile[1]}" --tag "$image"             --file build/packaging.Containerfile             --secret id=runner-ca,src=/etc/ssl/certs/ca-certificates.crt             --build-arg "BASE_IMAGE=${profile[0]}"             --build-arg "APT_SOURCES_B64=${profile[2]}"             --build-arg SOURCE_PACKAGE=tiff             --build-arg EXPECTED_VERSION=4.5.0-6+deb12u5             --build-arg 'BINARY_PACKAGES=libtiff6 libtiff-tools libtiffxx6'             --build-arg BUILDER_PACKAGES=libtiff-dev .
+          docker run --rm --platform "${profile[1]}" --entrypoint bash "$image" -euo pipefail -c '
+            for package in libtiff6 libtiff-tools libtiffxx6 libtiff-dev; do
+              version="$(dpkg-query -W -f="${Version}" "$package")"
+              test "$version" = "4.5.0-6+deb12u5"
+              printf "%s\t%s\n" "$package" "$version"
+            done
+          '
