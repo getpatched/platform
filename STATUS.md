@@ -3,12 +3,12 @@
 ## Debian CI build-input rollout — 11 December 2026
 
 - OpenSSH and BIND 9 passed their Trixie amd64 package builds, temporary signed APT installs, and paired scans. Their verified build-input reports match the pinned sources and builder inventories, and both `main` branches have the exact tested Git trees. BIND 9 passed on retry after Docker Hub returned HTTP 500 while resolving the BuildKit frontend. [OpenSSH merge](https://github.com/getpatched/packaging-openssh/pull/3) · [BIND 9 merge](https://github.com/getpatched/packaging-bind9/pull/3)
-- The updated Apache and FFmpeg source pins match Debian's current signed Trixie indexes, and both dependency simulations passed. FFmpeg's full package CI was still running. These vendor baselines are CI-only. No production publication was triggered. [Apache drift](https://github.com/getpatched/packaging-apache2/actions/runs/48866476690) · [FFmpeg drift](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48866482915) · [FFmpeg build](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
+- The updated Apache and FFmpeg source pins match Debian's current signed Trixie indexes, and both dependency simulations passed. FFmpeg merged after its full Package CI passed and its version 2 report matched the source pins, archive imports, and builder inventory. These vendor baselines are CI-only. No production publication was triggered. [Apache drift](https://github.com/getpatched/packaging-apache2/actions/runs/48866476690) · [FFmpeg drift](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48866482915) · [FFmpeg merge](https://github.com/getpatched/packaging-ffmpeg/pull/3)
 
 ## Debian vendor baseline refresh — 11 December 2026
 
 - The Trixie amd64 CI recipes refresh Apache HTTP Server and FFmpeg vendor sources to `2.4.72-1~deb13u1` and `7:7.1.6-0+deb13u1`. Debian archive signatures, all eight source hashes, and the versions of all 13 vendor binaries configured for paired scanning matched the pinned snapshots. These are unpatched vendor rebuilds outside Platform release policy. [Apache PR](https://github.com/getpatched/packaging-apache2/pull/3) · [FFmpeg PR](https://github.com/getpatched/packaging-ffmpeg/pull/3)
-- Apache merged after its retry passed the required Package CI checks and its version 2 provenance matched the source pins, archive imports, and builder inventory. At 20:09 UTC the final-revision FFmpeg build was still running. [Successful Apache retry](https://github.com/getpatched/packaging-apache2/actions/runs/48863822794/attempts/2) · [FFmpeg CI](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
+- Apache merged after its retry passed the required Package CI checks and its version 2 provenance matched the source pins, archive imports, and builder inventory. [Successful Apache retry](https://github.com/getpatched/packaging-apache2/actions/runs/48863822794/attempts/2)
 
 ## Libxml2 promotion checkpoint — 11 December 2026
 
