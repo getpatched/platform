@@ -48,11 +48,11 @@
       "advisoryEcosystem": "Debian:12",
       "build": {"runner": "ubuntu-24.04", "containerPlatform": "linux/amd64"},
       "repository": {"enabled": false, "suite": "bookworm", "architecture": "amd64"},
-      "archiveSnapshot": "20261030T000000Z",
+      "archiveSnapshot": "20261203T232339Z",
       "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
       "aptSources": [
-        {"type": "both", "uri": "https://snapshot-fastly.debian.org/archive/debian/20261030T000000Z/", "suites": ["bookworm", "bookworm-updates"], "components": ["main"]},
-        {"type": "both", "uri": "https://snapshot-fastly.debian.org/archive/debian-security/20261030T000000Z/", "suites": ["bookworm-security"], "components": ["main"]}
+        {"type": "both", "uri": "https://snapshot-fastly.debian.org/archive/debian/20261203T232339Z/", "suites": ["bookworm", "bookworm-updates"], "components": ["main"]},
+        {"type": "both", "uri": "https://snapshot-fastly.debian.org/archive/debian-security/20261203T232339Z/", "suites": ["bookworm-security"], "components": ["main"]}
       ],
       "packageEcosystem": "Debian:12"
     },
