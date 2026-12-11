@@ -319,6 +319,53 @@ class PackageRecipeContract(unittest.TestCase):
         self.assertIn("test-only build compatibility patch", changelog)
         self.assertIn("Existing Ubuntu changelog entry.", changelog)
 
+    def test_materializer_keeps_mutable_platform_policy_out_of_source_archive(self):
+        outputs = []
+        provenance = {
+            "schemaVersion": 1,
+            "source": "libarchive",
+            "recipeCommit": "a" * 40,
+            "platformPolicySha256": "1" * 64,
+            "sourceDescriptor": {"name": "libarchive.dsc", "sha256": "2" * 64},
+        }
+        recipe = RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
+        recipe["policy"]["candidateStatus"] = "first-policy-state"
+        recipe["policy"]["advisoryPackagesByCve"] = {"CVE-2026-4111": ["libarchive-dev"]}
+        for index, policy_hash in enumerate(("1" * 64, "3" * 64)):
+            with tempfile.TemporaryDirectory(prefix="getpatched-policy-stability-") as directory:
+                root = Path(directory)
+                source = root / "source"
+                (source / "debian/source").mkdir(parents=True)
+                (source / "debian/patches").mkdir()
+                (source / "debian/source/format").write_text("3.0 (quilt)\n")
+                (source / "debian/changelog").write_text(
+                    "libarchive (3.4.0-2ubuntu1.5) focal; urgency=medium\n\n"
+                    "  * Existing entry.\n\n"
+                    " -- Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>  Wed, 23 Apr 2025 19:22:36 +0000\n"
+                )
+                current_policy = {
+                    **recipe["policy"],
+                    "candidateStatus": f"policy-state-{index}",
+                    "advisoryPackagesByCve": {"CVE-2026-4111": [f"binary-{index}"]},
+                }
+                (root / "policy.json").write_text(json.dumps(current_policy))
+                current_provenance = {**provenance, "platformPolicySha256": policy_hash}
+                (root / "provenance.json").write_text(json.dumps(current_provenance))
+                arguments = [
+                    "materialize-package.py", "--recipe", str(self.root), "--source", str(source),
+                    "--target", "ubuntu-focal-amd64", "--policy", str(root / "policy.json"),
+                    "--provenance", str(root / "provenance.json"),
+                    "--source-provenance", str(root / "source-provenance.json"),
+                ]
+                with patch("sys.argv", arguments):
+                    MATERIALIZER.main()
+                embedded = source / "debian/getpatched"
+                outputs.append(((embedded / "release-policy.json").read_bytes(),
+                                (embedded / "source-provenance.json").read_bytes()))
+                external = json.loads((root / "source-provenance.json").read_text())
+                self.assertEqual(external["platformPolicySha256"], policy_hash)
+        self.assertEqual(outputs[0], outputs[1])
+
 
 class PopplerRecipeContract(unittest.TestCase):
     def test_focal_recipe_pins_source_patch_licensing_and_public_access(self):

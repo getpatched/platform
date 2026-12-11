@@ -1,4 +1,11 @@
 # GetPatched implementation status
+## Current release-pipeline checkpoint — 11 December 2026, 10:24 UTC
+
+- **Private staging blocker diagnosed:** run [48756068664](https://github.com/getpatched/platform/actions/runs/48756068664) reached registration and received HTTP 409 because a same-ID libgit2 Jammy build produced changed Debian source assets. The two candidate binary hashes match the existing public binaries exactly. Candidate source metadata had included mutable central-policy state; the Worker correctly preserved immutable release data and rejected the changed manifest.
+- A local materializer fix now keeps only stable recipe and target metadata inside Debian source and retains the complete changing policy hash in external build provenance. The regression test fails before the fix and passes after. Independent review found no actionable findings. Focused checks pass; the full 239-test verification suite has three environment errors (two macOS GPG key-generation failures because `gpg-agent` is unavailable, and the missing sibling `/private/tmp/packaging-poppler` checkout). No test assertion failed. The change is not merged or hosted-verified.
+- Do not replay staging for the existing Jammy release ID: doing so would conflict with its immutable public source record. No production artifact was published or replaced. Existing public clean-client tests remain valid; sponsor access, live 168-hour promotion, schedule delivery, libpng baseline, disabled Debian targets, and missing external package repositories remain outstanding.
+- Campaign counts: **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Current release-pipeline checkpoint — 11 December 2026, 09:22 UTC
 
 - **Organization gate verified:** GitHub organization Actions variable `GETPATCHED_REPOSITORY_ENABLED` is `true` and is scoped to the `getpatched/platform` repository. The CLI identity cannot read organization variables (GitHub API returns 403 without org-admin or Actions-variable read permission), so this was confirmed read-only in the logged-in GitHub settings UI. No variable was changed.
