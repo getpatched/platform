@@ -1,6 +1,6 @@
 # Install public GetPatched packages
 
-Run these commands in Bash on a supported Ubuntu amd64 client with `curl`, `gpg`, and `sudo` available. Keep Ubuntu's package sources enabled for dependencies. GetPatched's Focal packages target the public Ubuntu archive. If your system uses Ubuntu Pro or ESM, check Canonical's package and security coverage before opting in to a GetPatched version. [Support scope](project-policies.md)
+Run these commands in Bash on a supported Ubuntu amd64 client with `curl`, `gpg`, and `sudo` available. Keep Ubuntu's Main and Universe package sources enabled for dependencies. GetPatched's Focal packages target the public Ubuntu archive. If your system uses Ubuntu Pro or ESM, check Canonical's package and security coverage before opting in to a GetPatched version. [Support scope](project-policies.md)
 
 | Ubuntu | Source package | Example binary | Published version |
 | --- | --- | --- | --- |
