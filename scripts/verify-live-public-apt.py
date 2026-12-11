@@ -79,6 +79,27 @@ def verify_file(url, destination, expected_sha256, expected_size):
     return {"url": url, "size": len(data), "sha256": actual}
 
 
+def archive_key_fingerprint(show_key, expected):
+    primary = []
+    awaiting_fingerprint = False
+    keys = 0
+    for line in show_key.splitlines():
+        fields = line.split(":")
+        if fields[0] in {"sec", "ssb"}:
+            raise ValueError("live archive keyring must contain public key material only")
+        if fields[0] == "pub":
+            keys += 1
+            awaiting_fingerprint = True
+        elif fields[0] == "sub":
+            awaiting_fingerprint = False
+        elif fields[0] == "fpr" and awaiting_fingerprint and len(fields) > 9:
+            primary.append(fields[9].upper())
+            awaiting_fingerprint = False
+    if keys != 1 or primary != [expected] or not re.fullmatch(r"[0-9A-F]{40}", expected):
+        raise ValueError("live archive keyring must contain only the independently pinned primary key")
+    return primary[0]
+
+
 def safe_pool_path(path):
     parts = Path(path).parts
     if not path.startswith("pool/") or path.startswith("/") or ".." in parts:
@@ -293,10 +314,7 @@ def verify_live_source(args):
         fetch(KEY_URL, key)
         expected_fingerprint = Path("site/keys/getpatched-archive-key-fingerprint.txt").read_text().strip().upper()
         show_key = run(["gpg", "--batch", "--with-colons", "--show-keys", str(key)]).stdout
-        actual_fingerprint = next((line.split(":")[9].upper() for line in show_key.splitlines()
-                                   if line.startswith("fpr:") and len(line.split(":")) > 9), "")
-        if not re.fullmatch(r"[0-9A-F]{40}", expected_fingerprint) or actual_fingerprint != expected_fingerprint:
-            raise ValueError("live archive key does not match the independently pinned primary fingerprint")
+        actual_fingerprint = archive_key_fingerprint(show_key, expected_fingerprint)
         run(["gpg", "--batch", "--yes", "--dearmor", "--output", str(keyring), str(key)])
         fetch(f"{REPOSITORY}/dists/{suite}/InRelease", inrelease)
         run(["gpgv", "--output", str(release_path), "--keyring", str(keyring), str(inrelease)])

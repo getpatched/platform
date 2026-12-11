@@ -36,6 +36,16 @@ class LivePublicAptMetadata(unittest.TestCase):
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_archive_keyring_allows_subkeys_but_rejects_extra_primary_keys(self):
+        pinned = "A" * 40
+        other = "B" * 40
+        listing = f"pub:\nfpr:::::::::{pinned}:\nsub:\nfpr:::::::::{other}:\n"
+        self.assertEqual(LIVE_APT.archive_key_fingerprint(listing, pinned), pinned)
+        with self.assertRaisesRegex(ValueError, "only the independently pinned primary key"):
+            LIVE_APT.archive_key_fingerprint(listing + f"pub:\nfpr:::::::::{other}:\n", pinned)
+        with self.assertRaisesRegex(ValueError, "only the independently pinned primary key"):
+            LIVE_APT.archive_key_fingerprint(listing, other)
+
     def test_promotion_requires_recorded_target_version_and_elapsed_deadline(self):
         policy = json.loads((ROOT / "packages.json").read_text())
         target_id = "ubuntu-focal-amd64"
