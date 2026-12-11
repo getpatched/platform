@@ -2,7 +2,7 @@
 
 ## Public package repository coverage — 11 December 2026
 
-The public organization inventory contains 17 active `packaging-*` repositories. `packages.json` defines 13 release-policy targets, all amd64, across eight of them. The other nine repositories have `Package CI` workflows and 11 Debian amd64 recipe targets. Their December 8 schedule runs ran archive drift checks and skipped the package jobs. [Organization package repositories](https://github.com/orgs/getpatched/repositories?q=packaging-) · [Platform package policy](packages.json)
+The public organization inventory contains 17 active `packaging-*` repositories. `packages.json` defines 13 release-policy targets, all amd64, across eight of them. The other nine repositories have `Package CI` workflows and 11 Debian amd64 recipe targets. Their December 8 scheduled runs executed the matrix jobs under `drift`, which query signed source indexes and simulate dependency resolution. They skipped the separate `package` job that actually builds and tests packages. [Organization package repositories](https://github.com/orgs/getpatched/repositories?q=packaging-) · [Platform package policy](packages.json)
 
 | Patched recipe outside release policy | Target | Current recipe version | Evidence |
 | --- | --- | --- | --- |
@@ -10,7 +10,7 @@ The public organization inventory contains 17 active `packaging-*` repositories.
 | Expat | Trixie amd64 | `2.9.0-1~deb13u1+getpatched2` | [Current Package CI](https://github.com/getpatched/packaging-expat/actions/runs/48846425062) |
 | Python msgpack | Bookworm amd64 | `1.0.3-2+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) |
 | Python msgpack | Trixie amd64 | `1.0.3-3+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48846430925) |
-| curl | Trixie amd64 | `8.14.1-2+deb13u7+getpatched1` | [Current Package CI](https://github.com/getpatched/packaging-curl/actions/runs/48846436562) |
+| curl | Trixie amd64 | `8.14.1-2+deb13u7+getpatched1` | Recipe validation passed. The build was still running at 18:29 UTC. [Package CI](https://github.com/getpatched/packaging-curl/actions/runs/48846436562) |
 | ImageMagick | Trixie amd64 | `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2` | [Historical verification](https://github.com/getpatched/platform/actions/runs/42369255337) · [Newer vendor fix](https://security-tracker.debian.org/tracker/DSA-6698-1) |
 
 - Expat Package CI ran at recipe commit `921540caa65b9f60d0fe1f66d70133878c0b14d0`. Both targets passed their declared upstream suite, temporary signed APT install, and compatibility hook. Trivy reported the same CVE-2026-117610 and CVE-2026-113351 entries for baseline and candidate. [Expat artifacts](https://github.com/getpatched/packaging-expat/actions/runs/48846425062#artifacts)
