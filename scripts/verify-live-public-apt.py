@@ -79,6 +79,24 @@ def verify_file(url, destination, expected_sha256, expected_size):
     return {"url": url, "size": len(data), "sha256": actual}
 
 
+def verify_signed_indexes(suite, architecture, release, directory):
+    if not re.search(r"^Acquire-By-Hash: yes$", release, re.MULTILINE):
+        raise ValueError("signed Release does not enable by-hash indexes")
+    signed = signed_sha256_entries(release)
+    indexes = {}
+    artifacts = []
+    for path in (f"main/binary-{architecture}/Packages.xz", "main/source/Sources.xz"):
+        if path not in signed:
+            raise ValueError(f"signed Release does not list required index {path}")
+        digest, size = signed[path]
+        relative = Path(path)
+        compressed = directory / relative.name
+        url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
+        artifacts.append(verify_file(url, compressed, digest, size) | {"path": path})
+        indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
+    return indexes, artifacts
+
+
 def archive_key_fingerprint(show_key, expected):
     primary = []
     awaiting_fingerprint = False
@@ -286,6 +304,7 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "promotion-release-verification.json").unlink(missing_ok=True)
+    (args.output / "signed-index-verification.json").unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
     state_path.write_text(json.dumps({
         "phase": "metadata-validation", "status": "running",
@@ -342,20 +361,15 @@ def verify_live_source(args):
         run(["gpg", "--batch", "--yes", "--dearmor", "--output", str(keyring), str(key)])
         fetch(f"{REPOSITORY}/dists/{suite}/InRelease", inrelease)
         run(["gpgv", "--output", str(release_path), "--keyring", str(keyring), str(inrelease)])
-        release = release_path.read_text()
-        signed = signed_sha256_entries(release)
-
-        indexes = {}
-        index_artifacts = []
-        for path in (f"main/binary-{architecture}/Packages.xz", "main/source/Sources.xz"):
-            if path not in signed:
-                raise ValueError(f"signed Release does not list required index {path}")
-            digest, size = signed[path]
-            compressed = download_dir / Path(path).name
-            record = verify_file(f"{REPOSITORY}/dists/{suite}/{path}", compressed, digest, size)
-            record["path"] = path
-            index_artifacts.append(record)
-            indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
+        indexes, index_artifacts = verify_signed_indexes(suite, architecture, release_path.read_text(), download_dir)
+        signed_index_result = {
+            "suite": suite, "architecture": architecture,
+            "keyFingerprint": actual_fingerprint, "signatureVerified": True,
+            "inReleaseSha256": hashlib.sha256(inrelease.read_bytes()).hexdigest(),
+            "releaseSha256": hashlib.sha256(release_path.read_bytes()).hexdigest(),
+            "indexArtifacts": index_artifacts,
+        }
+        (args.output / "signed-index-verification.json").write_text(json.dumps(signed_index_result, indent=2) + "\n")
 
         expected_binaries = set(target["binaryPackages"])
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
@@ -425,11 +439,8 @@ def verify_live_source(args):
             f"{item['filename']}\t{item['size']}\t{item['sha256']}\n" for item in source_assets
         ))
         result = {
-            "source": args.source, "targetId": args.target_id, "suite": suite, "architecture": architecture,
-            "version": version, "keyFingerprint": actual_fingerprint, "signatureVerified": True,
-            "inReleaseSha256": hashlib.sha256(inrelease.read_bytes()).hexdigest(),
-            "releaseSha256": hashlib.sha256(release_path.read_bytes()).hexdigest(),
-            "indexArtifacts": index_artifacts,
+            "source": args.source, "targetId": args.target_id, "version": version,
+            **signed_index_result,
             "binaryArtifacts": artifact_records, "sourceArtifacts": source_assets,
             "sourceIndexBinaries": sorted(source_binaries),
             "sourceDescriptorEncoding": descriptor_encoding,
