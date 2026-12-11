@@ -1,4 +1,9 @@
 # GetPatched evidence index
+## Latest inventory confirms channel counts; deadline data still unavailable — 11 December 2026, 13:13 UTC
+
+- Authenticated inventory-only run [48789876938](https://github.com/getpatched/platform/actions/runs/48789876938) passed: Focal 3 public/4 early, Jammy 1/1, Bookworm 0/0, and Trixie 0/0. Index assembly, signing, publication, and snapshot retention were skipped.
+- The workflow logs expose per-channel counts but not each early release's original publication timestamp. Therefore this run does not prove the actual 168-hour boundary, current sponsor access, or byte-identical public promotion. No production metadata or package artifact was changed.
+
 ## Organization variable confirmed; scheduled events still absent — 11 December 2026, 13:05–13:10 UTC
 
 - The GitHub organization Actions variables page showed `GETPATCHED_REPOSITORY_ENABLED=true` with exactly one selected repository, `getpatched/platform`; no repository-level variable override exists. This rules out a false value or wrong repository scope as the reason scheduled runs are not appearing.
