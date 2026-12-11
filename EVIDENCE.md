@@ -1,4 +1,11 @@
 # GetPatched evidence index
+## Authenticated all-suite inventory and anonymous early-channel boundary — 11 December 2026, 11:01 UTC
+
+- The read-only inventory diagnostic merged in [PR #183](https://github.com/getpatched/platform/pull/183), commit `f3e86f60002ada7a773d4c0e2826554d1d45c2df`; independent review found no actionable findings and PR build/catalogue checks passed.
+- [Inventory run 48768741919](https://github.com/getpatched/platform/actions/runs/48768741919) passed authenticated `public` and `early` inventory for every configured suite/amd64 target: Focal 3/4 release records (public/early), Jammy 1/1, Bookworm 0/0, and Trixie 0/0. Index-tool installation, assembly/staging, signing, publication, and retention all skipped. These are inventory counts only; they do not prove sponsor APT installation or transition behavior.
+- Anonymous `HEAD https://early.getpatched.dev/dists/focal/InRelease` returned HTTP 401 with `Cache-Control: private, no-store` and `Vary: Authorization`, preserving the early-channel access boundary. Sponsor-authenticated client testing remains skipped pending an account.
+- The latest schedule-origin snapshot remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC; the 11:07 slot had not yet occurred at this checkpoint. No production artifact or index was changed. Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Current status — 11 December 2026, 10:50 UTC
 
 - **Immutable staging conflict diagnosed:** private-stage run [48756068664](https://github.com/getpatched/platform/actions/runs/48756068664) failed registration with HTTP 409 because a same-ID libgit2 Jammy build produced different source-archive hashes. The already-public package's two binary hashes are byte-identical to the candidate, but mutable `packages.json` policy fields had been embedded in the `.debian.tar.xz`. The Worker correctly rejected a changed immutable source manifest; no published source or binary was replaced.
