@@ -36,7 +36,7 @@ jobs:
             printf 'Trigger for this diagnostic: `%s`\n\n' "$GITHUB_EVENT_NAME"
             printf 'Latest scheduled snapshot: [run %s](%s/%s/actions/runs/%s)\n\n' \
               "$run_id" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id"
-            printf 'Created: `%s`. Age: `%s` minutes.\n' "$created" "$((age / 60))"
+            printf 'Created: `%s`. Age: `%sm %ss`.\n' "$created" "$((age / 60))" "$((age % 60))"
           } >> "$GITHUB_STEP_SUMMARY"
           if ((age > 4500)); then
             echo '::error::No scheduled snapshot run was created in the past 75 minutes.'
