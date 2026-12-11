@@ -1,4 +1,10 @@
 # GetPatched implementation status
+## Current release-pipeline checkpoint — 11 December 2026, 05:18 UTC
+
+- Live production Focal APT integrity verification at 05:08 UTC: the archive key matched independently pinned fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`; `gpgv` accepted `InRelease`; signed binary/source index hashes and sizes matched. Five selected public package artifacts and ten libarchive, libgit2, and Poppler source files matched signed index records. The inventory-only Actions run [48717598516](https://github.com/getpatched/platform/actions/runs/48717598516) succeeded with authenticated public Focal amd64 inventory (three release records); signing/publication skipped by design. Scheduled index run [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) succeeded without publication because there were no new snapshots.
+- Consumer scouting for accessible public Focal amd64 `libgit2-28` found KLayout packaging metadata for Ubuntu 20 amd64, but its current Actions workflow does not run that package build or install the package. Other search results were Dockerfiles without enough proof of matching Focal distro/architecture or safe GetPatched repository retrieval. No downstream consumer currently qualifies; no PR was opened. Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+- No production binary, index, or release was published during this follow-up. Sponsor access testing remains skipped pending an account; the real libxml2 168-hour deadline is `2026-12-14T07:11:05.031Z`, and promotion has not been observed.
+
 
 ## Current release-pipeline checkpoint — 11 December 2026, 06:14 UTC
 
