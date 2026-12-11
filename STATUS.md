@@ -6,7 +6,7 @@
 - No production binary, index, or release was published during this follow-up. Sponsor access testing remains skipped pending an account; the real libxml2 168-hour deadline is `2026-12-14T07:11:05.031Z`, and promotion has not been observed.
 
 
-## Current release-pipeline checkpoint — 11 December 2026, 06:14 UTC
+## Current release-pipeline checkpoint — 11 December 2026, 05:14 UTC
 
 - Upstream issue #755 clarified that the original reporter harness allocates an 8-bit RGBA-sized buffer but does not set `image.format` before `png_image_finish_read`; the attached PNG is incomplete and noninterlaced. A downstream maintainer could not trigger the write with several valid 16-bit Adam7 variants and says the advisory ImageMagick command did not produce the required RGB16 Adam7 image. The maintainer confirms the attached file was not the actual trigger and calls for a valid 16-bit interlaced test. The advisory describes expected conditions but provides no image bytes. This leaves the baseline gate unresolved; it does not show the CVE is absent.
 
