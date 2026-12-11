@@ -15,6 +15,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ASSET_BYTES = 64 * 1024 * 1024
+MAX_SNAPSHOT_RELEASES = 32
 SUPPORTED_SNAPSHOT_TARGETS = {"focal": {"amd64"}, "jammy": {"amd64"}, "bookworm": {"amd64"}, "trixie": {"amd64"}}
 
 
@@ -47,7 +48,7 @@ def fetch_inventory(endpoint, channel, suite="focal", architecture="amd64"):
     if payload.get("channel") != channel or payload.get("suite") != suite or payload.get("architecture") != architecture:
         raise RuntimeError("release Worker returned an unexpected snapshot inventory identity")
     releases = payload.get("releases")
-    if not isinstance(releases, list) or len(releases) > 32:
+    if not isinstance(releases, list) or len(releases) > MAX_SNAPSHOT_RELEASES:
         raise RuntimeError("release Worker returned an invalid or oversized snapshot inventory")
     return {"releases": releases, "active_snapshot": payload.get("active_snapshot")}
 
@@ -64,6 +65,40 @@ def snapshot_inventory_matches(releases, active_snapshot, suite="focal", archite
     active_ids = active_snapshot.get("release_ids")
     return (isinstance(active_ids, list) and all(isinstance(item, str) for item in active_ids) and
             len(active_ids) == len(set(active_ids)) and current_ids == sorted(active_ids))
+
+
+def inventory_status(inventory, channel, suite, architecture):
+    releases = inventory["releases"]
+    for release in releases:
+        if (not isinstance(release, dict) or not isinstance(release.get("id"), str)
+                or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", release["id"])
+                or release.get("state") not in ("public", "sponsor-period")):
+            raise ValueError("snapshot inventory contains an invalid release identity or state")
+        if channel == "public" and release["state"] != "public":
+            raise ValueError("public inventory contains a release that is not public")
+    eligible_ids = {release["id"] for release in releases}
+    if len(eligible_ids) != len(releases):
+        raise ValueError("snapshot inventory contains duplicate release records")
+    active = inventory["active_snapshot"]
+    if active is None:
+        status = "active snapshot unavailable"
+    else:
+        if not isinstance(active, dict):
+            raise ValueError("active snapshot metadata is not an object")
+        active_id = active.get("id")
+        active_ids = active.get("release_ids")
+        identity = rf"{re.escape(snapshot_id_prefix(suite, architecture))}[0-9]{{8}}T[0-9]{{6}}-r[0-9]{{1,20}}-{channel}"
+        if (active.get("healthy") is not True or not isinstance(active_id, str)
+                or not re.fullmatch(identity, active_id) or not isinstance(active_ids, list)
+                or not 1 <= len(active_ids) <= MAX_SNAPSHOT_RELEASES
+                or not all(isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", item) for item in active_ids)
+                or len(active_ids) != len(set(active_ids))):
+            status = "unhealthy snapshot"
+        elif eligible_ids == set(active_ids):
+            status = "current snapshot"
+        else:
+            status = "snapshot inventory differs from eligible releases"
+    return f"Authenticated inventory for {channel} {suite}/{architecture}: {len(releases)} release records, {status}"
 
 
 def validate_release(release, suite="focal", architecture="amd64"):
@@ -241,8 +276,7 @@ def main():
     if args.inventory_only:
         for channel in channels:
             inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
-            print(f"Authenticated inventory reachable for {channel} {args.suite}/{args.architecture} "
-                  f"({len(inventory['releases'])} release records)")
+            print(inventory_status(inventory, channel, args.suite, args.architecture))
         return
     with tempfile.TemporaryDirectory(prefix="getpatched-repository-build-") as temporary:
         root = Path(temporary)
