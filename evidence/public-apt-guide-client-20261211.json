@@ -1,0 +1,80 @@
+{
+  "checkedDate": "2026-12-11",
+  "execution": "Local disposable Docker Linux amd64 clients, using the default Ubuntu archives and an unprivileged user with sudo",
+  "guideCommit": "c5b922ef812c36c895f562bc80ec494264098a06",
+  "guideSha256": "04fd7f2f923668c8d7b20c9d9f93ae42d473876a4dd3e631f8c044fee14678ea",
+  "targets": [
+    {
+      "targetId": "ubuntu-focal-amd64",
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "binary": "libarchive-tools",
+      "installedVersion": "3.4.0-2ubuntu1.5+getpatched1",
+      "source": "libarchive",
+      "retrievedSourceVersion": "3.4.0-2ubuntu1.5+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Configured tzdata before replay",
+      "logExcerpt": [
+        "Candidate: 3.4.0-2ubuntu1.5+getpatched1",
+        "Get:3 https://repo.getpatched.dev focal/main amd64 libarchive-tools amd64 3.4.0-2ubuntu1.5+getpatched1 [79.5 kB]",
+        "3.4.0-2ubuntu1.5+getpatched1",
+        "Get:1 https://repo.getpatched.dev focal/main libarchive 3.4.0-2ubuntu1.5+getpatched1 (dsc) [1782 B]",
+        "dpkg-source: info: extracting libarchive in libarchive-3.4.0",
+        "guide verification passed for focal-libarchive"
+      ]
+    },
+    {
+      "targetId": "ubuntu-focal-amd64",
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "binary": "libgit2-28",
+      "installedVersion": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "source": "libgit2",
+      "retrievedSourceVersion": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Configured tzdata before replay",
+      "logExcerpt": [
+        "Candidate: 0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+        "Get:6 https://repo.getpatched.dev focal/main amd64 libgit2-28 amd64 0.28.4+dfsg.1-2ubuntu0.1+getpatched1 [407 kB]",
+        "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+        "Get:1 https://repo.getpatched.dev focal/main libgit2 0.28.4+dfsg.1-2ubuntu0.1+getpatched1 (dsc) [1468 B]",
+        "dpkg-source: info: extracting libgit2 in libgit2-0.28.4+dfsg.1",
+        "guide verification passed for focal-libgit2"
+      ]
+    },
+    {
+      "targetId": "ubuntu-focal-amd64",
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "binary": "poppler-utils",
+      "installedVersion": "0.86.1-0ubuntu1.7+getpatched1",
+      "source": "poppler",
+      "retrievedSourceVersion": "0.86.1-0ubuntu1.7+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Configured tzdata before replay",
+      "logExcerpt": [
+        "Candidate: 0.86.1-0ubuntu1.7+getpatched1",
+        "Get:3 https://repo.getpatched.dev focal/main amd64 poppler-utils amd64 0.86.1-0ubuntu1.7+getpatched1 [194 kB]",
+        "0.86.1-0ubuntu1.7+getpatched1",
+        "Get:1 https://repo.getpatched.dev focal/main poppler 0.86.1-0ubuntu1.7+getpatched1 (dsc) [2485 B]",
+        "dpkg-source: info: extracting poppler in poppler-0.86.1",
+        "guide verification passed for focal-poppler"
+      ]
+    },
+    {
+      "targetId": "ubuntu-jammy-amd64",
+      "baseImage": "ubuntu:22.04@sha256:076e7bf82319619f28dd0aa9c02ab34b055ad37100395b4f49a2ffba04fb5e11",
+      "binary": "libgit2-1.1",
+      "installedVersion": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "source": "libgit2",
+      "retrievedSourceVersion": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "sourceExtraction": "passed",
+      "clientSetup": "Standard guide prerequisites",
+      "logExcerpt": [
+        "Candidate: 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+        "Get:3 https://repo.getpatched.dev jammy/main amd64 libgit2-1.1 amd64 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1 [462 kB]",
+        "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+        "Get:1 https://repo.getpatched.dev jammy/main libgit2 1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1 (dsc) [1532 B]",
+        "dpkg-source: info: extracting libgit2 in libgit2-1.1.0+dfsg.1",
+        "guide verification passed for jammy-libgit2"
+      ]
+    }
+  ]
+}

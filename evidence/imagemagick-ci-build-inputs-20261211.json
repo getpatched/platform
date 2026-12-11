@@ -1,0 +1,57 @@
+{
+  "checkedDate": "2026-12-11",
+  "scope": "Package CI build provenance",
+  "repository": "getpatched/packaging-imagemagick",
+  "pullRequest": 11,
+  "runId": 48886476644,
+  "artifactId": 16576851080,
+  "testedTree": "2bcdb31c6519cdc791020cbf9fa0249d376be9cc",
+  "mergedCommit": "850bb3a2c2c0c7f5d188d222923c5d3e7ab6e192",
+  "toolchainInventoryRows": 490,
+  "buildInputs": {
+    "schemaVersion": 1,
+    "source": "imagemagick",
+    "targetId": "debian-trixie-amd64",
+    "architecture": "amd64",
+    "containerPlatform": "linux/amd64",
+    "baselineVersion": "8:7.1.1.43+dfsg1-1+deb13u13",
+    "candidateVersion": "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2",
+    "baselineBinaryVersions": {
+      "imagemagick-7.q16": "8:7.1.1.43+dfsg1-1+deb13u13",
+      "libmagickcore-7.q16-10": "8:7.1.1.43+dfsg1-1+deb13u13",
+      "libmagickwand-7.q16-10": "8:7.1.1.43+dfsg1-1+deb13u13"
+    },
+    "binaryPackages": [
+      "imagemagick-7.q16",
+      "libmagickcore-7.q16-10",
+      "libmagickwand-7.q16-10"
+    ],
+    "archiveSnapshot": "20261030T000000Z",
+    "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+    "runnerCaBundleSource": "linux-system-default",
+    "runnerCaBundleSha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6",
+    "recipeCommit": "6134e3872ef8b6c535656288e06d6001d682da9e",
+    "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+    "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+    "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+    "sourceAssets": [
+      {
+        "name": "imagemagick_7.1.1.43+dfsg1-1+deb13u13.dsc",
+        "bytes": 5165,
+        "sha256": "bbd83d09b7e11a0c13b0334bb6703abf86359243d5283a0b0edbbe47e187ebca"
+      },
+      {
+        "name": "imagemagick_7.1.1.43+dfsg1.orig.tar.xz",
+        "bytes": 10501740,
+        "sha256": "bcb4f3c78a930a608fa4889f889edbcb384974246ad9407fce1858f2c0607bfe"
+      },
+      {
+        "name": "imagemagick_7.1.1.43+dfsg1-1+deb13u13.debian.tar.xz",
+        "bytes": 403292,
+        "sha256": "4a1dfe533644f2c567ba474af9e78fca20e6d84535aafce42fe1ff6a03d593db"
+      }
+    ],
+    "builderImageId": "sha256:c6e72d453e87272e213bd851bad9945de8d0e1ecde9e9e6c3064fd422209090c",
+    "toolchainInventorySha256": "78a31fc6a286e51e107e6f62ad95f40a53efe2bb2d10b4849de72b097dc8176f"
+  }
+}
