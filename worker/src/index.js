@@ -188,8 +188,10 @@ function parseSponsorDeadline(value) {
   if (!parts) throw new Error("sponsor deadline must be an ISO timestamp with a valid UTC offset");
   const [, year, month = "01", day = "01", hoursMinutes, seconds = "00", fraction = "", offset] = parts;
   const date = `${year}-${month}-${day}`;
-  const wallDate = parseUtc(`${date}T00:00:00Z`);
-  if (wallDate.getUTCDate() !== Number(day) ||
+  // Gregorian dates repeat every 400 years. Validate the calendar within Date's range.
+  const calendarYear = 2400 + Number(year) % 400;
+  const calendarDate = new Date(Date.UTC(calendarYear, Number(month) - 1, Number(day)));
+  if (calendarDate.getUTCMonth() !== Number(month) - 1 || calendarDate.getUTCDate() !== Number(day) ||
       (hoursMinutes === "24:00" && /[1-9]/.test(fraction))) {
     throw new Error("sponsor deadline must contain a valid calendar date and time");
   }
@@ -2804,9 +2806,8 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
       let loaded;
       try {
         loaded = await readRecord(env.RELEASES, item.key);
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-        // A bad JSON object can retry individually. R2 service errors still stop the scan.
+      } catch {
+        // Retry an unreadable release individually. Page and cursor reads still fail the scan.
         selected = item.key;
         break;
       }
