@@ -1114,7 +1114,7 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
   });
   assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 200);
   const currentId = installHealthyEarlySnapshot(bucket);
-  const nextId = "focal-20261025T130000-r2-early";
+  const nextId = "focal-20261025T130000-r40210000000-early";
   const current = bucket.entries.get(`repository-snapshots/early/${currentId}.json`).value;
   bucket.entries.set("release-state/another.json", { value: { ...record, id: "another", state: "public" }, etag: "another" });
   bucket.entries.set(`repository-snapshots/early/${nextId}.json`, { value: { ...current, id: nextId, release_ids: ["another"] }, etag: "next" });
@@ -1457,7 +1457,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
   const builderAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
   const stagingAuthorization = `Bearer ${signedOidcToken(privateKey, {}, privateKey, keyId)}`;
     const builderReleaseAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
-  const firstId = "focal-20261025T120000-r101-public";
+  const firstId = "focal-20261025T120000-r40210000000-public";
   const contents = new Map([
     ["dists/focal/Release", "Origin: GetPatched\nSuite: focal\n"],
     ["dists/focal/InRelease", "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nOrigin: GetPatched\n"],
@@ -1492,7 +1492,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
       value: { ...release, id: "gated", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1", sponsor_delay_hours: 168, sponsor_publication_complete: true, public_after: new Date(Date.now() + 86400000).toISOString() },
       etag: "gated-release",
     });
-    const prematurePublic = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: "focal-20261025T130000-r102-public", release_ids: ["gated"], files })), env);
+    const prematurePublic = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: "focal-20261025T130000-r40210000000-public", release_ids: ["gated"], files })), env);
     assert.equal(prematurePublic.status, 409, "a seven-day release cannot enter the anonymous public index before promotion");
     const beforeUpload = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
     assert.equal(beforeUpload.status, 409);
@@ -1520,7 +1520,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(await served.text(), contents.get("dists/focal/InRelease"));
     assert.equal(served.headers.get("cache-control"), "public, max-age=300");
 
-    const secondId = "focal-20261025T120100-r102-public";
+    const secondId = "focal-20261025T120100-r40210000000-public";
     const secondRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: secondId, release_ids: ["pilot"], files })), env);
     assert.equal(secondRegistration.status, 201);
     for (const [path, content] of contents) {
@@ -1531,6 +1531,12 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(secondActivation.status, 201);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [secondId, firstId]);
+    const otherRun = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, run_id: "40210000001" }, privateKey, keyId)}`;
+    const legacy = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, {
+      method: "POST", headers: { authorization: otherRun }, body: "{}",
+    }), env);
+    assert.equal(legacy.status, 409);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollbackUrl = `https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/rollback`;
     const activeEtag = bucket.entries.get("repository-current/public.json").etag;
     const guard = (id, etag = activeEtag) => JSON.stringify({ expected_active_id: id, expected_active_etag: etag });
@@ -1542,7 +1548,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [secondId, firstId]);
     const missing = await gateway.fetch(request(rollbackUrl, "POST", "{}"), env);
     assert.equal(missing.status, 400);
-    const invalid = await gateway.fetch(request(rollbackUrl, "POST", guard("jammy-amd64-20261025T120100-r102-public")), env);
+    const invalid = await gateway.fetch(request(rollbackUrl, "POST", guard("jammy-amd64-20261025T120100-r40210000000-public")), env);
     assert.equal(invalid.status, 400);
     const denied = await gateway.fetch(stagingRequest(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(denied.status, 401);
@@ -1564,7 +1570,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(privateIndex.headers.get("cache-control"), "private, no-store");
     assert.equal((await gateway.fetch(new Request("https://repo.getpatched.dev/dists/focal/unknown"), env)).status, 404);
 
-    const expiredEarlyId = "focal-20261025T120200-r103-early";
+    const expiredEarlyId = "focal-20261025T120200-r40210000000-early";
     const earlyRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/early", "POST", JSON.stringify({ id: expiredEarlyId, release_ids: ["gated"], files })), env);
     assert.equal(earlyRegistration.status, 201);
     for (const [path, content] of contents) {

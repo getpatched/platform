@@ -876,7 +876,11 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
 }
 
 async function activateRepositorySnapshot(request, env, channel, id, guarded = false) {
-  if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot workflow identity required" }, 401);
+  const identity = await snapshotPublisherIdentity(request, env);
+  if (!identity) return json({ error: "protected snapshot workflow identity required" }, 401);
+  if (!guarded && !id.endsWith(`-r${identity.run_id}-${channel}`)) {
+    return json({ error: "activate requires a snapshot from this signing run; use guarded rollback for retained snapshots" }, 409);
+  }
   let expectedActiveId;
   let expectedActiveEtag;
   if (guarded) {
