@@ -2736,6 +2736,7 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
   ["invalid calendar date", "2025-02-29T00:00:00.000Z", /valid calendar date/, "2025-12-31T24:00:00Z", 0],
   ["unsupported clock range", "+275760-09-13T00:00:00.0001Z", /supported date range/, "2026-01T00:00Z", 0],
   ["invalid record JSON", null, SyntaxError, "2026-01-01T00:00:00Z", 0],
+  ["unreadable record body", null, TypeError, "2026-01-01T00:00:00Z", 0],
   ["tag lookup failure", null, /500/, "2026-01-01 01:00+01:00", 0],
 ]) {
   test(`${failure} does not starve due releases or public audits`, async () => {
@@ -2754,12 +2755,12 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
       "release-state/z.json": { ...common, id: "z", tag: "getpatched/good", state: "public", public_release_id: 901, verified_assets: [asset] },
     });
     const blocked = await (await bucket.get("release-state/a.json")).json();
-    const invalidJson = expectedError === SyntaxError;
-    if (invalidJson) {
+    const unreadable = expectedError === SyntaxError || expectedError === TypeError;
+    if (unreadable) {
       const get = bucket.get.bind(bucket);
       bucket.get = async (key) => {
         const object = await get(key);
-        return key === "release-state/a.json" ? { ...object, json: async () => JSON.parse("{") } : object;
+        return key === "release-state/a.json" ? { ...object, json: async () => { throw new expectedError(failure); } } : object;
       };
     }
     const originalFetch = globalThis.fetch;
@@ -2799,21 +2800,21 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
       assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "sponsor-period");
       requests.length = 0;
       await assert.rejects(reconcileScheduledRelease(env, now), expectedError);
-      if (invalidDeadline !== null || invalidJson) assert.deepEqual(requests, []);
+      if (invalidDeadline !== null || unreadable) assert.deepEqual(requests, []);
       const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
       assert.equal(cursor.due.last, "release-state/a.json");
       assert.equal(cursor.retries[0].key, "release-state/a.json");
 
-      if (invalidJson) await assert.rejects(reconcileScheduledRelease(env, now), SyntaxError);
+      if (unreadable) await assert.rejects(reconcileScheduledRelease(env, now), expectedError);
       else await reconcileScheduledRelease(env, now);
-      if (invalidJson) {
+      if (unreadable) {
         await reconcileScheduledRelease(env, now);
         requests.length = 0;
         await reconcileScheduledRelease(env, now);
       }
       assert.ok(requests.some((path) => path.endsWith("/releases/901")));
       assert.ok(requests.some((path) => path.startsWith("/assets/")));
-      if (!invalidJson) await reconcileScheduledRelease(env, now);
+      if (!unreadable) await reconcileScheduledRelease(env, now);
       assert.deepEqual(bucket.entries.get("release-state/a.json").value, blocked);
       assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "public");
     } finally {
