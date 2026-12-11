@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Signed public index verification — 11 December 2026
+
+- The read-only verifier resolves binary and source indexes by their signed SHA-256 values. A local check for unpublished Focal libpng saved the authenticated snapshot and index digests, then failed because the package was absent. The real libxml2 sponsor window remains open until `2026-12-14T07:11:05.031Z`. [Verification evidence](EVIDENCE.md#signed-public-index-verification--11-december-2026)
+
 ## Release registration policy — 11 December 2026
 
 - The deployed Worker requires explicit target publication permission before creating a release record. Identical retries for an existing record still require signature and verification checks and must match its target and immutable data. Public indexes were unchanged after deployment. [Worker PR](https://github.com/getpatched/platform/pull/244) · [Verification evidence](EVIDENCE.md#release-registration-policy--11-december-2026)
