@@ -2734,6 +2734,7 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
   ["missing UTC offset", "2026-01-01T00:00:00", /valid UTC offset/, "2026-01-01t01:00:00.000123+01:00", 1],
   ["non-string deadline", ["2026-01-01T00:00:00.000Z"], /valid UTC offset/, "+002026-01-01T00:00:00Z", 0],
   ["invalid calendar date", "2025-02-29T00:00:00.000Z", /valid calendar date/, "2025-12-31T24:00:00Z", 0],
+  ["unsupported clock range", "+275760-09-13T00:00:00.0001Z", /supported date range/, "2026-01T00:00Z", 0],
   ["invalid record JSON", null, SyntaxError, "2026-01-01T00:00:00Z", 0],
   ["tag lookup failure", null, /500/, "2026-01-01 01:00+01:00", 0],
 ]) {
@@ -2790,6 +2791,10 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
     try {
       const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
       const now = new Date(Date.UTC(2026, 0, 1, 0, 0, 0, roundedMilliseconds));
+      if (invalidDeadline !== null) {
+        await assert.rejects(publishOne(env, "release-state/a.json", now), expectedError);
+        assert.deepEqual(requests, []);
+      }
       await publishOne(env, "release-state/b.json", new Date(now.getTime() - 1));
       assert.equal((await (await bucket.get("release-state/b.json")).json()).state, "sponsor-period");
       requests.length = 0;

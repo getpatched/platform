@@ -183,18 +183,20 @@ function parseUtc(value) {
 
 function parseSponsorDeadline(value) {
   const parts = typeof value === "string" && value.match(
-    /^((?:\d{4}|[+-]\d{6})-\d{2}-\d{2})[Tt ](\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/,
+    /^(\d{4}|[+-]\d{6})(?:-(\d{2})(?:-(\d{2}))?)?[Tt ](\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/,
   );
   if (!parts) throw new Error("sponsor deadline must be an ISO timestamp with a valid UTC offset");
-  const [, date, hoursMinutes, seconds = "00", fraction = "", offset] = parts;
+  const [, year, month = "01", day = "01", hoursMinutes, seconds = "00", fraction = "", offset] = parts;
+  const date = `${year}-${month}-${day}`;
   const wallDate = parseUtc(`${date}T00:00:00Z`);
-  if (wallDate.getUTCDate() !== Number(date.slice(-2)) ||
+  if (wallDate.getUTCDate() !== Number(day) ||
       (hoursMinutes === "24:00" && /[1-9]/.test(fraction))) {
     throw new Error("sponsor deadline must contain a valid calendar date and time");
   }
   const deadline = parseUtc(`${date}T${hoursMinutes}:${seconds}${fraction.slice(0, 4)}${offset}`);
   // The clock has millisecond resolution. Never promote before a finer-grained stored deadline.
   if (/[1-9]/.test(fraction.slice(4))) deadline.setTime(deadline.getTime() + 1);
+  if (!Number.isFinite(deadline.getTime())) throw new Error("sponsor deadline exceeds the supported date range");
   return deadline;
 }
 
