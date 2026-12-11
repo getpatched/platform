@@ -1,0 +1,44 @@
+name: Check APT snapshot schedule delivery
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  check-delivery:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check age of the latest scheduled snapshot run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          runs=$(gh api --method GET "/repos/$GITHUB_REPOSITORY/actions/workflows/repository-snapshot.yml/runs" \
+            -f event=schedule -f branch=main -f per_page=1)
+          if [[ $(jq '.workflow_runs | length' <<< "$runs") == 0 ]]; then
+            echo '::error::No scheduled snapshot run exists on main.'
+            exit 1
+          fi
+          jq -e '.workflow_runs[0] | .event == "schedule" and .head_branch == "main"' <<< "$runs" >/dev/null
+          run_id=$(jq -er '.workflow_runs[0].id | numbers' <<< "$runs")
+          created=$(jq -er '.workflow_runs[0].created_at | strings' <<< "$runs")
+          now=$(date -u +%s)
+          age=$((now - $(date -u -d "$created" +%s)))
+          test "$age" -ge 0
+          {
+            printf 'Trigger for this diagnostic: `%s`\n\n' "$GITHUB_EVENT_NAME"
+            printf 'Latest scheduled snapshot: [run %s](%s/%s/actions/runs/%s)\n\n' \
+              "$run_id" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id"
+            printf 'Created: `%s`. Age: `%s` minutes.\n' "$created" "$((age / 60))"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if ((age > 4500)); then
+            echo '::error::No scheduled snapshot run was created in the past 75 minutes.'
+            exit 1
+          fi
