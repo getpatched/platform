@@ -4,6 +4,7 @@
 
 - The authenticated read-only inventory reports that the active public and early snapshots match eligible release inventory for Focal and Jammy amd64. Bookworm and Trixie each returned zero eligible releases and unavailable active snapshots. The operation ran no index assembly, signing, publishing, rollback, or retention. [Inventory run](https://github.com/getpatched/platform/actions/runs/48856058517)
 - Python msgpack's default and maintained Debian branches now retain required source and toolchain evidence from verified package builds. The three caller PRs passed both Debian package jobs and produced six validated build-input artifacts. Debian publication remains disabled. [Default-branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854716806) · [Bookworm branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854725700) · [Trixie branch CI](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48854738871)
+- Curl now retains a required build-input report for its Trixie amd64 build. Package CI passed, the report matched four pinned source assets and the 303-package build inventory, and `main` contains the exact tested Git tree. This run used a temporary APT repository. [Curl workflow update](https://github.com/getpatched/packaging-curl/pull/10) · [Hosted run](https://github.com/getpatched/packaging-curl/actions/runs/48854702063)
 
 ## Public package repository coverage — 11 December 2026
 
