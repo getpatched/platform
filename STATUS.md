@@ -1,4 +1,13 @@
 # GetPatched implementation status
+## Preview and public clients reverified; schedule still stale — 11 December 2026, 12:02 UTC
+
+- The isolated preview workflow was rerun as [48777691314](https://github.com/getpatched/platform/actions/runs/48777691314). Build, preview Worker deploy, test-only repository upload/signing, and the clean Ubuntu Focal client all passed. The client verified the pinned preview fingerprint and `InRelease` signature, installed the exact preview package, and retrieved its source. This is preview-only evidence and does not prove production publication or sponsor access.
+- All four currently published public package/target rows passed fresh clean-client runs: Focal libarchive [48778088884](https://github.com/getpatched/platform/actions/runs/48778088884), Focal libgit2 [48778093230](https://github.com/getpatched/platform/actions/runs/48778093230), Jammy libgit2 [48778097317](https://github.com/getpatched/platform/actions/runs/48778097317), and Focal Poppler [48778102223](https://github.com/getpatched/platform/actions/runs/48778102223). Each run verified signed metadata, index/artifact hashes, anonymous package installation, and source retrieval.
+- At 11:58 UTC, anonymous `https://repo.getpatched.dev/dists/focal/InRelease` returned HTTP 200 with a signed `InRelease`; its signed `Date` was 7 December 2026. Anonymous `/early/dists/focal/InRelease` returned HTTP 404. The production endpoint is serving, but freshness remains behind because scheduled snapshot events have not been arriving.
+- The snapshot workflow remains active and repository Actions are enabled. Its most recent schedule-origin run remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC. Successful manual inventory is not a schedule test. Do not infer the upstream event-delivery cause or bypass the configured publication gates.
+- No production package, index, signing key, or release was published during these checks. Sponsor-authenticated client testing and the real 168-hour public transition remain pending. Debian Bookworm/Trixie repository targets remain disabled by policy.
+- Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Immutable provenance sidecars merged; schedule recheck — 11 December 2026, 11:50 UTC
 
 - The release record durably binds the successful verification run ID, source commit, package/target identity, and immutable binary/source asset names and SHA-256 hashes. The signed public source release retains source bytes and is checked by the Worker reconciler.
