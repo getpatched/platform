@@ -183,15 +183,18 @@ function parseUtc(value) {
 
 function parseSponsorDeadline(value) {
   const parts = typeof value === "string" && value.match(
-    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/,
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/,
   );
   if (!parts) throw new Error("sponsor deadline must be an ISO timestamp with a valid UTC offset");
-  const [, date, time] = parts;
+  const [, date, time, fraction = "", offset] = parts;
   const wallTime = parseUtc(`${date}T${time}Z`);
   if (!wallTime.toISOString().startsWith(`${date}T${time}.`)) {
     throw new Error("sponsor deadline must contain a valid calendar date and time");
   }
-  return parseUtc(value);
+  const deadline = parseUtc(`${date}T${time}${fraction.slice(0, 4)}${offset}`);
+  // The clock has millisecond resolution. Never promote before a finer-grained stored deadline.
+  if (/[1-9]/.test(fraction.slice(4))) deadline.setTime(deadline.getTime() + 1);
+  return deadline;
 }
 
 function canonicalAssets(assets) {
