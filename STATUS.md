@@ -2,8 +2,8 @@
 
 ## Debian vendor baseline refresh — 11 December 2026
 
-- Apache HTTP Server and FFmpeg have Trixie amd64 CI PRs for the newer vendor sources `2.4.72-1~deb13u1` and `7:7.1.6-0+deb13u1`. Debian archive signatures, all eight source hashes, and the versions of all 13 vendor binaries configured for paired scanning matched the pinned snapshots. These are unpatched vendor rebuilds outside Platform release policy. [Apache PR](https://github.com/getpatched/packaging-apache2/pull/3) · [FFmpeg PR](https://github.com/getpatched/packaging-ffmpeg/pull/3)
-- Apache's first final-revision run reached the install smoke test, then timed out acquiring the pinned Trivy image. At 20:04 UTC the same-revision retry and FFmpeg's first final-revision build were running. [Apache retry](https://github.com/getpatched/packaging-apache2/actions/runs/48863822794/attempts/2) · [FFmpeg CI](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
+- The Trixie amd64 CI recipes refresh Apache HTTP Server and FFmpeg vendor sources to `2.4.72-1~deb13u1` and `7:7.1.6-0+deb13u1`. Debian archive signatures, all eight source hashes, and the versions of all 13 vendor binaries configured for paired scanning matched the pinned snapshots. These are unpatched vendor rebuilds outside Platform release policy. [Apache PR](https://github.com/getpatched/packaging-apache2/pull/3) · [FFmpeg PR](https://github.com/getpatched/packaging-ffmpeg/pull/3)
+- Apache merged after its retry passed all CI checks and its version 2 provenance matched the source pins, archive imports, and builder inventory. At 20:09 UTC the final-revision FFmpeg build was still running. [Successful Apache retry](https://github.com/getpatched/packaging-apache2/actions/runs/48863822794/attempts/2) · [FFmpeg CI](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48863815758)
 
 ## Libxml2 promotion checkpoint — 11 December 2026
 
