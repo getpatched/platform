@@ -1,0 +1,90 @@
+{
+  "checkedAt": "2026-12-11T23:45:57Z",
+  "verifierCommit": "8734d60f3b65652ba1f64bbb92ba734e5142ac72",
+  "signedIndexCheckpoints": {
+    "focal": {
+      "suite": "focal",
+      "architecture": "amd64",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseSha256": "9359900a02f964a8621985fb0f9e0096fb5029873403c84f00702fe29cac94fd",
+      "indexArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/binary-amd64/by-hash/SHA256/7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "size": 4552,
+          "sha256": "7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "path": "main/binary-amd64/Packages.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/source/by-hash/SHA256/fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "size": 2992,
+          "sha256": "fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "path": "main/source/Sources.xz"
+        }
+      ]
+    },
+    "jammy": {
+      "suite": "jammy",
+      "architecture": "amd64",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "inReleaseSha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e",
+      "releaseSha256": "81b889dc53ea6b1e3987e54ed07e002f92f17b03c4573d9739fe3f4663f3abc5",
+      "indexArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/dists/jammy/main/binary-amd64/by-hash/SHA256/d346acba4145a7f7d53a39bfdfee51013012e8e1389362ed9f197497be5ffe7d",
+          "size": 924,
+          "sha256": "d346acba4145a7f7d53a39bfdfee51013012e8e1389362ed9f197497be5ffe7d",
+          "path": "main/binary-amd64/Packages.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/dists/jammy/main/source/by-hash/SHA256/74e7834e8f795af0530695022fdd92629096e6900c2c43d1e865778146d237a9",
+          "size": 1160,
+          "sha256": "74e7834e8f795af0530695022fdd92629096e6900c2c43d1e865778146d237a9",
+          "path": "main/source/Sources.xz"
+        }
+      ]
+    }
+  },
+  "localReadOnlyArtifactChecks": [
+    {
+      "source": "libarchive",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "binaryArtifacts": 2,
+      "sourceArtifacts": 4
+    },
+    {
+      "source": "libgit2",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "binaryArtifacts": 2,
+      "sourceArtifacts": 3
+    },
+    {
+      "source": "poppler",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "binaryArtifacts": 12,
+      "sourceArtifacts": 3
+    },
+    {
+      "source": "libgit2",
+      "targetId": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "binaryArtifacts": 2,
+      "sourceArtifacts": 3
+    }
+  ],
+  "localMissingPackageCheck": {
+    "phase": "metadata-validation",
+    "status": "failed",
+    "source": "libpng1.6",
+    "targetId": "ubuntu-focal-amd64",
+    "errorType": "ValueError",
+    "error": "live public binary index does not contain exactly the configured package set",
+    "signedIndexEvidenceRetained": true,
+    "clientInputCreated": false
+  }
+}
