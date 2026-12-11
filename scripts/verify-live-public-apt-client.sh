@@ -2,6 +2,7 @@
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
+[[ "$GETPATCHED_SUITE" =~ ^[a-z0-9]+$ ]]
 mkdir -p /etc/ssl/certs
 cp /tmp/getpatched-runner-ca.crt /etc/ssl/certs/ca-certificates.crt
 chmod 0644 /etc/ssl/certs/ca-certificates.crt
@@ -23,7 +24,7 @@ for package in "${packages[@]}"; do
   policy="$(apt-cache policy "$package")"
   printf '%s\n' "$policy"
   printf '%s\n' "$policy" | grep -Fq "Candidate: $GETPATCHED_VERSION"
-  printf '%s\n' "$policy" | awk -v version="$GETPATCHED_VERSION" '
+  printf '%s\n' "$policy" | awk -v version="$GETPATCHED_VERSION" -v suite="$GETPATCHED_SUITE" '
     NF == 2 && $2 ~ /^[0-9]+$/ {
       in_candidate = ($1 == version && $2 == "990")
       next
@@ -32,7 +33,7 @@ for package in "${packages[@]}"; do
       in_candidate = ($2 == version && $3 == "990")
       next
     }
-    in_candidate && $2 == "https://repo.getpatched.dev" && $3 == "focal/main" {
+    in_candidate && $2 == "https://repo.getpatched.dev" && $3 == suite "/main" {
       found = 1
     }
     END { exit !found }
