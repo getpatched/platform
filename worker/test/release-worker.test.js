@@ -2730,7 +2730,12 @@ test("release reconciliation lease rejects overlapping publication and allows ex
   assert.equal((await (await bucket.get(lockKey)).json()).expires_at, 0);
 });
 
-for (const failure of ["invalid sponsor deadline", "tag lookup failure"]) {
+for (const [failure, invalidDeadline, expectedError] of [
+  ["missing UTC offset", "2026-01-01T00:00:00", /valid UTC offset/],
+  ["non-string deadline", ["2026-01-01T00:00:00.000Z"], /valid UTC offset/],
+  ["invalid calendar date", "2025-02-29T00:00:00.000Z", /valid calendar date/],
+  ["tag lookup failure", null, /500/],
+]) {
   test(`${failure} does not starve due releases or public audits`, async () => {
     const bytes = Buffer.from("verified package");
     const digest = createHash("sha256").update(bytes).digest("hex");
@@ -2742,7 +2747,7 @@ for (const failure of ["invalid sponsor deadline", "tag lookup failure"]) {
     const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: "2026-01-01T00:00:00.000Z" };
     const bucket = new MemoryBucket({
       "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad",
-        ...(failure === "invalid sponsor deadline" ? { public_after: "invalid" } : {}) },
+        ...(invalidDeadline === null ? {} : { public_after: invalidDeadline }) },
       "release-state/b.json": { ...due, id: "b", tag: "getpatched/good" },
       "release-state/z.json": { ...common, id: "z", tag: "getpatched/good", state: "public", public_release_id: 901, verified_assets: [asset] },
     });
@@ -2776,9 +2781,8 @@ for (const failure of ["invalid sponsor deadline", "tag lookup failure"]) {
     try {
       const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
       const now = new Date(due.public_after);
-      const expectedError = failure === "invalid sponsor deadline" ? /valid UTC offset/ : /500/;
       await assert.rejects(reconcileScheduledRelease(env, now), expectedError);
-      if (failure === "invalid sponsor deadline") assert.deepEqual(requests, []);
+      if (invalidDeadline !== null) assert.deepEqual(requests, []);
       const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
       assert.equal(cursor.due.last, "release-state/a.json");
       assert.equal(cursor.retries[0].key, "release-state/a.json");

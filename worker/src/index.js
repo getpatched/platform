@@ -181,6 +181,19 @@ function parseUtc(value) {
   return parsed;
 }
 
+function parseSponsorDeadline(value) {
+  const parts = typeof value === "string" && value.match(
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(\.\d{1,3})?(Z|[+-]\d{2}:\d{2})$/,
+  );
+  if (!parts) throw new Error("sponsor deadline must be an ISO timestamp with a valid UTC offset");
+  const [, date, time] = parts;
+  const wallTime = parseUtc(`${date}T${time}Z`);
+  if (!wallTime.toISOString().startsWith(`${date}T${time}.`)) {
+    throw new Error("sponsor deadline must contain a valid calendar date and time");
+  }
+  return parseUtc(value);
+}
+
 function canonicalAssets(assets) {
   if (!Array.isArray(assets) || assets.length === 0) throw new Error("assets must be a non-empty array");
   const names = new Set();
@@ -2699,7 +2712,7 @@ async function publishOneUnlocked(env, key, now) {
   }
   if (!record.release_checks_passed) return;
   const sponsorDeadline = record.state === "sponsor-period" && !record.sponsor_clock_pending
-    ? parseUtc(record.public_after) : null;
+    ? parseSponsorDeadline(record.public_after) : null;
   if (!Number.isSafeInteger(record.source_release_id)) {
     await publishSourcesForRecord(env, key, record.id, now);
     return false;
@@ -2715,7 +2728,7 @@ async function publishOneUnlocked(env, key, now) {
   if (!release) return false;
   await updateState(env.RELEASES, key, (current) => {
     if (current.state === "public") return current;
-    if (current.state === "sponsor-period" && now < parseUtc(current.public_after)) throw new Error("promotion deadline has not arrived");
+    if (current.state === "sponsor-period" && now < parseSponsorDeadline(current.public_after)) throw new Error("promotion deadline has not arrived");
     if (current.state === "sponsor-period" && JSON.stringify(verifiedReleaseAssets(current)) !== JSON.stringify(verifiedReleaseAssets(record))) {
       throw new Error("asset manifest changed during promotion");
     }
@@ -2756,7 +2769,7 @@ function dueForReconciliation(record, now) {
   if (record.state !== "sponsor-period") return false;
   if (record.sponsor_clock_pending) return true;
   try {
-    return now >= parseUtc(record.public_after);
+    return now >= parseSponsorDeadline(record.public_after);
   } catch {
     // Let publishOne fail closed inside the per-release retry path so the cursor can advance.
     return true;
