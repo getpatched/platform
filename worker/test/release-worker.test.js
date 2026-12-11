@@ -789,14 +789,14 @@ test("release registration JSON has a bounded streaming body", async () => {
 });
 
 test("release registration fails closed on missing, unverified, or invalid package policy", async () => {
-  const policyResponse = (releaseAccess, candidateStatus = "development-verified-production-release-pending", packageName = "libxml2", targetId = "ubuntu-focal-amd64", repository = { enabled: true }) => ({
-    targets: { [targetId]: { sourceBranch: "getpatched/focal", repository } },
+  const policyResponse = (releaseAccess, candidateStatus = "development-verified-production-release-pending", packageName = "libxml2", targetId = "ubuntu-focal-amd64") => ({
+    targets: { [targetId]: { sourceBranch: "getpatched/focal" } },
     packages: { [packageName]: { targets: { [targetId]: { releaseAccess, candidateStatus } } } },
   });
-  const makeEnv = (releaseAccess, candidateStatus, packageName, targetId, repository) => ({
+  const makeEnv = (releaseAccess, candidateStatus, packageName, targetId) => ({
     RELEASES: new MemoryBucket(),
     RELEASE_ADMIN_TOKEN: "secret-test",
-    ASSETS: { fetch: async () => Response.json(policyResponse(releaseAccess, candidateStatus, packageName, targetId, repository)) },
+    ASSETS: { fetch: async () => Response.json(policyResponse(releaseAccess, candidateStatus, packageName, targetId)) },
   });
   const registration = {
     id: "libxml2-policy-test", repository: "getpatched/packaging-libxml2",
@@ -817,13 +817,6 @@ test("release registration fails closed on missing, unverified, or invalid packa
   const request = () => new Request("https://worker.test/internal/releases", {
     method: "POST", headers: { authorization: "Bearer secret-test" }, body: JSON.stringify(registration),
   });
-  for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
-    const env = makeEnv(valid, undefined, "libxml2", "ubuntu-focal-amd64", repository);
-    const disabled = await gateway.fetch(request(), env);
-    assert.equal(disabled.status, 422);
-    assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
-    assert.equal(env.RELEASES.entries.size, 0);
-  }
   const badConfig = await gateway.fetch(request(), makeEnv({ ...valid, earlyRedistributionAllowed: true }));
   assert.equal(badConfig.status, 503);
 
@@ -905,6 +898,8 @@ test("immutable release replay remains compatible with legacy records without po
   assert.equal(immutableReleaseDataMatches(legacy, candidate), true);
   assert.equal(immutableReleaseDataMatches({ ...legacy, platform_policy_sha256: "e".repeat(64) }, candidate), false);
   assert.equal(immutableReleaseDataMatches({ ...legacy, source_commit: "f".repeat(40) }, candidate), false);
+  assert.equal(immutableReleaseDataMatches(legacy, { ...candidate, target_id: "ubuntu-focal-amd64" }), true);
+  assert.equal(immutableReleaseDataMatches(legacy, { ...candidate, target_id: "debian-trixie-amd64" }), false);
 });
 
 test("GitHub webhook signature uses the documented HMAC SHA-256 scheme", async () => {
@@ -1953,6 +1948,40 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(authorizations.get(`https://api.github.com/repos/getpatched/platform/contents/packages.json?ref=${"c".repeat(40)}`), "Bearer actions-only");
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/git/ref/tags/getpatched/1.2.3"), "Bearer release-only");
     assert.equal(authorizations.get("https://api.github.com/graphql"), "Bearer release-only");
+
+    const config = JSON.parse(readFileSync(new URL("../../packages.json", import.meta.url), "utf8"));
+    const target = config.targets["ubuntu-focal-amd64"];
+    const registration = {
+      id: "libxml2-registration", repository: "getpatched/packaging-libxml2",
+      target_id: "ubuntu-focal-amd64", tag: "getpatched/1.2.3", source_commit: "b".repeat(40),
+      platform_policy_sha256: policyDigest, verification_run_id: 456, sponsor_delay_hours: 168,
+      early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2", public_contribution_spdx: "MIT",
+      required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64) }],
+      source_assets: [{ name: "libxml2.dsc", sha256: "b".repeat(64) }],
+    };
+    const env = {
+      RELEASES: new MemoryBucket(), ASSETS: { fetch: async () => Response.json(config) },
+      GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", RELEASE_ADMIN_TOKEN: "secret-test",
+      GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
+    };
+    const register = (id = registration.id) => gateway.fetch(new Request("https://worker.test/internal/releases", {
+      method: "POST", headers: { authorization: "Bearer secret-test" }, body: JSON.stringify({ ...registration, id }),
+    }), env);
+    assert.equal((await register()).status, 201);
+    const key = `release-state/${registration.id}.json`;
+    const originalRecord = await (await env.RELEASES.get(key)).json();
+    for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
+      target.repository = repository;
+      const disabled = await register("libxml2-disabled");
+      assert.equal(disabled.status, 422);
+      assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
+      assert.equal(env.RELEASES.entries.size, 1);
+    }
+    const replay = await register();
+    assert.equal(replay.status, 200);
+    assert.equal((await replay.json()).replay, true);
+    assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),
       /candidate platform policy digest does not match/,

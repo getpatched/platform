@@ -2027,6 +2027,7 @@ function packageName(repository) {
 
 function immutableReleaseDataMatches(current, candidate) {
   return current.repository === candidate.repository && current.tag === candidate.tag && current.source_commit === candidate.source_commit &&
+    (current.target_id || "ubuntu-focal-amd64") === (candidate.target_id || "ubuntu-focal-amd64") &&
     (current.platform_policy_sha256 === undefined || current.platform_policy_sha256 === candidate.platform_policy_sha256) &&
     current.sponsor_delay_hours === candidate.sponsor_delay_hours &&
     JSON.stringify(canonicalAssets(current.required_assets)) === JSON.stringify(canonicalAssets(candidate.required_assets)) &&
@@ -2141,9 +2142,6 @@ async function registerRelease(request, env) {
   if (!configured || typeof sourceBranch !== "string" || !/^getpatched\/[a-z0-9-]+$/.test(sourceBranch)) {
     throw requestError("release package target or source branch is not configured", 422);
   }
-  if (targetProfile.repository?.enabled !== true) {
-    throw requestError("repository publication is disabled for this target", 422);
-  }
   if (packageTarget.candidateStatus !== "development-verified-production-release-pending") {
     throw requestError("package candidate has not passed its verification gates", 422);
   }
@@ -2183,21 +2181,25 @@ async function registerRelease(request, env) {
   };
   if (!/^[a-f0-9]{64}$/.test(record.platform_policy_sha256 || "")) return json({ error: "platform_policy_sha256 must be a lowercase SHA-256 digest" }, 422);
   assertRelease(record);
+  const key = stateKey(record.id);
   const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   record.release_checks_passed = true;
   record.verification = verifiedRun;
-  const existing = await readRecord(env.RELEASES, stateKey(record.id));
+  const existing = await readRecord(env.RELEASES, key);
   if (existing) {
     const current = existing.record;
     const sameRelease = immutableReleaseDataMatches(current, record);
     if (!sameRelease) return json({ error: "release id already exists with different immutable release data" }, 409);
-    const next = await updateState(env.RELEASES, stateKey(record.id), (latest) => ({
+    const next = await updateState(env.RELEASES, key, (latest) => ({
       ...latest,
       ...(identity.type === "github-actions" ? { staging_run_ids: [...new Set([...(latest.staging_run_ids || []), ...(latest.staging_run_id ? [latest.staging_run_id] : []), identity.run_id])] } : {}),
     }));
     return json({ id: record.id, state: next.state, replay: true }, 200);
   }
-  const saved = await writeRecord(env.RELEASES, stateKey(record.id), record, null);
+  if (targetProfile.repository?.enabled !== true) {
+    throw requestError("repository publication is disabled for this target", 422);
+  }
+  const saved = await writeRecord(env.RELEASES, key, record, null);
   if (!saved) return json({ error: "release id already exists" }, 409);
   return json({ id: record.id, state: record.state }, 201);
 }
