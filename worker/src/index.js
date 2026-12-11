@@ -2064,14 +2064,11 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
     throw new Error("signed package tag must verify and point to the tested source commit");
   }
   const [owner, name] = repository.split("/");
-  const signerResponse = await fetch(`${env.GITHUB_API}/graphql`, {
-    method: "POST",
-    headers: { ...githubHeaders(env, "release"), "content-type": "application/json" },
-    body: JSON.stringify({
-      query: "query($owner: String!, $name: String!, $oid: GitObjectID!) { repository(owner: $owner, name: $name) { object(oid: $oid) { __typename ... on Tag { oid name tagger { email user { login } } } } } }",
-      variables: { owner, name, oid: object.sha },
-    }),
+  const signerRequest = JSON.stringify({
+    query: "query($owner: String!, $name: String!, $oid: GitObjectID!) { repository(owner: $owner, name: $name) { object(oid: $oid) { __typename ... on Tag { oid name tagger { email user { login } } } } } }",
+    variables: { owner, name, oid: object.sha },
   });
+  const signerResponse = await githubGraphqlRequest(env, signerRequest);
   if (!signerResponse.ok) throw new Error(`GitHub signer lookup returned ${signerResponse.status}`);
   const signerPayload = await signerResponse.json();
   if (signerPayload.errors?.length) throw new Error("GitHub signer lookup failed");
@@ -2260,6 +2257,36 @@ async function githubRequest(env, path, options = {}, purpose = "release") {
   });
   if (!response.ok) throw new Error(`GitHub API returned ${response.status} for ${path}`);
   return response;
+}
+
+async function githubGraphqlRequest(env, body, purpose = "release") {
+  const maxAttempts = 4;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    let response;
+    try {
+      response = await fetch(`${env.GITHUB_API}/graphql`, {
+        method: "POST",
+        headers: { ...githubHeaders(env, purpose), "content-type": "application/json" },
+        body,
+      });
+    } catch {
+      if (attempt === maxAttempts - 1) throw new Error("GitHub GraphQL request failed after transient retries");
+      await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
+      continue;
+    }
+    const retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+    if (response.ok || !retryable || attempt === maxAttempts - 1) return response;
+    const retryAfter = response.headers.get("retry-after");
+    const retryAfterSeconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
+    const retryAfterDate = retryAfter && retryAfterSeconds === null ? Date.parse(retryAfter) : NaN;
+    const retryAfterMs = retryAfterSeconds !== null
+      ? retryAfterSeconds * 1000
+      : Number.isFinite(retryAfterDate) ? Math.max(0, retryAfterDate - Date.now()) : 0;
+    if (retryAfterMs > 2000) return response;
+    const delayMs = Math.min(2000, Math.max(200 * (attempt + 1), retryAfterMs));
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  throw new Error("GitHub GraphQL request failed after transient retries");
 }
 
 async function githubUpload(url, env, options = {}) {
