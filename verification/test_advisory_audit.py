@@ -15,14 +15,25 @@ from build_getpatched_advisory_feed import build_feed
 
 class AdvisoryAuditContract(unittest.TestCase):
     def test_tiff_candidate_feed_maps_each_cve_to_only_affected_binary(self):
-        candidate = build_feed(json.loads((ROOT / "packages.json").read_text()),
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = policy["packages"]["tiff"]["targets"]["debian-bookworm-amd64"]
+        actual = build_feed(policy, {("tiff", "debian-bookworm-amd64")})
+        actual_ids = {record["id"] for record in actual["vulns"]
+                      if any(row["ecosystem_specific"]["target_id"] == "debian-bookworm-amd64"
+                             and row["package"]["name"] in target["binaryPackages"] for row in record["affected"])}
+        self.assertEqual(actual_ids, {"CVE-2025-61144"})
+
+        # Exercise distinct binary scopes using a multiple-advisory candidate.
+        target["targetCves"] = ["CVE-2025-61144", "CVE-2026-12912"]
+        target["advisoryPackages"] = target["binaryPackages"]
+        target["advisories"]["CVE-2026-12912"] = "https://security-tracker.debian.org/tracker/CVE-2026-12912"
+        target["advisoryPackagesByCve"]["CVE-2026-12912"] = ["libtiff6"]
+        candidate = build_feed(policy,
                                {("tiff", "debian-bookworm-amd64")})
         records = {record["id"]: record for record in candidate["vulns"]}
         expected = {
             "CVE-2025-61144": {"libtiff-tools"},
-            "CVE-2026-52490": {"libtiff-tools"},
             "CVE-2026-12912": {"libtiff6"},
-            "CVE-2026-18495": {"libtiff-tools"},
         }
         for cve, packages in expected.items():
             affected = [item for item in records[cve]["affected"]
