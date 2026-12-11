@@ -17,7 +17,7 @@ Status updated on 11 December 2026. `getpatched.dev` is delegated to Cloudflare 
 
 ## Deployment gates
 
-`.github/workflows/worker-deploy.yml` verifies and deploys the Worker and static site on every push to `main`, including merges. Its `getpatched-worker-deploy` environment is limited to `main` and does not require a human reviewer under the maintainer's single-operator policy. Manual dispatch from `main` remains available with `confirm_production=true`. Package signing also has no required human reviewer; signed-tag identity checks, build verification, and publication controls remain in force.
+`.github/workflows/worker-deploy.yml` verifies and deploys the Worker and static site when a push to `main` changes one of the paths listed in that workflow. Its `getpatched-worker-deploy` environment is limited to `main` and does not require a human reviewer under the maintainer's single-operator policy. Manual dispatch from `main` remains available with `confirm_production=true`. Package signing also has no required human reviewer; signed-tag identity checks, build verification, and publication controls remain in force.
 
 Deployment history and continuing checks:
 
