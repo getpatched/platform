@@ -1,4 +1,12 @@
 # GetPatched evidence index
+## Live release-pipeline evidence — 11 December 2026, 05:18 UTC
+
+- Read-only live production Focal APT verification at 05:08 UTC: archive key fingerprint matched the independent pin `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`; `gpgv` accepted `InRelease`; signed binary/source indexes matched Release sizes and hashes; five selected package artifacts matched Packages hashes; and all ten libarchive, libgit2, and Poppler source artifacts matched Sources hashes and sizes.
+- [Inventory-only Actions run 48717598516](https://github.com/getpatched/platform/actions/runs/48717598516) succeeded and reached authenticated public Focal amd64 inventory with three release records; sign/publish and retention/rollback skipped by design. Scheduled index run [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) succeeded, and publication skipped because no new snapshots required it. No repository mutation occurred.
+- Consumer check for public Focal amd64 `libgit2-28`: [KLayout packaging script](https://github.com/KLayout/klayout/blob/master/scripts/makedeb.sh) configures the package for its `ubuntu20` amd64 package generation, but its [current Actions workflow](https://github.com/KLayout/klayout/blob/master/.github/workflows/build.yml) does not run that package build or install it. Other search results did not establish both matching target and safe GetPatched repository retrieval. No downstream PR qualifies; none was opened.
+- Upstream [libpng issue #755](https://github.com/pnggroup/libpng/issues/755) says the original attached PNG is incomplete/noninterlaced; the reporter harness also omits setting `image.format` before `png_image_finish_read`. A downstream maintainer could not trigger the write with several valid 16-bit Adam7 variants and says the advisory ImageMagick command did not produce the required RGB16 Adam7 image. The advisory describes expected conditions without supplying triggering bytes. The exact Focal baseline report from [run 48671254595](https://github.com/getpatched/platform/actions/runs/48671254595) remains a failure (`within-output-buffer`, zero Valgrind errors); CVE-2025-65018 remains unresolved and the release gate stays closed.
+- No production binary, index, or release was published. Sponsor install test remains deferred until a sponsor account is available; libxml2’s actual 168-hour deadline is `2026-12-14T07:11:05.031Z`, and public promotion has not been observed.
+
 
 ## Live release-pipeline evidence — 11 December 2026, 04:45 UTC
 
