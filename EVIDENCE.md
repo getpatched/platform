@@ -2,7 +2,7 @@
 
 ## TIFF and libpng build provenance — 11 December 2026
 
-The six reviewed CI updates passed 14 amd64 jobs covering the existing package tests, signed temporary APT installation, and paired scans. The reports match the hosted recipe commits, verified source sizes and digests, pinned base image and archive snapshot, reusable tooling commit, and toolchain digests. The merged trees match the tested trees. [Shared tooling](https://github.com/getpatched/actions/pull/12)
+The six reviewed CI updates passed 14 amd64 jobs covering the existing package tests, signed temporary APT installation, and paired scans. The reports match the hosted recipe commits, verified source sizes and digests, pinned base image and archive snapshot, reusable tooling commit, and toolchain digests. The merged trees match the tested trees. The checked input values are recorded alongside the hosted artifacts. [Verified build inputs](evidence/tiff-libpng-ci-build-inputs-20261211.json) · [Shared tooling](https://github.com/getpatched/actions/pull/12)
 
 | Package and branch | Passed builds | Hosted run |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ The six reviewed CI updates passed 14 amd64 jobs covering the existing package t
 | [libpng main](https://github.com/getpatched/packaging-libpng1.6/pull/16) | Focal | [48886482885](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48886482885#artifacts) |
 | [libpng Focal branch](https://github.com/getpatched/packaging-libpng1.6/pull/17) | Focal | [48886481670](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48886481670#artifacts) |
 
-The libpng checks cover version `1.6.37-2+getpatched1` and leave the separate Platform baseline gate unresolved. The TIFF Bookworm maintained branch built `4.5.0-6+deb12u4+getpatched5`; the later vendor `+deb12u5` refresh remains on its verification branch. No production package, index, signing key, or release was published. [libpng Platform gate](https://github.com/getpatched/platform/actions/runs/48791970180) · [TIFF Bookworm refresh](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262)
+The libpng checks cover version `1.6.37-2+getpatched1` and leave the separate Platform baseline gate unresolved. All three Platform TIFF targets still have `unverified-development-candidate` status. The maintained Bookworm branch built `4.5.0-6+deb12u4+getpatched5`, and the later vendor `+deb12u5` refresh remains on its verification branch. No production package, index, signing key, or release was published. [Platform release policy](packages.json) · [libpng Platform gate](https://github.com/getpatched/platform/actions/runs/48791970180) · [TIFF Bookworm refresh](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262)
 
 ## Poppler and sponsor-policy package builds — 11 December 2026
 
