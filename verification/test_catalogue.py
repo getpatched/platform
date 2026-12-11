@@ -42,6 +42,12 @@ class PublicCatalogueContract(unittest.TestCase):
             self.assertNotIn("libtiff-dev", target["binaryPackages"])
             self.assertNotIn(abi_package, target["binaryPackages"])
 
+    def test_tiff_trixie_publishes_runtime_library_required_by_tools_dependency(self):
+        platform = json.loads((ROOT / "packages.json").read_text())
+        target = platform["packages"]["tiff"]["targets"]["debian-trixie-amd64"]
+        self.assertIn("libtiff6", target["binaryPackages"])
+        self.assertEqual(target["advisoryPackages"], ["libtiff-tools"])
+
     def test_ubuntu_snapshot_source_list_emits_one_suite_per_apt_line(self):
         platform = json.loads((ROOT / "packages.json").read_text())
         profile = target_profile(platform, "ubuntu-focal-amd64")
