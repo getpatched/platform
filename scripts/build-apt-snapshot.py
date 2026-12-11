@@ -16,6 +16,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ASSET_BYTES = 64 * 1024 * 1024
 MAX_SNAPSHOT_RELEASES = 32
+PENDING_SPONSOR_DEADLINE = "9999-12-31T23:59:59.999Z"
 SUPPORTED_SNAPSHOT_TARGETS = {"focal": {"amd64"}, "jammy": {"amd64"}, "bookworm": {"amd64"}, "trixie": {"amd64"}}
 
 
@@ -99,6 +100,33 @@ def inventory_status(inventory, channel, suite, architecture):
         else:
             status = "snapshot inventory differs from eligible releases"
     return f"Authenticated inventory for {channel} {suite}/{architecture}: {len(releases)} release records, {status}"
+
+
+def sponsor_promotion_status(releases, now, suite, architecture):
+    pending = active = due = unknown = 0
+    for release in releases:
+        if release["state"] != "sponsor-period":
+            continue
+        deadline = release.get("public_after")
+        if deadline == PENDING_SPONSOR_DEADLINE:
+            pending += 1
+        elif not isinstance(deadline, str) or not re.fullmatch(
+                r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?"
+                r"(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+                deadline):
+            unknown += 1
+        else:
+            try:
+                when = dt.datetime.fromisoformat(deadline.replace("Z", "+00:00"))
+            except ValueError:
+                unknown += 1
+                continue
+            if when <= now:
+                due += 1
+            else:
+                active += 1
+    return (f"Sponsor promotion in {suite}/{architecture} inventory: {pending} awaiting clock, {active} within window, "
+            f"{due} due, {unknown} with unrecognized deadlines")
 
 
 def validate_release(release, suite="focal", architecture="amd64"):
@@ -277,6 +305,9 @@ def main():
         for channel in channels:
             inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
             print(inventory_status(inventory, channel, args.suite, args.architecture))
+            if channel == "early":
+                print(sponsor_promotion_status(inventory["releases"], dt.datetime.now(dt.timezone.utc),
+                                               args.suite, args.architecture))
         return
     with tempfile.TemporaryDirectory(prefix="getpatched-repository-build-") as temporary:
         root = Path(temporary)
