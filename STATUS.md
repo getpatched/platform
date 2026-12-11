@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Libxml2 promotion checkpoint — 11 December 2026
+
+- The public verifier now retains the independently checkable GitHub release tags, publication times, immutability flags, and asset digests before verifying signed APT metadata. The hosted guard rejected the check because the window remains open until `2026-12-14T07:11:05.031Z`. Separate anonymous requests returned 404 for the staged binary on the public host and 401 on the sponsor host. Active-sponsor verification remains deferred. [Verifier update](https://github.com/getpatched/platform/pull/228) · [Hosted guard check](https://github.com/getpatched/platform/actions/runs/48860044514) · [Anonymous requests](EVIDENCE.md#libxml2-promotion-checkpoint--11-december-2026)
+- The latest GitHub snapshot schedule event remains the December 11 run at 03:55 UTC. After the deadline, use the public verifier to distinguish an immutable release from a delayed signed index. No production publication was triggered. Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**. [Last schedule run](https://github.com/getpatched/platform/actions/runs/48709351451) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Curl build evidence — 11 December 2026, 19:25 UTC
 
 - Curl now retains a required build-input report for its Trixie amd64 build. Package CI passed, the report matched four pinned source assets and the 303-package build inventory, and `main` contains the exact tested Git tree. This run used a temporary APT repository. [Curl workflow update](https://github.com/getpatched/packaging-curl/pull/10) · [Hosted run](https://github.com/getpatched/packaging-curl/actions/runs/48854702063)
