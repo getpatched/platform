@@ -1,5 +1,20 @@
 # GetPatched evidence index
 
+## TIFF and libpng build provenance — 11 December 2026
+
+The six reviewed CI updates passed 14 amd64 jobs covering the existing package tests, signed temporary APT installation, and paired scans. The reports match the hosted recipe commits, verified source sizes and digests, pinned base image and archive snapshot, reusable tooling commit, and toolchain digests. The merged trees match the tested trees. The checked input values are recorded alongside the hosted artifacts. [Verified build inputs](evidence/tiff-libpng-ci-build-inputs-20261211.json) · [Shared tooling](https://github.com/getpatched/actions/pull/12)
+
+| Package and branch | Passed builds | Hosted run |
+| --- | --- | --- |
+| [TIFF main](https://github.com/getpatched/packaging-tiff/pull/26) | Focal, Bookworm, Trixie | [48886475117](https://github.com/getpatched/packaging-tiff/actions/runs/48886475117#artifacts) |
+| [TIFF Focal branch](https://github.com/getpatched/packaging-tiff/pull/27) | Focal, Bookworm, Trixie | [48886477937](https://github.com/getpatched/packaging-tiff/actions/runs/48886477937#artifacts) |
+| [TIFF Bookworm branch](https://github.com/getpatched/packaging-tiff/pull/29) | Focal, Bookworm, Trixie | [48886479157](https://github.com/getpatched/packaging-tiff/actions/runs/48886479157#artifacts) |
+| [TIFF Trixie branch](https://github.com/getpatched/packaging-tiff/pull/28) | Focal, Bookworm, Trixie | [48886478894](https://github.com/getpatched/packaging-tiff/actions/runs/48886478894#artifacts) |
+| [libpng main](https://github.com/getpatched/packaging-libpng1.6/pull/16) | Focal | [48886482885](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48886482885#artifacts) |
+| [libpng Focal branch](https://github.com/getpatched/packaging-libpng1.6/pull/17) | Focal | [48886481670](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48886481670#artifacts) |
+
+The libpng checks cover version `1.6.37-2+getpatched1` and leave the separate Platform baseline gate unresolved. All three Platform TIFF targets still have `unverified-development-candidate` status. The maintained Bookworm branch built `4.5.0-6+deb12u4+getpatched5`, and the later vendor `+deb12u5` refresh remains on its verification branch. No production package, index, signing key, or release was published. [Platform release policy](packages.json) · [libpng Platform gate](https://github.com/getpatched/platform/actions/runs/48791970180) · [TIFF Bookworm refresh](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262)
+
 ## Poppler and sponsor-policy package builds — 11 December 2026
 
 The nine reviewed CI updates passed all 21 amd64 target jobs, including the configured tests, exact installation through a temporary signed APT repository, and paired scans. The required build-input bundles matched exact source hash and size pins, the hosted recipe commits, the shared tooling commit, the pinned base image and archive snapshot, and the SHA-256 of each toolchain inventory. Every listed branch matches its tested Git tree. [Shared tooling](https://github.com/getpatched/actions/pull/12)

@@ -1,0 +1,449 @@
+{
+  "schemaVersion": 1,
+  "checkedDate": "2026-12-11",
+  "scope": "Package CI build provenance",
+  "runs": [
+    {
+      "repository": "getpatched/packaging-tiff",
+      "pullRequest": 26,
+      "runId": 48886475117,
+      "mergedCommit": "e1e87648c202461fb8c326a479a2e7b5d036b828",
+      "testedTree": "13531a73fed26491a41879e111e3f0de40ded7d3",
+      "recipeCommit": "8a2ac913baeb7a4b2322354e68a78a851c035f11",
+      "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+      "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+      "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+      "targets": [
+        {
+          "targetId": "debian-bookworm-amd64",
+          "baselineVersion": "4.5.0-6+deb12u4",
+          "candidateVersion": "4.5.0-6+deb12u4+getpatched3",
+          "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.5.0-6+deb12u4.dsc",
+              "bytes": 2287,
+              "sha256": "b32082304d725936078d687303fcf771c9ecf738b505f9a66a29e8ba282c8615"
+            },
+            {
+              "name": "tiff_4.5.0.orig.tar.bz2",
+              "bytes": 2050377,
+              "sha256": "638f43d7dea33948d5dee7f39572fc0194d9cc3c74195de9dd26a4388a1f880a"
+            },
+            {
+              "name": "tiff_4.5.0-6+deb12u4.debian.tar.xz",
+              "bytes": 31680,
+              "sha256": "4ee50a8cdf74a184d94e65a04f3c9de466cb0b74ef5393fb5ca65666fccb864b"
+            }
+          ],
+          "builderImageId": "sha256:1a4e842cc1de598c9249a93e856325e6da6ddf057936a4ef11fa23d9e4bf9f75",
+          "toolchainInventorySha256": "879c607e671bb37ba01bd86285d0d64b6f3b70ad61df49de6d45cdba85979b4c"
+        },
+        {
+          "targetId": "debian-trixie-amd64",
+          "baselineVersion": "4.7.0-3+deb13u3",
+          "candidateVersion": "4.7.0-3+deb13u3+getpatched3",
+          "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.7.0-3+deb13u3.dsc",
+              "bytes": 2442,
+              "sha256": "51cdbd32322b5d35ef35677ace1cb7cd6591325da4ecd470ec6ccefab47d6a29"
+            },
+            {
+              "name": "tiff_4.7.0.orig.tar.bz2",
+              "bytes": 2111254,
+              "sha256": "2b8b5c4e79cb2a4651796602e45d6179b7f18bc283feab417b8e881ef7e81862"
+            },
+            {
+              "name": "tiff_4.7.0-3+deb13u3.debian.tar.xz",
+              "bytes": 28212,
+              "sha256": "c0cbcb717e20a69964bfa7471cbb0137dd39a451434932972bc7fbcdb86345f8"
+            }
+          ],
+          "builderImageId": "sha256:c38af74e6a3fe7d933c9d70d8b5ac75b633719f0b788b11988b11a4de8a830c9",
+          "toolchainInventorySha256": "2315b3eea7e23e2e939155d8a5add6d28594967f0cca1d93d45a641e4ed1f666"
+        },
+        {
+          "targetId": "ubuntu-focal-amd64",
+          "baselineVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+          "candidateVersion": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+          "archiveSnapshot": "20261025T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.dsc",
+              "bytes": 2251,
+              "sha256": "a081f31502fa969015561f024659cfe7f9e9d51ca0fb8887ab2db1f5ec26792c"
+            },
+            {
+              "name": "tiff_4.1.0+git191117.orig.tar.xz",
+              "bytes": 1533524,
+              "sha256": "67e1d045e994adb7144b0cca228d70dd6d520aaf8c75c342064bc0fd601e6e42"
+            },
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.debian.tar.xz",
+              "bytes": 53440,
+              "sha256": "3c89b7298f5ac1521f5524ce0b6948514a11065a20bd9d6c92ff71b3d56bec13"
+            }
+          ],
+          "builderImageId": "sha256:fb94ca9286ab9cf5e202bb9a1b594626e488e33e6794f46836aa940a385f3ae0",
+          "toolchainInventorySha256": "acbb72fbb32c716d5106f9f1858b908540208c38770ad9e5290d0cec0afc653a"
+        }
+      ]
+    },
+    {
+      "repository": "getpatched/packaging-tiff",
+      "pullRequest": 27,
+      "runId": 48886477937,
+      "mergedCommit": "10411ba2438aca86a69e456b35db161194ef1345",
+      "testedTree": "c148ce9fac679645d6ae5b6ba873fe195266a21c",
+      "recipeCommit": "990d1bdc7fd1d14572578f45353f450807f9ac92",
+      "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+      "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+      "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+      "targets": [
+        {
+          "targetId": "debian-bookworm-amd64",
+          "baselineVersion": "4.5.0-6+deb12u4",
+          "candidateVersion": "4.5.0-6+deb12u4+getpatched2",
+          "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.5.0-6+deb12u4.dsc",
+              "bytes": 2287,
+              "sha256": "b32082304d725936078d687303fcf771c9ecf738b505f9a66a29e8ba282c8615"
+            },
+            {
+              "name": "tiff_4.5.0.orig.tar.bz2",
+              "bytes": 2050377,
+              "sha256": "638f43d7dea33948d5dee7f39572fc0194d9cc3c74195de9dd26a4388a1f880a"
+            },
+            {
+              "name": "tiff_4.5.0-6+deb12u4.debian.tar.xz",
+              "bytes": 31680,
+              "sha256": "4ee50a8cdf74a184d94e65a04f3c9de466cb0b74ef5393fb5ca65666fccb864b"
+            }
+          ],
+          "builderImageId": "sha256:d68100c740679e0ef33e50aca523aafbb517bb18452719269789d8c6bf84a896",
+          "toolchainInventorySha256": "879c607e671bb37ba01bd86285d0d64b6f3b70ad61df49de6d45cdba85979b4c"
+        },
+        {
+          "targetId": "debian-trixie-amd64",
+          "baselineVersion": "4.7.0-3+deb13u3",
+          "candidateVersion": "4.7.0-3+deb13u3+getpatched2",
+          "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.7.0-3+deb13u3.dsc",
+              "bytes": 2442,
+              "sha256": "51cdbd32322b5d35ef35677ace1cb7cd6591325da4ecd470ec6ccefab47d6a29"
+            },
+            {
+              "name": "tiff_4.7.0.orig.tar.bz2",
+              "bytes": 2111254,
+              "sha256": "2b8b5c4e79cb2a4651796602e45d6179b7f18bc283feab417b8e881ef7e81862"
+            },
+            {
+              "name": "tiff_4.7.0-3+deb13u3.debian.tar.xz",
+              "bytes": 28212,
+              "sha256": "c0cbcb717e20a69964bfa7471cbb0137dd39a451434932972bc7fbcdb86345f8"
+            }
+          ],
+          "builderImageId": "sha256:24b7eccccb5eeacec80f6dc47069d04d57ef300a8bae9fc46d088f9f36c4db26",
+          "toolchainInventorySha256": "2315b3eea7e23e2e939155d8a5add6d28594967f0cca1d93d45a641e4ed1f666"
+        },
+        {
+          "targetId": "ubuntu-focal-amd64",
+          "baselineVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+          "candidateVersion": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+          "archiveSnapshot": "20261025T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.dsc",
+              "bytes": 2251,
+              "sha256": "a081f31502fa969015561f024659cfe7f9e9d51ca0fb8887ab2db1f5ec26792c"
+            },
+            {
+              "name": "tiff_4.1.0+git191117.orig.tar.xz",
+              "bytes": 1533524,
+              "sha256": "67e1d045e994adb7144b0cca228d70dd6d520aaf8c75c342064bc0fd601e6e42"
+            },
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.debian.tar.xz",
+              "bytes": 53440,
+              "sha256": "3c89b7298f5ac1521f5524ce0b6948514a11065a20bd9d6c92ff71b3d56bec13"
+            }
+          ],
+          "builderImageId": "sha256:b5a9ec03530806b59d353410798d2ba3832f4ca096cd82ef3bc1c4d784c0c8ac",
+          "toolchainInventorySha256": "acbb72fbb32c716d5106f9f1858b908540208c38770ad9e5290d0cec0afc653a"
+        }
+      ]
+    },
+    {
+      "repository": "getpatched/packaging-tiff",
+      "pullRequest": 29,
+      "runId": 48886479157,
+      "mergedCommit": "bf9ccf355f0c5c559af4a9ce2beb4ae934627230",
+      "testedTree": "d970a23cdfb5f3d7de91b9f818e9e05c9e05375f",
+      "recipeCommit": "8b9f7d31a444228e97c275fd5c45a03f2caaf3e7",
+      "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+      "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+      "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+      "targets": [
+        {
+          "targetId": "debian-bookworm-amd64",
+          "baselineVersion": "4.5.0-6+deb12u4",
+          "candidateVersion": "4.5.0-6+deb12u4+getpatched5",
+          "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.5.0-6+deb12u4.dsc",
+              "bytes": 2287,
+              "sha256": "b32082304d725936078d687303fcf771c9ecf738b505f9a66a29e8ba282c8615"
+            },
+            {
+              "name": "tiff_4.5.0.orig.tar.bz2",
+              "bytes": 2050377,
+              "sha256": "638f43d7dea33948d5dee7f39572fc0194d9cc3c74195de9dd26a4388a1f880a"
+            },
+            {
+              "name": "tiff_4.5.0-6+deb12u4.debian.tar.xz",
+              "bytes": 31680,
+              "sha256": "4ee50a8cdf74a184d94e65a04f3c9de466cb0b74ef5393fb5ca65666fccb864b"
+            }
+          ],
+          "builderImageId": "sha256:510ee2ea3482877754e047685d545f502b8cba2f1763da52fab728ae1b6d20b7",
+          "toolchainInventorySha256": "879c607e671bb37ba01bd86285d0d64b6f3b70ad61df49de6d45cdba85979b4c"
+        },
+        {
+          "targetId": "debian-trixie-amd64",
+          "baselineVersion": "4.7.0-3+deb13u3",
+          "candidateVersion": "4.7.0-3+deb13u3+getpatched3",
+          "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.7.0-3+deb13u3.dsc",
+              "bytes": 2442,
+              "sha256": "51cdbd32322b5d35ef35677ace1cb7cd6591325da4ecd470ec6ccefab47d6a29"
+            },
+            {
+              "name": "tiff_4.7.0.orig.tar.bz2",
+              "bytes": 2111254,
+              "sha256": "2b8b5c4e79cb2a4651796602e45d6179b7f18bc283feab417b8e881ef7e81862"
+            },
+            {
+              "name": "tiff_4.7.0-3+deb13u3.debian.tar.xz",
+              "bytes": 28212,
+              "sha256": "c0cbcb717e20a69964bfa7471cbb0137dd39a451434932972bc7fbcdb86345f8"
+            }
+          ],
+          "builderImageId": "sha256:05871d279066892719f3dafc2e8ba8b3eb7d0f8c6028284902f60b234912f1a0",
+          "toolchainInventorySha256": "2315b3eea7e23e2e939155d8a5add6d28594967f0cca1d93d45a641e4ed1f666"
+        },
+        {
+          "targetId": "ubuntu-focal-amd64",
+          "baselineVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+          "candidateVersion": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+          "archiveSnapshot": "20261025T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.dsc",
+              "bytes": 2251,
+              "sha256": "a081f31502fa969015561f024659cfe7f9e9d51ca0fb8887ab2db1f5ec26792c"
+            },
+            {
+              "name": "tiff_4.1.0+git191117.orig.tar.xz",
+              "bytes": 1533524,
+              "sha256": "67e1d045e994adb7144b0cca228d70dd6d520aaf8c75c342064bc0fd601e6e42"
+            },
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.debian.tar.xz",
+              "bytes": 53440,
+              "sha256": "3c89b7298f5ac1521f5524ce0b6948514a11065a20bd9d6c92ff71b3d56bec13"
+            }
+          ],
+          "builderImageId": "sha256:cb27c7c31787d46ca3392462dac6058b8df0e28b9ebbbe2e0927e97590f78cb7",
+          "toolchainInventorySha256": "acbb72fbb32c716d5106f9f1858b908540208c38770ad9e5290d0cec0afc653a"
+        }
+      ]
+    },
+    {
+      "repository": "getpatched/packaging-tiff",
+      "pullRequest": 28,
+      "runId": 48886478894,
+      "mergedCommit": "de7a9ce43c8a4ce0e62b7d5ef367d26eae07f9b3",
+      "testedTree": "e13c28ac05ea295a50bc53e3b48c36a67d065dba",
+      "recipeCommit": "e103fda28cbaa031b625de19461a30325c227b1f",
+      "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+      "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+      "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+      "targets": [
+        {
+          "targetId": "debian-bookworm-amd64",
+          "baselineVersion": "4.5.0-6+deb12u4",
+          "candidateVersion": "4.5.0-6+deb12u4+getpatched3",
+          "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.5.0-6+deb12u4.dsc",
+              "bytes": 2287,
+              "sha256": "b32082304d725936078d687303fcf771c9ecf738b505f9a66a29e8ba282c8615"
+            },
+            {
+              "name": "tiff_4.5.0.orig.tar.bz2",
+              "bytes": 2050377,
+              "sha256": "638f43d7dea33948d5dee7f39572fc0194d9cc3c74195de9dd26a4388a1f880a"
+            },
+            {
+              "name": "tiff_4.5.0-6+deb12u4.debian.tar.xz",
+              "bytes": 31680,
+              "sha256": "4ee50a8cdf74a184d94e65a04f3c9de466cb0b74ef5393fb5ca65666fccb864b"
+            }
+          ],
+          "builderImageId": "sha256:7f937c6ab2f7d1e835e4187468eef51d04a9c98dbd4d656600c0d7fe02e280e5",
+          "toolchainInventorySha256": "879c607e671bb37ba01bd86285d0d64b6f3b70ad61df49de6d45cdba85979b4c"
+        },
+        {
+          "targetId": "debian-trixie-amd64",
+          "baselineVersion": "4.7.0-3+deb13u3",
+          "candidateVersion": "4.7.0-3+deb13u3+getpatched3",
+          "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+          "archiveSnapshot": "20261030T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.7.0-3+deb13u3.dsc",
+              "bytes": 2442,
+              "sha256": "51cdbd32322b5d35ef35677ace1cb7cd6591325da4ecd470ec6ccefab47d6a29"
+            },
+            {
+              "name": "tiff_4.7.0.orig.tar.bz2",
+              "bytes": 2111254,
+              "sha256": "2b8b5c4e79cb2a4651796602e45d6179b7f18bc283feab417b8e881ef7e81862"
+            },
+            {
+              "name": "tiff_4.7.0-3+deb13u3.debian.tar.xz",
+              "bytes": 28212,
+              "sha256": "c0cbcb717e20a69964bfa7471cbb0137dd39a451434932972bc7fbcdb86345f8"
+            }
+          ],
+          "builderImageId": "sha256:20b23bfcdeec47dcc1ddb5fbc6fe28ed1febffedc8b5760c1520739a52caf7fa",
+          "toolchainInventorySha256": "2315b3eea7e23e2e939155d8a5add6d28594967f0cca1d93d45a641e4ed1f666"
+        },
+        {
+          "targetId": "ubuntu-focal-amd64",
+          "baselineVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+          "candidateVersion": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+          "archiveSnapshot": "20261025T000000Z",
+          "sourceAssets": [
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.dsc",
+              "bytes": 2251,
+              "sha256": "a081f31502fa969015561f024659cfe7f9e9d51ca0fb8887ab2db1f5ec26792c"
+            },
+            {
+              "name": "tiff_4.1.0+git191117.orig.tar.xz",
+              "bytes": 1533524,
+              "sha256": "67e1d045e994adb7144b0cca228d70dd6d520aaf8c75c342064bc0fd601e6e42"
+            },
+            {
+              "name": "tiff_4.1.0+git191117-2ubuntu0.20.04.14.debian.tar.xz",
+              "bytes": 53440,
+              "sha256": "3c89b7298f5ac1521f5524ce0b6948514a11065a20bd9d6c92ff71b3d56bec13"
+            }
+          ],
+          "builderImageId": "sha256:ede0a276fa299c007ac5ef91ad518b2652d9666ef4f1d44f7495ef020dd72b7a",
+          "toolchainInventorySha256": "acbb72fbb32c716d5106f9f1858b908540208c38770ad9e5290d0cec0afc653a"
+        }
+      ]
+    },
+    {
+      "repository": "getpatched/packaging-libpng1.6",
+      "pullRequest": 16,
+      "runId": 48886482885,
+      "mergedCommit": "af6b4113b12c3dc059312f67252290cd194be25d",
+      "testedTree": "db3e706d73e5db6ef1496c49da336a4150d9af3c",
+      "recipeCommit": "bdb8323ca0e8bb986a391c4001472e16ce16dba5",
+      "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+      "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+      "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+      "targets": [
+        {
+          "targetId": "ubuntu-focal-amd64",
+          "baselineVersion": "1.6.37-2",
+          "candidateVersion": "1.6.37-2+getpatched1",
+          "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+          "archiveSnapshot": "20261025T000000Z",
+          "sourceAssets": [
+            {
+              "name": "libpng1.6_1.6.37-2.dsc",
+              "bytes": 2225,
+              "sha256": "4567a54b5804e068e61477e9cd78346557b85b72add10ef10f130a5be169662e"
+            },
+            {
+              "name": "libpng1.6_1.6.37.orig.tar.gz",
+              "bytes": 1508805,
+              "sha256": "ca74a0dace179a8422187671aee97dd3892b53e168627145271cad5b5ac81307"
+            },
+            {
+              "name": "libpng1.6_1.6.37-2.debian.tar.xz",
+              "bytes": 31844,
+              "sha256": "097cee0f0da4013d0231d37e090204ab3fa592b4fecdaaed3fca8d13affcaae8"
+            }
+          ],
+          "builderImageId": "sha256:77a419afbed942f30b7d216e749fdf5031255627aa3979c98283f69f254c1a3b",
+          "toolchainInventorySha256": "9b4fbbd49548bfcbff0941d91e2d8cfbe5b9acb16731fe52bb135a76b830f929"
+        }
+      ]
+    },
+    {
+      "repository": "getpatched/packaging-libpng1.6",
+      "pullRequest": 17,
+      "runId": 48886481670,
+      "mergedCommit": "a1340eae83d6e1c460941b1901fb5e7c60609a8d",
+      "testedTree": "e0780f7a9cdd82a0bbeb2e0405b1508bd36cb079",
+      "recipeCommit": "922ab11d260eea97864444dfa85771acf955ee0f",
+      "toolingCommit": "cea654575aec4f7e74125447b64cc7997f320793",
+      "platformCommit": "21ee0cf10d18bb76e92d982d4d173459a2031b7a",
+      "platformPolicySha256": "c717dd1ee8a0e24db2dc55308b673a835ab2c662e8bb47d582cb3c8dc49f1721",
+      "targets": [
+        {
+          "targetId": "ubuntu-focal-amd64",
+          "baselineVersion": "1.6.37-2",
+          "candidateVersion": "1.6.37-2+getpatched1",
+          "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+          "archiveSnapshot": "20261025T000000Z",
+          "sourceAssets": [
+            {
+              "name": "libpng1.6_1.6.37-2.dsc",
+              "bytes": 2225,
+              "sha256": "4567a54b5804e068e61477e9cd78346557b85b72add10ef10f130a5be169662e"
+            },
+            {
+              "name": "libpng1.6_1.6.37.orig.tar.gz",
+              "bytes": 1508805,
+              "sha256": "ca74a0dace179a8422187671aee97dd3892b53e168627145271cad5b5ac81307"
+            },
+            {
+              "name": "libpng1.6_1.6.37-2.debian.tar.xz",
+              "bytes": 31844,
+              "sha256": "097cee0f0da4013d0231d37e090204ab3fa592b4fecdaaed3fca8d13affcaae8"
+            }
+          ],
+          "builderImageId": "sha256:c592043aaa126734348d00c944f87279b72a7e247a8e99b36214e03672d18376",
+          "toolchainInventorySha256": "9b4fbbd49548bfcbff0941d91e2d8cfbe5b9acb16731fe52bb135a76b830f929"
+        }
+      ]
+    }
+  ]
+}
