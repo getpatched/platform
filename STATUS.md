@@ -1,5 +1,11 @@
 # GetPatched implementation status
 
+## Sponsor release queue — 11 December 2026
+
+- The deployed Worker retries individual records with invalid sponsor deadlines or unreadable storage bodies while continuing to process healthy promotions and public audits. The change passed independent review, 88 Worker tests, and the production route checks. Focal and Jammy `InRelease` hashes stayed the same, and the staged libxml2 binary still denies anonymous access. [Worker fix](https://github.com/getpatched/platform/pull/236) · [Protected deployment](https://github.com/getpatched/platform/actions/runs/48876235526)
+- All four public package and target combinations passed clean-client verification of signed indexes, exact binary installation, and source retrieval. [Post-deployment evidence](EVIDENCE.md#sponsor-release-queue--11-december-2026)
+- GitHub snapshot scheduling still shows no event after 03:55 UTC. Libxml2's actual public promotion remains to be verified after `2026-12-14T07:11:05.031Z`. Authenticated sponsor verification remains deferred. Campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Last scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Sponsor promotion readiness — 11 December 2026, 20:46 UTC
 
 - The authenticated read-only inventory reports one eligible Focal amd64 release within its sponsor window. It reports no eligible releases awaiting the sponsor clock or due for promotion across the four suites. Public and early Focal and Jammy snapshots match their eligible inventory. Bookworm and Trixie have zero eligible records, and both channels report active snapshots unavailable. Signing and publishing were skipped. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48872283125)
