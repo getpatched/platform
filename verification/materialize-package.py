@@ -143,8 +143,21 @@ def main():
 
     getpatched = source_root / "debian/getpatched"
     getpatched.mkdir(parents=True, exist_ok=True)
-    (getpatched / "release-policy.json").write_text(json.dumps(policy, indent=2) + "\n")
-    (getpatched / "source-provenance.json").write_text(json.dumps(provenance, indent=2) + "\n")
+    # Keep mutable platform inventory and advisory state in external build
+    # evidence, not in Debian source bytes addressed by an immutable release id.
+    stable_policy_fields = (
+        "schemaVersion", "source", "targetId", "baseVersion", "version",
+        "releaseSerial", "sponsorDelayHours", "release", "distribution",
+        "releaseVersion", "architecture", "releaseAccess",
+        "publicContributionsSpdx", "earlyBinaryLicenseId", "binaryPackages",
+        "patches", "buildPatches",
+    )
+    archived_policy = {key: policy[key] for key in stable_policy_fields if key in policy}
+    archived_provenance = {
+        key: value for key, value in provenance.items() if key != "platformPolicySha256"
+    }
+    (getpatched / "release-policy.json").write_text(json.dumps(archived_policy, indent=2) + "\n")
+    (getpatched / "source-provenance.json").write_text(json.dumps(archived_provenance, indent=2) + "\n")
     shutil.copyfile(recipe / "package-manifest.json", getpatched / "package-manifest.json")
     shutil.copyfile(recipe / manifest["patchMetadata"], getpatched / "patches.json")
     shutil.copyfile(recipe / "README.md", getpatched / "README.md")
