@@ -1,4 +1,15 @@
 # GetPatched evidence index
+## Snapshot schedule follow-up — 11 December 2026, 07:52 UTC
+
+- GitHub reports `.github/workflows/repository-snapshot.yml` active. No `schedule` run appeared for 07:52 UTC, the fifth missed off-quarter-hour slot after cron adjustment and workflow reset (06:52, 07:07, 07:22, 07:37, 07:52). The latest scheduled event remains [48709351451](https://github.com/getpatched/platform/actions/runs/48709351451) at 03:55 UTC. Manual inventory [48717598516](https://github.com/getpatched/platform/actions/runs/48717598516) succeeded but skipped retention and signing/publication by design. No manual publication was triggered.
+- The runbook's retention claim now distinguishes deployed implementation from production execution. Current history does not show a successful protected prune or 30-day release-reconciler cleanup against production storage. The next useful step for schedule delivery is a GitHub Actions support investigation; an external scheduler needs explicit authorization and a narrowly scoped Actions credential.
+
+## Production APT live refresh — 11 December 2026, approximately 07:40 UTC
+
+- `https://repo.getpatched.dev/dists/focal/InRelease` was read-only fetched and verified with `gpgv`. The served archive key fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD` matched the independently pinned value in `site/keys/getpatched-archive-key-fingerprint.txt` and the signature's `VALIDSIG` fingerprint.
+- The SHA-256 values and sizes from the signed Release matched the downloaded compressed indexes: `main/binary-amd64/Packages.xz`, 4,552 bytes, SHA-256 `7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af`; `main/source/Sources.xz`, 2,992 bytes, SHA-256 `fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2`.
+- The signed Focal amd64 index contains `libgit2-28` version `0.28.4+dfsg.1-2ubuntu0.1+getpatched1`; its anonymous package URL returned HTTP 200. An unauthenticated HEAD to `https://early.getpatched.dev/dists/focal/InRelease` returned HTTP 401. This refresh checked metadata and the package URL only; it did not install the package or retrieve source. Earlier fresh Ubuntu Focal client evidence for public Poppler installation/source retrieval is recorded in the 10 December 20:42 checkpoint below. No repository mutation occurred.
+
 ## Focal libgit2 consumer scout — 11 December 2026, 07:35 UTC
 
 - The current catalogue configures public `libgit2-28` only for `ubuntu-focal-amd64` at `0.28.4+dfsg.1-2ubuntu0.1+getpatched1`; prior signed-index verification at 06:24 confirmed production metadata integrity and the public package record.
