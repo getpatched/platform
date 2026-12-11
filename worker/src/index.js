@@ -255,6 +255,10 @@ function repositoryCurrentKey(channel, target) {
     : `repository-current/${channel}/${target.suite}/${target.architecture}.json`;
 }
 
+function snapshotLeaseKey(channel, suite, architecture) {
+  return `release-reconciliation-lock/${channel}-${suite}-${architecture}.json`;
+}
+
 function validSnapshotId(id, channel, suite, architecture) {
   const channelPattern = channel === "public" || channel === "early" ? channel : "(?!)";
   const prefix = suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
@@ -553,7 +557,8 @@ async function pruneRepositorySnapshotChannel(env, channel) {
   const results = [];
   for (const [suite, architectures] of Object.entries(REPOSITORY_TARGETS)) {
     for (const architecture of Object.keys(architectures)) {
-      results.push(await pruneRepositorySnapshotTarget(env, channel, suite, architecture));
+      results.push(await withReleaseLease(env, snapshotLeaseKey(channel, suite, architecture),
+        () => pruneRepositorySnapshotTarget(env, channel, suite, architecture)));
     }
   }
   return results.reduce((total, result) => Object.fromEntries(
@@ -575,7 +580,7 @@ async function pruneRepositorySnapshots(request, env) {
   try {
     for (const channel of body.channels) results[channel] = await pruneRepositorySnapshotChannel(env, channel);
   } catch (error) {
-    return json({ error: String(error.message || error) }, 503);
+    return json({ error: String(error.message || error) }, error.status || 503);
   }
   return json({ channels: results, rollback_snapshots_kept_per_channel: SNAPSHOT_ROLLBACK_RETENTION });
 }
@@ -891,7 +896,7 @@ async function activateRepositorySnapshot(request, env, channel, id, guarded = f
   try { target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64"); }
   catch (error) { return json({ error: String(error.message || error) }, 400); }
   try {
-    return await withReleaseLease(env, `release-reconciliation-lock/${channel}-${target.suite}-${target.architecture}.json`,
+    return await withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture),
       () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag));
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 503); }
 }
@@ -1850,7 +1855,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
     .find((entry) => entry.target === targetId);
   if (!targetEntry) throw requestError("release repository target is unsupported", 409);
   const target = repositoryTarget(targetEntry.suite, targetEntry.architecture);
-  return withReleaseLease(env, `release-reconciliation-lock/early-${target.suite}-${target.architecture}.json`, async () => {
+  return withReleaseLease(env, snapshotLeaseKey("early", target.suite, target.architecture), async () => {
   const pointer = await readRecord(env.RELEASES, repositoryCurrentKey("early", target));
   const health = await activeSnapshotHealth(env, "early", pointer?.record.id, target.suite, target.architecture);
   if (!health?.healthy || !health.release_ids.includes(id)) return { record: pending, status: 200 };

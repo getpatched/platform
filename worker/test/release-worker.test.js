@@ -1658,6 +1658,14 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channels: ["public"] }),
     }), env);
     assert.equal(unauthorized.status, 401, "only the protected signing workflow may prune immutable snapshots");
+    const lease = "release-reconciliation-lock/public-focal-amd64.json";
+    bucket.entries.set(lease, { value: { owner: "activation", expires_at: Date.now() + 60_000 }, etag: "lease" });
+    const locked = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    assert.equal(locked.status, 409);
+    assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
+    bucket.entries.delete(lease);
     const activeObject = bucket.blobs.get(`repository-snapshots/public/${ids[0]}/${files[0].path}`);
     activeObject.customMetadata.path = "tampered";
     const refused = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
