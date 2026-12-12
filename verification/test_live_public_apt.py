@@ -23,15 +23,17 @@ class LivePublicAptMetadata(unittest.TestCase):
         candidate = b"Codename: focal\n"
         other = b"Codename: focal\nDate: different snapshot\n"
         detached_attempts = []
+        requests = []
 
-        def fake_fetch(_url, path):
-            path.write_bytes({"InRelease": b"clear-signed", "Release": candidate,
+        def fake_fetch(url, path):
+            requests.append(url)
+            path.write_bytes({"InRelease": candidate if "?verification=" in url else other, "Release": candidate,
                               "Release.gpg": b"detached-signature"}[path.name])
 
         def fake_gpgv(command):
             if command[1] == "--output":
                 self.assertEqual(Path(command[-1]).name, "InRelease")
-                Path(command[2]).write_bytes(other if len(detached_attempts) == 0 else candidate)
+                Path(command[2]).write_bytes(Path(command[-1]).read_bytes())
             else:
                 self.assertEqual([Path(value).name for value in command[-2:]], ["Release.gpg", "Release"])
                 detached_attempts.append(command)
@@ -51,6 +53,8 @@ class LivePublicAptMetadata(unittest.TestCase):
             self.assertEqual(record["releaseSha256"], hashlib.sha256(candidate).hexdigest())
             self.assertEqual(record["releaseGpgSha256"], hashlib.sha256(b"detached-signature").hexdigest())
             self.assertEqual(len(detached_attempts), 2)
+            self.assertTrue(all("?verification=" not in url for url in requests[:3]))
+            self.assertEqual(len({url.split("?verification=")[1] for url in requests[3:]}), 1)
             wait.assert_called_once_with(2)
 
             def reject_detached(command):

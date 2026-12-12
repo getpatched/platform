@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 from urllib.parse import quote
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from platform_policy import apt_source_list, target_profile
@@ -106,9 +107,11 @@ def verify_release_metadata(suite, keyring, directory):
     cleartext = directory / "InRelease.cleartext"
     for attempt in range(3):
         # These mutable URLs can cross an activation. Require one matching pair.
-        fetch(f"{base}/InRelease", inrelease)
-        fetch(f"{base}/Release", release)
-        fetch(f"{base}/Release.gpg", signature)
+        # A retry needs fresh cache keys for all three independently cached URLs.
+        query = f"?verification={uuid4().hex}" if attempt else ""
+        fetch(f"{base}/InRelease{query}", inrelease)
+        fetch(f"{base}/Release{query}", release)
+        fetch(f"{base}/Release.gpg{query}", signature)
         cleartext.unlink(missing_ok=True)
         run(["gpgv", "--output", str(cleartext), "--keyring", str(keyring), str(inrelease)])
         try:
