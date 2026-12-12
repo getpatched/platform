@@ -21,14 +21,12 @@ function makeEnv(objects = {}) {
   };
 }
 
-test("serves only the preview Focal release metadata and smoke package namespace", async () => {
+test("serves the four preview distributions and the shared smoke package namespace", async () => {
   const repositoryRoot = "/runs/321/2";
+  const suites = ["focal", "jammy", "bookworm", "trixie"];
+  const metadata = ["InRelease", "Release", "Release.gpg", "main/binary-amd64/Packages.gz", "main/source/Sources.xz"];
   const allowed = [
-    "/dists/focal/InRelease",
-    "/dists/focal/Release",
-    "/dists/focal/Release.gpg",
-    "/dists/focal/main/binary-amd64/Packages.gz",
-    "/dists/focal/main/source/Sources.xz",
+    ...suites.flatMap((suite) => metadata.map((path) => `/dists/${suite}/${path}`)),
     "/pool/main/g/getpatched-preview-smoke/getpatched-preview-smoke_0.1.0+preview1_all.deb",
     "/pool/main/g/getpatched-preview-smoke/getpatched-preview-smoke_0.1.0+preview1.dsc",
     "/pool/main/g/getpatched-preview-smoke/getpatched-preview-smoke_0.1.0+preview1.tar.xz",
@@ -41,7 +39,7 @@ test("serves only the preview Focal release metadata and smoke package namespace
     assert.notEqual(response.status, 404, path);
   }
   assert.equal(env.requested.length, allowed.length);
-  assert.ok(env.requested.every((key) => key.startsWith("runs/321/2/dists/focal/") || key.startsWith("runs/321/2/pool/main/g/getpatched-preview-smoke/") || key.endsWith("archive-keyring.asc")));
+  assert.deepEqual(env.requested, allowed.map((path) => `runs/321/2${path}`));
 });
 
 test("normalizes an encoded plus in Debian package versions without allowing other escapes", async () => {
@@ -61,6 +59,8 @@ test("rejects other hosts, paths, encoded paths, and write methods without readi
   for (const request of [
     new Request("https://repo.getpatched.dev/dists/focal/InRelease"),
     new Request("https://preview.getpatched.dev/dists/jammy/InRelease"),
+    new Request("https://preview.getpatched.dev/runs/321/2/dists/sid/InRelease"),
+    new Request("https://preview.getpatched.dev/runs/321/2/dists/trixie/main/binary-arm64/Packages.gz"),
     new Request("https://preview.getpatched.dev/internal/repository-snapshots/public"),
     new Request("https://preview.getpatched.dev/pool/main/g/getpatched-preview-smoke/other.deb"),
     new Request("https://preview.getpatched.dev/runs/0/1/dists/focal/InRelease"),

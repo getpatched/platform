@@ -27,7 +27,7 @@ jobs:
           node --test worker/test/preview-apt.test.js
           python3 -B -m unittest verification.test_preview_apt -v
           python3 -m py_compile scripts/build-preview-apt.py scripts/sign-preview-apt.py
-      - name: Build the test-only Focal repository
+      - name: Build the test-only repository
         env:
           GETPATCHED_PREVIEW_VERSION: 0.1.0+preview1.${{ github.run_id }}.${{ github.run_attempt }}
         run: |
@@ -96,46 +96,80 @@ jobs:
           test -n "$GETPATCHED_PREVIEW_R2_ENDPOINT"
           bucket="s3://getpatched-apt-preview"
           repository_prefix="$bucket/runs/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
-          aws s3 cp preview-repository/ "$repository_prefix/" --recursive --exclude 'dists/focal/InRelease' --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
-          aws s3 cp preview-repository/dists/focal/InRelease "$repository_prefix/dists/focal/InRelease" --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
+          aws s3 cp preview-repository/ "$repository_prefix/" --recursive --exclude 'dists/*/InRelease' --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
+          for suite in focal jammy bookworm trixie; do
+            aws s3 cp "preview-repository/dists/$suite/InRelease" "$repository_prefix/dists/$suite/InRelease" --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
+          done
 
-  verify-clean-focal-client:
+  verify-clean-client:
+    name: Verify clean ${{ matrix.suite }} amd64 client
     needs: publish-preview
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     environment: getpatched-apt-preview
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    container: ubuntu:20.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: focal
+            image: ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a
+          - suite: jammy
+            image: ubuntu:22.04@sha256:076e7bf82319619f28dd0aa9c02ab34b055ad37100395b4f49a2ffba04fb5e11
+          - suite: bookworm
+            image: debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880
+          - suite: trixie
+            image: debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1
+    container: ${{ matrix.image }}
     env:
       GETPATCHED_PREVIEW_SIGNING_FINGERPRINT: ${{ vars.GETPATCHED_PREVIEW_SIGNING_FINGERPRINT }}
       GETPATCHED_PREVIEW_VERSION: 0.1.0+preview1.${{ github.run_id }}.${{ github.run_attempt }}
       GETPATCHED_PREVIEW_REPOSITORY_BASE: https://preview.getpatched.dev/runs/${{ github.run_id }}/${{ github.run_attempt }}
+      GETPATCHED_PREVIEW_SUITE: ${{ matrix.suite }}
     steps:
       - name: Install clean-client verification tools
         run: |
-          apt-get update
+          apt-get update --error-on=any
           DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends ca-certificates curl dpkg-dev gnupg
       - name: Verify preview key, signature, package installation, and source retrieval
         shell: bash
         run: |
           set -euo pipefail
           test -n "$GETPATCHED_PREVIEW_SIGNING_FINGERPRINT"
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 --output /tmp/getpatched-preview-key.asc "$GETPATCHED_PREVIEW_REPOSITORY_BASE/getpatched-preview-archive-keyring.asc"
-          actual_fingerprint="$(gpg --batch --show-keys --with-colons /tmp/getpatched-preview-key.asc | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          test "$(dpkg --print-architecture)" = amd64
+          . /etc/os-release
+          test "$VERSION_CODENAME" = "$GETPATCHED_PREVIEW_SUITE"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          curl_options=(--fail --silent --show-error --retry 5 --retry-delay 2 --max-time 40)
+          curl "${curl_options[@]}" --output "$work/key.asc" "$GETPATCHED_PREVIEW_REPOSITORY_BASE/getpatched-preview-archive-keyring.asc"
+          actual_fingerprint="$(gpg --batch --show-keys --with-colons "$work/key.asc" | awk -F: '
+            $1 == "pub" { primary = 1 }
+            $1 == "fpr" && primary { print toupper($10); primary = 0 }
+          ')"
           test "$actual_fingerprint" = "${GETPATCHED_PREVIEW_SIGNING_FINGERPRINT^^}"
-          gpg --batch --dearmor --output /usr/share/keyrings/getpatched-preview.gpg /tmp/getpatched-preview-key.asc
-          curl --fail --silent --show-error --retry 5 --retry-delay 2 --output /tmp/getpatched-preview-InRelease "$GETPATCHED_PREVIEW_REPOSITORY_BASE/dists/focal/InRelease"
-          gpgv --keyring /usr/share/keyrings/getpatched-preview.gpg /tmp/getpatched-preview-InRelease
+          keyring=/usr/share/keyrings/getpatched-preview.gpg
+          gpg --batch --dearmor --output "$keyring" "$work/key.asc"
+          for file in InRelease Release Release.gpg; do
+            curl "${curl_options[@]}" --output "$work/$file" "$GETPATCHED_PREVIEW_REPOSITORY_BASE/dists/$GETPATCHED_PREVIEW_SUITE/$file"
+          done
+          gpgv --keyring "$keyring" --output "$work/inline-release" "$work/InRelease"
+          gpgv --keyring "$keyring" "$work/Release.gpg" "$work/Release"
+          cmp "$work/inline-release" "$work/Release"
+          grep -Fx "Codename: $GETPATCHED_PREVIEW_SUITE" "$work/Release"
           cat >/etc/apt/sources.list.d/getpatched-preview.list <<EOF
-          deb [arch=amd64 signed-by=/usr/share/keyrings/getpatched-preview.gpg] $GETPATCHED_PREVIEW_REPOSITORY_BASE focal main
-          deb-src [arch=amd64 signed-by=/usr/share/keyrings/getpatched-preview.gpg] $GETPATCHED_PREVIEW_REPOSITORY_BASE focal main
+          deb [arch=amd64 signed-by=$keyring] $GETPATCHED_PREVIEW_REPOSITORY_BASE $GETPATCHED_PREVIEW_SUITE main
+          deb-src [arch=amd64 signed-by=$keyring] $GETPATCHED_PREVIEW_REPOSITORY_BASE $GETPATCHED_PREVIEW_SUITE main
           EOF
-          apt-get update
-          apt-cache show getpatched-preview-smoke | grep -F "Version: $GETPATCHED_PREVIEW_VERSION"
+          apt-get update --error-on=any
+          apt-cache show getpatched-preview-smoke | grep -Fx "Version: $GETPATCHED_PREVIEW_VERSION"
           DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends "getpatched-preview-smoke=$GETPATCHED_PREVIEW_VERSION"
           getpatched-preview-smoke | grep -Fx "GetPatched isolated public preview package: $GETPATCHED_PREVIEW_VERSION"
           dpkg-query -W -f='${Status} ${Version}\n' getpatched-preview-smoke | grep -F "install ok installed $GETPATCHED_PREVIEW_VERSION"
-          mkdir -p /tmp/getpatched-preview-source
-          cd /tmp/getpatched-preview-source
-          apt-get source getpatched-preview-smoke
-          find /tmp/getpatched-preview-source -path '*/usr/bin/getpatched-preview-smoke' -type f -print -quit | grep -q .
+          source_dir="$work/source"
+          mkdir -m 1777 "$source_dir"
+          chmod 0755 "$work"
+          cd "$source_dir"
+          apt-get source "getpatched-preview-smoke=$GETPATCHED_PREVIEW_VERSION"
+          source_command="getpatched-preview-smoke-$GETPATCHED_PREVIEW_VERSION/usr/bin/getpatched-preview-smoke"
+          cmp "$source_command" /usr/bin/getpatched-preview-smoke

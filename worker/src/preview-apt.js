@@ -1,16 +1,6 @@
 const PACKAGE_DIRECTORY = "pool/main/g/getpatched-preview-smoke/";
 const PACKAGE_FILE = /^getpatched-preview-smoke_[0-9][A-Za-z0-9.+~:-]*(?:_(?:all|amd64)\.deb|\.dsc|\.tar\.xz)$/;
-const INDEX_FILES = new Set([
-  "dists/focal/InRelease",
-  "dists/focal/Release",
-  "dists/focal/Release.gpg",
-  "dists/focal/main/binary-amd64/Packages",
-  "dists/focal/main/binary-amd64/Packages.gz",
-  "dists/focal/main/binary-amd64/Packages.xz",
-  "dists/focal/main/source/Sources",
-  "dists/focal/main/source/Sources.gz",
-  "dists/focal/main/source/Sources.xz",
-]);
+const INDEX_FILE = /^dists\/(?:focal|jammy|bookworm|trixie)\/(?:InRelease|Release(?:\.gpg)?|main\/(?:binary-amd64\/Packages|source\/Sources)(?:\.(?:gz|xz))?)$/;
 
 function publicPath(path) {
   const relativePath = path.startsWith("/") ? path.slice(1) : path;
@@ -18,7 +8,7 @@ function publicPath(path) {
   if (!match) return null;
   const repositoryPath = match[3];
   const allowed = repositoryPath === "getpatched-preview-archive-keyring.asc" ||
-    INDEX_FILES.has(repositoryPath) ||
+    INDEX_FILE.test(repositoryPath) ||
     (repositoryPath.startsWith(PACKAGE_DIRECTORY) && PACKAGE_FILE.test(repositoryPath.slice(PACKAGE_DIRECTORY.length)));
   return allowed ? `runs/${match[1]}/${match[2]}/${repositoryPath}` : null;
 }

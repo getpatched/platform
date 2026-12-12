@@ -3,7 +3,9 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,30 +16,31 @@ SPEC.loader.exec_module(BUILD)
 
 
 class PreviewAptContract(unittest.TestCase):
-    def test_release_metadata_hashes_each_focal_index_and_expires(self):
+    def test_release_metadata_authenticates_all_four_suites(self):
         instant = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc)
-        with self.subTest("unsigned release metadata"):
-            import tempfile
-
-            with tempfile.TemporaryDirectory() as temporary:
-                repository = Path(temporary)
-                focal = repository / "dists" / "focal"
-                focal.mkdir(parents=True)
-                index = focal / "main" / "binary-amd64" / "Packages.gz"
-                index.parent.mkdir(parents=True)
-                index.write_bytes(b"package-index\n")
-                release = BUILD.write_release(repository, [index], now=instant).read_text()
-        digest = hashlib.sha256(b"package-index\n").hexdigest()
-        index_size = len(b"package-index\n")
-        self.assertIn("Suite: focal\nCodename: focal\n", release)
-        self.assertIn("Date: Thu, 19 Nov 2026 12:00:00 +0000\n", release)
-        self.assertIn("Valid-Until: Thu, 26 Nov 2026 12:00:00 +0000\n", release)
-        self.assertIn("Architectures: amd64\nComponents: main\n", release)
-        self.assertIn(f"{digest} {index_size} main/binary-amd64/Packages.gz", release)
+        suites = {"focal", "jammy", "bookworm", "trixie"}
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = Path(temporary)
+            with patch.object(BUILD, "build_package"), patch.object(BUILD, "run") as run:
+                run.return_value.stdout = b"package-index\n"
+                BUILD.build_repository(repository, now=instant)
+            self.assertEqual({path.name for path in (repository / "dists").iterdir()}, suites)
+            for suite in suites:
+                with self.subTest(suite=suite):
+                    dist = repository / "dists" / suite
+                    release = (dist / "Release").read_text()
+                    self.assertIn(f"Suite: {suite}\nCodename: {suite}\n", release)
+                    self.assertIn("Date: Thu, 19 Nov 2026 12:00:00 +0000\n", release)
+                    self.assertIn("Valid-Until: Thu, 26 Nov 2026 12:00:00 +0000\n", release)
+                    self.assertIn("Architectures: amd64\nComponents: main\n", release)
+                    indexes = [path for path in (dist / "main").rglob("*") if path.is_file()]
+                    self.assertEqual(len(indexes), 6)
+                    for index in indexes:
+                        payload = index.read_bytes()
+                        digest = hashlib.sha256(payload).hexdigest()
+                        self.assertIn(f" {digest} {len(payload)} {index.relative_to(dist)}\n", release)
 
     def test_preview_version_rejects_non_native_or_path_like_values(self):
-        import tempfile
-
         with tempfile.TemporaryDirectory() as temporary:
             with self.assertRaisesRegex(ValueError, "valid native Debian version"):
                 BUILD.build_package(Path(temporary), "../../etc/passwd")
@@ -56,8 +59,6 @@ class PreviewAptContract(unittest.TestCase):
         )
 
     def test_builder_refuses_to_delete_existing_output_contents(self):
-        import tempfile
-
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "repository"
             output.mkdir()
@@ -107,16 +108,19 @@ class PreviewAptContract(unittest.TestCase):
         self.assertIn("https://preview.getpatched.dev", workflow)
         self.assertNotIn("https://repo.getpatched.dev", workflow)
         self.assertNotIn("GETPATCHED_SIGNING_KEY_ARMORED", workflow)
-        self.assertIn("--exclude 'dists/focal/InRelease'", workflow)
+        self.assertIn("--exclude 'dists/*/InRelease'", workflow)
         self.assertIn('repository_prefix="$bucket/runs/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"', workflow)
-        self.assertIn('"$repository_prefix/dists/focal/InRelease"', workflow)
+        self.assertIn('"$repository_prefix/dists/$suite/InRelease"', workflow)
         self.assertIn("GETPATCHED_PREVIEW_REPOSITORY_BASE: https://preview.getpatched.dev/runs/${{ github.run_id }}/${{ github.run_attempt }}", workflow)
-        self.assertIn("$GETPATCHED_PREVIEW_REPOSITORY_BASE focal main", workflow)
+        self.assertIn("$GETPATCHED_PREVIEW_REPOSITORY_BASE $GETPATCHED_PREVIEW_SUITE main", workflow)
         self.assertNotRegex(workflow, r'"\$bucket/(?:dists|pool)/')
 
-    def test_clean_focal_client_uses_current_archive_and_protected_environment(self):
+    def test_clean_clients_match_configured_images_and_use_the_protected_environment(self):
         workflow = (ROOT / ".github" / "workflows" / "preview-apt-smoke.yml").read_text()
-        verify_job = workflow.split("  verify-clean-focal-client:\n", 1)[1]
+        verify_job = workflow.split("  verify-clean-client:\n", 1)[1]
+        config = json.loads((ROOT / "packages.json").read_text())
+        for target in config["targets"].values():
+            self.assertIn(f"suite: {target['codename']}\n            image: {target['baseImage']}", verify_job)
         self.assertIn("environment: getpatched-apt-preview", verify_job)
         self.assertNotIn("old-releases.ubuntu.com", verify_job)
         self.assertNotIn("sed -i", verify_job)
