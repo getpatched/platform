@@ -209,6 +209,27 @@ class PrivateStagingManifest(unittest.TestCase):
                 STAGE.call(endpoint, "POST", body={})
             self.assertEqual(request.call_count, 1)
 
+    def test_registration_honors_bounded_github_rate_limit_delay(self):
+        endpoint = "https://repo.getpatched.dev/internal/releases"
+        for wait in (75, 3600):
+            with self.subTest(wait=wait):
+                headers = Message()
+                headers["Retry-After"] = str(wait)
+                limited = urllib.error.HTTPError(endpoint, 503, "rate limited", headers, io.BytesIO(b"upstream details"))
+                conflict = urllib.error.HTTPError(endpoint, 409, "conflict", Message(), io.BytesIO())
+                with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
+                    STAGE.PUBLISH, "open_without_redirect", side_effect=[limited, conflict]
+                ) as request, patch.object(STAGE.time, "sleep") as sleep:
+                    message = "HTTP 409" if wait == 75 else "Retry in at least 3600 seconds"
+                    with self.assertRaisesRegex(RuntimeError, message):
+                        STAGE.call(endpoint, "POST", body={})
+                    if wait == 75:
+                        sleep.assert_called_once_with(75)
+                        self.assertEqual(request.call_count, 2)
+                    else:
+                        sleep.assert_not_called()
+                        self.assertEqual(request.call_count, 1)
+
     def test_authenticated_staging_does_not_follow_redirects(self):
         calls = []
 

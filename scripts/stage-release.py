@@ -41,6 +41,7 @@ def call(endpoint, method, body=None, path=None):
         content_type = "application/json"
 
     for attempt in range(5):
+        delay = 2 ** attempt
         try:
             headers = {"Authorization": "Bearer " + PUBLISH.request_token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
             if content_type:
@@ -60,12 +61,18 @@ def call(endpoint, method, body=None, path=None):
                         "repository scope and Administration read permission. Confirm the source-tag ruleset exposes an "
                         "empty bypass_actors list to that credential. See docs/operations-runbook.md"
                     ) from None
+                if error.code == 503 and method == "POST" and endpoint.endswith("/internal/releases"):
+                    retry_after = error.headers.get("retry-after", "") if error.headers else ""
+                    if re.fullmatch(r"[0-9]{1,16}", retry_after):
+                        delay = max(delay, int(retry_after))
+                        if delay > 120 or attempt == 4:
+                            raise RuntimeError(f"GitHub rate limited release registration. Retry in at least {delay} seconds") from None
                 if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
                     raise RuntimeError(f"private staging request returned HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError) as error:
             if attempt == 4:
                 raise RuntimeError(f"release Worker request failed after retries: {error.reason if isinstance(error, urllib.error.URLError) else error}") from None
-        time.sleep(2 ** attempt)
+        time.sleep(delay)
 
 
 

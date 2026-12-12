@@ -2644,19 +2644,30 @@ async function registerRelease(request, env) {
   if (!/^[a-f0-9]{64}$/.test(record.platform_policy_sha256 || "")) return json({ error: "platform_policy_sha256 must be a lowercase SHA-256 digest" }, 422);
   assertRelease(record);
   const key = stateKey(record.id);
-  const existing = await readRecord(env.RELEASES, key);
+  let existing = await readRecord(env.RELEASES, key);
   if (!existing) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);
     }
     try {
       await requireImmutableReleasesEnabled(env, record.repository);
-      await requireSourceTagProtection(env, record.repository);
-    } catch (error) {
-      if (error instanceof TypeError || error.githubStatus === 408 || error.githubStatus === 429 || error.githubRateLimited || error.githubStatus >= 500) {
-        throw requestError("GitHub release repository protection check is temporarily unavailable", 503);
+      const { creationRestricted } = await requireSourceTagProtection(env, record.repository);
+      if (creationRestricted && !await verifySourceReleaseTag(env, record, false)) {
+        throw new Error("protected source release tag must already exist when its creation is restricted");
       }
-      throw requestError("GitHub release repository protections could not be verified with the Worker release credential", 412);
+    } catch (error) {
+      existing = await readRecord(env.RELEASES, key);
+      if (!existing && error.githubRetryAfter !== undefined) {
+        const response = json({ error: "GitHub rate limited the release repository protection check" }, 503);
+        response.headers.set("retry-after", String(error.githubRetryAfter));
+        return response;
+      }
+      if (!existing) {
+        if (error instanceof TypeError || error.githubStatus === 408 || error.githubStatus >= 500) {
+          throw requestError("GitHub release repository protection check is temporarily unavailable", 503);
+        }
+        throw requestError("GitHub release repository protections could not be verified with the Worker release credential", 412);
+      }
     }
   }
   const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
@@ -2757,8 +2768,19 @@ async function githubRequest(env, path, options = {}, purpose = "release") {
   if (!response.ok) {
     const error = new Error(`GitHub API returned ${response.status} for ${path}`);
     error.githubStatus = response.status;
-    error.githubRateLimited = response.status === 403 &&
-      (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after"));
+    if (response.status === 403 || response.status === 429) {
+      const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+      const retryAfter = response.headers.get("retry-after") || "";
+      if (response.status === 429 || exhausted || retryAfter ||
+          /rate limit/i.test((await response.json().catch(() => null))?.message ?? "")) {
+        const reset = exhausted ? Number(response.headers.get("x-ratelimit-reset")) : 0;
+        const retryDate = retryAfter && !/^\d+$/.test(retryAfter) ? Date.parse(retryAfter) : NaN;
+        const explicit = /^\d{1,9}$/.test(retryAfter) ? Number(retryAfter)
+          : Number.isFinite(retryDate) ? Math.ceil((retryDate - Date.now()) / 1000) : 0;
+        const resetDelay = Number.isSafeInteger(reset) ? reset - Math.floor(Date.now() / 1000) : 0;
+        error.githubRetryAfter = Math.max(explicit, resetDelay, 0) || 60;
+      }
+    }
     throw error;
   }
   return response;
@@ -2897,7 +2919,7 @@ async function requireSourceTagProtection(env, repository) {
           includes.includes("refs/tags/getpatched-source/*") &&
           includes.includes("refs/tags/getpatched-source/**/*") &&
           (rule.conditions?.ref_name?.exclude || []).length === 0 &&
-          names.has("update") && names.has("deletion")) return;
+          names.has("update") && names.has("deletion")) return { creationRestricted: names.has("creation") };
       throw new Error("source release tag ruleset is incomplete or allows bypass");
     }
     page += 1;
