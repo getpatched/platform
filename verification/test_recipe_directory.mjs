@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
+
+async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json"))) {
+  const elements = new Map();
+  function element(selector) {
+    if (!elements.has(selector)) elements.set(selector, {
+      value: "", hidden: true, closest: element,
+      addEventListener(event, callback) { this[event] = callback; },
+    });
+    return elements.get(selector);
+  }
+  const filters = ["all", "public", "sponsor", "recipe", "baseline", "archive"].map(filter => ({
+    ...element(filter), dataset: { filter }, classList: { toggle() {} },
+    querySelector: () => element(filter + "-count"), setAttribute() {},
+  }));
+  const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
+  const fetch = async path => ({
+    ok: path !== "/recipes.json" || !!recipes,
+    json: () => path === "/recipes.json" ? recipes : catalogue,
+  });
+  await vm.runInNewContext(asset("catalogue.js"), { document, fetch });
+  return {
+    select: name => filters.find(button => button.dataset.filter === name).click(),
+    search(value) {
+      const field = element("#package-search");
+      field.value = value;
+      field.input();
+    },
+    html: () => element("#package-rows").innerHTML,
+    partial: () => !element("#recipe-error").hidden,
+  };
+}
+
+test("package search keeps verification, development, baseline and history separate", async () => {
+  const ui = await boot();
+  assert.equal(ui.partial(), false);
+  assert.equal(ui.html().match(/data-source="libgit2"/g).length, 3); // two verified and an archive
+  ui.search("CVE-2026-41080");
+  assert.match(ui.html(), /expat.*?Bookworm/is);
+  assert.doesNotMatch(ui.html(), /Hosted verification passed|Public immediately|\/releases/);
+  ui.search("CVE-2026-69186");
+  assert.match(ui.html(), /Retired/);
+  ui.select("public");
+  assert.equal(ui.html(), "");
+  ui.search("");
+  ui.select("baseline");
+  assert.match(ui.html(), /apache2/);
+  assert.doesNotMatch(ui.html(), /Published|\.patch|\+getpatched/);
+  ui.select("archive");
+  assert.match(ui.html(), /CVE-2026-12912/);
+  assert.doesNotMatch(ui.html(), /Hosted verification passed/);
+});
+
+test("a same-version patch change cannot inherit release evidence", async () => {
+  const recipes = JSON.parse(asset("recipes.json"));
+  const row = recipes.find(r => r.source === "libarchive" && r.target === "ubuntu-focal-amd64");
+  row.patches[0].sha256 = "0".repeat(64);
+  row.patches[0].title = "<img onerror=alert(1)>";
+  const ui = await boot(recipes);
+  ui.select("recipe");
+  assert.match(ui.html(), /&lt;img/);
+  assert.doesNotMatch(ui.html(), /<img|Published|Hosted verification passed/);
+});
+
+test("a directory outage keeps verified downloads visible and warns about missing data", async () => {
+  const ui = await boot(null);
+  assert.equal(ui.partial(), true);
+  assert.match(ui.html(), /Published in the public signed APT repository/);
+});
+
+test("verified rows retain the exact recipe and unselected files link their declared scope", async () => {
+  const ui = await boot();
+  ui.search("libarchive");
+  const recipes = JSON.parse(asset("recipes.json"));
+  const focal = recipes.find(r => r.source === "libarchive" && r.target === "ubuntu-focal-amd64");
+  assert.equal(ui.html().match(/data-source="libarchive"/g).length, 2);
+  for (const file of ["package-manifest.json", "targets/ubuntu/focal-amd64.json", "patches/metadata.json", ".github/workflows/package-ci.yml"]) {
+    assert.ok(ui.html().includes("/blob/" + focal.commit + "/" + file));
+  }
+  ui.search("CVE-2026-12912");
+  assert.match(ui.html(), /debian-bookworm-amd64 · 4.5.0-6\+deb12u4/);
+  assert.match(ui.html(), /\/blob\/[0-9a-f]{40}\/patches\/metadata.json/);
+  assert.doesNotMatch(ui.html(), /Hosted verification passed/);
+});
+
+test("broken CVE data cannot corrupt verified search", async () => {
+  for (const cves of [null, [], ["invalid"]]) {
+    const recipes = JSON.parse(asset("recipes.json"));
+    recipes.at(-1).patches[0].cves = cves;
+    const ui = await boot(recipes);
+    assert.ok(ui.partial());
+    ui.search("libarchive");
+    assert.match(ui.html(), /Published in the public signed APT repository/);
+    assert.doesNotMatch(ui.html(), /data-state/);
+  }
+});
+
+test("legacy patchUrl rows remain available alongside separate recipes", async () => {
+  const catalogue = JSON.parse(asset("catalogue.json"));
+  const focal = catalogue.packages.find(p => p.source === "libarchive").targets["ubuntu-focal-amd64"];
+  delete focal.patches;
+  const ui = await boot(undefined, catalogue);
+  assert.equal(ui.partial(), false);
+  ui.search("libarchive");
+  assert.ok(ui.html().includes(focal.patchUrl));
+  assert.match(ui.html(), /Published in the public signed APT repository/);
+  assert.match(ui.html(), /data-state="recipe"/);
+  assert.equal(ui.html().match(/data-source="libarchive"/g).length, 3);
+});

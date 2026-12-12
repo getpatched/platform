@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Public recipe inventory · 12 December 2026 UTC
+
+The website directory covers 17 public repositories. Twelve select patches on 22 maintained amd64 targets. Five build unpatched baselines. The nine development-verified rows remain separate from unverified builds and history. Current signed APT availability is four public Ubuntu targets and one Focal libxml2 sponsor trial. No Debian suite is live. Each package runs shared CI, but production handoff still requires the protected Platform workflow. [Inventory, caveats and refresh procedure](EVIDENCE.md#public-recipe-directory--12-december-2026-utc)
+
 The public APT audit can require both provenance documents on a new immutable source release. It verifies their bytes and resolves the source tag to the reported recipe commit. All four existing public Ubuntu targets passed the audit for older releases. [Immutable provenance evidence](EVIDENCE.md#immutable-public-source-provenance--12-december-2026-utc)
 
 The public APT verifier checks the signed suite and architecture, and requires the clean client to use that exact authenticated snapshot. All four public Ubuntu targets passed installation and source retrieval again. [Signed snapshot verification](EVIDENCE.md#exact-signed-public-apt-snapshot--12-december-2026-utc)

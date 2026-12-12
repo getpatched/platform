@@ -1,0 +1,116 @@
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+class RecipeDirectory(unittest.TestCase):
+    def test_public_snapshot(self):
+        rows = json.loads((ROOT / "site/recipes.json").read_text())
+        by_key = {(row["source"], row["target"]): row for row in rows}
+        self.assertEqual(len(by_key), len(rows))
+        self.assertGreaterEqual(len({row["source"] for row in rows}), 17)
+        self.assertEqual(by_key["c-ares", "debian-trixie-amd64"]["state"], "retired")
+        self.assertEqual(by_key["apache2", "debian-trixie-amd64"]["state"], "baseline")
+        self.assertEqual(by_key["expat", "debian-bookworm-amd64"]["branch"], "getpatched/debian-bookworm")
+        for row in rows:
+            if row["state"] == "unselected":
+                self.assertIsNone(row["target"])
+                for patch in row["patches"]:
+                    self.assertRegex(patch["commit"], r"^[0-9a-f]{40}$")
+                continue
+            self.assertRegex(row["commit"], r"^[0-9a-f]{40}$")
+            self.assertIn(row["state"], ("baseline", "recipe", "retired"))
+            self.assertEqual(bool(row["patches"]), row["state"] != "baseline")
+            self.assertNotIn("verification", row)
+            self.assertNotIn("releaseStatus", row)
+        for package in json.loads((ROOT / "site/catalogue.json").read_text())["packages"]:
+            for target in package["targets"]:
+                self.assertEqual(by_key[package["source"], target]["state"], "recipe")
+
+    def test_patch_file_integrity_and_source_selection(self):
+        from recipe_directory import collect_target
+        import hashlib
+        profile = dict(distribution="Debian", codename="bookworm", architecture="amd64", releaseVersion="12")
+        target = dict(id="debian-bookworm-amd64", base=dict(**profile, release="12"), patches=["fix"],
+                      source={"version": "1"}, supportedSourceVersions=["1"], packageVersion="1+getpatched1",
+                      releaseSerial=1)
+        patch = dict(id="fix", kind="security", file="fix.patch", title="Example", cves=["CVE-2026-1234"],
+                     sha256=hashlib.sha256(b"content").hexdigest(),
+                     appliesTo=[dict(target=target["id"], sourceVersion="1")])
+        args = ("example", profile, "main", "a" * 40, target, {"patches": [patch]})
+        self.assertEqual(collect_target(*args, lambda path: b"content")["state"], "recipe")
+        with self.assertRaisesRegex(ValueError, "Invalid patch file"):
+            collect_target(*args, lambda path: b"modified")
+        patch["appliesTo"][0]["sourceVersion"] = "2"
+        with self.assertRaisesRegex(ValueError, "invalid patch"):
+            collect_target(*args, lambda path: b"content")
+        target["status"] = "ci-baseline"
+        with self.assertRaisesRegex(ValueError, "inconsistent patch"):
+            collect_target(*args, lambda path: b"content")
+
+    def test_patch_kind_controls_cve_requirements(self):
+        import hashlib
+        from recipe_directory import patch_summary
+        patch = dict(id="fix", kind="security", file="fix.patch", title="Example",
+                     sha256=hashlib.sha256(b"content").hexdigest())
+        for cves in (None, [], ["not a CVE"], "CVE-2026-1234"):
+            with self.assertRaises(ValueError):
+                patch_summary(dict(**patch, cves=cves), lambda path: b"content")
+        with self.assertRaises(ValueError):
+            patch_summary(patch, lambda path: b"content")
+        patch["kind"] = "build-compatibility"
+        with self.assertRaises(ValueError):
+            patch_summary(dict(**patch, cves=["CVE-2026-1234"]), lambda path: b"content")
+
+    def test_preferred_branch_replaces_default_but_keeps_other_patch_bytes(self):
+        import hashlib
+        import tempfile
+        from recipe_directory import git, inventory
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "packaging-example"
+            repo.mkdir()
+            git(repo, "init", "-q", "-b", "main")
+            key = "debian-bookworm-amd64"
+            profile = json.loads((ROOT / "packages.json").read_text())["targets"][key]
+            path = "targets/debian/bookworm-amd64.json"
+
+            def write(name, data):
+                dest = repo / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(json.dumps(data))
+
+            write("package-manifest.json", dict(
+                schemaVersion=3, project={"repository": "getpatched/packaging-example"},
+                package={"source": "example"}, patchMetadata="patches/metadata.json",
+                targets=[dict(id=key, file=path)]))
+            write(".github/workflows/package-ci.yml", {})
+            write(path, dict(id=key, base=dict(**profile, release="12"), patches=["fix"],
+                             source={"version": "1"}, supportedSourceVersions=["1"],
+                             packageVersion="1+getpatched1", releaseSerial=1))
+
+            def revision(content):
+                digest = hashlib.sha256(content).hexdigest()
+                write("patches/metadata.json", {"patches": [dict(
+                    id="fix", kind="security", file="fix.patch", title="Example",
+                    cves=["CVE-2026-1234"], sha256=digest, appliesTo=[dict(target=key, sourceVersion="1")])]})
+                (repo / "patches/fix.patch").write_bytes(content)
+                git(repo, "add", ".")
+                git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "commit", "-q", "--no-gpg-sign", "-m", "fixture")
+                return digest
+
+            old = revision(b"original")
+            fallback, = inventory(repo, "main", {key: profile})
+            self.assertEqual(fallback["branch"], "main")
+            git(repo, "checkout", "-q", "-b", profile["sourceBranch"])
+            new = revision(b"updated")
+            current, history = inventory(repo, "main", {key: profile})
+            self.assertEqual(current["branch"], profile["sourceBranch"])
+            self.assertEqual(current["patches"][0]["sha256"], new)
+            self.assertEqual(history["state"], "unselected")
+            self.assertEqual(history["patches"][0]["sha256"], old)
+            self.assertEqual(history["patches"][0]["commit"], fallback["commit"])

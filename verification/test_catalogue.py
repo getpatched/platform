@@ -372,7 +372,7 @@ class PublicCatalogueContract(unittest.TestCase):
         self.assertIn("release links for published versions", page)
         self.assertIn("Hosted verification has passed for all six Focal candidates", page)
         self.assertIn("Ubuntu Pro/ESM compatibility is not tested or supported", page)
-        self.assertIn("Each row links to its source, patch, regression tests and release history", page)
+        self.assertIn("For verified candidates, each row links to its source, patch, regression tests and release history", page)
         self.assertNotIn("Debian Trixie c-ares", page)
         self.assertIn("Any sponsor delay starts only after sponsor publication", page)
         self.assertIn("temporary signed APT client smoke test", page)

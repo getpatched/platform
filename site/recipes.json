@@ -1,0 +1,829 @@
+[
+  {
+    "source": "apache2",
+    "branch": "main",
+    "commit": "da88abf262a09b00480ab79343a8d56851c4df80",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "2.4.72-1~deb13u1",
+    "version": "2.4.72-1~deb13u1+getpatched1",
+    "patches": [],
+    "state": "baseline"
+  },
+  {
+    "source": "bind9",
+    "branch": "main",
+    "commit": "a76e0457745f1d77af36e32e57e95c34716707c8",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "1:9.20.30-1~deb13u1",
+    "version": "1:9.20.30-1~deb13u1+getpatched1",
+    "patches": [],
+    "state": "baseline"
+  },
+  {
+    "source": "brotli",
+    "branch": "getpatched/focal",
+    "commit": "8fcc04c2384b447ec810ee58394b6f1e0ef5b4eb",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "1.0.7-6ubuntu0.1",
+    "version": "1.0.7-6ubuntu0.1+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-111497-invalid-block-switch",
+        "file": "CVE-2026-111497-focal.patch",
+        "title": "Reject invalid block switches before decoder state corruption",
+        "kind": "security",
+        "sha256": "44209e642d901a6d7a554cd12743bd88614f5574754c54a7f9b9ea13a721d87a",
+        "cves": [
+          "CVE-2026-111497"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "c-ares",
+    "branch": "getpatched/debian-trixie",
+    "commit": "94272f7c280880ee59761fae559faf376412adf4",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "1.34.5-1+deb13u1",
+    "version": "1.34.5-1+deb13u1+getpatched2",
+    "patches": [
+      {
+        "id": "cve-2026-69184-pointer-chain",
+        "file": "CVE-2026-69184-trixie.patch",
+        "title": "Bound DNS name expansion and compression-pointer traversal",
+        "kind": "security",
+        "sha256": "3e49e3fe257622773b0879c8f6be005bdd5eda25608877e79b682d11590e59f1",
+        "cves": [
+          "CVE-2026-69184"
+        ]
+      },
+      {
+        "id": "cve-2026-69186-record-count-allocation",
+        "file": "CVE-2026-69186-trixie.patch",
+        "title": "Validate DNS record counts before preallocation",
+        "kind": "security",
+        "sha256": "e92a29dc0a6f2d552aa098c38daadba6af0b50bcd3d07635f51a71c30ca54007",
+        "cves": [
+          "CVE-2026-69186"
+        ]
+      }
+    ],
+    "state": "retired"
+  },
+  {
+    "source": "c-ares",
+    "branch": "getpatched/focal",
+    "commit": "d1477dca9c614178e2513b796525f6c1fe2306ca",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "1.15.0-1ubuntu0.5",
+    "version": "1.15.0-1ubuntu0.5+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-69184-name-length-focal",
+        "file": "CVE-2026-69184-focal.patch",
+        "title": "Reject overlong DNS names after compression-pointer expansion",
+        "kind": "security",
+        "sha256": "6bc711a379a0dc567551da0f3a98dce7f73c969dbc56af179c71376ca384e1e4",
+        "cves": [
+          "CVE-2026-69184"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "c-ares",
+    "target": null,
+    "state": "unselected",
+    "patches": [
+      {
+        "id": "cve-2026-69184-pointer-chain",
+        "file": "CVE-2026-69184-trixie.patch",
+        "title": "Bound DNS name expansion and compression-pointer traversal",
+        "kind": "security",
+        "sha256": "8f83e7d5aa0bfce4cbc704558488a734a3ae61c09109a2442e32a8140ce2b853",
+        "cves": [
+          "CVE-2026-69184"
+        ],
+        "commit": "d1477dca9c614178e2513b796525f6c1fe2306ca",
+        "appliesTo": [
+          {
+            "target": "debian-trixie-amd64",
+            "sourceVersion": "1.34.5-1+deb13u1"
+          }
+        ],
+        "investigated": []
+      }
+    ]
+  },
+  {
+    "source": "curl",
+    "branch": "getpatched/debian-trixie",
+    "commit": "fdfd7b44ab0c4ccdd55b1c932f7971cc95a0e6b2",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "8.14.1-2+deb13u7",
+    "version": "8.14.1-2+deb13u7+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-94266-debian",
+        "file": "CVE-2026-94266-debian.patch",
+        "title": "Strip credentials from CURLINFO_EFFECTIVE_URL",
+        "kind": "security",
+        "sha256": "bfd729d32ec7b96f5a9d29fac39d0c8f8361c42c95cb96ada8924a65ed127083",
+        "cves": [
+          "CVE-2026-94266"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "expat",
+    "branch": "getpatched/debian-bookworm",
+    "commit": "ea42bf98388c22c961c13ada78ed4721c17062c5",
+    "target": "debian-bookworm-amd64",
+    "baseVersion": "2.5.0-1+deb12u5",
+    "version": "2.5.0-1+deb12u5+getpatched2",
+    "patches": [
+      {
+        "id": "cve-2026-117610",
+        "file": "CVE-2026-117610.patch",
+        "title": "Handle empty non-final input in external entity subparsers",
+        "kind": "security",
+        "sha256": "365988ba0fb36bf8fde4792a4288e0f5bc466411b50b888de960bb6aa3a6a5a9",
+        "cves": [
+          "CVE-2026-117610"
+        ]
+      },
+      {
+        "id": "cve-2026-41080",
+        "file": "CVE-2026-41080.patch",
+        "title": "Use a full 128-bit SipHash secret for XML hash-flooding protection",
+        "kind": "security",
+        "sha256": "e783729ff8f8e0dc145ed4565c0738b9e04507fd5b7f3bb2ddf3a5b294dc0276",
+        "cves": [
+          "CVE-2026-41080"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "expat",
+    "branch": "getpatched/debian-trixie",
+    "commit": "141236e9bab0a82b67532e0ca5df01efa1b30586",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "2.9.0-1~deb13u1",
+    "version": "2.9.0-1~deb13u1+getpatched2",
+    "patches": [
+      {
+        "id": "cve-2026-117610",
+        "file": "CVE-2026-117610.patch",
+        "title": "Handle empty non-final input in external entity subparsers",
+        "kind": "security",
+        "sha256": "365988ba0fb36bf8fde4792a4288e0f5bc466411b50b888de960bb6aa3a6a5a9",
+        "cves": [
+          "CVE-2026-117610"
+        ]
+      },
+      {
+        "id": "cve-2026-113351",
+        "file": "CVE-2026-113351.patch",
+        "title": "Preserve allocation accounting across parser resets",
+        "kind": "security",
+        "sha256": "5f96db31ebc26cb6543a44ec661bfd5f3174f7758d27353e3dcfdf3adb22bc45",
+        "cves": [
+          "CVE-2026-113351"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "ffmpeg",
+    "branch": "main",
+    "commit": "ae498bf5915aed609d4f857e7c1c951585b08225",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "7:7.1.6-0+deb13u1",
+    "version": "7:7.1.6-0+deb13u1+getpatched1",
+    "patches": [],
+    "state": "baseline"
+  },
+  {
+    "source": "imagemagick",
+    "branch": "getpatched/debian-trixie",
+    "commit": "cd7ed7f4ebc94d2a1670092a7659e791804210de",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "8:7.1.1.43+dfsg1-1+deb13u13",
+    "version": "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2",
+    "patches": [
+      {
+        "id": "cve-2026-119124-trixie",
+        "file": "CVE-2026-119124.patch",
+        "title": "Bound MorphImages pixel-channel access",
+        "kind": "security",
+        "sha256": "088d417d715c83a15e4bd3ba7fdd41fc2a1d22e551b7b48c4d6cb02f962b8c4a",
+        "cves": [
+          "CVE-2026-119124"
+        ]
+      },
+      {
+        "id": "cve-2026-116159-trixie",
+        "file": "CVE-2026-116159.patch",
+        "title": "Release color decision list buffers after use",
+        "kind": "security",
+        "sha256": "44647a7079b1caf909fc4dc49ec49d499d49978c5a601a8d70b64c3a25c96ee4",
+        "cves": [
+          "CVE-2026-116159"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libarchive",
+    "branch": "getpatched/debian-trixie",
+    "commit": "404320b80563c559017d0143383c948f3bede17e",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "3.7.4-4+deb13u1",
+    "version": "3.7.4-4+deb13u1+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-16517-trixie",
+        "file": "CVE-2026-16517.patch",
+        "title": "Avoid signed overflow in encrypted ZIP size calculations",
+        "kind": "security",
+        "sha256": "77711b224330d6491831497136f627dcf3871de72f93e2e7e550d57553fbfc5c",
+        "cves": [
+          "CVE-2026-16517"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libarchive",
+    "branch": "getpatched/focal",
+    "commit": "dfb6855524fa42e94e48e8019caef3fb3151ba94",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "3.4.0-2ubuntu1.5",
+    "version": "3.4.0-2ubuntu1.5+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-4111",
+        "file": "CVE-2026-4111.patch",
+        "title": "Reject RAR5 filter blocks larger than half the decoder window",
+        "kind": "security",
+        "sha256": "c28af7bc479260c9147b56b70216f3fead4f3aeeb5e7358e09b25449357a9d48",
+        "cves": [
+          "CVE-2026-4111"
+        ]
+      },
+      {
+        "id": "zstd-test-size-tolerance",
+        "file": "zstd-test-two-byte-tolerance.patch",
+        "title": "Allow two-byte Zstandard output variation in a tiny-input test",
+        "kind": "build-compatibility",
+        "sha256": "0efbd115dbd3912108e7cf7f9286cdf50de4c4e223b5d893ac5c0c2b932ed2c3",
+        "cves": []
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libgit2",
+    "branch": "getpatched/focal",
+    "commit": "76bfb53038992a8bfc52486231de98ff09b4e4e9",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "0.28.4+dfsg.1-2ubuntu0.1",
+    "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-53584-focal",
+        "file": "CVE-2026-53584-focal.patch",
+        "title": "Reject submodule filesystem paths outside the repository",
+        "kind": "security",
+        "sha256": "68fac34287ea839bf425864959c8a19a2b874c79a04af33ee51c5d1f2c31d216",
+        "cves": [
+          "CVE-2026-53584"
+        ]
+      },
+      {
+        "id": "cve-2026-53585-focal",
+        "file": "CVE-2026-53585-focal.patch",
+        "title": "Bound declared object size while unpacking pack data",
+        "kind": "security",
+        "sha256": "2063f9e1442d693a738acffa7ac9a491daa71b2f2fd322e18e96954c24dcac0c",
+        "cves": [
+          "CVE-2026-53585"
+        ]
+      },
+      {
+        "id": "cve-2026-53586-focal",
+        "file": "CVE-2026-53586-focal.patch",
+        "title": "Pass redirected server URL to the credential callback",
+        "kind": "security",
+        "sha256": "58d26adfe51215153e369416241dcfcfd100da1c52b9a9c71b0e65b0f23ee677",
+        "cves": [
+          "CVE-2026-53586"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libgit2",
+    "branch": "getpatched/jammy",
+    "commit": "dc0f86e4fd044a9436ae8b196a42fd18acab562f",
+    "target": "ubuntu-jammy-amd64",
+    "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
+    "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-53584-jammy",
+        "file": "CVE-2026-53584-jammy.patch",
+        "title": "Reject submodule filesystem paths outside the repository",
+        "kind": "security",
+        "sha256": "c1b7d2ba4829ed3d4e611057f1bc3a738dfab38ef9bfab63f6d42de948ceb78f",
+        "cves": [
+          "CVE-2026-53584"
+        ]
+      },
+      {
+        "id": "cve-2026-53585-jammy",
+        "file": "CVE-2026-53585-jammy.patch",
+        "title": "Bound declared object size while unpacking pack data",
+        "kind": "security",
+        "sha256": "9eeb848206ad722884f4ec71389a7fc95eae77a9b2c1ffe4f74e90ab91507414",
+        "cves": [
+          "CVE-2026-53585"
+        ]
+      },
+      {
+        "id": "cve-2026-53586-jammy",
+        "file": "CVE-2026-53586-jammy.patch",
+        "title": "Pass redirected server URL to the credential callback",
+        "kind": "security",
+        "sha256": "94e8fb4eea04e5a22cf544f94679d3628168780094100b7c08373a56619c25a1",
+        "cves": [
+          "CVE-2026-53586"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libgit2",
+    "target": null,
+    "state": "unselected",
+    "patches": [
+      {
+        "id": "cve-2026-53585-focal",
+        "file": "CVE-2026-53585-focal.patch",
+        "title": "Bound declared object size while unpacking pack data",
+        "kind": "security",
+        "sha256": "1a35c9a05c451adca69a4cfe0cf4e5109a9581be6511e54b9447d5a051914cc7",
+        "cves": [
+          "CVE-2026-53585"
+        ],
+        "commit": "a437f207cc969eea39b00c8c3b9aa028e1dc1901",
+        "appliesTo": [
+          {
+            "target": "ubuntu-focal-amd64",
+            "sourceVersion": "0.28.4+dfsg.1-2ubuntu0.1"
+          }
+        ],
+        "investigated": []
+      },
+      {
+        "id": "cve-2026-53584-focal",
+        "file": "CVE-2026-53584-focal.patch",
+        "title": "Reject submodule filesystem paths outside the repository",
+        "kind": "security",
+        "sha256": "f880cbac82ba5100163a9d863acdf0ca921c02e4219ffe14980cec0bfc6b88dd",
+        "cves": [
+          "CVE-2026-53584"
+        ],
+        "commit": "a437f207cc969eea39b00c8c3b9aa028e1dc1901",
+        "appliesTo": [
+          {
+            "target": "ubuntu-focal-amd64",
+            "sourceVersion": "0.28.4+dfsg.1-2ubuntu0.1"
+          }
+        ],
+        "investigated": []
+      }
+    ]
+  },
+  {
+    "source": "libpng1.6",
+    "branch": "getpatched/focal",
+    "commit": "7090e035727a5b36f677ec4ebcb0b550cdb3fd91",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "1.6.37-2",
+    "version": "1.6.37-2+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2025-65018-final-with-cve-2026-22695-fix",
+        "file": "CVE-2025-65018.patch",
+        "title": "Safely decode interlaced 16-to-8-bit reads and preserve Adam7 accumulation",
+        "kind": "security",
+        "sha256": "6d530e960b4f4ed73034f12a20d505be9b545b4e917d83a09c6c50b74ac91ea4",
+        "cves": [
+          "CVE-2025-65018"
+        ]
+      },
+      {
+        "id": "cve-2026-22801",
+        "file": "CVE-2026-22801.patch",
+        "title": "Preserve ptrdiff_t row strides in simplified PNG writes",
+        "kind": "security",
+        "sha256": "6ced9ef3fdbefaeb45c8cd272ab75152c22fa2345e040e65d229de75de0413a5",
+        "cves": [
+          "CVE-2026-22801"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libxml2",
+    "branch": "getpatched/debian-bookworm",
+    "commit": "b3987b419023ed5b7575e04d2b8c0c3a56bdea61",
+    "target": "debian-bookworm-amd64",
+    "baseVersion": "2.9.14+dfsg-1.3~deb12u6",
+    "version": "2.9.14+dfsg-1.3~deb12u6+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-6653-debian",
+        "file": "CVE-2026-6653-debian.patch",
+        "title": "Preserve parameter entity input ownership at parser EOF",
+        "kind": "security",
+        "sha256": "cb8ace38d864e912a69307c33f1f931042bf1df83cd0c2d3c526c1a9348a5021",
+        "cves": [
+          "CVE-2026-6653"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libxml2",
+    "branch": "getpatched/debian-trixie",
+    "commit": "1cd0614dd21a9f4e196b837056475f49b55bd5d6",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "2.12.7+dfsg+really2.9.14-2.1+deb13u3",
+    "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched4",
+    "patches": [
+      {
+        "id": "cve-2026-6653-debian",
+        "file": "CVE-2026-6653-debian.patch",
+        "title": "Preserve parameter entity input ownership at parser EOF",
+        "kind": "security",
+        "sha256": "cb8ace38d864e912a69307c33f1f931042bf1df83cd0c2d3c526c1a9348a5021",
+        "cves": [
+          "CVE-2026-6653"
+        ]
+      },
+      {
+        "id": "cve-2026-86144-debian-trixie",
+        "file": "CVE-2026-86144-debian-trixie.patch",
+        "title": "Propagate parser security flags through XInclude APIs",
+        "kind": "security",
+        "sha256": "0d15fe9c3bec8a16bc9b04b336d2c370b71c187ae1edc35ddf804c39f4b80ca9",
+        "cves": [
+          "CVE-2026-86144"
+        ]
+      },
+      {
+        "id": "cve-2026-76781-debian-trixie",
+        "file": "CVE-2026-76781-debian-trixie.patch",
+        "title": "Ignore XML catalog nextCatalog entries without a catalog attribute",
+        "kind": "security",
+        "sha256": "6d766e92f757c1217d34ba60ee981f3ade595a9e4c25afa555c8b63172c3385d",
+        "cves": [
+          "CVE-2026-76781"
+        ]
+      },
+      {
+        "id": "cve-2026-86141-debian-trixie",
+        "file": "CVE-2026-86141-debian-trixie.patch",
+        "title": "Check regexp string duplication before using it",
+        "kind": "security",
+        "sha256": "000df16e82e7d4eb232cdbb2811ed5b8fa091b8815f142069d7df6cba5d9d4c2",
+        "cves": [
+          "CVE-2026-86141"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "libxml2",
+    "branch": "getpatched/focal",
+    "commit": "05466e7e95e68e7b80a56b2d9fd73459b77b23b9",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "2.9.10+dfsg-5ubuntu0.20.04.10",
+    "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2025-49794-49796",
+        "file": "CVE-2025-49794-49796.patch",
+        "title": "Keep XPath namespace nodes alive during Schematron reporting",
+        "kind": "security",
+        "sha256": "4ad0454ea7c0dcab6de5519b84ef49d84b849924c7717a215481a0f9f7632f73",
+        "cves": [
+          "CVE-2025-49794",
+          "CVE-2025-49796"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "openssh",
+    "branch": "main",
+    "commit": "597a8df387dd552a8ac87d048dec360915518456",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "1:10.0p1-7+deb13u4",
+    "version": "1:10.0p1-7+deb13u4+getpatched1",
+    "patches": [],
+    "state": "baseline"
+  },
+  {
+    "source": "packagekit",
+    "branch": "main",
+    "commit": "75224daf6bbd5f4d2cdf4a10f5221e8829c5a250",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "1.3.1-1+deb13u1",
+    "version": "1.3.1-1+deb13u1+getpatched1",
+    "patches": [],
+    "state": "baseline"
+  },
+  {
+    "source": "poppler",
+    "branch": "getpatched/debian-bookworm",
+    "commit": "60674cc283eee0e36938de5809262befabc9e8fb",
+    "target": "debian-bookworm-amd64",
+    "baseVersion": "22.12.0-2+deb12u3",
+    "version": "22.12.0-2+deb12u3+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-107705-debian",
+        "file": "CVE-2026-107705-debian.patch",
+        "title": "Clamp overlong revision 6 PDF passwords before hashing",
+        "kind": "security",
+        "sha256": "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de",
+        "cves": [
+          "CVE-2026-107705"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "poppler",
+    "branch": "getpatched/debian-trixie",
+    "commit": "d58542a5f9335ae49a4ab1fd3d8655f635f4e29f",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "25.03.0-5+deb13u4",
+    "version": "25.03.0-5+deb13u4+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-107705-debian",
+        "file": "CVE-2026-107705-debian.patch",
+        "title": "Clamp overlong revision 6 PDF passwords before hashing",
+        "kind": "security",
+        "sha256": "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de",
+        "cves": [
+          "CVE-2026-107705"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "poppler",
+    "branch": "getpatched/focal",
+    "commit": "02ac9e02cae5fd8a6e51822a7b68175a964a0fa7",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "0.86.1-0ubuntu1.7",
+    "version": "0.86.1-0ubuntu1.7+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2025-52885-focal",
+        "file": "CVE-2025-52885-focal.patch",
+        "title": "Reject duplicate parent-tree keys before vector resizing",
+        "kind": "security",
+        "sha256": "2488d5d4b331a37d07ca60e2c0ccc7a6e4f3272cd7052ff00d4ba4462d9e1b72",
+        "cves": [
+          "CVE-2025-52885"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "python-msgpack",
+    "branch": "getpatched/debian-bookworm",
+    "commit": "69c9f90ed376f331aada61004f29c1691fc3f7a0",
+    "target": "debian-bookworm-amd64",
+    "baseVersion": "1.0.3-2",
+    "version": "1.0.3-2+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-57585-unpacker-state-reset",
+        "file": "CVE-2026-57585.patch",
+        "title": "Clear Unpacker state after decode errors",
+        "kind": "security",
+        "sha256": "d575faba0e535ec865e4186f1232ae76f9e0c26df2865a843ef5dc75959f5ae5",
+        "cves": [
+          "CVE-2026-57585"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "python-msgpack",
+    "branch": "getpatched/debian-trixie",
+    "commit": "d135f73b5b1fe536fd87e4025a2fb65da7b023f4",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "1.0.3-3",
+    "version": "1.0.3-3+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2026-57585-unpacker-state-reset",
+        "file": "CVE-2026-57585.patch",
+        "title": "Clear Unpacker state after decode errors",
+        "kind": "security",
+        "sha256": "d575faba0e535ec865e4186f1232ae76f9e0c26df2865a843ef5dc75959f5ae5",
+        "cves": [
+          "CVE-2026-57585"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "tiff",
+    "branch": "getpatched/debian-bookworm",
+    "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+    "target": "debian-bookworm-amd64",
+    "baseVersion": "4.5.0-6+deb12u5",
+    "version": "4.5.0-6+deb12u5+getpatched1",
+    "patches": [
+      {
+        "id": "cve-2025-61144-debian",
+        "file": "CVE-2025-61144-debian.patch",
+        "title": "Bound tiffcrop's debug sample dump loop",
+        "kind": "security",
+        "sha256": "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+        "cves": [
+          "CVE-2025-61144"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "tiff",
+    "branch": "getpatched/debian-trixie",
+    "commit": "aa7410d8001659a1199866f125945dbe8c09f033",
+    "target": "debian-trixie-amd64",
+    "baseVersion": "4.7.0-3+deb13u3",
+    "version": "4.7.0-3+deb13u3+getpatched3",
+    "patches": [
+      {
+        "id": "cve-2025-61144-debian",
+        "file": "CVE-2025-61144-debian.patch",
+        "title": "Bound tiffcrop's debug sample dump loop",
+        "kind": "security",
+        "sha256": "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+        "cves": [
+          "CVE-2025-61144"
+        ]
+      },
+      {
+        "id": "cve-2026-52490-trixie",
+        "file": "CVE-2026-52490-trixie.patch",
+        "title": "Reject tiffcrop subdivision counts that overflow unsigned arithmetic (Trixie)",
+        "kind": "security",
+        "sha256": "92ee9a37eff6d6366627a3a2939824f10d2c539aba2964ef777b5fd061d93926",
+        "cves": [
+          "CVE-2026-52490"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "tiff",
+    "branch": "getpatched/focal",
+    "commit": "ea9deb015e8c8398d457ce7b79b00ca94254f37b",
+    "target": "ubuntu-focal-amd64",
+    "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+    "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+    "patches": [
+      {
+        "id": "cve-2025-61144-focal",
+        "file": "CVE-2025-61144-focal.patch",
+        "title": "Bound tiffcrop's debug sample dump loop",
+        "kind": "security",
+        "sha256": "f669281532d1da467e40e9a31581b26450cdeedf63dc245b54f923a57ab2bfc2",
+        "cves": [
+          "CVE-2025-61144"
+        ]
+      }
+    ],
+    "state": "recipe"
+  },
+  {
+    "source": "tiff",
+    "target": null,
+    "state": "unselected",
+    "patches": [
+      {
+        "id": "cve-2025-61143",
+        "file": "CVE-2025-61143.patch",
+        "title": "Guard tiffcrop debug completion after loadImage failure",
+        "kind": "security",
+        "sha256": "41c34af7be2c7917aaaf33252b89a9031183e5bf3ddd57bbe97870366fd839a4",
+        "cves": [
+          "CVE-2025-61143"
+        ],
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [],
+        "investigated": [
+          {
+            "target": "ubuntu-focal-amd64",
+            "sourceVersion": "4.1.0+git191117-2ubuntu0.20.04.14"
+          },
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          },
+          {
+            "target": "debian-trixie-amd64",
+            "sourceVersion": "4.7.0-3+deb13u3"
+          }
+        ]
+      },
+      {
+        "id": "cve-2026-12912-bookworm",
+        "file": "CVE-2026-12912-bookworm.patch",
+        "title": "Prevent PixarLog 8BITABGR RGB strip writes beyond the caller buffer (Bookworm)",
+        "kind": "security",
+        "sha256": "afe2b4ddedd20cd27da6926a5aea1385b2876aad25df198e3abbafb169f2655d",
+        "cves": [
+          "CVE-2026-12912"
+        ],
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          }
+        ],
+        "investigated": []
+      },
+      {
+        "id": "cve-2026-18495-bookworm",
+        "file": "CVE-2026-18495.patch",
+        "title": "Preserve 64-bit strip lengths in tiff2pdf (Bookworm)",
+        "kind": "security",
+        "sha256": "b08b60817d07fda56f9953618fa7918671b9f6df9367f6e955c615d9116fd646",
+        "cves": [
+          "CVE-2026-18495"
+        ],
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          }
+        ],
+        "investigated": []
+      },
+      {
+        "id": "cve-2026-52490-bookworm",
+        "file": "CVE-2026-52490-bookworm.patch",
+        "title": "Reject tiffcrop subdivision counts that overflow unsigned arithmetic (Bookworm)",
+        "kind": "security",
+        "sha256": "bfeef0ad3ae83c5b489576a6129efc8c0d6ec00f85efaa7a962f07c0a457f7b9",
+        "cves": [
+          "CVE-2026-52490"
+        ],
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          }
+        ],
+        "investigated": []
+      }
+    ]
+  }
+]
