@@ -35,16 +35,66 @@ function packageRow(item) {
   </tr>`;
 }
 
+function recipeRow(item) {
+  const repo = "https://github.com/getpatched/packaging-" + encodeURIComponent(item.source);
+  const links = item.patches.map((patch) => {
+    const url = repo + "/blob/" + encodeURIComponent(patch.commit || item.commit) + "/patches/" + encodeURIComponent(patch.file);
+    return `<a href="${url}">${escapeHtml(patch.title)} ↗</a><small>${escapeHtml(patch.cves.join(" / ") || "Build compatibility")} · ${escapeHtml(patch.sha256.slice(0, 10))}</small>`;
+  }).join("");
+  const ref = repo + "/blob/" + encodeURIComponent(item.commit);
+  const archived = item.state === "retired" || item.state === "unselected";
+  const label = { baseline: "Baseline only", recipe: "Development", retired: "Retired", unselected: "Other revisions" }[item.state];
+  const version = item.state === "unselected" ? "No selected target" :
+    `<small>Source</small><code>${escapeHtml(item.baseVersion)}</code>` +
+    (item.state === "recipe" ? `<small>Build</small><code>${escapeHtml(item.version)}</code>` : "");
+  const evidence = item.state === "unselected" ? "" :
+    `<a href="${ref}/package-manifest.json">Recipe ↗</a>
+     <a href="${ref}/${item.targetPath}">Target ↗</a>
+     <a href="${ref}/.github/workflows/package-ci.yml">Workflow ↗</a>
+     <a href="${ref}/patches/metadata.json">Metadata ↗</a>`;
+  return `<tr data-source="${escapeHtml(item.source)}" data-state="${escapeHtml(item.state)}">
+    <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)}</small></th>
+    <td class="version-cell" data-label="PACKAGE VERSION">${version}</td>
+    <td class="cve-cell" data-label="PATCH FOCUS">${links || "Unmodified source"}</td>
+    <td class="policy-cell" data-label="BINARY ACCESS"><span class="policy-main">${label}</span><small class="policy-detail">${archived ? "For reference only" : "No release listed"}</small></td>
+    <td data-label="DEVELOPMENT CHECKS"><a class="verification-link" href="${repo}/actions">Package CI ↗<small>Browse runs</small></a></td>
+    <td class="row-action" data-label="PACKAGE EVIDENCE"><nav class="evidence-links">${evidence}<a href="${repo}">Repository ↗</a></nav></td>
+  </tr>`;
+}
+
+function addRecipes(recipes, catalogue) {
+  const candidates = new Map(packages.map((item) => [item.source + "/" + item.targetId, item]));
+  const extra = [];
+  for (const recipe of recipes) {
+    const candidate = candidates.get(recipe.source + "/" + recipe.target);
+    if (candidate && recipe.state === "recipe" && candidate.version === recipe.version &&
+        candidate.patches.length === recipe.patches.length &&
+        candidate.patches.every((patch, i) => patch.sha256 === recipe.patches[i].sha256)) continue;
+    const target = catalogue.targets[recipe.target];
+    const targetPath = target && ["targets", target.distribution.toLowerCase(), target.codename + "-" + target.architecture + ".json"].map(encodeURIComponent).join("/");
+    extra.push({
+      ...recipe, targetPath, targetName: target?.displayName || "Patch archive",
+      access: ["retired", "unselected"].includes(recipe.state) ? "archive" : recipe.state,
+      cves: recipe.patches.flatMap((patch) => patch.cves),
+    });
+  }
+  packages.push(...extra);
+}
+
 function render() {
   const query = search.value.trim().toLowerCase();
   const filtered = packages.filter((item) => {
     const matchesPolicy = activeFilter === "all" || item.access === activeFilter;
-    const searchable = [item.source, item.version, ...item.cves].join(" ").toLowerCase();
+    const searchable = [item.source, item.targetName, item.baseVersion, item.version, ...item.cves,
+      ...item.patches.flatMap((patch) => [patch.title, patch.id])].join(" ").toLowerCase();
     return matchesPolicy && searchable.includes(query);
   });
-  rows.innerHTML = filtered.map(packageRow).join("");
+  rows.innerHTML = filtered.map((item) => item.state ? recipeRow(item) : packageRow(item)).join("");
   const filterCounts = {
     all: packages.length,
+    recipe: packages.filter((item) => item.access === "recipe").length,
+    baseline: packages.filter((item) => item.access === "baseline").length,
+    archive: packages.filter((item) => item.access === "archive").length,
     sponsor: packages.filter((item) => item.access === "sponsor").length,
     public: packages.filter((item) => item.access === "public").length,
   };
@@ -54,7 +104,7 @@ function render() {
   });
   rows.closest("table").hidden = filtered.length === 0;
   empty.hidden = filtered.length !== 0;
-  count.textContent = `${String(filtered.length).padStart(2, "0")} ${filtered.length === 1 ? "candidate" : "candidates"}`;
+  count.textContent = `${String(filtered.length).padStart(2, "0")} ${filtered.length === 1 ? "record" : "records"}`;
 }
 
 document.querySelectorAll(".filter-button").forEach((button) => {
@@ -92,7 +142,7 @@ fetch("/catalogue.json", { headers: { Accept: "application/json" } })
     if (!response.ok) throw new Error("Catalogue request failed");
     return response.json();
   })
-  .then((catalogue) => {
+  .then(async (catalogue) => {
     if (catalogue.schemaVersion !== 3 || !catalogue.targets || !Array.isArray(catalogue.packages)) throw new Error("Unsupported catalogue schema");
     packages = catalogue.packages.flatMap((item) => Object.entries(item.targets || {}).map(([targetId, targetPolicy]) => {
       const target = catalogue.targets[targetId];
@@ -100,6 +150,14 @@ fetch("/catalogue.json", { headers: { Accept: "application/json" } })
       return { ...item, ...targetPolicy, targetId, targetName: target.displayName };
     }));
     render();
+    try {
+      const response = await fetch("/recipes.json");
+      if (!response.ok) throw new Error("Recipe directory unavailable");
+      addRecipes(await response.json(), catalogue);
+      render();
+    } catch {
+      document.querySelector("#recipe-error").hidden = false;
+    }
   })
   .catch(() => {
     rows.closest("table").hidden = true;

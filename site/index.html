@@ -40,7 +40,7 @@
           </li>
           <li class="flow-step">
             <svg viewBox="0 0 100 86" aria-hidden="true"><path class="flow-icon" d="M13 12h43l18 18v47H13z"/><path class="flow-icon" d="M56 12v18h18"/><path class="flow-orange-fill" d="M43 39h43v38H43z"/><path class="flow-knockout" d="M52 51h6m-3-3v6m8-3h19m-30 12h6m-3-3v6m8-3h19"/></svg>
-            <span>Ubuntu backport</span>
+            <span>Distro backport</span>
           </li>
           <li class="flow-step">
             <svg viewBox="0 0 100 86" aria-hidden="true"><rect class="flow-icon" x="9" y="13" width="68" height="58" rx="3"/><path class="flow-icon" d="M9 26h68"/><circle class="flow-orange-fill" cx="19" cy="20" r="2"/><circle class="flow-orange-fill" cx="27" cy="20" r="2"/><circle class="flow-orange-fill" cx="35" cy="20" r="2"/><rect class="flow-orange-fill" x="18" y="37" width="9" height="9" rx="1"/><path class="flow-knockout" d="m20 41 2 2 4-5"/><path class="flow-icon" d="M33 41h22"/><rect class="flow-orange-fill" x="18" y="53" width="9" height="9" rx="1"/><path class="flow-knockout" d="m20 57 2 2 4-5"/><path class="flow-icon" d="M33 57h18"/><circle class="flow-icon" cx="72" cy="67" r="13"/><path class="flow-icon" d="M72 47v7m0 26v7m20-20h-7m-26 0h-7m34-14-5 5m-18 18-5 5m28 0-5-5M63 55l-5-5"/><circle class="flow-orange-fill" cx="72" cy="67" r="5"/></svg>
@@ -55,7 +55,7 @@
 
       <section class="notice" role="status" aria-live="polite">
         <span class="notice-symbol" aria-hidden="true">i</span>
-        <p><strong>Hosted verification passed.</strong> Six Focal package candidates, two Debian Poppler targets and one Jammy libgit2 target have hosted builds, installed target regressions, package-aware before/after CVE scans and signed APT-client checks. Published packages are listed below with their release history.</p>
+        <p><strong>Hosted verification passed.</strong> Six Focal package candidates, two Debian Poppler targets and one Jammy libgit2 target have hosted builds, installed target regressions, package-aware before/after CVE scans and signed APT-client checks. The catalogue also includes development recipes, unpatched baselines and patch history. Only rows marked as published have public downloads.</p>
         <a href="https://github.com/getpatched/platform/actions">View build runs <span aria-hidden="true">↗</span></a>
       </section>
 
@@ -66,21 +66,25 @@
         </div>
 
         <div class="catalogue-controls">
-          <div class="filter-row" role="group" aria-label="Filter by release access policy">
-            <span class="filter-label">ACCESS</span>
+          <div class="filter-row" role="group" aria-label="Filter by recipe status or release policy">
+            <span class="filter-label">FILTER</span>
             <button class="filter-button is-selected" type="button" data-filter="all" aria-pressed="true">All <span>00</span></button>
             <button class="filter-button" type="button" data-filter="sponsor" aria-pressed="false">Sponsor first <span>00</span></button>
-            <button class="filter-button" type="button" data-filter="public" aria-pressed="false">Public immediately <span>00</span></button>
+            <button class="filter-button" type="button" data-filter="public" aria-pressed="false">Public policy <span>00</span></button>
+            <button class="filter-button" type="button" data-filter="recipe" aria-pressed="false">Development <span>00</span></button>
+            <button class="filter-button" type="button" data-filter="baseline" aria-pressed="false">Baselines <span>00</span></button>
+            <button class="filter-button" type="button" data-filter="archive" aria-pressed="false">History <span>00</span></button>
           </div>
           <label class="search-box">
             <span class="search-icon" aria-hidden="true">⌕</span>
             <span class="visually-hidden">Search packages or CVE identifiers</span>
-            <input id="package-search" type="search" placeholder="Search packages or CVEs" autocomplete="off">
+            <input id="package-search" type="search" placeholder="Search packages, distros or CVEs" autocomplete="off">
             <kbd>/</kbd>
           </label>
           <span class="result-count" id="result-count" aria-live="polite">Loading catalogue…</span>
         </div>
 
+        <p id="recipe-error" class="table-caption" role="status" hidden>Showing verified candidates only. The recipe directory could not load. <a href="https://github.com/orgs/getpatched/repositories">Browse GitHub ↗</a></p>
         <div class="table-wrap" id="evidence">
           <table>
             <thead>
@@ -108,7 +112,7 @@
             <a href="https://github.com/getpatched">Browse getpatched on GitHub ↗</a>
           </div>
         </div>
-        <p class="table-caption"><span class="caption-mark" aria-hidden="true">↳</span> Each row links to its source, patch, regression tests and release history. These candidates use publicly available Ubuntu and Debian package sources; Ubuntu Pro/ESM compatibility is not tested or supported. Hosted verification has passed for all six Focal candidates, including temporary signed-client checks, plus Debian Bookworm and Trixie Poppler, and Ubuntu Jammy libgit2. Raw Trivy 0.70 still reports CVE-2026-107705 in 14 Poppler package records in each Debian image; the separate GetPatched scanner recognizes the fix only when paired with the exact installed regression evidence. Public binaries and corresponding source are available from the release links for published versions. Any sponsor delay starts only after sponsor publication. GetPatched-authored recipes, patches, tests and documentation are MIT from day one. Upstream and distribution licenses continue to apply.</p>
+        <p class="table-caption"><span class="caption-mark" aria-hidden="true">↳</span> For verified candidates, each row links to its source, patch, regression tests and release history. Development rows link to build inputs and CI runs. History groups retired targets and other patch revisions by package. These userspace builds run on the runner kernel and carry no kernel-specific support claim. These candidates use publicly available Ubuntu and Debian package sources; Ubuntu Pro/ESM compatibility is not tested or supported. Hosted verification has passed for all six Focal candidates, including temporary signed-client checks, plus Debian Bookworm and Trixie Poppler, and Ubuntu Jammy libgit2. Raw Trivy 0.70 still reports CVE-2026-107705 in 14 Poppler package records in each Debian image; the separate GetPatched scanner recognizes the fix only when paired with the exact installed regression evidence. Public binaries and corresponding source are available from the release links for published versions. Any sponsor delay starts only after sponsor publication. GetPatched-authored recipes, patches, tests and documentation are MIT from day one. Upstream and distribution licenses continue to apply.</p>
       </section>
 
       <section class="how-it-works" id="process" aria-labelledby="process-title">

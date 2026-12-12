@@ -649,3 +649,9 @@ tbody tr:hover { background: var(--surface-hover); }
 .legal-main h1 { max-width: 720px; }
 .legal-main h2 { margin: 38px 0 10px; font-size: 19px; letter-spacing: -.02em; }
 .legal-main p:not(.eyebrow) { max-width: 720px; color: var(--copy-secondary); }
+
+.catalogue-controls .filter-row { flex-wrap: wrap; padding-block: 8px; }
+tr[data-state] .version-cell small { display: block; color: var(--muted); font: 10px var(--mono); }
+tr[data-state] .version-cell code + small, tr[data-state] .cve-cell small + a { display: block; margin-top: 10px; }
+tr[data-state] .cve-cell a { color: var(--blue); text-decoration-color: currentColor; }
+tr[data-state] .cve-cell small { overflow-wrap: anywhere; }

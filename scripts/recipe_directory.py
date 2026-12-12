@@ -1,0 +1,139 @@
+"""Generate a read-only website inventory from public Git trees, without running recipe code."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+from package_recipe import patch_applies_to_version
+
+ROOT = Path(__file__).resolve().parents[1]
+# Maintained refs can outlive a superseded recipe. Preserve its history only.
+RETIRED = {("c-ares", "debian-trixie-amd64")}
+
+
+def git(repo, *args):
+    return subprocess.check_output(["git", "-C", str(repo), *args])
+
+
+def patch_summary(p, read):
+    if (not re.fullmatch(r"[a-zA-Z0-9._+-]+\.patch", p["file"])
+            or hashlib.sha256(read("patches/" + p["file"])).hexdigest() != p["sha256"]):
+        raise ValueError(f'Invalid patch file for {p["id"]}')
+    return {k: p[k] for k in ("id", "file", "title", "kind", "sha256")} | {"cves": p.get("cves", [])}
+
+
+def collect_target(source, profile, branch, commit, target, metadata, read):
+    key = target["id"]
+    base = target["base"]
+    version = target["source"]["version"]
+    if (any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
+            or base["release"] != profile["releaseVersion"]
+            or version not in target["supportedSourceVersions"]
+            or target["packageVersion"] != f'{version}+getpatched{target["releaseSerial"]}'):
+        raise ValueError(f"{source} {key}: inconsistent target")
+    selected = target["patches"] + target.get("buildPatches", [])
+    baseline = target.get("status") == "ci-baseline"
+    if (baseline != (metadata.get("status") == "ci-baseline")
+            or (baseline and (selected or metadata["patches"] or "releaseAccess" in target))
+            or (not baseline and not target["patches"]) or len(set(selected)) != len(selected)):
+        raise ValueError(f"{source} {key}: inconsistent patch selection")
+    records = {p["id"]: p for p in metadata["patches"]}
+    if len(records) != len(metadata["patches"]):
+        raise ValueError("Ambiguous patch IDs")
+    patches = []
+    for name in selected:
+        p = records[name]
+        kind = "security" if name in target["patches"] else "build-compatibility"
+        if p["kind"] != kind or sum(patch_applies_to_version(a, key, version) for a in p["appliesTo"]) != 1:
+            raise ValueError(f"{source} {key}: invalid patch {name}")
+        patches.append(patch_summary(p, read))
+    return dict(source=source, branch=branch, commit=commit, target=key,
+                baseVersion=version, version=target["packageVersion"], patches=patches,
+                state="retired" if (source, key) in RETIRED else "baseline" if baseline else "recipe")
+
+
+def inventory(repo, default, profiles):
+    source = repo.name.removeprefix("packaging-")
+    branches = set(git(repo, "branch", "--format=%(refname:short)").decode().splitlines())
+    targets = {}
+    files = {}
+    declared = set()
+    for branch in sorted({default} | (branches & {p["sourceBranch"] for p in profiles.values()})):
+        commit = git(repo, "rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}").decode().strip()
+
+        def read(path):
+            return git(repo, "show", f"{commit}:{path}")
+
+        manifest = json.loads(read("package-manifest.json"))
+        if (manifest["schemaVersion"] != 3 or manifest["package"]["source"] != source
+                or manifest["project"]["repository"] != f"getpatched/{repo.name}"
+                or manifest["patchMetadata"] != "patches/metadata.json"):
+            raise ValueError(f"Unexpected manifest for {source}")
+        metadata = json.loads(read("patches/metadata.json"))
+        read(".github/workflows/package-ci.yml")
+        for patch in metadata["patches"]:
+            summary = patch_summary(patch, read)
+            files.setdefault(summary["sha256"], dict(**summary, commit=commit))
+        for ref in manifest["targets"]:
+            key = ref["id"]
+            declared.add(key)
+            profile = profiles[key]
+            preferred = profile["sourceBranch"]
+            if branch != (preferred if preferred in branches else default):
+                continue
+            path = f'targets/{profile["distribution"].lower()}/{profile["codename"]}-{profile["architecture"]}.json'
+            target = json.loads(read(path))
+            if ref["file"] != path or target["id"] != key or key in targets:
+                raise ValueError(f"Ambiguous target {source} {key}")
+            targets[key] = collect_target(source, profile, branch, commit, target, metadata, read)
+    if not targets or set(targets) != declared:
+        raise ValueError(f"No targets found for {source}")
+    rows = [targets[k] for k in sorted(targets)]
+    selected = {patch["sha256"] for row in rows for patch in row["patches"]}
+    other = [files[digest] for digest in sorted(set(files) - selected)]
+    if other:
+        rows.append(dict(source=source, target=None, state="unselected", patches=other))
+    return rows
+
+
+def generate(directory, repositories, fetch):
+    profiles = json.loads((ROOT / "packages.json").read_text())["targets"]
+    rows = []
+    for line in sorted(repositories.splitlines()):
+        name, default = line.split()
+        if not re.fullmatch(r"packaging-[a-z0-9][a-z0-9.+-]+", name):
+            raise ValueError("Unexpected repository name")
+        repo = directory / name
+        if fetch:
+            subprocess.run(["git", "init", "-q", "--bare", str(repo)], check=True)
+            refs = {default} | {p["sourceBranch"] for p in profiles.values()}
+            remote = f"https://github.com/getpatched/{name}.git"
+            available = git(repo, "ls-remote", "--heads", remote).decode().splitlines()
+            specs = [f"{ref}:{ref}" for _, ref in (line.split() for line in available)
+                     if ref.removeprefix("refs/heads/") in refs]
+            git(repo, "fetch", "-q", "--depth=1", "--no-tags", remote, *specs)
+        rows.extend(inventory(repo, default, profiles))
+    if not rows:
+        raise ValueError("Empty public inventory")
+    return json.dumps(rows, indent=2, ensure_ascii=False) + "\n"
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="fail on drift without writing")
+    args = parser.parse_args()
+    repos = subprocess.check_output([
+        "gh", "api", "--paginate", "orgs/getpatched/repos?type=public&per_page=100",
+        "--jq", '.[] | select(.name | startswith("packaging-")) | [.name,.default_branch] | @tsv',
+    ], text=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        result = generate(Path(tmp), repos, True)
+    output = ROOT / "site/recipes.json"
+    if args.check:
+        if result != output.read_text():
+            raise SystemExit("Public recipes changed. Regenerate and review site/recipes.json.")
+    else:
+        output.write_text(result)
