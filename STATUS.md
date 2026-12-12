@@ -75,7 +75,7 @@ The public verifier supports stock Debian clients. Bookworm and Trixie passed is
 
 ## Debian vendor version comparison — 12 December 2026 UTC
 
-The signed Debian indexes confirm that the Platform-pinned Bookworm TIFF and historical Trixie ImageMagick candidates sort below the newest Debian versions. Both Debian Poppler candidates sort above the checked vendor versions. Bookworm and Trixie publication remain disabled. The merged TIFF refresh still requires separate release verification. [Signed-index comparisons](EVIDENCE.md#debian-vendor-version-comparison--12-december-2026-utc)
+The earlier signed Debian audit found that the former Bookworm TIFF pin `4.5.0-6+deb12u4+getpatched5` and the historical Trixie ImageMagick candidate sorted below vendor versions. Both Debian Poppler candidates passed the comparison. The current Bookworm TIFF pin passes the hosted version check and still requires separate release qualification. Bookworm and Trixie publication remain disabled. [Earlier comparisons](EVIDENCE.md#debian-vendor-version-comparison--12-december-2026-utc) · [Current preflight](EVIDENCE.md#hosted-stock-vendor-apt-preflight--12-december-2026-utc)
 
 ## Poppler, TIFF, and libpng builds on maintained branches — 12 December 2026 UTC
 
