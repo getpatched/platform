@@ -213,6 +213,8 @@ class PrivateStagingManifest(unittest.TestCase):
         endpoint = "https://repo.getpatched.dev/internal/releases"
         for wait in (60, 75, 3600):
             with self.subTest(wait=wait):
+                if wait == 75:
+                    endpoint += "/candidate/publish-sources"
                 headers = Message()
                 headers["Retry-After"] = str(wait)
                 responses = [

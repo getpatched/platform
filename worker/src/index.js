@@ -2426,7 +2426,7 @@ async function publishPublicSources(request, env, id, now = new Date()) {
     if (error.status === 409 && error.message === "release reconciliation is already running") {
       return json({ id, publication_in_progress: true }, 202);
     }
-    return json({ error: String(error.message || error) }, error.status || 502);
+    return releaseGithubRetry(error, "source publication check") || releaseStorageError(error, "source publication", 502);
   }
 }
 
@@ -2664,7 +2664,7 @@ async function registerRelease(request, env) {
     } catch (error) {
       existing = await readRecord(env.RELEASES, key);
       if (!existing) {
-        const retry = registrationGithubRetry(error, "release repository protection check");
+        const retry = releaseGithubRetry(error, "release repository protection check");
         if (retry) return retry;
         throw requestError("GitHub release repository protections could not be verified with the Worker release credential", 412);
       }
@@ -2688,7 +2688,7 @@ async function registerRelease(request, env) {
   return json({ id: record.id, state: next.state, replay: true }, 200);
 }
 
-function registrationGithubRetry(error, operation) {
+function releaseGithubRetry(error, operation) {
   if (error.githubRetryAfter !== undefined) {
     const message = error.githubRateLimited ? `GitHub rate limited the ${operation}` : `GitHub ${operation} is temporarily unavailable`;
     const response = json({ error: message }, error.githubRateLimited ? 429 : 503);
@@ -2702,9 +2702,12 @@ function registrationGithubRetry(error, operation) {
 }
 
 function releaseStorageError(error, operation, fallbackStatus) {
-  if (error.releaseStateContention || /\((?:10001|10043|10058)\)$/.test(error.message || "")) {
+  const code = /\((100\d{2,3})\)$/.exec(error.message || "")?.[1];
+  if (error.releaseStateContention || ["10001", "10043", "10054", "10058"].includes(code)) {
     return json({ error: `release ${operation} storage is temporarily unavailable` }, 503);
   }
+  if (code === "10037") return json({ error: "staged asset checksum did not match the verified manifest" }, 422);
+  if (code) return json({ error: `release ${operation} storage operation failed` }, fallbackStatus);
   return json({ error: String(error.message || error) }, error.status || fallbackStatus);
 }
 
@@ -3467,7 +3470,7 @@ export default {
       try { id = decodeURIComponent(publishNowRoute[1]); }
       catch { return json({ error: "invalid path encoding" }, 400); }
       try { return await publishImmediateRelease(request, env, id); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 502); }
+      catch (error) { return releaseGithubRetry(error, "binary publication check") || releaseStorageError(error, "binary publication", 502); }
     }
     const publishSourcesRoute = url.pathname.match(/^\/internal\/releases\/([^/]+)\/publish-sources$/);
     if (request.method === "POST" && publishSourcesRoute) {
@@ -3475,7 +3478,7 @@ export default {
       try { id = decodeURIComponent(publishSourcesRoute[1]); }
       catch { return json({ error: "invalid path encoding" }, 400); }
       try { return await publishPublicSources(request, env, id); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 502); }
+      catch (error) { return releaseGithubRetry(error, "source publication check") || releaseStorageError(error, "source publication", 502); }
     }
     const sourceAssetRoute = url.pathname.match(/^\/internal\/releases\/([^/]+)\/source-assets\/([^/]+)$/);
     if (request.method === "PUT" && sourceAssetRoute) {
@@ -3604,7 +3607,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/internal/releases") {
       try { return await registerRelease(request, env); }
       catch (error) {
-        return registrationGithubRetry(error, "release provenance check") || releaseStorageError(error, "registration", 400);
+        return releaseGithubRetry(error, "release provenance check") || releaseStorageError(error, "registration", 400);
       }
     }
     if (url.pathname.startsWith("/api/")) {

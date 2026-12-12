@@ -2643,10 +2643,16 @@ test("release gate requires the named successful package job and exact tested so
       const upload = (run) => gateway.fetch(new Request(`https://worker.test/internal/releases/${concurrentId}/${route}/${name}`, {
         method: "PUT", headers: { authorization: signedAuthorization(run), "content-length": "1" }, body: "x",
       }), env);
-      env.RELEASES.put = async () => { throw new Error("private upstream storage details (10058)"); };
-      const uploadThrottle = await upload(runIds[1]);
-      assert.equal(uploadThrottle.status, 503);
-      assert.deepEqual(await uploadThrottle.json(), { error: "release asset upload storage is temporarily unavailable" });
+      for (const code of [10054, 10058]) {
+        env.RELEASES.put = async () => { throw new Error(`private upstream storage details (${code})`); };
+        const interruptedUpload = await upload(runIds[1]);
+        assert.equal(interruptedUpload.status, 503);
+        assert.deepEqual(await interruptedUpload.json(), { error: "release asset upload storage is temporarily unavailable" });
+      }
+      env.RELEASES.put = async () => { throw new Error("private upstream storage details (10037)"); };
+      const badDigest = await upload(runIds[1]);
+      assert.equal(badDigest.status, 422);
+      assert.deepEqual(await badDigest.json(), { error: "staged asset checksum did not match the verified manifest" });
       env.RELEASES.put = async (_key, _body, options) => ({ size: 1, checksums: { sha256: options.sha256 } });
       assert.equal((await upload(runIds[1])).status, 201);
       env.RELEASES.put = async () => ({ size: 1, checksums: { sha256: new ArrayBuffer(32) } });
@@ -3093,6 +3099,7 @@ test("zero-hour package publication is authenticated and completes synchronously
   bucket.assets.set(release.source_assets[0].r2_key, { size: 1, checksums: { sha256: sourceDigest.buffer.slice(sourceDigest.byteOffset, sourceDigest.byteOffset + sourceDigest.byteLength) }, customMetadata: { releaseId: "pilot", assetName: "libgit2_1.2.3.dsc", assetKind: "source" }, bytes: Buffer.from("source") });
   const publishedAssets = new Map();
   let jammyComparisons = 0;
+  let publicationThrottle = false;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -3107,6 +3114,7 @@ test("zero-hour package publication is authenticated and completes synchronously
       return Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } });
     }
     if (target.pathname.endsWith("/git/ref/tags/getpatched/1.2.3")) {
+      if (publicationThrottle) return Response.json({}, { status: 429, headers: { "retry-after": "75" } });
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
     }
     if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
@@ -3162,10 +3170,25 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal((await gateway.fetch(new Request(url, { method: "POST" }), { RELEASES: bucket })).status, 401);
     const token = signedOidcToken(privateKey, {}, privateKey, "immediate-release-test");
     const replayToken = signedOidcToken(privateKey, { run_id: "40210000001" }, privateKey, "immediate-release-test");
+    const requestPublication = (action, auth) => gateway.fetch(new Request(`https://getpatched.dev/internal/releases/pilot/${action}`, {
+      method: "POST", headers: { authorization: `Bearer ${auth}` },
+    }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
+    publicationThrottle = true;
+    const sourceThrottled = await requestPublication("publish-sources", replayToken);
+    assert.equal(sourceThrottled.status, 429);
+    assert.equal(sourceThrottled.headers.get("retry-after"), "75");
+    assert.equal(publishedAssets.size, 0);
+    publicationThrottle = false;
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
       method: "POST", headers: { authorization: `Bearer ${replayToken}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
     assert.equal(sourceResponse.status, 200, await sourceResponse.clone().text());
+    publicationThrottle = true;
+    const binaryThrottled = await requestPublication("publish-now", token);
+    assert.equal(binaryThrottled.status, 429);
+    assert.equal(binaryThrottled.headers.get("retry-after"), "75");
+    assert.equal(publishedAssets.has("libgit2.deb"), false);
+    publicationThrottle = false;
     const lockKey = "release-reconciliation-lock/pilot.json";
     bucket.entries.set(lockKey, { value: { owner: "scheduled", expires_at: Date.now() + 60_000 }, etag: "busy" });
     const busy = await gateway.fetch(new Request(url, {
