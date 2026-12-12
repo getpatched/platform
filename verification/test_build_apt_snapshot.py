@@ -219,6 +219,28 @@ class SnapshotAssemblyContract(unittest.TestCase):
             BUILD.libxml2_inventory_status({"releases": [release], "active_snapshot": active}, "public",
                                            deadline - timedelta(microseconds=1))
 
+    def test_exact_inventory_reports_early_when_public_check_fails(self):
+        empty = {"releases": [], "active_snapshot": None}
+        args = ["build-apt-snapshot.py", "--suite", "focal", "--channel", "both", "--inventory-only", "--check-libxml2-public"]
+        for read_fails in (False, True):
+            output = io.StringIO()
+            reads = [RuntimeError("private upstream details") if read_fails else empty, empty]
+            checks = (["Early observation"] if read_fails
+                      else [ValueError("private candidate details"), "Early observation"])
+            with (
+                self.subTest(read_fails=read_fails), patch.object(sys, "argv", args),
+                patch.object(BUILD.PUBLISH, "validate_identity"),
+                patch.object(BUILD, "fetch_inventory", side_effect=reads) as fetch,
+                patch.object(BUILD, "libxml2_inventory_status", side_effect=checks),
+                patch.object(BUILD, "assemble_channel") as assemble, redirect_stdout(output),
+            ):
+                with self.assertRaisesRegex(SystemExit, "inventory verification failed for public"):
+                    BUILD.main()
+                self.assertEqual([call.args[1] for call in fetch.call_args_list], ["public", "early"])
+                self.assertIn("Early observation", output.getvalue())
+                self.assertNotIn("private", output.getvalue())
+                assemble.assert_not_called()
+
     def test_inventory_status_accepts_legacy_records_without_source_assets(self):
         release = {**release_record(), "source_assets": []}
         active = {"id": "focal-20261025T120000-r123-public", "release_ids": [release["id"]], "healthy": True}

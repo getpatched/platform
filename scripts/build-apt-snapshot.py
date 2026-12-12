@@ -405,14 +405,28 @@ def main():
         raise SystemExit("snapshot endpoint must be the configured HTTPS repo.getpatched.dev gateway")
     channels = ("public", "early") if args.channel == "both" else (args.channel,)
     if args.inventory_only:
+        failures = []
         for channel in channels:
-            inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
-            print(inventory_status(inventory, channel, args.suite, args.architecture))
+            try:
+                inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
+                print(inventory_status(inventory, channel, args.suite, args.architecture))
+            except (OSError, RuntimeError, ValueError):
+                if not args.check_libxml2_public:
+                    raise
+                print(f"Authenticated {channel} Focal inventory could not be read or validated.")
+                failures.append(channel)
+                continue
             if args.check_libxml2_public:
-                print(libxml2_inventory_status(inventory, channel, dt.datetime.now(dt.timezone.utc)))
+                try:
+                    print(libxml2_inventory_status(inventory, channel, dt.datetime.now(dt.timezone.utc)))
+                except ValueError:
+                    print(f"Exact {channel} Focal libxml2 inventory did not match the recorded release or deadline.")
+                    failures.append(channel)
             if channel == "early":
                 print(sponsor_promotion_status(inventory["releases"], dt.datetime.now(dt.timezone.utc),
                                                args.suite, args.architecture))
+        if failures:
+            raise SystemExit(f"Focal libxml2 inventory verification failed for {', '.join(failures)}")
         return
     with tempfile.TemporaryDirectory(prefix="getpatched-repository-build-") as temporary:
         root = Path(temporary)
