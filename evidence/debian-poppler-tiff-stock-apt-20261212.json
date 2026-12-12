@@ -55,6 +55,16 @@
             "libtiff-tools"
           ]
         }
+      ],
+      "popplerTagRefs": [
+        {
+          "tag": "getpatched/debian-bookworm-amd64/22.12.0-2+deb12u3+getpatched1",
+          "httpStatus": 404
+        },
+        {
+          "tag": "getpatched-source/debian-bookworm-amd64/22.12.0-2+deb12u3+getpatched1",
+          "httpStatus": 404
+        }
       ]
     },
     "debian-trixie-amd64": {
@@ -108,10 +118,21 @@
             "libtiff-tools"
           ]
         }
+      ],
+      "popplerTagRefs": [
+        {
+          "tag": "getpatched/debian-trixie-amd64/25.03.0-5+deb13u4+getpatched1",
+          "httpStatus": 404
+        },
+        {
+          "tag": "getpatched-source/debian-trixie-amd64/25.03.0-5+deb13u4+getpatched1",
+          "httpStatus": 404
+        }
       ]
     }
   },
   "summary": {
     "newer": 32
-  }
+  },
+  "popplerTagCheckedAt": "2026-12-12T19:50:22Z"
 }
