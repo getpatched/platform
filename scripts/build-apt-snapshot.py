@@ -54,7 +54,8 @@ def fetch_inventory(endpoint, channel, suite="focal", architecture="amd64"):
     request = urllib.request.Request(f"{endpoint}/internal/repository-snapshots/{channel}/releases?{query}", headers=request_headers())
     with PUBLISH.open_without_redirect(request, timeout=60) as response:
         payload = json.load(response)
-    if payload.get("channel") != channel or payload.get("suite") != suite or payload.get("architecture") != architecture:
+    if (not isinstance(payload, dict) or payload.get("channel") != channel
+            or payload.get("suite") != suite or payload.get("architecture") != architecture):
         raise RuntimeError("release Worker returned an unexpected snapshot inventory identity")
     releases = payload.get("releases")
     if not isinstance(releases, list) or len(releases) > MAX_SNAPSHOT_RELEASES:
@@ -410,7 +411,7 @@ def main():
             try:
                 inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
                 print(inventory_status(inventory, channel, args.suite, args.architecture))
-            except (OSError, RuntimeError, ValueError):
+            except (OSError, http.client.HTTPException, RuntimeError, ValueError):
                 if not args.check_libxml2_public:
                     raise
                 print(f"Authenticated {channel} Focal inventory could not be read or validated.")

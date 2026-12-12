@@ -1,6 +1,7 @@
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta
 import hashlib
+from http.client import IncompleteRead
 import importlib.util
 import io
 import json
@@ -224,7 +225,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
         args = ["build-apt-snapshot.py", "--suite", "focal", "--channel", "both", "--inventory-only", "--check-libxml2-public"]
         for read_fails in (False, True):
             output = io.StringIO()
-            reads = [RuntimeError("private upstream details") if read_fails else empty, empty]
+            reads = [IncompleteRead(b"private upstream details") if read_fails else empty, empty]
             checks = (["Early observation"] if read_fails
                       else [ValueError("private candidate details"), "Early observation"])
             with (
@@ -240,6 +241,14 @@ class SnapshotAssemblyContract(unittest.TestCase):
                 self.assertIn("Early observation", output.getvalue())
                 self.assertNotIn("private", output.getvalue())
                 assemble.assert_not_called()
+
+    def test_inventory_rejects_nonobject_gateway_payload(self):
+        with (
+            patch.object(BUILD, "request_headers", return_value={}),
+            patch.object(BUILD.PUBLISH, "open_without_redirect", return_value=io.BytesIO(b"[]")),
+            self.assertRaisesRegex(RuntimeError, "unexpected snapshot inventory identity"),
+        ):
+            BUILD.fetch_inventory("https://repo.getpatched.dev", "public")
 
     def test_inventory_status_accepts_legacy_records_without_source_assets(self):
         release = {**release_record(), "source_assets": []}
