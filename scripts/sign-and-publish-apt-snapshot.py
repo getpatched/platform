@@ -77,7 +77,8 @@ def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture
     PUBLISH.verify_release_indexes(repository, suite)
     GENERATOR.sign_release(repository / "dists" / suite, key_home, fingerprint)
     PUBLISH.verify_release(repository, fingerprint, suite)
-    count = PUBLISH.publish(endpoint, channel, snapshot_id, manifest["release_ids"], repository, fingerprint, suite, architecture)
+    count = PUBLISH.publish(endpoint, channel, snapshot_id, manifest["release_ids"], repository, fingerprint, suite, architecture,
+                            build_manifest=manifest)
     return {"snapshot": snapshot_id, "channel": channel, "suite": suite, "architecture": architecture,
             "release_count": len(manifest["release_ids"]), "published_file_count": count}
 

@@ -225,14 +225,28 @@ class SnapshotAssemblyContract(unittest.TestCase):
 
     def test_changed_channel_result_marks_snapshot_as_changed(self):
         releases = [release_record()]
-        with patch.object(BUILD, "fetch_inventory", return_value={"releases": releases, "active_snapshot": None}), \
+        inventory_time = BUILD.dt.datetime.fromisoformat("2026-10-25T12:00:00+00:00")
+        events = []
+
+        def clock_now(_timezone):
+            events.append("timestamp")
+            return inventory_time
+
+        def fetch_inventory(*_args):
+            events.append("inventory")
+            return {"releases": releases, "active_snapshot": None}
+
+        with patch.object(BUILD.dt, "datetime", wraps=BUILD.dt.datetime) as clock, \
+             patch.object(BUILD, "fetch_inventory", side_effect=fetch_inventory), \
              patch.object(BUILD, "download_asset"), \
              patch.object(BUILD.GENERATOR, "generate", return_value={"indexes": ["Packages"]}), \
              patch.object(BUILD, "register_unsigned_build", return_value=7), \
              patch.dict(BUILD.os.environ, {"GITHUB_RUN_ID": "123"}), tempfile.TemporaryDirectory() as temporary:
+            clock.now.side_effect = clock_now
             result = BUILD.assemble_channel("https://repo.getpatched.dev", "public", Path(temporary))
         self.assertIs(result["unchanged"], False)
-        self.assertIsNotNone(result["snapshot_build"])
+        self.assertEqual(result["snapshot_build"], "focal-20261025T120000-r123-public")
+        self.assertEqual(events, ["timestamp", "inventory"])
 
     def test_reuses_identical_source_tarball_shared_by_multiple_release_revisions(self):
         first = release_record()

@@ -1114,7 +1114,7 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
   });
   assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 200);
   const currentId = installHealthyEarlySnapshot(bucket);
-  const nextId = "focal-20261025T130000-r2-early";
+  const nextId = "focal-20261025T130000-r40210000000-early";
   const current = bucket.entries.get(`repository-snapshots/early/${currentId}.json`).value;
   bucket.entries.set("release-state/another.json", { value: { ...record, id: "another", state: "public" }, etag: "another" });
   bucket.entries.set(`repository-snapshots/early/${nextId}.json`, { value: { ...current, id: nextId, release_ids: ["another"] }, etag: "next" });
@@ -1457,7 +1457,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
   const builderAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
   const stagingAuthorization = `Bearer ${signedOidcToken(privateKey, {}, privateKey, keyId)}`;
     const builderReleaseAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
-  const firstId = "focal-20261025T120000-r101-public";
+  const firstId = "focal-20261025T120000-r40210000000-public";
   const contents = new Map([
     ["dists/focal/Release", "Origin: GetPatched\nSuite: focal\n"],
     ["dists/focal/InRelease", "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nOrigin: GetPatched\n"],
@@ -1492,7 +1492,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
       value: { ...release, id: "gated", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1", sponsor_delay_hours: 168, sponsor_publication_complete: true, public_after: new Date(Date.now() + 86400000).toISOString() },
       etag: "gated-release",
     });
-    const prematurePublic = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: "focal-20261025T130000-r102-public", release_ids: ["gated"], files })), env);
+    const prematurePublic = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: "focal-20261025T130000-r40210000000-public", release_ids: ["gated"], files })), env);
     assert.equal(prematurePublic.status, 409, "a seven-day release cannot enter the anonymous public index before promotion");
     const beforeUpload = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
     assert.equal(beforeUpload.status, 409);
@@ -1506,10 +1506,13 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(stagingActivation.status, 401, "the artifact staging workflow cannot activate repository metadata");
     const activated = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
     assert.equal(activated.status, 201);
+    bucket.entries.get("repository-current/public.json").value.activated_at = "2026-10-25T12:01:00.050Z";
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [firstId]);
     const inventoryAfterActivation = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases", { headers: { authorization: builderAuthorization } }), env);
     assert.equal(inventoryAfterActivation.status, 200);
-    assert.deepEqual((await inventoryAfterActivation.json()).active_snapshot, { id: firstId, release_ids: ["pilot"], healthy: true });
+    const observed = await inventoryAfterActivation.json();
+    assert.deepEqual(observed.active_snapshot, { id: firstId, release_ids: ["pilot"], healthy: true });
+    assert.equal(observed.active_pointer_etag, bucket.entries.get("repository-current/public.json").etag);
     const activeReleaseObject = bucket.blobs.get(`repository-snapshots/public/${firstId}/dists/focal/Release`);
     activeReleaseObject.customMetadata.path = "tampered";
     const unhealthyInventory = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases", { headers: { authorization: builderAuthorization } }), env);
@@ -1520,22 +1523,107 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(await served.text(), contents.get("dists/focal/InRelease"));
     assert.equal(served.headers.get("cache-control"), "public, max-age=300");
 
-    const secondId = "focal-20261025T120100-r102-public";
-    const secondRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: secondId, release_ids: ["pilot"], files })), env);
+    const secondId = "focal-20261025T120100-r40210000000-public";
+    const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
+    const registrationUrl = "https://repo.getpatched.dev/internal/repository-snapshots/public";
+    const signedManifest = { id: secondId, release_ids: ["pilot"], files, active_pointer_etag: observed.active_pointer_etag };
+    const missingBuild = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
+    assert.equal(missingBuild.status, 409, "pruning before signed registration must not drop the inventory binding");
+    bucket.entries.set(buildKey, { value: { active_pointer_etag: observed.active_pointer_etag, files: [] }, etag: "build" });
+    const wrongBinding = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, active_pointer_etag: null })), env);
+    assert.equal(wrongBinding.status, 409);
+    const secondRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(secondRegistration.status, 201);
+    bucket.entries.delete(buildKey);
+    const signedReplay = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
+    assert.equal(signedReplay.status, 200, "an exact signed replay uses the immutable binding after staging is gone");
     for (const [path, content] of contents) {
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
       assert.equal(uploaded.status, 201, path);
     }
-    const secondActivation = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`, "POST", "{}"), env);
-    assert.equal(secondActivation.status, 201);
+    const pointer = bucket.entries.get("repository-current/public.json");
+    bucket.entries.set("repository-current/public.json", { ...pointer, etag: "changed-after-build" });
+    const activateSecond = `https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`;
+    const staleInventory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(staleInventory.status, 409);
+    assert.match((await staleInventory.json()).error, /changed since build inventory/);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
+    bucket.entries.set("repository-current/public.json", pointer);
+    const historyKey = "repository-history/public.json";
+    const firstHistory = bucket.entries.get(historyKey);
+    bucket.entries.delete(historyKey);
+    const put = bucket.put.bind(bucket);
+    bucket.put = async (key, ...args) => {
+      if (key === historyKey) throw new Error("transient history write failure");
+      return put(key, ...args);
+    };
+    const withoutHistory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(withoutHistory.status, 503);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId,
+      "reconcile history before replacing even a first-generation pointer without a predecessor");
+    bucket.entries.set(historyKey, firstHistory);
+    const secondActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    bucket.put = put;
+    assert.equal(secondActivation.status, 503);
+    assert.equal((await secondActivation.json()).history_update_pending, true);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
-    assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [secondId, firstId]);
-    const rollback = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
+    const otherRun = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, run_id: "40210000001" }, privateKey, keyId)}`;
+    const legacy = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, {
+      method: "POST", headers: { authorization: otherRun }, body: "{}",
+    }), env);
+    assert.equal(legacy.status, 409);
+    const staleSameRun = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
+    assert.equal(staleSameRun.status, 409);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
+    const rollbackUrl = `https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/rollback`;
+    const activeEtag = bucket.entries.get("repository-current/public.json").etag;
+    const guard = (id, etag = activeEtag) => JSON.stringify({ expected_active_id: id, expected_active_etag: etag });
+    bucket.put = async (key, ...args) => {
+      if (key === historyKey) throw new Error("transient history write failure");
+      return put(key, ...args);
+    };
+    const pendingHistory = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
+    bucket.put = put;
+    assert.equal(pendingHistory.status, 503);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
+    const stale = await gateway.fetch(request(rollbackUrl, "POST", guard(firstId)), env);
+    assert.equal(stale.status, 409);
+    const staleEtag = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId, "older-pointer-version")), env);
+    assert.equal(staleEtag.status, 409);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
+    assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId],
+      "stale recovery requests must not rewrite pending history");
+    const missing = await gateway.fetch(request(rollbackUrl, "POST", "{}"), env);
+    assert.equal(missing.status, 400);
+    const invalid = await gateway.fetch(request(rollbackUrl, "POST", guard("jammy-amd64-20261025T120100-r40210000000-public")), env);
+    assert.equal(invalid.status, 400);
+    const denied = await gateway.fetch(stagingRequest(rollbackUrl, "POST", guard(secondId)), env);
+    assert.equal(denied.status, 401);
+    const repair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
+    assert.equal(repair.status, 200);
+    assert.equal((await repair.json()).replay, true);
+    assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [secondId, firstId]);
+    const neverActiveId = "focal-20261025T120200-r40210000000-public";
+    const registeredOnly = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST",
+      JSON.stringify({ id: neverActiveId, release_ids: ["pilot"], files })), env);
+    assert.equal(registeredOnly.status, 201);
+    for (const [path, content] of contents) {
+      const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${neverActiveId}/files/${path}`, "PUT", content), env);
+      assert.equal(uploaded.status, 201, path);
+    }
+    const notRetained = await gateway.fetch(request(rollbackUrl.replace(firstId, neverActiveId), "POST", guard(secondId)), env);
+    assert.equal(notRetained.status, 409);
+    assert.match((await notRetained.json()).error, /outside the rollback history/);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
+    const rollback = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(rollback.status, 201);
     assert.equal((await rollback.json()).id, firstId);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [firstId, secondId]);
+    bucket.entries.delete("repository-history/public.json");
+    const staleBuild = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`, "POST", "{}"), env);
+    assert.equal(staleBuild.status, 409, "a build from before the latest pointer change stays blocked without history");
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     const restored = await gateway.fetch(new Request("https://repo.getpatched.dev/dists/focal/InRelease"), env);
     assert.equal(await restored.text(), contents.get("dists/focal/InRelease"));
 
@@ -1546,7 +1634,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(privateIndex.headers.get("cache-control"), "private, no-store");
     assert.equal((await gateway.fetch(new Request("https://repo.getpatched.dev/dists/focal/unknown"), env)).status, 404);
 
-    const expiredEarlyId = "focal-20261025T120200-r103-early";
+    const expiredEarlyId = "focal-20261025T120200-r40210000000-early";
     const earlyRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/early", "POST", JSON.stringify({ id: expiredEarlyId, release_ids: ["gated"], files })), env);
     assert.equal(earlyRegistration.status, 201);
     for (const [path, content] of contents) {
@@ -1640,6 +1728,14 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ channels: ["public"] }),
     }), env);
     assert.equal(unauthorized.status, 401, "only the protected signing workflow may prune immutable snapshots");
+    const lease = "release-reconciliation-lock/public-focal-amd64.json";
+    bucket.entries.set(lease, { value: { owner: "activation", expires_at: Date.now() + 60_000 }, etag: "lease" });
+    const locked = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    assert.equal(locked.status, 409);
+    assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
+    bucket.entries.delete(lease);
     const activeObject = bucket.blobs.get(`repository-snapshots/public/${ids[0]}/${files[0].path}`);
     activeObject.customMetadata.path = "tampered";
     const refused = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {

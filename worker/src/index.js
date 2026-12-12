@@ -255,6 +255,10 @@ function repositoryCurrentKey(channel, target) {
     : `repository-current/${channel}/${target.suite}/${target.architecture}.json`;
 }
 
+function snapshotLeaseKey(channel, suite, architecture) {
+  return `release-reconciliation-lock/${channel}-${suite}-${architecture}.json`;
+}
+
 function validSnapshotId(id, channel, suite, architecture) {
   const channelPattern = channel === "public" || channel === "early" ? channel : "(?!)";
   const prefix = suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
@@ -503,7 +507,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
     throw new Error("repository snapshot activation history is invalid; retention stopped");
   }
   if (activeId) {
-    try { await recordSnapshotActivation(env, channel, activeId, null, suite, architecture); }
+    try { await recordSnapshotActivation(env, channel, activeId, pointer.previous_id, suite, architecture); }
     catch { throw new Error("repository snapshot activation history could not be reconciled; retention stopped"); }
   }
   const updatedHistory = (await readRecord(env.RELEASES, historyKey))?.record;
@@ -553,7 +557,8 @@ async function pruneRepositorySnapshotChannel(env, channel) {
   const results = [];
   for (const [suite, architectures] of Object.entries(REPOSITORY_TARGETS)) {
     for (const architecture of Object.keys(architectures)) {
-      results.push(await pruneRepositorySnapshotTarget(env, channel, suite, architecture));
+      results.push(await withReleaseLease(env, snapshotLeaseKey(channel, suite, architecture),
+        () => pruneRepositorySnapshotTarget(env, channel, suite, architecture)));
     }
   }
   return results.reduce((total, result) => Object.fromEntries(
@@ -575,7 +580,7 @@ async function pruneRepositorySnapshots(request, env) {
   try {
     for (const channel of body.channels) results[channel] = await pruneRepositorySnapshotChannel(env, channel);
   } catch (error) {
-    return json({ error: String(error.message || error) }, 503);
+    return json({ error: String(error.message || error) }, error.status || 503);
   }
   return json({ channels: results, rollback_snapshots_kept_per_channel: SNAPSHOT_ROLLBACK_RETENTION });
 }
@@ -613,6 +618,7 @@ async function listSnapshotReleases(request, env, channel) {
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
   let cursor;
   const releases = [];
+  const activePointer = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
   do {
     const page = await env.RELEASES.list({ prefix: STATE_PREFIX, cursor, limit: 1000 });
     for (const item of page.objects) {
@@ -638,9 +644,9 @@ async function listSnapshotReleases(request, env, channel) {
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   releases.sort((a, b) => a.id.localeCompare(b.id));
-  const activePointer = (await readRecord(env.RELEASES, repositoryCurrentKey(channel, target)))?.record;
-  const activeSnapshot = await activeSnapshotHealth(env, channel, activePointer?.id, target.suite, target.architecture);
-  return json({ channel, suite: target.suite, architecture: target.architecture, releases, active_snapshot: activeSnapshot });
+  const activeSnapshot = await activeSnapshotHealth(env, channel, activePointer?.record.id, target.suite, target.architecture);
+  return json({ channel, suite: target.suite, architecture: target.architecture, releases,
+    active_snapshot: activeSnapshot, active_pointer_etag: activePointer?.etag ?? null });
 }
 
 async function readSnapshotReleaseAsset(request, env, channel, id, name) {
@@ -690,6 +696,12 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
   if (ineligibility) return json({ error: ineligibility }, 409);
   const record = { id: body.id, channel, suite: target.suite, architecture: target.architecture,
     release_ids: [...body.release_ids].sort(), files, created_at: new Date().toISOString() };
+  if (Object.hasOwn(body, "active_pointer_etag")) {
+    if (body.active_pointer_etag !== null && (typeof body.active_pointer_etag !== "string" || !/^[!-~]{1,256}$/.test(body.active_pointer_etag))) {
+      return json({ error: "invalid snapshot build pointer ETag" }, 400);
+    }
+    record.active_pointer_etag = body.active_pointer_etag;
+  }
   const prior = await readRecord(env.RELEASES, key);
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...record, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot build id is immutable and already registered" }, 409);
@@ -783,6 +795,9 @@ function snapshotHistoryKey(channel, suite = "focal", architecture = "amd64") {
 }
 
 async function recordSnapshotActivation(env, channel, id, previousId = null, suite = "focal", architecture = "amd64") {
+  if (previousId !== null && !validSnapshotId(previousId, channel, suite, architecture)) {
+    throw new Error("previous snapshot ID is invalid");
+  }
   const key = snapshotHistoryKey(channel, suite, architecture);
   for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
     const loaded = await readRecord(env.RELEASES, key);
@@ -796,6 +811,8 @@ async function recordSnapshotActivation(env, channel, id, previousId = null, sui
     const ordered = [id, previousId, ...(previous?.snapshot_ids || [])]
       .filter(Boolean).filter((value, index, values) => values.indexOf(value) === index)
       .slice(0, SNAPSHOT_ROLLBACK_RETENTION + 1);
+    if (previous?.snapshot_ids.length === ordered.length &&
+        previous.snapshot_ids.every((value, index) => value === ordered[index])) return previous;
     const next = { channel, suite, architecture, snapshot_ids: ordered, updated_at: new Date().toISOString() };
     const saved = await writeRecord(env.RELEASES, key, next, loaded?.etag || null);
     if (saved) return next;
@@ -825,6 +842,12 @@ async function registerRepositorySnapshot(request, env, channel) {
   const snapshot = { id: body.id, channel, suite: target.suite, architecture: target.architecture,
     release_ids: [...body.release_ids].sort(), files, created_at: new Date().toISOString() };
   const prior = await readRecord(env.RELEASES, key);
+  const binding = prior?.record ?? (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
+  const hasBinding = Boolean(binding && Object.hasOwn(binding, "active_pointer_etag"));
+  if (Object.hasOwn(body, "active_pointer_etag") && (!hasBinding || body.active_pointer_etag !== binding.active_pointer_etag)) {
+    return json({ error: "signed snapshot must match its registered build inventory binding" }, 409);
+  }
+  if (hasBinding) snapshot.active_pointer_etag = binding.active_pointer_etag;
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...snapshot, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot id is immutable and already registered" }, 409);
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
@@ -870,23 +893,38 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
   return json({ error: "snapshot object already exists with different content or failed R2 checksum validation" }, 409);
 }
 
-async function activateRepositorySnapshot(request, env, channel, id) {
-  if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot workflow identity required" }, 401);
-  if (channel !== "early") return activateRepositorySnapshotUnlocked(env, channel, id);
-  let snapshot;
-  try { snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record; }
+async function activateRepositorySnapshot(request, env, channel, id, guarded = false) {
+  const identity = await snapshotPublisherIdentity(request, env);
+  if (!identity) return json({ error: "protected snapshot workflow identity required" }, 401);
+  if (!guarded && !id.endsWith(`-r${identity.run_id}-${channel}`)) {
+    return json({ error: "activate requires a snapshot from this signing run; use guarded rollback for retained snapshots" }, 409);
+  }
+  let expectedActiveId;
+  let expectedActiveEtag;
+  if (guarded) {
+    const body = await readBoundedJson(request, MAX_REGISTRATION_BYTES);
+    expectedActiveId = body?.expected_active_id;
+    expectedActiveEtag = body?.expected_active_etag;
+    if (typeof expectedActiveId !== "string") return json({ error: "expected active snapshot ID is required" }, 400);
+    if (typeof expectedActiveEtag !== "string" || !/^[!-~]{1,256}$/.test(expectedActiveEtag)) {
+      return json({ error: "expected active pointer ETag is required" }, 400);
+    }
+  }
+  let key;
+  try { key = snapshotKey(channel, id); }
   catch { return json({ error: "invalid snapshot id" }, 400); }
+  const snapshot = (await readRecord(env.RELEASES, key))?.record;
   if (!snapshot) return json({ error: "repository snapshot is not registered" }, 404);
   let target;
   try { target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64"); }
   catch (error) { return json({ error: String(error.message || error) }, 400); }
   try {
-    return await withReleaseLease(env, `release-reconciliation-lock/early-${target.suite}-${target.architecture}.json`,
-      () => activateRepositorySnapshotUnlocked(env, channel, id));
+    return await withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture),
+      () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag));
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 503); }
 }
 
-async function activateRepositorySnapshotUnlocked(env, channel, id) {
+async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag) {
   let key;
   try { key = snapshotKey(channel, id); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -895,6 +933,9 @@ async function activateRepositorySnapshotUnlocked(env, channel, id) {
   const suite = snapshot.suite || "focal";
   const architecture = snapshot.architecture || "amd64";
   if (!validSnapshotId(id, channel, suite, architecture)) return json({ error: "snapshot ID does not match its repository target and channel" }, 400);
+  if (expectedActiveId !== undefined && !validSnapshotId(expectedActiveId, channel, suite, architecture)) {
+    return json({ error: "expected active snapshot ID does not match its repository target and channel" }, 400);
+  }
   let normalizedFiles;
   try { normalizedFiles = canonicalSnapshotFiles(snapshot.files, suite, architecture); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -911,6 +952,30 @@ async function activateRepositorySnapshotUnlocked(env, channel, id) {
   const target = repositoryTarget(suite, architecture);
   const currentKey = repositoryCurrentKey(channel, target);
   const active = await readRecord(env.RELEASES, currentKey);
+  if (expectedActiveId !== undefined && (active?.record.id !== expectedActiveId || active.etag !== expectedActiveEtag)) {
+    return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
+  }
+  if (expectedActiveId === undefined && active?.record.id !== id) {
+    const pointerBound = Object.hasOwn(snapshot, "active_pointer_etag");
+    if (pointerBound && snapshot.active_pointer_etag !== (active?.etag ?? null)) {
+      return json({ error: "active snapshot changed since build inventory; rebuild before publishing" }, 409);
+    }
+    if (active?.record.id) {
+      const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, suite, architecture)))?.record;
+      if (history && (!Array.isArray(history.snapshot_ids) || history.snapshot_ids.includes(id))) {
+        return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
+      }
+      if (!pointerBound) {
+        const candidateTime = snapshotTimestampFromId(id, suite, architecture);
+        const activeTime = snapshotTimestampFromId(active.record.id, suite, architecture);
+        const pointerTime = active.record.activated_at === undefined ? activeTime : Date.parse(active.record.activated_at);
+        if (candidateTime === null || activeTime === null || candidateTime <= activeTime ||
+            !Number.isFinite(pointerTime) || candidateTime <= pointerTime) {
+          return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
+        }
+      }
+    }
+  }
   if (channel === "early" && active?.record.id && active.record.id !== id) {
     const previous = (await readRecord(env.RELEASES, snapshotKey(channel, active.record.id)))?.record;
     if (!previous || !Array.isArray(previous.release_ids)) return json({ error: "active early snapshot is invalid" }, 409);
@@ -923,12 +988,18 @@ async function activateRepositorySnapshotUnlocked(env, channel, id) {
     }
   }
   if (active?.record.id === id) {
-    try { await recordSnapshotActivation(env, channel, id, null, suite, architecture); }
-    catch (error) { return json({ error: String(error.message || error) }, 503); }
+    try { await recordSnapshotActivation(env, channel, id, active.record.previous_id, suite, architecture); }
+    catch (error) { return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503); }
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
-  const next = { id, channel, activated_at: new Date().toISOString() };
+  if (active) {
+    const history = await recordSnapshotActivation(env, channel, active.record.id, active.record.previous_id, suite, architecture);
+    if (expectedActiveId !== undefined && !history.snapshot_ids.includes(id)) {
+      return json({ error: "requested snapshot is outside the rollback history" }, 409);
+    }
+  }
+  const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
   const saved = await writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
   if (!saved) return json({ error: "repository pointer changed concurrently; retry activation" }, 409);
   try { await recordSnapshotActivation(env, channel, id, active?.record.id || null, suite, architecture); }
@@ -1834,7 +1905,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
     .find((entry) => entry.target === targetId);
   if (!targetEntry) throw requestError("release repository target is unsupported", 409);
   const target = repositoryTarget(targetEntry.suite, targetEntry.architecture);
-  return withReleaseLease(env, `release-reconciliation-lock/early-${target.suite}-${target.architecture}.json`, async () => {
+  return withReleaseLease(env, snapshotLeaseKey("early", target.suite, target.architecture), async () => {
   const pointer = await readRecord(env.RELEASES, repositoryCurrentKey("early", target));
   const health = await activeSnapshotHealth(env, "early", pointer?.record.id, target.suite, target.architecture);
   if (!health?.healthy || !health.release_ids.includes(id)) return { record: pending, status: 200 };
@@ -2938,9 +3009,10 @@ export default {
       try { return await registerRepositorySnapshotBuild(request, env, snapshotBuildRegistrationRoute[1]); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
-    const snapshotActivationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/activate$/);
+    const snapshotActivationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/(activate|rollback)$/);
     if (request.method === "POST" && snapshotActivationRoute) {
-      try { return await activateRepositorySnapshot(request, env, snapshotActivationRoute[1], snapshotActivationRoute[2]); }
+      const [, channel, id, operation] = snapshotActivationRoute;
+      try { return await activateRepositorySnapshot(request, env, channel, id, operation === "rollback"); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)$/);

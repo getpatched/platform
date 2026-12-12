@@ -197,10 +197,13 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
         with open_without_redirect(request, timeout=300) as response:
             return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
     except urllib.error.HTTPError as error:
+        if error.code == 503 and method == "POST" and endpoint.endswith(("/activate", "/rollback")):
+            raise RuntimeError("repository Worker returned HTTP 503; read the active pointer before retrying because activation may have committed") from None
         raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
 
 
-def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fingerprint, suite="focal", architecture="amd64"):
+def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fingerprint, suite="focal", architecture="amd64",
+            *, build_manifest=None):
     if channel not in {"public", "early"} or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{2,79}", snapshot_id):
         raise ValueError("invalid repository channel or snapshot id")
     if architecture not in SUPPORTED_TARGETS.get(suite, set()):
@@ -217,6 +220,8 @@ def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fi
     verify_release(repository, expected_fingerprint, suite)
     base = endpoint.rstrip("/") + "/internal/repository-snapshots/" + channel
     manifest = {"id": snapshot_id, "suite": suite, "architecture": architecture, "release_ids": release_ids, "files": files}
+    if build_manifest is not None and "active_pointer_etag" in build_manifest:
+        manifest["active_pointer_etag"] = build_manifest["active_pointer_etag"]
     status, _ = call(base, "POST", body=manifest)
     if status not in (200, 201):
         raise RuntimeError(f"snapshot registration returned unexpected HTTP {status}")
