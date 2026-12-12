@@ -414,7 +414,7 @@ def main():
     for filename in (
         "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
         "client.log", "metadata-verification.json", "metadata-verification-state.json",
-        "promotion-release-verification.json", "signed-index-verification.json",
+        "promotion-release-verification.json", "promotion-release-failure.json", "signed-index-verification.json",
         "source-artifacts.tsv", "sources.list", "verification-failure.json",
     ):
         (args.output / filename).unlink(missing_ok=True)
@@ -451,15 +451,23 @@ def verify_live_source(args):
     with tempfile.TemporaryDirectory(prefix="getpatched-live-apt-") as temporary:
         temp = Path(temporary)
         promotion_result = None
+        promotion_error = None
         if promotion:
             evidence, deadline = promotion
-            promotion_result = verify_promoted_release(args.source, args.target_id, target["packageVersion"],
-                                                       evidence, deadline, temp)
-            (args.output / "promotion-release-verification.json").write_text(json.dumps({
-                "source": args.source, "targetId": args.target_id, "version": target["packageVersion"],
-                **promotion_result,
-            }, indent=2) + "\n")
-            print("Verified immutable GitHub releases and recorded sponsor-window digests", flush=True)
+            identity = {"source": args.source, "targetId": args.target_id, "version": target["packageVersion"]}
+            try:
+                promotion_result = verify_promoted_release(args.source, args.target_id, target["packageVersion"],
+                                                           evidence, deadline, temp)
+            except (RuntimeError, ValueError) as error:
+                promotion_error = error
+                (args.output / "promotion-release-failure.json").write_text(json.dumps({
+                    **identity, "publicAfter": evidence["publicAfter"], "error": str(error),
+                }, indent=2) + "\n")
+            else:
+                (args.output / "promotion-release-verification.json").write_text(json.dumps({
+                    **identity, **promotion_result,
+                }, indent=2) + "\n")
+                print("Verified immutable GitHub releases and recorded sponsor-window digests", flush=True)
 
         download_dir = temp / "downloaded"
         download_dir.mkdir()
@@ -478,14 +486,23 @@ def verify_live_source(args):
             **signatures,
             "indexArtifacts": index_artifacts,
         }
-        (args.output / "signed-index-verification.json").write_text(json.dumps(signed_index_result, indent=2) + "\n")
-
         expected_binaries = set(target["binaryPackages"])
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
                            if source_name(fields) == args.source
                            and fields.get("Architecture") in {architecture, "all"}
                            and fields.get("Version") == target.get("packageVersion")]
-        if {fields.get("Package") for fields in package_records} != expected_binaries:
+        observed_binaries = {fields["Package"] for fields in package_records if "Package" in fields}
+        source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
+                          if fields.get("Package") == args.source and fields.get("Version") == target.get("packageVersion")]
+        signed_index_result["configuredPackage"] = {
+            "source": args.source, "version": target["packageVersion"],
+            "expectedBinaries": sorted(expected_binaries), "indexedBinaries": sorted(observed_binaries),
+            "indexedSourceRecords": len(source_records),
+        }
+        (args.output / "signed-index-verification.json").write_text(json.dumps(signed_index_result, indent=2) + "\n")
+        if promotion_error is not None:
+            raise promotion_error
+        if observed_binaries != expected_binaries or any("Package" not in fields for fields in package_records):
             raise ValueError("live public binary index does not contain exactly the configured package set")
         version = configured_binary_version(package_records, target.get("packageVersion"))
         artifact_records = []
@@ -499,8 +516,6 @@ def verify_live_source(args):
                 fields["SHA256"], int(fields["Size"]),
             ) | {"package": fields["Package"], "version": fields["Version"], "filename": filename})
 
-        source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
-                          if fields.get("Package") == args.source and fields.get("Version") == version]
         if len(source_records) != 1:
             raise ValueError("live public source index does not contain the exact binary source version")
         source_record = source_records[0]

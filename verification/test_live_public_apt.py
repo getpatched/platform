@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -330,10 +331,55 @@ class LivePublicAptMetadata(unittest.TestCase):
 
             fetch.reset_mock()
             verify_release.side_effect = RuntimeError("immutable release unavailable")
-            with self.assertRaisesRegex(RuntimeError, "immutable release unavailable"):
+            with self.assertRaisesRegex(RuntimeError, "APT unavailable"):
                 LIVE_APT.main()
-            fetch.assert_not_called()
+            fetch.assert_called_once()
             self.assertFalse(checkpoint.exists())
+            release_failure = json.loads((output / "promotion-release-failure.json").read_text())
+            self.assertEqual(release_failure["error"], "immutable release unavailable")
+            self.assertEqual(release_failure["publicAfter"], evidence["publicAfter"])
+
+    def test_promotion_lookup_failure_retains_authenticated_apt_presence_without_installing(self):
+        source, target_id = "libxml2", "ubuntu-focal-amd64"
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = policy["packages"][source]["targets"][target_id]
+        version = target["packageVersion"]
+        evidence, deadline = LIVE_APT.promotion_window(
+            source, target_id, version, datetime.fromisoformat("2026-12-14T07:12:00Z"),
+        )
+        for indexed in (False, True):
+            with (
+                self.subTest(indexed=indexed), tempfile.TemporaryDirectory() as temporary,
+                patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
+                             "--target-id", target_id, "--verify-promotion", "--output", temporary]),
+                patch.object(LIVE_APT, "promotion_window", return_value=(evidence, deadline)),
+                patch.object(LIVE_APT, "verify_promoted_release", side_effect=RuntimeError("release API unavailable")),
+                patch.object(LIVE_APT, "fetch"), patch.object(LIVE_APT, "run", return_value=SimpleNamespace(stdout="")),
+                patch.object(LIVE_APT, "archive_key_fingerprint", return_value="A" * 40),
+                patch.object(LIVE_APT, "verify_release_metadata", return_value=(b"", {"signatureVerified": True})),
+                patch.object(LIVE_APT, "verify_signed_indexes") as indexes,
+                patch.object(LIVE_APT, "verify_file") as verify_file,
+            ):
+                binaries = target["binaryPackages"] if indexed else []
+                indexes.return_value = ({
+                    "main/binary-amd64/Packages.xz": "\n".join(
+                        f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n" for name in binaries),
+                    "main/source/Sources.xz": f"Package: {source}\nVersion: {version}\n" if indexed else "",
+                }, [])
+                with self.assertRaisesRegex(RuntimeError, "release API unavailable"):
+                    LIVE_APT.main()
+                output = Path(temporary)
+                signed = json.loads((output / "signed-index-verification.json").read_text())
+                self.assertEqual(signed["configuredPackage"], {
+                    "source": source, "version": version,
+                    "expectedBinaries": sorted(target["binaryPackages"]), "indexedBinaries": sorted(binaries),
+                    "indexedSourceRecords": int(indexed),
+                })
+                self.assertTrue(signed["signatureVerified"])
+                self.assertTrue((output / "promotion-release-failure.json").exists())
+                self.assertFalse((output / "promotion-release-verification.json").exists())
+                self.assertFalse((output / "client-input.tsv").exists())
+                verify_file.assert_not_called()
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()
