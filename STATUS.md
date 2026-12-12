@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+The 16:46 UTC protected inventory matched the exact Focal libxml2 hashes and recorded deadline. The release was in the healthy early snapshot and absent from public inventory. [Exact sponsor inventory evidence](EVIDENCE.md#exact-libxml2-sponsor-inventory--12-december-2026-utc)
+
 The post-deadline verifier now reports GitHub release proof separately from the contents of the signed APT indexes. The merged workflow confirmed the libxml2 deadline guard before the real sponsor window ended. [Promotion verification evidence](EVIDENCE.md#independent-promotion-and-signed-index-checkpoints--12-december-2026-utc)
 
 The Worker now checks GitHub release protections and the exact source tag before recording new releases. Temporary GitHub and R2 failures can retry without bypassing the publication checks. The protected deployment passed fresh clean-client checks for all four public Ubuntu targets. The 16:08 UTC protected inventory confirmed that Focal libxml2 remained within its sponsor window. [Registration and inventory evidence](EVIDENCE.md#release-registration-protection-and-retries--12-december-2026-utc)
