@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import http.client
 import importlib.util
 import io
 import os
@@ -129,12 +130,13 @@ class AptSnapshotPublisher(unittest.TestCase):
         ]
         output = io.StringIO()
         with (
-            patch.object(SIGNER, "sign_and_publish_channel", side_effect=[RuntimeError("stale snapshot"), {"snapshot": jammy}]) as sign,
+            patch.object(SIGNER, "sign_and_publish_channel", side_effect=[http.client.IncompleteRead(b""), {"snapshot": jammy}]) as sign,
             redirect_stdout(output),
             self.assertRaisesRegex(SystemExit, focal),
         ):
             SIGNER.publish_selected_channels("https://repo.getpatched.dev", "both", targets, self.repository, "0" * 40, self.repository)
         self.assertEqual([attempt.args[2] for attempt in sign.call_args_list], [focal, jammy])
+        self.assertIn("IncompleteRead", output.getvalue())
         self.assertIn(jammy, output.getvalue())
 
     def test_publisher_retries_only_the_explicit_storage_lease_conflict(self):

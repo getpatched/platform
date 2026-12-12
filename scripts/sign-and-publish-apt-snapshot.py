@@ -3,6 +3,7 @@
 import argparse
 import base64
 import hashlib
+import http.client
 import importlib.util
 import json
 import os
@@ -167,7 +168,7 @@ def publish_selected_channels(endpoint, channel, snapshot_ids, key_home, fingerp
         try:
             result = sign_and_publish_channel(endpoint, item["channel"], snapshot_id, item["suite"],
                                               item["architecture"], key_home, fingerprint, root)
-        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError, http.client.HTTPException) as error:
             failed.append(snapshot_id)
             failure = {"snapshot": snapshot_id, "status": "failed", "error_type": type(error).__name__}
             if isinstance(error, RuntimeError):
