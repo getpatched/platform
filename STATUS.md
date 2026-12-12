@@ -1,6 +1,6 @@
 # GetPatched implementation status
 
-28 of 33 maintained package workflows across 17 public repositories have merged the detached-signature upgrade. Exact automatic push evidence is verified for 18 workflows and 25 target jobs. The clean production Ubuntu and isolated preview checks passed. Bookworm and Trixie production publication remains disabled. [Fleet and live APT evidence](EVIDENCE.md#fleet-wide-detached-apt-verification--12-december-2026-utc)
+31 of 33 maintained package workflows across 17 public repositories have merged the detached-signature upgrade. Exact automatic push evidence is verified for 27 workflows and 50 target jobs. The clean production Ubuntu and isolated preview checks passed. Bookworm and Trixie production publication remains disabled. [Fleet and live APT evidence](EVIDENCE.md#fleet-wide-detached-apt-verification--12-december-2026-utc)
 
 Shared Package CI now checks both APT signature formats and retrieves source using the detached signature. The reviewed Curl and Python msgpack caller updates have merged after hosted checks. Five maintained Curl, Expat, and Python msgpack Debian candidates sort above their current signed vendor versions. They still need Platform release integration, qualification, and immutable GitHub releases. Bookworm and Trixie publication remain disabled. [Detached CI and Debian version evidence](EVIDENCE.md#detached-signatures-in-package-ci-and-debian-version-checks--12-december-2026-utc)
 
@@ -61,7 +61,7 @@ The eight unpublished target rows have exact maintained-branch CI evidence for t
 | Focal c-ares and Brotli | Both retained verification reports passed and mark the candidates ineligible pending sponsor-first flow verification. The Worker credential also needs both repositories in scope and their immutable-release settings enabled. [Candidate evidence](EVIDENCE.md#focal-c-ares-and-brotli-release-eligibility--12-december-2026-utc) |
 | Focal libpng1.6 | Candidate remains unverified. The stored Focal baseline result did not establish the required reproduction. GitHub immutable releases are disabled. |
 | Focal, Bookworm, and Trixie TIFF | Candidate approval and immutable releases are pending. Debian channels are disabled. Bookworm now pins `4.5.0-6+deb12u5+getpatched1`. Its exact release qualification is pending. [Recipe refresh](https://github.com/getpatched/packaging-tiff/pull/39) |
-| Bookworm and Trixie Poppler | Both maintained commits match passing Platform verification artifacts and sort above vendor binaries. GitHub immutable releases and source-tag protection are enabled. Debian production publication remains disabled. |
+| Bookworm and Trixie Poppler | The exact recipe revisions in the retained Platform verification artifacts passed and sort above vendor binaries. GitHub immutable releases and source-tag protection are enabled. Debian production publication remains disabled. |
 
 The five unpatched vendor rebuild repositories and four additional patched Debian repositories run package CI outside Platform release policy. Their build jobs exercise temporary signed installation. [Release policy](packages.json) · [Package coverage and evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
 
