@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## Independent promotion and signed-index checkpoints — 12 December 2026 UTC
+
+The promotion verifier keeps GitHub proof and the signed APT observation independently. An unavailable or malformed release response leaves a dedicated failure report while the verifier still authenticates both APT signature formats and the index hashes. An authenticated index with malformed control records retains its signature and digest checkpoint. When the indexes also parse, the report lists the exact version, matching binary names, and number of matching source records. GitHub release proof remains mandatory before fetching the candidate or running the clean install. The independent review confirmed both gates. All 29 focused tests passed. [Verifier PR](https://github.com/getpatched/platform/pull/330) · [Post-merge quality](https://github.com/getpatched/platform/actions/runs/48998008925)
+
+The hosted libxml2 invocation from merged `main` reached the real pre-deadline guard and skipped the clean install. Its only evidence files were the failure report and metadata status. An independent anonymous GitHub read found HTTP 404 for the binary release tag and HTTP 200 for the existing immutable source release. All 11 anonymous sponsor-window denial probes passed and the signed Focal and Jammy metadata hashes were unchanged. Live promotion remains unverified. [Deadline guard](https://github.com/getpatched/platform/actions/runs/48998036738) · [Recorded sponsor window](evidence/production-apt-libxml2-sponsor-window-20261207.json)
+
+A clean stock Focal amd64 client verified both live signature formats, installed `libarchive-tools` and `libarchive13` at `3.4.0-2ubuntu1.5+getpatched1`, and retrieved all four matching source files. The signed-index artifact reported both binaries and exactly one matching source record. No production artifacts or settings changed. [Live Focal compatibility check](https://github.com/getpatched/platform/actions/runs/48998032421)
+
 ## Maintained builds for unpublished targets — 12 December 2026 UTC
 
 For each target, the automatic push run built the current maintained recipe commit. Its build report matched the pushed commit, amd64 target, candidate and baseline versions, and toolchain inventory hash. The clean CI client verified temporary signed APT installation of 43 binaries and retrieved 25 source files with matching hashes. All eight paired scans reported no new findings and no findings absent from the candidate scan. These are build, test and scan results. Platform release eligibility uses additional gates.
