@@ -10,6 +10,7 @@ import unittest
 import urllib.error
 import urllib.request
 from email.message import Message
+from urllib.response import addinfourl
 from unittest.mock import patch
 
 
@@ -188,11 +189,12 @@ class PrivateStagingManifest(unittest.TestCase):
         calls = []
 
         class FakeHTTPS(urllib.request.HTTPSHandler):
+            location = "https://unexpected.invalid/"
+
             def https_open(self, request):
                 calls.append(request.full_url)
                 headers = Message()
-                headers["location"] = "https://unexpected.invalid/"
-                from urllib.response import addinfourl
+                headers["location"] = self.location
                 response = addinfourl(io.BytesIO(b""), headers, request.full_url, 302)
                 response.msg = "redirect"
                 return response
@@ -205,6 +207,7 @@ class PrivateStagingManifest(unittest.TestCase):
                 STAGE.call("https://repo.getpatched.dev/internal/releases", "POST", body={})
             self.assertEqual(calls, [env["ACTIONS_ID_TOKEN_REQUEST_URL"] + "?audience=getpatched-release-gateway"])
             calls.clear()
+            FakeHTTPS.location = "https://[malformed-header"
             with patch.object(STAGE.PUBLISH, "request_token", return_value="fixture"):
                 with self.assertRaisesRegex(RuntimeError, "refused an HTTP 302 redirect"):
                     STAGE.call("https://repo.getpatched.dev/internal/releases", "POST", body={})

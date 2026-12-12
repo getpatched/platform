@@ -34,8 +34,10 @@ REQUIRED = required_files("focal", "amd64")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, file_pointer, code, message, headers, new_url):
-        return None
+    def http_error_302(self, request, file_pointer, code, message, headers):
+        raise urllib.error.HTTPError(request.full_url, code, "redirect refused", headers, file_pointer)
+
+    http_error_301 = http_error_303 = http_error_307 = http_error_308 = http_error_302
 
 
 def open_without_redirect(request, timeout):
