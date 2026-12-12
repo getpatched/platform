@@ -150,8 +150,9 @@ def verify_signed_indexes(suite, architecture, release, directory):
         path = base + ".xz"
         if path not in signed:
             raise ValueError(f"signed Release does not list required index {path}")
-        raw_path = directory / Path(path).name
-        for variant in (path, base, base + ".gz"):
+        if base not in signed:
+            raise ValueError(f"signed Release does not list required index {base}")
+        for variant, decompress in ((path, lzma.decompress), (base + ".gz", gzip.decompress)):
             if variant not in signed:
                 continue
             digest, size = signed[variant]
@@ -159,15 +160,11 @@ def verify_signed_indexes(suite, architecture, release, directory):
             destination = directory / relative.name
             url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
             artifacts.append(verify_file(url, destination, digest, size) | {"path": variant})
+            raw = decompress(destination.read_bytes())
+            if (hashlib.sha256(raw).hexdigest(), len(raw)) != signed[base]:
+                raise ValueError(f"signed index formats disagree for {base}")
             if variant == path:
-                raw = lzma.decompress(raw_path.read_bytes())
                 indexes[path] = raw.decode("utf-8")
-            else:
-                alternate = destination.read_bytes()
-                if variant.endswith(".gz"):
-                    alternate = gzip.decompress(alternate)
-                if alternate != raw:
-                    raise ValueError(f"signed index formats disagree for {base}")
     return indexes, artifacts
 
 

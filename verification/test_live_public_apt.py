@@ -82,6 +82,8 @@ class LivePublicAptMetadata(unittest.TestCase):
             payload = lzma.compress(content.encode())
             digest = hashlib.sha256(payload).hexdigest()
             release_lines.append(f" {digest} {len(payload)} {path}")
+            raw = content.encode()
+            release_lines.append(f" {hashlib.sha256(raw).hexdigest()} {len(raw)} {path.removesuffix('.xz')}")
             payloads[f"{LIVE_APT.REPOSITORY}/dists/focal/{Path(path).parent}/by-hash/SHA256/{digest}"] = payload
         release = "\n".join(release_lines) + "\n"
 
