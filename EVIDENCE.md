@@ -1,14 +1,38 @@
 # GetPatched evidence index
 
+## Package README build and kernel scope — 12 December 2026 UTC
+
+The README changes identify where each package declares its pinned source, package versions, patch metadata, and build workflow. The scope text describes userspace builds on the declared distribution and architecture. The containers share the runner kernel. Kernel-specific support requires separate evidence. Libgit2 and Poppler also corrected stale release status using the exact signed public APT verification runs. [Support scope](docs/project-policies.md#support-scope) · [Public APT evidence](#clean-clients-with-default-ubuntu-archives--12-december-2026-utc)
+
+At 08:27 UTC, 11 of 15 README pull requests had merged. 10 exact automatic push runs had passed all 14 target jobs. The README changes do not modify release policy, source recipes, or production artifacts.
+
+| Repository and branch | PR | Merge SHA | Push run | Verification |
+| --- | --- | --- | --- | --- |
+| apache2 `main` | [6](https://github.com/getpatched/packaging-apache2/pull/6) | `2008260ba684` | [48951373875](https://github.com/getpatched/packaging-apache2/actions/runs/48951373875) | 1 target job passed |
+| bind9 `main` | [6](https://github.com/getpatched/packaging-bind9/pull/6) | `e01b51d90ef7` | [48951749574](https://github.com/getpatched/packaging-bind9/actions/runs/48951749574) | Post-merge build pending |
+| brotli `getpatched/focal` | [11](https://github.com/getpatched/packaging-brotli/pull/11) | `c13e58e1fc5a` | [48951592370](https://github.com/getpatched/packaging-brotli/actions/runs/48951592370) | 1 target job passed |
+| c-ares `getpatched/focal` | [22](https://github.com/getpatched/packaging-c-ares/pull/22) | `3dc349dd2b7b` | [48951553650](https://github.com/getpatched/packaging-c-ares/actions/runs/48951553650) | 1 target job passed |
+| curl `main` | [12](https://github.com/getpatched/packaging-curl/pull/12) | Pending |  | PR checks pending |
+| expat `main` | [27](https://github.com/getpatched/packaging-expat/pull/27) | `6061e449fe06` | [48951372508](https://github.com/getpatched/packaging-expat/actions/runs/48951372508) | 2 target jobs passed |
+| ffmpeg `main` | [6](https://github.com/getpatched/packaging-ffmpeg/pull/6) | Pending |  | PR checks pending |
+| imagemagick `getpatched/debian-trixie` | [13](https://github.com/getpatched/packaging-imagemagick/pull/13) | Pending |  | PR checks pending |
+| libgit2 `main` | [25](https://github.com/getpatched/packaging-libgit2/pull/25) | `0cdea0893389` | [48951832956](https://github.com/getpatched/packaging-libgit2/actions/runs/48951832956) | 1 target job passed |
+| libpng1.6 `main` | [20](https://github.com/getpatched/packaging-libpng1.6/pull/20) | `2c6cf988ffb4` | [48951535438](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48951535438) | 1 target job passed |
+| openssh `main` | [6](https://github.com/getpatched/packaging-openssh/pull/6) | `597995b89c11` | [48951753895](https://github.com/getpatched/packaging-openssh/actions/runs/48951753895) | 1 target job passed |
+| packagekit `main` | [6](https://github.com/getpatched/packaging-packagekit/pull/6) | `72720213c0a3` | [48951245113](https://github.com/getpatched/packaging-packagekit/actions/runs/48951245113) | 1 target job passed |
+| poppler `main` | [29](https://github.com/getpatched/packaging-poppler/pull/29) | Pending |  | PR checks pending |
+| python-msgpack `main` | [23](https://github.com/getpatched/packaging-python-msgpack/pull/23) | `3f7e5009ba3e` | [48951318876](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48951318876) | 2 target jobs passed |
+| tiff `main` | [34](https://github.com/getpatched/packaging-tiff/pull/34) | `800b265bcd64` | [48951535142](https://github.com/getpatched/packaging-tiff/actions/runs/48951535142) | 3 target jobs passed |
+
 ## Installed package checks for Debian vendor rebuilds — 12 December 2026 UTC
 
-The installed tests exercise the exact Trixie amd64 rebuilds after a temporary signed installation, with external network access disabled. The checks use locally generated media, messages, or DNS data. The build jobs keep their paired scans and required source and toolchain provenance. This checkpoint reflects GitHub Actions at 08:19 UTC.
+The installed tests exercise the exact Trixie amd64 rebuilds after a temporary signed installation, with external network access disabled. The checks use locally generated media, messages, or DNS data. The build jobs keep their paired scans and required source and toolchain provenance. This checkpoint reflects GitHub Actions at 08:27 UTC.
 
 | Package | Installed test | PR and hosted check | Verified merge commit and push run |
 | --- | --- | --- | --- |
 | openssh | Sign and verify an ordinary message with Ed25519; reject the modified message | [#5](https://github.com/getpatched/packaging-openssh/pull/5) · [48949630847](https://github.com/getpatched/packaging-openssh/actions/runs/48949630847) | [`b35e666cc988` · 48950172493](https://github.com/getpatched/packaging-openssh/actions/runs/48950172493) |
 | bind9 | Resolve the expected A record with both `dig` and `host` on loopback | [#5](https://github.com/getpatched/packaging-bind9/pull/5) · [48950148767](https://github.com/getpatched/packaging-bind9/actions/runs/48950148767) | [`f5a41f7daacd` · 48950961664](https://github.com/getpatched/packaging-bind9/actions/runs/48950961664) |
-| ffmpeg | Generate, encode, and probe a FLAC stream; compare decoded PCM byte for byte | [#5](https://github.com/getpatched/packaging-ffmpeg/pull/5) · [48949359615](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48949359615) | Waiting for PR or push verification |
+| ffmpeg | Generate, encode, and probe a FLAC stream; compare decoded PCM byte for byte | [#5](https://github.com/getpatched/packaging-ffmpeg/pull/5) · [48949359615](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48949359615) | [Push 48952257748](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48952257748) running |
 
 The previous exact FFmpeg build also invoked 1,631 distinct upstream FATE test names through Debian's build rules. The OpenSSH build invoked `unit` and `compat-tests`. These build-time tests are separate from the installed checks in the table. [FFmpeg build job](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48944793389/job/150537994219) · [OpenSSH build job](https://github.com/getpatched/packaging-openssh/actions/runs/48942119274/job/150529398688)
 
