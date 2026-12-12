@@ -34,7 +34,7 @@ function base64urlBytes(text) {
   return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
 }
 
-async function githubActionsIdentity(request, env) {
+async function githubActionsIdentity(request, env, directoryOnly = false) {
   const auth = request.headers.get("authorization") || "";
   if (env.RELEASE_ADMIN_TOKEN && auth === `Bearer ${env.RELEASE_ADMIN_TOKEN}`) return { type: "admin" };
   if (!auth.startsWith("Bearer ")) return null;
@@ -63,6 +63,8 @@ async function githubActionsIdentity(request, env) {
     if (!await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64urlBytes(encodedSignature), new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`))) return null;
     const now = Math.floor(Date.now() / 1000);
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    const directoryWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/recipe-directory.yml@refs/heads/main" &&
+      ["workflow_run", "schedule", "workflow_dispatch"].includes(claims.event_name) && claims.environment === "getpatched-index-build";
     const stagingWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/private-staging.yml@refs/heads/main" && claims.event_name === "workflow_run";
     const snapshotWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/repository-snapshot.yml@refs/heads/main" &&
       ["workflow_run", "schedule", "workflow_dispatch"].includes(claims.event_name);
@@ -71,7 +73,7 @@ async function githubActionsIdentity(request, env) {
     const runAttempt = typeof claims.run_attempt === "string" && /^\d+$/.test(claims.run_attempt) ? Number(claims.run_attempt) : claims.run_attempt;
     if (claims.iss !== OIDC_ISSUER || audiences.length !== 1 || audiences[0] !== OIDC_AUDIENCE || !Number.isSafeInteger(claims.exp) || claims.exp <= now ||
         !Number.isSafeInteger(claims.iat) || claims.iat > now + 60 || claims.repository !== "getpatched/platform" || claims.repository_id !== "1433070541" ||
-        claims.repository_owner !== "getpatched" || claims.repository_visibility !== "public" || !(stagingWorkflow || snapshotWorkflow || r2SelfTestWorkflow) ||
+        claims.repository_owner !== "getpatched" || claims.repository_visibility !== "public" || (directoryOnly ? !directoryWorkflow : !(stagingWorkflow || snapshotWorkflow || r2SelfTestWorkflow)) ||
         claims.ref !== "refs/heads/main" ||
         claims.runner_environment !== "github-hosted" ||
         (stagingWorkflow ? claims.environment !== "getpatched-signing" :
@@ -84,7 +86,7 @@ async function githubActionsIdentity(request, env) {
       run_id: Number(claims.run_id),
       run_attempt: runAttempt,
       environment: claims.environment,
-      workflow: stagingWorkflow ? "private-staging" : r2SelfTestWorkflow ? "r2-storage-self-test" : "repository-snapshot",
+      workflow: directoryWorkflow ? "recipe-directory" : stagingWorkflow ? "private-staging" : r2SelfTestWorkflow ? "r2-storage-self-test" : "repository-snapshot",
     };
   } catch { return null; }
 }
@@ -3484,6 +3486,52 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
   }
 }
 
+const DIRECTORY_KEY = "website/recipe-directory-v1.json";
+const PUBLISHED = "Published in the public signed APT repository";
+
+async function refreshDirectory(request, env) {
+  const identity = await githubActionsIdentity(request, env, true);
+  if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
+  const { rows, checks } = await readBoundedJson(request, 8 * 1024 * 1024);
+  if (!Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
+      rows.some(row => !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) ||
+        !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
+      checks.some(check => typeof check.published !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
+    return json({ error: "invalid directory" }, 400);
+  }
+  const last = await readRecord(env.RELEASES, DIRECTORY_KEY);
+  const keys = new Set(rows.filter(r => r.target).map(r => r.source + "/" + r.target));
+  if (last && (identity.run_id < last.record.run ||
+      (identity.run_id === last.record.run && identity.run_attempt <= last.record.attempt) ||
+      last.record.rows.some(r => r.target && !keys.has(r.source + "/" + r.target)))) {
+    return json({ error: "stale or incomplete refresh" }, 409);
+  }
+  const data = { run: identity.run_id, attempt: identity.run_attempt, updated: new Date().toISOString(), rows, checks };
+  if (!await writeRecord(env.RELEASES, DIRECTORY_KEY, data, last?.etag)) return json({ error: "concurrent refresh" }, 409);
+  return json({ rows: rows.length, published: checks.filter(check => check.published).length, run: data.run });
+}
+
+async function directoryData(env) {
+  try { return (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record; }
+  catch { return null; } // The bundled directory stays available during storage outages.
+}
+
+async function applyAvailability(catalogue, env) {
+  const data = await directoryData(env);
+  if (!data) return catalogue;
+  const checks = new Map(data.checks.map(c => [c.source + "/" + c.target, c]));
+  for (const pkg of catalogue.packages) {
+    for (const [id, target] of Object.entries(pkg.targets)) {
+      const check = checks.get(pkg.source + "/" + id);
+      if (!check || check.version !== target.version) continue;
+      if (check.published) target.releaseStatus = PUBLISHED;
+      else if (target.releaseStatus === PUBLISHED) target.releaseStatus = "Absent from the latest checked public indexes";
+      target.publicIndex = { published: check.published, sha256: check.inRelease, checked: data.updated, run: data.run };
+    }
+  }
+  return catalogue;
+}
+
 export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
@@ -3491,7 +3539,26 @@ export default {
       if (!env.ASSETS) return new Response("account page is not configured", { status: 503 });
       return env.ASSETS.fetch(request);
     }
-    const securityPage = await handleSecurityPage(request, env);
+    if (url.hostname === "getpatched.dev" && url.pathname === "/internal/recipe-directory" && request.method === "POST") {
+      try { return await refreshDirectory(request, env); }
+      catch (error) { return json({ error: "directory refresh failed" }, error.status || 503); }
+    }
+    if (url.hostname === "getpatched.dev" && request.method === "GET") {
+      if (url.pathname === "/recipes.json") {
+        const data = await directoryData(env);
+        if (data) {
+          const response = json(data.rows);
+          response.headers.set("x-getpatched-directory-run", String(data.run));
+          return response;
+        }
+      }
+      if (url.pathname === "/catalogue.json" && env.ASSETS) {
+        const response = await env.ASSETS.fetch(new Request(url));
+        if (!response.ok) return response;
+        return json(await applyAvailability(await response.json(), env));
+      }
+    }
+    const securityPage = await handleSecurityPage(request, env, applyAvailability);
     if (securityPage) return securityPage;
     if (request.method === "GET" && url.pathname === "/api/me") {
       try { return await accountStatus(request, env); }

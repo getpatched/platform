@@ -4074,3 +4074,47 @@ test("draft discovery checkpoints long release history and resumes without creat
     assert.equal(requests, 8);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("only the public directory workflow updates website data and cannot sign or stage", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const kid = "directory-1";
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid, use: "sig", alg: "RS256" };
+  const old = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ keys: [jwk] });
+  try {
+    const env = {
+      RELEASES: new MemoryBucket(),
+      ASSETS: { fetch: async req => Response.json(JSON.parse(readFileSync(new URL("../../site" + new URL(req.url).pathname, import.meta.url)))) },
+    };
+    const claims = { workflow_ref: "getpatched/platform/.github/workflows/recipe-directory.yml@refs/heads/main",
+      environment: "getpatched-index-build", event_name: "schedule" };
+    const get = path => gateway.fetch(new Request("https://getpatched.dev/" + path), env);
+    const rows = await (await get("recipes.json")).json();
+    const catalogue = await (await get("catalogue.json")).json();
+    const target = "ubuntu-focal-amd64";
+    const xml = data => data.packages.find(pkg => pkg.source === "libxml2").targets[target];
+    const checks = [{ source: "libxml2", target, version: xml(catalogue).version, published: true, inRelease: "a".repeat(64) }];
+    const req = (overrides = {}, payload = { rows, checks }) => new Request("https://getpatched.dev/internal/recipe-directory", {
+      method: "POST", body: JSON.stringify(payload),
+      headers: { authorization: "Bearer " + signedOidcToken(privateKey, { ...claims, ...overrides }, privateKey, kid) },
+    });
+    const post = (...args) => gateway.fetch(req(...args), env);
+    assert.equal(await githubActionsIdentity(req(), env), null);
+    for (const bad of [{ event_name: "pull_request" }, { environment: "getpatched-signing" },
+      { ref: "refs/heads/dev" }, { repository_id: "1" }, { workflow_ref: "other" }]) {
+      assert.equal((await post(bad)).status, 401);
+    }
+    assert.equal((await post({}, { rows: [], checks })).status, 400);
+    assert.equal((await post()).status, 200);
+    assert.equal((await post()).status, 409);
+    assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 409);
+    assert.deepEqual([...env.RELEASES.entries.keys()], ["website/recipe-directory-v1.json"]);
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), "40210000000");
+    assert.match(xml(await (await get("catalogue.json")).json()).releaseStatus, /^Published/);
+    checks[0].version += "1";
+    assert.equal((await post({ run_attempt: 2 })).status, 200);
+    assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));
+    env.RELEASES.get = async () => { throw new Error("offline"); };
+    assert.deepEqual(await (await get("recipes.json")).json(), rows);
+  } finally { globalThis.fetch = old; }
+});

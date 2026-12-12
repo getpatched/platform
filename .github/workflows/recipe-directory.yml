@@ -1,0 +1,40 @@
+name: Refresh public recipe directory
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "43 */4 * * *"
+  workflow_run:
+    workflows: [Publish signed APT repository snapshots]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: getpatched-recipe-directory
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: getpatched-index-build
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read public recipe trees without executing them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          python3 -B scripts/recipe_directory.py
+      - name: Check signed binary and source indexes and update only the website directory
+        run: python3 -B scripts/refresh_catalogue.py --publish-directory
