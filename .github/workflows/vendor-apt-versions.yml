@@ -1,0 +1,56 @@
+name: Check stock vendor APT versions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vendor-apt-versions.yml'
+      - 'packages.json'
+      - 'scripts/check-vendor-apt-versions.*'
+      - 'scripts/platform_policy.py'
+      - 'verification/test_vendor_apt_versions.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve configured package targets
+        id: resolve
+        run: |
+          set -euo pipefail
+          matrix=$(python3 -B scripts/check-vendor-apt-versions.py --list-targets)
+          printf 'matrix=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+
+  audit:
+    name: Stock APT versions (${{ matrix.target }})
+    needs: targets
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare package policy against authenticated vendor indexes
+        env:
+          TARGET_ID: ${{ matrix.target }}
+        run: python3 -B scripts/check-vendor-apt-versions.py --target "$TARGET_ID" --output "$RUNNER_TEMP/vendor-apt-evidence"
+      - name: Retain the APT version and index digest report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vendor-apt-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vendor-apt-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 30
