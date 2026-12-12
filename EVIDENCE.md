@@ -1,5 +1,19 @@
 # GetPatched evidence index
 
+## Libgit2, Brotli, and c-ares builds on maintained branches — 12 December 2026 UTC
+
+The five independently reviewed PRs added read-only Package CI on exact commits pushed to maintained branches and skip branch deletion events. The reviewed and merged trees matched. Production Focal and Jammy index hashes matched the previous baseline, preview health passed, and the early Focal index still returned HTTP 401 anonymously. The package workflows use temporary signed APT repositories. [Libgit2 main PR](https://github.com/getpatched/packaging-libgit2/pull/22) · [Libgit2 Focal PR](https://github.com/getpatched/packaging-libgit2/pull/23) · [Libgit2 Jammy PR](https://github.com/getpatched/packaging-libgit2/pull/24) · [Brotli PR](https://github.com/getpatched/packaging-brotli/pull/10) · [c-ares PR](https://github.com/getpatched/packaging-c-ares/pull/21)
+
+| Package and branch | Tested merge commit | Build targets | Automatic push run |
+| --- | --- | --- | --- |
+| libgit2 `main` | `9b6cf85d53d95ccc083fa865fab0a54fe9a62992` | Focal amd64 | [48936132466](https://github.com/getpatched/packaging-libgit2/actions/runs/48936132466) |
+| libgit2 `getpatched/focal` | `6ba5708e5141be360ada6cd59d5ed227a360e403` | Focal amd64 | [48936175278](https://github.com/getpatched/packaging-libgit2/actions/runs/48936175278) |
+| libgit2 `getpatched/jammy` | `2267c9bef851cc0119fc819144da5fe452d61c72` | Focal and Jammy amd64 | [48936439796](https://github.com/getpatched/packaging-libgit2/actions/runs/48936439796) |
+| Brotli `getpatched/focal` | `00bf353aa2ee2eb2d58e7b11de239c0678584bab` | Focal amd64 | [48936108107](https://github.com/getpatched/packaging-brotli/actions/runs/48936108107) |
+| c-ares `getpatched/focal` | `36474dba644d267d40387e02cdbe7f5e0c916f83` | Focal amd64 | [48936056736](https://github.com/getpatched/packaging-c-ares/actions/runs/48936056736) |
+
+All six target jobs passed. The reports match the push SHAs, exact versions, pinned source hashes, and toolchain inventory hashes. Each job passed temporary signed installation, installed compatibility checks, and paired scans. Libgit2 built Focal `0.28.4+dfsg.1-2ubuntu0.1+getpatched1` and Jammy `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1`. The Focal Brotli and c-ares versions were `1.0.7-6ubuntu0.1+getpatched1` and `1.15.0-1ubuntu0.5+getpatched1`, respectively. No production staging or publication was invoked.
+
 ## Libxml2 builds on maintained branches — 12 December 2026 UTC
 
 The three independently reviewed changes added a read-only Package CI trigger on maintained branch pushes. The reviewed and merged trees matched. GitHub delivered an automatic `push` run on each exact merge commit. All nine target jobs passed the bundled character and dictionary tests, signed binary installation, installed compatibility checks, and paired scans. Six Debian jobs also passed the distro C consumer test. The nine build-input reports matched the push SHAs, all pinned source hashes, target and version, and toolchain inventory hashes. [Focal PR](https://github.com/getpatched/packaging-libxml2/pull/39) · [Bookworm PR](https://github.com/getpatched/packaging-libxml2/pull/41) · [Trixie PR](https://github.com/getpatched/packaging-libxml2/pull/40)
