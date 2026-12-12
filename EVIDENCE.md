@@ -1,5 +1,11 @@
 # GetPatched evidence index
 
+## Stock APT version ordering for every Platform binary — 12 December 2026 UTC
+
+Four disposable amd64 clients started from the exact policy-pinned Focal, Jammy, Bookworm, and Trixie images. Each refreshed its default vendor archives with strict APT error handling and no GetPatched sources. The report retains the hashes of 14 authenticated vendor `InRelease` files, the APT candidate versions, and the `dpkg` ordering for all 63 configured binary entries across 13 Platform package targets. The stock APT candidate matched the highest available vendor version for every entry. [Version and signed metadata record](evidence/stock-apt-candidate-matrix-20261212.json)
+
+All 61 binaries outside Bookworm TIFF sort above the checked vendor versions, including both staged Focal libxml2 binaries and all 28 Bookworm and Trixie Poppler binaries. Bookworm `libtiff6` and `libtiff-tools` are both configured at `4.5.0-6+deb12u4+getpatched5`, below Debian's `4.5.0-6+deb12u5`. The separate `4.5.0-6+deb12u5+getpatched1` refresh sorts above the current vendor version and still needs exact Platform qualification on the maintained branch. This check measured archive version ordering. It did not stage or publish packages or enable Debian publication. [TIFF refresh build](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262) · [Platform policy](packages.json)
+
 ## Clean-client candidate APT signatures and exact sources — 12 December 2026 UTC
 
 The package verification client checks the inline and detached signatures against its temporary archive keyring and compares the signed Release text before installing the candidate. It requests the exact source version and reads the extracted Debian changelog to confirm the version. An independent review exercised different Release files signed by the same disposable key and confirmed the comparison rejects them. The hosted regression also confirmed a corrupt detached signature stops the client. [Reviewed change](https://github.com/getpatched/platform/pull/321) · [Hosted regression](https://github.com/getpatched/platform/actions/runs/48983252123)

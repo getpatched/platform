@@ -51,6 +51,8 @@ Clean candidate clients now verify both APT signatures and the exact source vers
 
 The five unpatched vendor rebuild repositories and four additional patched Debian repositories run package CI outside Platform release policy. Their build jobs exercise temporary signed installation. [Release policy](packages.json) · [Package coverage and evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
 
+Clean stock Ubuntu and Debian clients compared all 63 configured Platform binaries with their signed vendor archives. The only older versions were both Bookworm TIFF binaries. The proposed TIFF refresh clears version ordering and still needs Platform release qualification. [Full binary version matrix](EVIDENCE.md#stock-apt-version-ordering-for-every-platform-binary--12-december-2026-utc)
+
 ## Debian vendor version comparison — 12 December 2026 UTC
 
 The signed Debian indexes confirm that the maintained Bookworm TIFF and historical Trixie ImageMagick candidates sort below the newest Debian versions. Both Debian Poppler candidates sort above the checked vendor versions. Bookworm and Trixie publication remain disabled. The TIFF refresh still requires separate release verification. [Signed-index comparisons](EVIDENCE.md#debian-vendor-version-comparison--12-december-2026-utc)
