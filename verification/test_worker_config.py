@@ -68,15 +68,18 @@ class WorkerRouteConfig(unittest.TestCase):
         concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
         self.assertIn("queue: max", concurrency)
         self.assertNotIn("cancel-in-progress: true", concurrency)
-        self.assertIn("inputs.operation == 'inventory' && 'getpatched-repository-snapshot-inventory'", concurrency)
-        self.assertIn("github.ref == 'refs/heads/main' && vars.GETPATCHED_REPOSITORY_ENABLED == 'true'", concurrency)
-        self.assertIn("github.event_name == 'schedule'", concurrency)
-        self.assertIn("contains(fromJSON('[\"publish\",\"rollback\",\"prune\"]'), inputs.operation)", concurrency)
-        self.assertIn("github.event.workflow_run.conclusion == 'success'", concurrency)
-        self.assertIn("github.event.workflow_run.head_branch == 'main'", concurrency)
-        self.assertIn("github.event.workflow_run.repository.full_name == 'getpatched/platform'", concurrency)
-        self.assertIn("'getpatched-repository-snapshots'", concurrency)
-        self.assertIn("format('getpatched-repository-snapshot-skipped-{0}', github.run_id)", concurrency)
+        group = concurrency.split("group: >-\n", 1)[1].split("\n  queue:", 1)[0]
+        self.assertEqual(" ".join(group.split()), (
+            "${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory' && "
+            "'getpatched-repository-snapshot-inventory' || "
+            "(github.ref == 'refs/heads/main' && vars.GETPATCHED_REPOSITORY_ENABLED == 'true' && "
+            "(github.event_name == 'schedule' || "
+            '(github.event_name == \'workflow_dispatch\' && contains(fromJSON(\'["publish","rollback","prune"]\'), inputs.operation)) || '
+            "(github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && "
+            "github.event.workflow_run.head_branch == 'main' && "
+            "github.event.workflow_run.repository.full_name == 'getpatched/platform')) && "
+            "'getpatched-repository-snapshots') || format('getpatched-repository-snapshot-skipped-{0}', github.run_id) }}"
+        ))
 
     def test_snapshot_retention_is_weekly_or_manual_and_runs_in_the_protected_signing_environment(self):
         workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
