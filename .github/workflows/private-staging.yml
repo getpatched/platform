@@ -16,6 +16,7 @@ jobs:
       vars.GETPATCHED_REPOSITORY_ENABLED == 'true' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'workflow_dispatch' &&
+      startsWith(github.event.workflow_run.display_title, 'Verify ') &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.repository.full_name == 'getpatched/platform'
     runs-on: ubuntu-24.04
