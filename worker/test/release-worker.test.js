@@ -2330,6 +2330,14 @@ test("release gate requires the named successful package job and exact tested so
   let displayTitle = `Verify libxml2 on ubuntu-focal-amd64 at ${"b".repeat(40)}`;
   let signerLogin = TEST_RELEASE_TAG_SIGNER;
   let annotatedSha = "d".repeat(40);
+  let immutablePolicy = { enabled: false };
+  let immutableStatus = 403;
+  let releaseTagStatus = 200;
+  const tagRuleset = {
+    target: "tag", enforcement: "active", bypass_actors: [{ actor_id: 1 }],
+    conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+    rules: [{ type: "update" }, { type: "deletion" }],
+  };
   globalThis.fetch = async (url, options = {}) => {
     assert.equal(options.headers?.["user-agent"], "getpatched-release-gateway");
     if (String(url).endsWith("/graphql")) {
@@ -2339,6 +2347,11 @@ test("release gate requires the named successful package job and exact tested so
     }
     calls.push(String(url));
     authorizations.set(String(url), options.headers?.authorization);
+    if (String(url).endsWith("/immutable-releases")) return Response.json(immutablePolicy, { status: immutableStatus });
+    if (String(url).includes("/rulesets?")) {
+      return Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+    }
+    if (String(url).endsWith("/rulesets/17")) return Response.json(tagRuleset);
     if (String(url).endsWith("/actions/runs/456")) {
       return Response.json({
         id: 456, event: "workflow_dispatch", conclusion: "success", head_branch: "main",
@@ -2353,7 +2366,7 @@ test("release gate requires the named successful package job and exact tested so
       return Response.json({ jobs: [{ id: 9, name: "package (libxml2)", run_attempt: 2, conclusion: "success" }] });
     }
     if (String(url).endsWith("/git/ref/tags/getpatched/1.2.3")) {
-      return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
+      return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } }, { status: releaseTagStatus });
     }
     if (String(url).endsWith("/graphql")) return Response.json({ data: { repository: { object: {
       __typename: "Tag", oid: "d".repeat(40), name: "getpatched/1.2.3",
@@ -2391,15 +2404,38 @@ test("release gate requires the named successful package job and exact tested so
     };
     const env = {
       RELEASES: new MemoryBucket(), ASSETS: { fetch: async () => Response.json(config) },
-      GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", RELEASE_ADMIN_TOKEN: "secret-test",
+      GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only",
+      RELEASE_ADMIN_TOKEN: "secret-test",
       GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
     };
     const register = (id = registration.id) => gateway.fetch(new Request("https://worker.test/internal/releases", {
       method: "POST", headers: { authorization: "Bearer secret-test" }, body: JSON.stringify({ ...registration, id }),
     }), env);
+    releaseTagStatus = 403;
+    const callsBeforePreflight = calls.length;
+    for (const [status, policy] of [[403, { message: "private upstream details" }], [200, { enabled: false }], [200, { enabled: true }]]) {
+      immutableStatus = status;
+      immutablePolicy = policy;
+      const blocked = await register();
+      assert.equal(blocked.status, 412);
+      assert.deepEqual(await blocked.json(), { error: "GitHub release repository protections could not be verified with the Worker release credential" });
+      assert.equal(env.RELEASES.entries.size, 0);
+    }
+    delete tagRuleset.bypass_actors;
+    assert.equal((await register()).status, 412, "GitHub must expose the bypass list to the release credential");
+    assert.equal(env.RELEASES.entries.size, 0);
+    assert.ok(calls.slice(callsBeforePreflight).every((path) => !path.includes("/git/ref/tags/")));
+    tagRuleset.bypass_actors = [];
+    assert.notEqual((await register()).status, 201, "repository protection checks do not replace provenance checks");
+    assert.equal(env.RELEASES.entries.size, 0);
+    releaseTagStatus = 200;
     assert.equal((await register()).status, 201);
+    assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/immutable-releases"), "Bearer release-only");
+    assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/rulesets/17"), "Bearer release-only");
     const key = `release-state/${registration.id}.json`;
     const originalRecord = await (await env.RELEASES.get(key)).json();
+    const preflightCalls = calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length;
+    immutableStatus = 503;
     for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
       target.repository = repository;
       const disabled = await register("libxml2-disabled");
@@ -2411,6 +2447,7 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(replay.status, 200);
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    assert.equal(calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length, preflightCalls);
 
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),

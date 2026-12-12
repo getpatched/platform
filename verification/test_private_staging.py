@@ -199,6 +199,16 @@ class PrivateStagingManifest(unittest.TestCase):
                 STAGE.call("https://repo.getpatched.dev/test", "POST", body={})
             self.assertEqual(request.call_count, 1)
 
+    def test_registration_reports_repository_preflight_failure_without_retry(self):
+        endpoint = "https://repo.getpatched.dev/internal/releases"
+        error = urllib.error.HTTPError(endpoint, 412, "precondition failed", Message(), io.BytesIO(b"upstream details"))
+        with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
+            STAGE.PUBLISH, "open_without_redirect", side_effect=error
+        ) as request:
+            with self.assertRaisesRegex(RuntimeError, "release repository preflight failed.*Administration read.*bypass_actors"):
+                STAGE.call(endpoint, "POST", body={})
+            self.assertEqual(request.call_count, 1)
+
     def test_authenticated_staging_does_not_follow_redirects(self):
         calls = []
 

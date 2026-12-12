@@ -54,6 +54,12 @@ def call(endpoint, method, body=None, path=None):
             with error:
                 if 300 <= error.code < 400:
                     raise RuntimeError(f"private staging refused an HTTP {error.code} redirect") from None
+                if error.code == 412 and method == "POST" and endpoint.endswith("/internal/releases"):
+                    raise RuntimeError(
+                        "release repository preflight failed: check immutable releases and the Worker release credential's "
+                        "repository scope and Administration read permission. Confirm the source-tag ruleset exposes an "
+                        "empty bypass_actors list to that credential. See docs/operations-runbook.md"
+                    ) from None
                 if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
                     raise RuntimeError(f"private staging request returned HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError) as error:

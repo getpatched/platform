@@ -2644,10 +2644,21 @@ async function registerRelease(request, env) {
   if (!/^[a-f0-9]{64}$/.test(record.platform_policy_sha256 || "")) return json({ error: "platform_policy_sha256 must be a lowercase SHA-256 digest" }, 422);
   assertRelease(record);
   const key = stateKey(record.id);
+  const existing = await readRecord(env.RELEASES, key);
+  if (!existing) {
+    if (targetProfile.repository?.enabled !== true) {
+      throw requestError("repository publication is disabled for this target", 422);
+    }
+    try {
+      await requireImmutableReleasesEnabled(env, record.repository);
+      await requireSourceTagProtection(env, record.repository);
+    } catch {
+      throw requestError("GitHub release repository protections could not be verified with the Worker release credential", 412);
+    }
+  }
   const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   record.release_checks_passed = true;
   record.verification = verifiedRun;
-  const existing = await readRecord(env.RELEASES, key);
   if (existing) {
     const current = existing.record;
     const sameRelease = immutableReleaseDataMatches(current, record);
@@ -2657,9 +2668,6 @@ async function registerRelease(request, env) {
       ...(identity.type === "github-actions" ? { staging_run_ids: [...new Set([...(latest.staging_run_ids || []), ...(latest.staging_run_id ? [latest.staging_run_id] : []), identity.run_id])] } : {}),
     }));
     return json({ id: record.id, state: next.state, replay: true }, 200);
-  }
-  if (targetProfile.repository?.enabled !== true) {
-    throw requestError("repository publication is disabled for this target", 422);
   }
   const saved = await writeRecord(env.RELEASES, key, record, null);
   if (!saved) return json({ error: "release id already exists" }, 409);
