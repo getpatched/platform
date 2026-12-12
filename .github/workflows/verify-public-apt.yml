@@ -39,6 +39,10 @@ on:
         description: Verify the recorded libxml2 sponsor promotion after its deadline
         type: boolean
         default: false
+      verify_release_assets:
+        description: Compare signed APT files with public immutable GitHub release assets
+        type: boolean
+        default: false
       live_ubuntu_sources:
         description: Use the clean Ubuntu image's default archives and APT priorities
         type: boolean

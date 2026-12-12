@@ -370,8 +370,9 @@ def main():
     parser.add_argument("--live-ubuntu-sources", action="store_true", help="keep the Ubuntu client's default vendor sources")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    (args.output / "promotion-release-verification.json").unlink(missing_ok=True)
-    (args.output / "signed-index-verification.json").unlink(missing_ok=True)
+    for report in ("metadata-verification.json", "promotion-release-verification.json",
+                   "signed-index-verification.json", "verification-failure.json"):
+        (args.output / report).unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
     state_path.write_text(json.dumps({
         "phase": "metadata-validation", "status": "running",
