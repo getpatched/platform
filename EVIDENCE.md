@@ -2,7 +2,7 @@
 
 ## Fleet-wide detached APT verification — 12 December 2026 UTC
 
-32 of the 33 maintained caller updates across 17 public package repositories had merged after independent review and exact pull-request checks as of 18:54 UTC. All use tooling revision `a777d68174a0c9ec801c2f59918121c17eb7c51b`. The table lists push artifacts whose recorded recipe commit matches each exact merge commit. Each listed amd64 target verified the toolchain inventory hash, matching authenticated Release content from `InRelease` and `Release.gpg`, and exact source retrieval using detached APT metadata. The four earlier Curl and Python msgpack push runs in the next section contribute seven more target jobs.
+33 of the 33 maintained caller updates across 17 public package repositories had merged after independent review and exact pull-request checks as of 19:30 UTC. All use tooling revision `a777d68174a0c9ec801c2f59918121c17eb7c51b`. The table lists push artifacts whose recorded recipe commit matches each exact merge commit. Each listed amd64 target verified the toolchain inventory hash, matching authenticated Release content from `InRelease` and `Release.gpg`, and exact source retrieval using detached APT metadata. The four earlier Curl and Python msgpack push runs in the next section contribute seven more target jobs.
 
 Four clean public Ubuntu amd64 clients verified the pinned key, signed indexes, installation, and source retrieval after the last protected Worker deployment. The 18:23 UTC protected inventory showed three public Focal targets and one public Jammy target, with no active Bookworm or Trixie snapshots. Signing and activation skipped. Separate anonymous checks against the recorded binary and early-channel URLs returned six HTTP 401 and five HTTP 404 responses with zero redirects. The exact Focal libxml2 candidate was in the active early snapshot and absent from the public binary inventory. The immutable source release is already public. The binary release’s 168-hour deadline is 14 December at 07:11:05.031 UTC. Live promotion is pending, and active-sponsor installation is deferred. [Production clean clients](https://github.com/getpatched/platform/actions/runs/49003173650) · [Read-only inventory](https://github.com/getpatched/platform/actions/runs/49009446859) · [Recorded sponsor window](evidence/production-apt-libxml2-sponsor-window-20261207.json)
 
@@ -21,6 +21,8 @@ Platform release policy covers 13 package and target combinations across eight r
 | expat | `getpatched/debian-bookworm` | [#32](https://github.com/getpatched/packaging-expat/pull/32) | [`ea42bf98388c`](https://github.com/getpatched/packaging-expat/actions/runs/49009354046) | 2 |
 | expat | `getpatched/debian-trixie` | [#33](https://github.com/getpatched/packaging-expat/pull/33) | [`141236e9bab0`](https://github.com/getpatched/packaging-expat/actions/runs/49009353665) | 2 |
 | expat | `main` | [#31](https://github.com/getpatched/packaging-expat/pull/31) | [`3359450da410`](https://github.com/getpatched/packaging-expat/actions/runs/49009355236) | 2 |
+| ffmpeg | `main` | [#8](https://github.com/getpatched/packaging-ffmpeg/pull/8) | [`ae498bf5915a`](https://github.com/getpatched/packaging-ffmpeg/actions/runs/49012345892) | 1 |
+| imagemagick | `getpatched/debian-trixie` | [#15](https://github.com/getpatched/packaging-imagemagick/pull/15) | [`cd7ed7f4ebc9`](https://github.com/getpatched/packaging-imagemagick/actions/runs/49012678112) | 1 |
 | libarchive | `getpatched/debian-trixie` | [#33](https://github.com/getpatched/packaging-libarchive/pull/33) | [`404320b80563`](https://github.com/getpatched/packaging-libarchive/actions/runs/49010810140) | 2 |
 | libarchive | `getpatched/focal` | [#34](https://github.com/getpatched/packaging-libarchive/pull/34) | [`dfb6855524fa`](https://github.com/getpatched/packaging-libarchive/actions/runs/49010809300) | 2 |
 | libgit2 | `getpatched/focal` | [#29](https://github.com/getpatched/packaging-libgit2/pull/29) | [`76bfb5303899`](https://github.com/getpatched/packaging-libgit2/actions/runs/49010130882) | 1 |
@@ -33,19 +35,14 @@ Platform release policy covers 13 package and target combinations across eight r
 | libxml2 | `getpatched/focal` | [#50](https://github.com/getpatched/packaging-libxml2/pull/50) | [`05466e7e95e6`](https://github.com/getpatched/packaging-libxml2/actions/runs/49011491518) | 3 |
 | openssh | `main` | [#8](https://github.com/getpatched/packaging-openssh/pull/8) | [`597a8df387dd`](https://github.com/getpatched/packaging-openssh/actions/runs/49009719978) | 1 |
 | packagekit | `main` | [#8](https://github.com/getpatched/packaging-packagekit/pull/8) | [`75224daf6bbd`](https://github.com/getpatched/packaging-packagekit/actions/runs/49009718748) | 1 |
+| poppler | `getpatched/debian-bookworm` | [#34](https://github.com/getpatched/packaging-poppler/pull/34) | [`60674cc283ee`](https://github.com/getpatched/packaging-poppler/actions/runs/49012230160) | 3 |
+| poppler | `getpatched/debian-trixie` | [#35](https://github.com/getpatched/packaging-poppler/pull/35) | [`d58542a5f933`](https://github.com/getpatched/packaging-poppler/actions/runs/49011811299) | 3 |
 | poppler | `getpatched/focal` | [#36](https://github.com/getpatched/packaging-poppler/pull/36) | [`02ac9e02cae5`](https://github.com/getpatched/packaging-poppler/actions/runs/49011433985) | 1 |
+| poppler | `main` | [#37](https://github.com/getpatched/packaging-poppler/pull/37) | [`a06830170c94`](https://github.com/getpatched/packaging-poppler/actions/runs/49013343025) | 3 |
 | tiff | `getpatched/debian-bookworm` | [#40](https://github.com/getpatched/packaging-tiff/pull/40) | [`d8abae7304ee`](https://github.com/getpatched/packaging-tiff/actions/runs/49010810751) | 3 |
 | tiff | `getpatched/debian-trixie` | [#41](https://github.com/getpatched/packaging-tiff/pull/41) | [`aa7410d80016`](https://github.com/getpatched/packaging-tiff/actions/runs/49010894976) | 3 |
 | tiff | `getpatched/focal` | [#42](https://github.com/getpatched/packaging-tiff/pull/42) | [`ea9deb015e8c`](https://github.com/getpatched/packaging-tiff/actions/runs/49011018482) | 3 |
 | tiff | `main` | [#43](https://github.com/getpatched/packaging-tiff/pull/43) | [`91c303f45a0f`](https://github.com/getpatched/packaging-tiff/actions/runs/49011489288) | 3 |
-
-Pending at this checkpoint:
-
-- ffmpeg [#8](https://github.com/getpatched/packaging-ffmpeg/pull/8) had automatic push evidence pending. [Automatic push](https://github.com/getpatched/packaging-ffmpeg/actions/runs/49012345892)
-- poppler [#34](https://github.com/getpatched/packaging-poppler/pull/34) had automatic push evidence pending. [Automatic push](https://github.com/getpatched/packaging-poppler/actions/runs/49012230160)
-- poppler [#35](https://github.com/getpatched/packaging-poppler/pull/35) had automatic push evidence pending. [Automatic push](https://github.com/getpatched/packaging-poppler/actions/runs/49011811299)
-- poppler [#37](https://github.com/getpatched/packaging-poppler/pull/37) had pull-request checks pending.
-- imagemagick [#15](https://github.com/getpatched/packaging-imagemagick/pull/15) had automatic push evidence pending. [Automatic push](https://github.com/getpatched/packaging-imagemagick/actions/runs/49012678112)
 
 ## Detached signatures in Package CI and Debian version checks — 12 December 2026 UTC
 
