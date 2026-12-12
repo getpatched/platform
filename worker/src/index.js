@@ -589,7 +589,17 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     if (allIds.has(id)) retainedIds.add(id);
   }
   const expiredBuilds = buildIds.filter(({ id }) => !retainedBuilds.has(id)).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
-  const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
+  const orphanedIds = ({ payloads, manifests }) => [...payloads].filter((id) => {
+    const timestamp = snapshotTimestampFromId(id, suite, architecture);
+    // Keep a full recovery window between cleanup and any possible future registration.
+    return !manifests.has(id) && (timestamp === null ||
+      timestamp <= now - SNAPSHOT_BUILD_RECOVERY_MS || timestamp > now + SNAPSHOT_BUILD_RECOVERY_MS);
+  }).sort();
+  const orphanedBuilds = orphanedIds(unsigned);
+  const orphanedSigned = orphanedIds(signed).filter((id) => !unsigned.manifests.has(id));
+  // Reserve room in each batch for orphans even when manifest pruning is busy.
+  const manifestBudget = (orphans) => MAX_RETENTION_DELETIONS_PER_CHANNEL - Math.min(orphans.length, 5);
+  const buildBatch = expiredBuilds.slice(0, manifestBudget(orphanedBuilds));
   const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
   const remainingBuilds = new Set([...retainedBuilds, ...expiredBuilds.slice(buildBatch.length).map(({ id }) => id)]);
   const retiring = active?.record.retiring_id;
@@ -598,7 +608,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     snapshotBatch.splice(snapshotBatch.indexOf(retiring), 1);
     snapshotBatch.unshift(retiring);
   }
-  snapshotBatch.splice(MAX_RETENTION_DELETIONS_PER_CHANNEL);
+  snapshotBatch.splice(manifestBudget(orphanedSigned));
   let deletedObjects = 0;
   // A retry must never see an unsigned manifest survive its signed record.
   for (const build of buildBatch) {
@@ -640,13 +650,6 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe,
       { retireSigned: () => retireSnapshot(id) });
   }
-  const orphanedIds = ({ payloads, manifests }) => [...payloads].filter((id) => {
-    const timestamp = snapshotTimestampFromId(id, suite, architecture);
-    // Keep a full recovery window between cleanup and any possible future registration.
-    return !manifests.has(id) && (timestamp === null ||
-      timestamp <= now - SNAPSHOT_BUILD_RECOVERY_MS || timestamp > now + SNAPSHOT_BUILD_RECOVERY_MS);
-  }).sort();
-  const orphanedBuilds = orphanedIds(unsigned);
   const sweepOrphans = async (ids, keyForId, assertCurrent) => {
     let removed = 0;
     for (const id of ids) {
@@ -662,7 +665,6 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   };
   const unsignedOrphanBatch = orphanedBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL - buildBatch.length);
   deletedObjects += await sweepOrphans(unsignedOrphanBatch, snapshotBuildKey, assertLease);
-  const orphanedSigned = orphanedIds(signed).filter((id) => !unsigned.manifests.has(id));
   const signedOrphanBatch = orphanedSigned.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL - snapshotBatch.length);
   deletedObjects += await sweepOrphans(signedOrphanBatch, snapshotKey, assertSnapshotSafe);
 
