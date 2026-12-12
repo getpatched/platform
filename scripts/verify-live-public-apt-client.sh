@@ -52,8 +52,20 @@ for package in "${packages[@]}"; do
   '
   package_version="${package}=${GETPATCHED_VERSION}"
   package_versions+=("$package_version")
-  apt-get download "$package_version"
 done
+
+install_options=(--yes --no-remove -o APT::Get::allow-downgrades=false)
+if [[ "$live_ubuntu_sources" == true ]]; then
+  for package_version in "${package_versions[@]}"; do
+    apt-get --simulate install "${install_options[@]}" "$package_version"
+  done
+  archive_cache=(-o "Dir::Cache::archives=$PWD")
+  apt-get --download-only install "${archive_cache[@]}" "${install_options[@]}" "${package_versions[@]}"
+else
+  for package_version in "${package_versions[@]}"; do
+    apt-get download "$package_version"
+  done
+fi
 
 deb_files=()
 while IFS=$'\t' read -r package filename expected_size expected_sha256; do
@@ -67,12 +79,8 @@ while IFS=$'\t' read -r package filename expected_size expected_sha256; do
   deb_files+=("./$filename")
 done < /evidence/binary-artifacts.tsv
 test "${#deb_files[@]}" -eq "${#packages[@]}"
-install_options=(--yes --no-remove -o APT::Get::allow-downgrades=false)
 if [[ "$live_ubuntu_sources" == true ]]; then
-  for package_version in "${package_versions[@]}"; do
-    apt-get --simulate install "${install_options[@]}" "$package_version"
-  done
-  apt-get install "${install_options[@]}" "${package_versions[@]}"
+  apt-get --no-download install "${archive_cache[@]}" "${install_options[@]}" "${package_versions[@]}"
 else
   apt-get install "${install_options[@]}" --no-install-recommends "${deb_files[@]}"
 fi
