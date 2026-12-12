@@ -14,7 +14,7 @@ The rebuilt OpenSSH and BIND clients passed new offline installed-package tests 
 
 All 17 public package repositories document the pinned build inputs, candidate versions, patches, workflow, and userspace and kernel test scope. Their default-branch manifests declare 26 target entries. The libgit2 and Poppler docs also reflect their verified public APT releases. [Package README progress](EVIDENCE.md#package-readme-build-and-kernel-scope--12-december-2026-utc)
 
-Shared Package CI now supports exact source retrieval from its disposable signed APT repository. The Focal, Jammy, Bookworm, and Trixie amd64 pilots passed and retained the source hashes. Updates to the pinned callers are in progress. [Signed source CI evidence](EVIDENCE.md#signed-source-retrieval-in-package-ci--12-december-2026-utc)
+Shared Package CI now supports exact source retrieval from its disposable signed APT repository. The Focal, Jammy, Bookworm, and Trixie amd64 pilots passed and retained the source hashes. The pinned callers are rolling out across 33 maintained branches. The rollout table links each caller and its latest checked build. [Signed source CI evidence](EVIDENCE.md#signed-source-retrieval-in-package-ci--12-december-2026-utc)
 
 ### Platform publication readiness
 
