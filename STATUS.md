@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Read-only snapshot dispatch — 12 December 2026 UTC
+
+Manual snapshot dispatch now defaults to read-only inventory in a queue separate from publication. A zero-input run confirmed current Focal and Jammy snapshots, four public releases, and one Focal release within its sponsor window. The newest native schedule run remained 00:48:44 UTC. [Workflow change](https://github.com/getpatched/platform/pull/264) · [Zero-input run](https://github.com/getpatched/platform/actions/runs/48925532133) · [Scheduled run](https://github.com/getpatched/platform/actions/runs/48908470864)
+
 ## Runner APT and Focal support scope — 12 December 2026 UTC
 
 - Hosted workflows now install archive and signing tools from the runner’s signed Ubuntu sources and stop if those indexes fail to refresh. The isolated preview passed its clean-client install and source retrieval checks. A separate read verified both signature formats. The protected production key separately signed and verified a disposable local repository. [Runner fix](https://github.com/getpatched/platform/pull/262) · [Preview run](https://github.com/getpatched/platform/actions/runs/48923852314) · [Signing preflight](https://github.com/getpatched/platform/actions/runs/48924015970)

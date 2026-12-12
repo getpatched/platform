@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Read-only snapshot dispatch — 12 December 2026 UTC
+
+The zero-input manual dispatch from merged commit `a5e6b3fce6feafe0d4fa3f8d3f8f83f1f36d76a8` completed authenticated read-only inventory at 03:31 UTC. Focal reported 3 public and 4 early records with current snapshots, Jammy reported 1 and 1 with current snapshots, and Bookworm and Trixie reported no eligible records or active snapshots. One Focal release remained within its sponsor window. Tool installation, unsigned index assembly, signing, publication, rollback, and retention skipped. Review covered queue isolation and the runbook distinguishes immutable GitHub publication, exact Worker eligibility, and signed APT availability. [Workflow change](https://github.com/getpatched/platform/pull/264) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48925407973) · [Zero-input run](https://github.com/getpatched/platform/actions/runs/48925532133)
+
 ## Runner APT and Focal support scope — 12 December 2026 UTC
 
 - An unrelated preinstalled Microsoft APT feed returned HTTP 403 while the preview build tried to refresh all runner sources. The reviewed helper now uses only the existing Ubuntu 24.04 source file for updates and tool installation. It fails on any Ubuntu index refresh error. Hosted preview and platform quality passed. [Failed attempt](https://github.com/getpatched/platform/actions/runs/48923042719/attempts/1) · [Runner fix](https://github.com/getpatched/platform/pull/262) · [Main quality](https://github.com/getpatched/platform/actions/runs/48923571467)
