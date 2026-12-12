@@ -360,7 +360,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertEqual(result["snapshot_build"], "focal-20261025T120000-r123-public")
         self.assertEqual(events, ["timestamp", "inventory"])
 
-    def test_reuses_identical_source_tarball_shared_by_multiple_release_revisions(self):
+    def test_multiple_release_revisions_share_source_tarballs_but_keep_provenance_out_of_the_pool(self):
         first = release_record()
         second = release_record()
         second["id"] = "libarchive-3-4-0-getpatched2"
@@ -372,7 +372,11 @@ class SnapshotAssemblyContract(unittest.TestCase):
             {"name": "build-provenance.json", "sha256": "d" * 64},
             {"name": "source-provenance.json", "sha256": "e" * 64},
         ])
-        second["source_assets"] = [{"name": "libarchive_3.4.0+getpatched2.dsc", "sha256": "e" * 64}, shared]
+        second["source_assets"] = [
+            {"name": "libarchive_3.4.0+getpatched2.dsc", "sha256": "e" * 64}, shared,
+            {"name": "build-provenance.json", "sha256": "f" * 64},
+            {"name": "source-provenance.json", "sha256": "a" * 64},
+        ]
         release_records = [first, second]
         source_downloads = []
         downloaded_assets = []
@@ -397,8 +401,9 @@ class SnapshotAssemblyContract(unittest.TestCase):
 
         self.assertFalse(result["unchanged"])
         self.assertEqual(source_downloads, ["libarchive_3.4.0.orig.tar.xz"])
-        self.assertIn("build-provenance.json", downloaded_assets)
-        self.assertIn("source-provenance.json", downloaded_assets)
+        self.assertIn("libarchive_3.4.0.dsc", downloaded_assets)
+        self.assertIn("libarchive_3.4.0+getpatched2.dsc", downloaded_assets)
+        self.assertTrue(set(BUILD.GENERATOR.PROVENANCE_SIDECAR_NAMES).isdisjoint(downloaded_assets))
 
     def test_public_download_follows_github_release_redirects_but_private_download_does_not(self):
         class Response:
