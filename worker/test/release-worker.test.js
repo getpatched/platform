@@ -1690,6 +1690,12 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const notRetained = await gateway.fetch(request(rollbackUrl.replace(firstId, neverActiveId), "POST", guard(secondId)), env);
     assert.equal(notRetained.status, 409);
     assert.match((await notRetained.json()).error, /outside the rollback history/);
+    const retiredKey = `repository-snapshots/public/${neverActiveId}.json`;
+    const retiredSnapshot = bucket.entries.get(retiredKey);
+    bucket.entries.set(retiredKey, { ...retiredSnapshot, value: { ...retiredSnapshot.value, retired: true } });
+    const retired = await gateway.fetch(request(`${registrationUrl}/${neverActiveId}/activate`, "POST", "{}"), env);
+    assert.equal(retired.status, 409);
+    assert.match((await retired.json()).error, /retired/);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollback = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(rollback.status, 201);
