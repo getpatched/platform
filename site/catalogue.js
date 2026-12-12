@@ -31,27 +31,40 @@ function packageRow(item) {
       <a href="${escapeHtml(item.testsUrl)}">Tests ↗</a>
       <a href="${escapeHtml(item.releasesUrl)}">Releases ↗</a>
       <span class="release-status">${escapeHtml(item.releaseStatus)}</span>
+      ${item.snapshot ? `<span class="recipe-caption">Current recipe</span>${recipeLinks(item.snapshot)}` : ""}
     </nav></td>
   </tr>`;
+}
+
+function recipeLinks(item) {
+  const ref = "https://github.com/getpatched/packaging-" + encodeURIComponent(item.source) + "/blob/" + item.commit;
+  return `<a href="${ref}/package-manifest.json">Recipe ↗</a>
+    <a href="${ref}/${item.targetPath}">Target ↗</a>
+    <a href="${ref}/.github/workflows/package-ci.yml">Workflow ↗</a>
+    <a href="${ref}/patches/metadata.json">Metadata ↗</a>`;
+}
+
+function patchScope(patch) {
+  const scope = patch.appliesTo?.length ? patch.appliesTo : patch.investigated;
+  if (!scope?.length) return "No declared scope";
+  return (patch.appliesTo.length ? "Declared" : "Investigated only") + " · " +
+    scope.map(entry => entry.target + " · " + (entry.sourceVersion || JSON.stringify(entry.sourceVersionRange))).join(" / ");
 }
 
 function recipeRow(item) {
   const repo = "https://github.com/getpatched/packaging-" + encodeURIComponent(item.source);
   const links = item.patches.map((patch) => {
     const url = repo + "/blob/" + encodeURIComponent(patch.commit || item.commit) + "/patches/" + encodeURIComponent(patch.file);
-    return `<a href="${url}">${escapeHtml(patch.title)} ↗</a><small>${escapeHtml(patch.cves.join(" / ") || "Build compatibility")} · ${escapeHtml(patch.sha256.slice(0, 10))}</small>`;
+    const scope = item.state === "unselected" ?
+      `<small>${escapeHtml(patchScope(patch))} · <a href="${repo}/blob/${patch.commit}/patches/metadata.json">Metadata ↗</a></small>` : "";
+    return `<a href="${url}">${escapeHtml(patch.title)} ↗</a><small>${escapeHtml(patch.cves.join(" / ") || "Build compatibility")} · ${escapeHtml(patch.sha256.slice(0, 10))}</small>${scope}`;
   }).join("");
-  const ref = repo + "/blob/" + encodeURIComponent(item.commit);
   const archived = item.state === "retired" || item.state === "unselected";
   const label = { baseline: "Baseline only", recipe: "Development", retired: "Retired", unselected: "Other revisions" }[item.state];
   const version = item.state === "unselected" ? "No selected target" :
     `<small>Source</small><code>${escapeHtml(item.baseVersion)}</code>` +
     (item.state === "recipe" ? `<small>Build</small><code>${escapeHtml(item.version)}</code>` : "");
-  const evidence = item.state === "unselected" ? "" :
-    `<a href="${ref}/package-manifest.json">Recipe ↗</a>
-     <a href="${ref}/${item.targetPath}">Target ↗</a>
-     <a href="${ref}/.github/workflows/package-ci.yml">Workflow ↗</a>
-     <a href="${ref}/patches/metadata.json">Metadata ↗</a>`;
+  const evidence = item.state === "unselected" ? "" : recipeLinks(item);
   return `<tr data-source="${escapeHtml(item.source)}" data-state="${escapeHtml(item.state)}">
     <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)}</small></th>
     <td class="version-cell" data-label="PACKAGE VERSION">${version}</td>
@@ -63,22 +76,43 @@ function recipeRow(item) {
 }
 
 function addRecipes(recipes, catalogue) {
-  const candidates = new Map(packages.map((item) => [item.source + "/" + item.targetId, item]));
+  const verified = packages.map(item => ({ ...item }));
+  const candidates = new Map(verified.map((item) => [item.source + "/" + item.targetId, item]));
   const extra = [];
+  if (!Array.isArray(recipes) || !recipes.length) throw new Error("Missing recipes");
   for (const recipe of recipes) {
+    const target = catalogue.targets[recipe.target];
+    const historical = recipe.state === "unselected";
+    if (!["recipe", "baseline", "retired", "unselected"].includes(recipe.state) ||
+        !/^[a-z0-9][a-z0-9.+-]+$/.test(recipe.source) ||
+        (!historical && (!target || !/^[a-f0-9]{40}$/.test(recipe.commit))) ||
+        !Array.isArray(recipe.patches) || (recipe.state === "baseline") !== !recipe.patches.length) {
+      throw new Error("Invalid recipe");
+    }
+    for (const patch of recipe.patches) {
+      if (!["security", "build-compatibility"].includes(patch.kind) ||
+          !Array.isArray(patch.cves) || (patch.kind === "security") !== !!patch.cves.length ||
+          !patch.cves.every(cve => typeof cve === "string" && /^CVE-[0-9]{4}-[0-9]{4,}$/.test(cve)) ||
+          !/^[a-f0-9]{64}$/.test(patch.sha256) ||
+          (historical && !/^[a-f0-9]{40}$/.test(patch.commit))) throw new Error("Invalid patch");
+    }
     const candidate = candidates.get(recipe.source + "/" + recipe.target);
+    const targetPath = target && ["targets", target.distribution.toLowerCase(), target.codename + "-" + target.architecture + ".json"].map(encodeURIComponent).join("/");
     if (candidate && recipe.state === "recipe" && candidate.version === recipe.version &&
         candidate.patches.length === recipe.patches.length &&
-        candidate.patches.every((patch, i) => patch.sha256 === recipe.patches[i].sha256)) continue;
-    const target = catalogue.targets[recipe.target];
-    const targetPath = target && ["targets", target.distribution.toLowerCase(), target.codename + "-" + target.architecture + ".json"].map(encodeURIComponent).join("/");
-    extra.push({
+        candidate.patches.every((patch, i) => patch.sha256 === recipe.patches[i].sha256)) {
+      candidate.snapshot = { source: recipe.source, commit: recipe.commit, targetPath };
+      continue;
+    }
+    const row = {
       ...recipe, targetPath, targetName: target?.displayName || "Patch archive",
       access: ["retired", "unselected"].includes(recipe.state) ? "archive" : recipe.state,
       cves: recipe.patches.flatMap((patch) => patch.cves),
-    });
+    };
+    recipeRow(row); // Check the whole snapshot before replacing the verified-only view.
+    extra.push(row);
   }
-  packages.push(...extra);
+  packages = verified.concat(extra);
 }
 
 function render() {
@@ -86,7 +120,7 @@ function render() {
   const filtered = packages.filter((item) => {
     const matchesPolicy = activeFilter === "all" || item.access === activeFilter;
     const searchable = [item.source, item.targetName, item.baseVersion, item.version, ...item.cves,
-      ...item.patches.flatMap((patch) => [patch.title, patch.id])].join(" ").toLowerCase();
+      ...item.patches.flatMap((patch) => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return matchesPolicy && searchable.includes(query);
   });
   rows.innerHTML = filtered.map((item) => item.state ? recipeRow(item) : packageRow(item)).join("");

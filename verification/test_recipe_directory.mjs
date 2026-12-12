@@ -72,3 +72,30 @@ test("a directory outage keeps verified downloads visible and warns about missin
   assert.equal(ui.partial(), true);
   assert.match(ui.html(), /Published in the public signed APT repository/);
 });
+
+test("verified rows retain the exact recipe and unselected files link their declared scope", async () => {
+  const ui = await boot();
+  ui.search("libarchive");
+  const recipes = JSON.parse(asset("recipes.json"));
+  const focal = recipes.find(r => r.source === "libarchive" && r.target === "ubuntu-focal-amd64");
+  assert.equal(ui.html().match(/data-source="libarchive"/g).length, 2);
+  for (const file of ["package-manifest.json", "targets/ubuntu/focal-amd64.json", "patches/metadata.json", ".github/workflows/package-ci.yml"]) {
+    assert.ok(ui.html().includes("/blob/" + focal.commit + "/" + file));
+  }
+  ui.search("CVE-2026-12912");
+  assert.match(ui.html(), /debian-bookworm-amd64 · 4.5.0-6\+deb12u4/);
+  assert.match(ui.html(), /\/blob\/[0-9a-f]{40}\/patches\/metadata.json/);
+  assert.doesNotMatch(ui.html(), /Hosted verification passed/);
+});
+
+test("broken CVE data cannot corrupt verified search", async () => {
+  for (const cves of [null, [], ["invalid"]]) {
+    const recipes = JSON.parse(asset("recipes.json"));
+    recipes.at(-1).patches[0].cves = cves;
+    const ui = await boot(recipes);
+    assert.ok(ui.partial());
+    ui.search("libarchive");
+    assert.match(ui.html(), /Published in the public signed APT repository/);
+    assert.doesNotMatch(ui.html(), /data-state/);
+  }
+});

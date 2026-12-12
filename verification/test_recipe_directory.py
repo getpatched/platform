@@ -38,7 +38,7 @@ class RecipeDirectory(unittest.TestCase):
         target = dict(id="debian-bookworm-amd64", base=dict(**profile, release="12"), patches=["fix"],
                       source={"version": "1"}, supportedSourceVersions=["1"], packageVersion="1+getpatched1",
                       releaseSerial=1)
-        patch = dict(id="fix", kind="security", file="fix.patch", title="Example",
+        patch = dict(id="fix", kind="security", file="fix.patch", title="Example", cves=["CVE-2026-1234"],
                      sha256=hashlib.sha256(b"content").hexdigest(),
                      appliesTo=[dict(target=target["id"], sourceVersion="1")])
         args = ("example", profile, "main", "a" * 40, target, {"patches": [patch]})
@@ -51,3 +51,17 @@ class RecipeDirectory(unittest.TestCase):
         target["status"] = "ci-baseline"
         with self.assertRaisesRegex(ValueError, "inconsistent patch"):
             collect_target(*args, lambda path: b"content")
+
+    def test_patch_kind_controls_cve_requirements(self):
+        import hashlib
+        from recipe_directory import patch_summary
+        patch = dict(id="fix", kind="security", file="fix.patch", title="Example",
+                     sha256=hashlib.sha256(b"content").hexdigest())
+        for cves in (None, [], ["not a CVE"], "CVE-2026-1234"):
+            with self.assertRaises(ValueError):
+                patch_summary(dict(**patch, cves=cves), lambda path: b"content")
+        with self.assertRaises(ValueError):
+            patch_summary(patch, lambda path: b"content")
+        patch["kind"] = "build-compatibility"
+        with self.assertRaises(ValueError):
+            patch_summary(dict(**patch, cves=["CVE-2026-1234"]), lambda path: b"content")

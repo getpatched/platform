@@ -106,7 +106,14 @@
         "cves": [
           "CVE-2026-69184"
         ],
-        "commit": "d1477dca9c614178e2513b796525f6c1fe2306ca"
+        "commit": "d1477dca9c614178e2513b796525f6c1fe2306ca",
+        "appliesTo": [
+          {
+            "target": "debian-trixie-amd64",
+            "sourceVersion": "1.34.5-1+deb13u1"
+          }
+        ],
+        "investigated": []
       }
     ]
   },
@@ -380,7 +387,14 @@
         "cves": [
           "CVE-2026-53585"
         ],
-        "commit": "a437f207cc969eea39b00c8c3b9aa028e1dc1901"
+        "commit": "a437f207cc969eea39b00c8c3b9aa028e1dc1901",
+        "appliesTo": [
+          {
+            "target": "ubuntu-focal-amd64",
+            "sourceVersion": "0.28.4+dfsg.1-2ubuntu0.1"
+          }
+        ],
+        "investigated": []
       },
       {
         "id": "cve-2026-53584-focal",
@@ -391,7 +405,14 @@
         "cves": [
           "CVE-2026-53584"
         ],
-        "commit": "a437f207cc969eea39b00c8c3b9aa028e1dc1901"
+        "commit": "a437f207cc969eea39b00c8c3b9aa028e1dc1901",
+        "appliesTo": [
+          {
+            "target": "ubuntu-focal-amd64",
+            "sourceVersion": "0.28.4+dfsg.1-2ubuntu0.1"
+          }
+        ],
+        "investigated": []
       }
     ]
   },
@@ -732,7 +753,22 @@
         "cves": [
           "CVE-2025-61143"
         ],
-        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a"
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [],
+        "investigated": [
+          {
+            "target": "ubuntu-focal-amd64",
+            "sourceVersion": "4.1.0+git191117-2ubuntu0.20.04.14"
+          },
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          },
+          {
+            "target": "debian-trixie-amd64",
+            "sourceVersion": "4.7.0-3+deb13u3"
+          }
+        ]
       },
       {
         "id": "cve-2026-12912-bookworm",
@@ -743,7 +779,14 @@
         "cves": [
           "CVE-2026-12912"
         ],
-        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a"
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          }
+        ],
+        "investigated": []
       },
       {
         "id": "cve-2026-18495-bookworm",
@@ -754,7 +797,14 @@
         "cves": [
           "CVE-2026-18495"
         ],
-        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a"
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          }
+        ],
+        "investigated": []
       },
       {
         "id": "cve-2026-52490-bookworm",
@@ -765,7 +815,14 @@
         "cves": [
           "CVE-2026-52490"
         ],
-        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a"
+        "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+        "appliesTo": [
+          {
+            "target": "debian-bookworm-amd64",
+            "sourceVersion": "4.5.0-6+deb12u4"
+          }
+        ],
+        "investigated": []
       }
     ]
   }

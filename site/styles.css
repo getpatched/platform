@@ -655,3 +655,4 @@ tr[data-state] .version-cell small { display: block; color: var(--muted); font: 
 tr[data-state] .version-cell code + small, tr[data-state] .cve-cell small + a { display: block; margin-top: 10px; }
 tr[data-state] .cve-cell a { color: var(--blue); text-decoration-color: currentColor; }
 tr[data-state] .cve-cell small { overflow-wrap: anywhere; }
+.recipe-caption { grid-column: 1 / -1; margin-top: 5px; color: var(--muted); font: 10px var(--mono); }

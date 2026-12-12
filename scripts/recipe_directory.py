@@ -22,7 +22,12 @@ def patch_summary(p, read):
     if (not re.fullmatch(r"[a-zA-Z0-9._+-]+\.patch", p["file"])
             or hashlib.sha256(read("patches/" + p["file"])).hexdigest() != p["sha256"]):
         raise ValueError(f'Invalid patch file for {p["id"]}')
-    return {k: p[k] for k in ("id", "file", "title", "kind", "sha256")} | {"cves": p.get("cves", [])}
+    cves = p.get("cves", [])
+    if (p["kind"] not in ("security", "build-compatibility") or not isinstance(cves, list)
+            or (p["kind"] == "security") != bool(cves)
+            or not all(isinstance(c, str) and re.fullmatch(r"CVE-[0-9]{4}-[0-9]{4,}", c) for c in cves)):
+        raise ValueError(f'Invalid CVEs for {p["id"]}')
+    return {k: p[k] for k in ("id", "file", "title", "kind", "sha256")} | {"cves": cves}
 
 
 def collect_target(source, profile, branch, commit, target, metadata, read):
@@ -76,7 +81,11 @@ def inventory(repo, default, profiles):
         read(".github/workflows/package-ci.yml")
         for patch in metadata["patches"]:
             summary = patch_summary(patch, read)
-            files.setdefault(summary["sha256"], dict(**summary, commit=commit))
+            scope = patch.get("appliesTo", [])
+            investigated = [dict(target=t["target"], sourceVersion=t["sourceVersion"])
+                            for t in patch.get("investigatedTargets", [])]
+            files.setdefault(summary["sha256"], dict(**summary, commit=commit,
+                                                      appliesTo=scope, investigated=investigated))
         for ref in manifest["targets"]:
             key = ref["id"]
             declared.add(key)
