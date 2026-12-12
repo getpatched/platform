@@ -1534,7 +1534,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(await served.text(), contents.get("dists/focal/InRelease"));
     assert.equal(served.headers.get("cache-control"), "public, max-age=300");
 
-    const secondId = `focal-${recentSnapshotStamp(59)}-r40210000000-public`;
+    const secondId = `focal-${recentSnapshotStamp(48 * 60)}-r40210000000-public`;
     const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
     const registrationUrl = "https://repo.getpatched.dev/internal/repository-snapshots/public";
     const signatureFiles = Object.fromEntries(
@@ -1557,7 +1557,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const corruptRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, signature_files: wrongSignature })), env);
     assert.equal(corruptRegistration.status, 400);
     const secondRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
-    assert.equal(secondRegistration.status, 201);
+    assert.equal(secondRegistration.status, 201, "first signing can reuse older bound staging while its manifest still exists");
     const resumedState = await gateway.fetch(request(signingStateUrl, "GET"), env);
     assert.deepEqual(await resumedState.json(), { id: secondId, state: "registered", signature_files: signatureFiles });
     const leaseKey = "release-reconciliation-lock/public-focal-amd64.json";

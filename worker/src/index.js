@@ -1103,7 +1103,9 @@ async function saveRepositorySnapshot(env, channel, key, snapshot, body) {
   if (hasBinding) snapshot.active_pointer_etag = binding.active_pointer_etag;
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...snapshot, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot id is immutable and already registered" }, 409);
-  if (!snapshotCanRegister(body.id, snapshot.suite, snapshot.architecture)) {
+  // An existing unsigned build still gates first signing of an older ID. Orphan
+  // cleanup excludes those IDs, and new unsigned registration cannot recreate one.
+  if (!snapshotCanRegister(body.id, snapshot.suite, snapshot.architecture) && !hasBinding) {
     return json({ error: "snapshot ID is outside the registration window" }, 409);
   }
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
