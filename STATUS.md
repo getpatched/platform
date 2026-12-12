@@ -12,6 +12,8 @@ The public download failure at 11:13 UTC returned HTTP 500 because the Worker re
 
 Protected Worker deployments now verify package downloads and installation on all four currently published Ubuntu targets. The first run passed all four clean clients and retained a separate artifact for each target. [Post-deploy APT evidence](EVIDENCE.md#automatic-public-apt-checks-after-worker-deployment--12-december-2026-utc)
 
+All four stock Ubuntu public clients now install the exact archives they previously checked against signed metadata. The explicit libxml2 run confirmed the pre-deadline guard. [Cache installation and promotion guard evidence](EVIDENCE.md#stock-ubuntu-installs-from-verified-apt-archives--12-december-2026-utc)
+
 The isolated preview verified both signature formats, installation, and source retrieval on clean Focal, Jammy, Bookworm, and Trixie amd64 clients. Only the harmless test package was used. Production Focal and Jammy index hashes matched the baseline, and Debian production publication remains disabled. [Preview evidence](EVIDENCE.md#signed-apt-preview-on-four-suites--12-december-2026-utc)
 
 Cloudflare now records failed scheduled Worker reconciliation as an exception. Native GitHub snapshot scheduling remains intermittent. The signed Ubuntu indexes retained their hashes and all pre-deadline anonymous sponsor checks passed. [Scheduled reconciliation evidence](EVIDENCE.md#cloudflare-scheduled-reconciliation-outcomes--12-december-2026-utc)
