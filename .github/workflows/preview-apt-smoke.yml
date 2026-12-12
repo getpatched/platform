@@ -31,8 +31,7 @@ jobs:
         env:
           GETPATCHED_PREVIEW_VERSION: 0.1.0+preview1.${{ github.run_id }}.${{ github.run_attempt }}
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends dpkg-dev xz-utils
+          bash scripts/install-runner-apt-tools.sh dpkg-dev xz-utils
           python3 scripts/build-preview-apt.py --output preview-repository --version "$GETPATCHED_PREVIEW_VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -78,8 +77,7 @@ jobs:
           path: preview-repository
       - name: Install signing and R2 upload tools
         run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends gnupg
+          bash scripts/install-runner-apt-tools.sh gnupg
           aws --version
       - name: Sign preview indexes with the dedicated preview key
         env:
