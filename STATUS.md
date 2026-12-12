@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+The Worker now checks GitHub release protections and the exact source tag before recording new releases. Temporary GitHub and R2 failures can retry without bypassing the publication checks. The protected deployment passed fresh clean-client checks for all four public Ubuntu targets. The 16:08 UTC protected inventory confirmed that Focal libxml2 remained within its sponsor window. [Registration and inventory evidence](EVIDENCE.md#release-registration-protection-and-retries--12-december-2026-utc)
+
 GitHub delivered a native snapshot run at 15:09 UTC after a 14-hour gap. The Ubuntu archives were current and the workflow skipped signing and activation. The reviewed Bookworm TIFF recipe refresh merged with exact Debian archive imports. Focal, Bookworm, and Trixie amd64 CI passed after merge. Platform release qualification remains pending. [Native run and TIFF evidence](EVIDENCE.md#native-snapshot-delivery-resumed-and-bookworm-tiff-refresh--12-december-2026-utc)
 
 ## Package CI rollout and release status — 12 December 2026 UTC
