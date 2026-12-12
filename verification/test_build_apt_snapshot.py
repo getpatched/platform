@@ -1,4 +1,5 @@
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta
 import hashlib
 import importlib.util
 import io
@@ -168,6 +169,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
 
     def test_exact_libxml2_public_inventory_distinguishes_eligibility_from_active_snapshot(self):
         evidence = json.loads((ROOT / "evidence/production-apt-libxml2-sponsor-window-20261207.json").read_text())
+        deadline = datetime.fromisoformat(evidence["publicAfter"])
         release = {
             **release_record(), "id": "recorded-libxml2", "repository": "getpatched/packaging-libxml2",
             "tag": f"getpatched/ubuntu-focal-amd64/{evidence['sourceVersion']}",
@@ -185,16 +187,37 @@ class SnapshotAssemblyContract(unittest.TestCase):
             ([release], active, "is in the active public snapshot"),
         ):
             with self.subTest(expected=expected):
-                result = BUILD.libxml2_public_inventory_status({"releases": records, "active_snapshot": snapshot})
+                result = BUILD.libxml2_inventory_status({"releases": records, "active_snapshot": snapshot}, "public", deadline)
                 self.assertIn(expected, result)
                 self.assertNotIn(release["id"], result)
         changed_binary = {**release["required_assets"][0], "sha256": "0" * 64}
         with self.assertRaisesRegex(ValueError, "digests differ"):
-            BUILD.libxml2_public_inventory_status({"releases": [{**release, "required_assets": [
+            BUILD.libxml2_inventory_status({"releases": [{**release, "required_assets": [
                 changed_binary, *release["required_assets"][1:],
-            ]}], "active_snapshot": active})
-        with self.assertRaisesRegex(ValueError, "ambiguous or nonpublic"):
-            BUILD.libxml2_public_inventory_status({"releases": [release, release], "active_snapshot": active})
+            ]}], "active_snapshot": active}, "public", deadline)
+        with self.assertRaisesRegex(ValueError, "ambiguous or unexpected"):
+            BUILD.libxml2_inventory_status({"releases": [release, release], "active_snapshot": active}, "public", deadline)
+
+        early = {**release, "state": "sponsor-period", "public_after": evidence["publicAfter"]}
+        early_snapshot = {**active, "id": active["id"].replace("public", "early")}
+        for record, checked_at, expected in (
+            (early, deadline - timedelta(microseconds=1), "within its sponsor window"),
+            (early, deadline, "due for promotion"),
+            ({**early, "state": "public"}, deadline, "marked public"),
+        ):
+            with self.subTest(expected=expected):
+                result = BUILD.libxml2_inventory_status({"releases": [record], "active_snapshot": early_snapshot},
+                                                        "early", checked_at)
+                self.assertIn(expected, result)
+                self.assertIn("is in the active early snapshot", result)
+                for private_detail in (record["id"], evidence["publicAfter"], *evidence["privateBinaryExpectedHashes"].values()):
+                    self.assertNotIn(private_detail, result)
+        changed = {**early, "public_after": (deadline + timedelta(seconds=1)).isoformat()}
+        with self.assertRaisesRegex(ValueError, "deadline differs"):
+            BUILD.libxml2_inventory_status({"releases": [changed], "active_snapshot": early_snapshot}, "early", deadline)
+        with self.assertRaisesRegex(ValueError, "public state before"):
+            BUILD.libxml2_inventory_status({"releases": [release], "active_snapshot": active}, "public",
+                                           deadline - timedelta(microseconds=1))
 
     def test_inventory_status_accepts_legacy_records_without_source_assets(self):
         release = {**release_record(), "source_assets": []}

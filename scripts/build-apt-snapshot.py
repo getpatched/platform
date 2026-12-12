@@ -121,7 +121,7 @@ def inventory_status(inventory, channel, suite, architecture):
     return f"Authenticated inventory for {channel} {suite}/{architecture}: {len(releases)} release records, {status}"
 
 
-def libxml2_public_inventory_status(inventory):
+def libxml2_inventory_status(inventory, channel, now):
     evidence_path = ROOT / "evidence/production-apt-libxml2-sponsor-window-20261207.json"
     evidence = json.loads(evidence_path.read_text())
     version = evidence["sourceVersion"]
@@ -129,22 +129,40 @@ def libxml2_public_inventory_status(inventory):
     releases = [record for record in inventory["releases"]
                 if record.get("repository") == "getpatched/packaging-libxml2" and record.get("tag") == tag]
     if not releases:
-        return "Recorded Focal libxml2 release is absent from public inventory."
-    if len(releases) != 1 or releases[0]["state"] != "public":
-        raise ValueError("public inventory returned an ambiguous or nonpublic libxml2 release")
+        return f"Recorded Focal libxml2 release is absent from {channel} inventory."
+    expected_states = {"public"} if channel == "public" else {"public", "sponsor-period"}
+    if len(releases) != 1 or releases[0].get("state") not in expected_states:
+        raise ValueError(f"{channel} inventory returned an ambiguous or unexpected libxml2 release state")
     release = releases[0]
     validate_release(release, "focal", "amd64")
     for field, expected in (("required_assets", evidence["privateBinaryExpectedHashes"]),
                             ("source_assets", evidence["verifiedSourceHashes"])):
         assets = release[field]
         if len(assets) != len(expected) or {asset["name"]: asset["sha256"] for asset in assets} != expected:
-            raise ValueError("public libxml2 inventory asset digests differ from recorded hashes")
-    active_ids = healthy_snapshot_release_ids(inventory["active_snapshot"], "public", "focal", "amd64")
+            raise ValueError(f"{channel} libxml2 inventory asset digests differ from recorded hashes")
+    summary = f"Recorded Focal libxml2 release matches {channel} inventory."
+    deadline = dt.datetime.fromisoformat(evidence["publicAfter"])
+    start = dt.datetime.fromisoformat(evidence["sponsorPublishedAt"])
+    if (deadline.utcoffset() != dt.timedelta(0) or start.utcoffset() != dt.timedelta(0)
+            or deadline - start != dt.timedelta(hours=168)):
+        raise ValueError("recorded libxml2 sponsor window is invalid")
+    if release["state"] == "public" and now < deadline:
+        raise ValueError("libxml2 inventory reports public state before the recorded sponsor deadline")
+    if channel == "early":
+        if release.get("public_after") != evidence["publicAfter"]:
+            raise ValueError("early libxml2 inventory deadline differs from the recorded sponsor window")
+        if release["state"] == "public":
+            summary += " It is marked public."
+        elif now >= deadline:
+            summary += " It is due for promotion."
+        else:
+            summary += " It is within its sponsor window."
+    active_ids = healthy_snapshot_release_ids(inventory["active_snapshot"], channel, "focal", "amd64")
     if active_ids is None:
-        return "Recorded Focal libxml2 release matches public inventory. No healthy public snapshot was reported."
+        return f"{summary} No healthy {channel} snapshot was reported."
     if release["id"] not in active_ids:
-        return "Recorded Focal libxml2 release matches public inventory. The active public snapshot omits it."
-    return "Recorded Focal libxml2 release matches public inventory and is in the active public snapshot."
+        return f"{summary} The active {channel} snapshot omits it."
+    return f"{summary} It is in the active {channel} snapshot."
 
 
 def sponsor_promotion_status(releases, now, suite, architecture):
@@ -376,7 +394,7 @@ def main():
     parser.add_argument("--architecture", choices=("amd64",), default="amd64")
     parser.add_argument("--force-refresh", action="store_true", help="rebuild even when the eligible release set matches the healthy active snapshot")
     parser.add_argument("--inventory-only", action="store_true", help="check authenticated inventory without staging indexes")
-    parser.add_argument("--check-libxml2-public", action="store_true", help="compare Focal public inventory with recorded libxml2 digests")
+    parser.add_argument("--check-libxml2-public", action="store_true", help="compare Focal inventory with the recorded libxml2 digests and sponsor deadline")
     args = parser.parse_args()
     if args.check_libxml2_public and (not args.inventory_only or args.suite != "focal" or args.channel == "early"):
         parser.error("--check-libxml2-public requires Focal public inventory")
@@ -390,8 +408,8 @@ def main():
         for channel in channels:
             inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
             print(inventory_status(inventory, channel, args.suite, args.architecture))
-            if channel == "public" and args.check_libxml2_public:
-                print(libxml2_public_inventory_status(inventory))
+            if args.check_libxml2_public:
+                print(libxml2_inventory_status(inventory, channel, dt.datetime.now(dt.timezone.utc)))
             if channel == "early":
                 print(sponsor_promotion_status(inventory["releases"], dt.datetime.now(dt.timezone.utc),
                                                args.suite, args.architecture))
