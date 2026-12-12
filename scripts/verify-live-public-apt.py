@@ -344,17 +344,28 @@ def verify_promoted_release(source, target_id, version, evidence, deadline, temp
         tag = f"{prefix}/{target_id}/{version}"
         response = temporary / f"promotion-{kind}-release.json"
         release = fetch_github_release(f"{repository}/{quote(tag, safe='')}", response, kind, tag)
-        if release["tag_name"] != tag or release["immutable"] is not True or release["draft"] is not False:
-            raise ValueError(f"GitHub {kind} release is not the expected public immutable release")
-        published = datetime.fromisoformat(release["published_at"])
+        context = f"GitHub {kind} release {tag}"
+        if (not isinstance(release, dict) or release.get("tag_name") != tag
+                or release.get("immutable") is not True or release.get("draft") is not False):
+            raise ValueError(f"{context} is not the expected public immutable release")
+        published_at, html_url, assets = (release.get(key) for key in ("published_at", "html_url", "assets"))
+        if (not isinstance(published_at, str) or not isinstance(html_url, str) or not html_url
+                or not isinstance(assets, list) or any(not isinstance(asset, dict)
+                    or not isinstance(asset.get("name"), str) or not isinstance(asset.get("digest"), str) for asset in assets)):
+            raise ValueError(f"{context} is missing valid publication or asset metadata")
+        try:
+            published = datetime.fromisoformat(published_at)
+        except ValueError:
+            raise ValueError(f"{context} has an invalid publication timestamp") from None
+        if published.utcoffset() != timedelta(0):
+            raise ValueError(f"{context} has an invalid publication timestamp")
         if kind == "binary" and published < deadline:
-            raise ValueError("GitHub binary release timestamp does not prove publication after the sponsor deadline")
-        assets = release["assets"]
+            raise ValueError(f"{context} timestamp does not prove publication after the sponsor deadline")
         expected_assets = {name: f"sha256:{digest}" for name, digest in expected.items()}
         observed_assets = {asset["name"]: asset["digest"] for asset in assets}
         if len(assets) != len(expected_assets) or observed_assets != expected_assets:
-            raise ValueError(f"GitHub {kind} release asset digests differ from recorded hashes")
-        releases[kind] = {"url": release["html_url"], "tag": tag, "publishedAt": release["published_at"],
+            raise ValueError(f"{context} asset digests differ from recorded hashes")
+        releases[kind] = {"url": html_url, "tag": tag, "publishedAt": published_at,
                           "immutable": release["immutable"], "assetSha256": {
                               name: digest.removeprefix("sha256:") for name, digest in observed_assets.items()
                           }}
@@ -486,6 +497,8 @@ def verify_live_source(args):
             **signatures,
             "indexArtifacts": index_artifacts,
         }
+        index_checkpoint = args.output / "signed-index-verification.json"
+        index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         expected_binaries = set(target["binaryPackages"])
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
                            if source_name(fields) == args.source
@@ -499,7 +512,7 @@ def verify_live_source(args):
             "expectedBinaries": sorted(expected_binaries), "indexedBinaries": sorted(observed_binaries),
             "indexedSourceRecords": len(source_records),
         }
-        (args.output / "signed-index-verification.json").write_text(json.dumps(signed_index_result, indent=2) + "\n")
+        index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         if promotion_error is not None:
             raise promotion_error
         if observed_binaries != expected_binaries or any("Package" not in fields for fields in package_records):
