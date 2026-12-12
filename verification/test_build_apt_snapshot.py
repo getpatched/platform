@@ -407,8 +407,14 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertTrue(set(BUILD.GENERATOR.PROVENANCE_SIDECAR_NAMES).isdisjoint(downloaded_assets))
 
     def test_workflow_build_withholds_failed_suite_and_continues_other_suites(self):
-        def assemble(_endpoint, channel, _root, *, suite, force_refresh):
+        roots = {}
+
+        def assemble(_endpoint, channel, root, *, suite, force_refresh):
             self.assertTrue(force_refresh)
+            if suite not in roots:
+                self.assertFalse(any(previous.exists() for previous in roots.values()))
+                roots[suite] = root
+            self.assertTrue(root.exists())
             if suite == "focal" and channel == "early":
                 raise RuntimeError("early download failed")
             snapshot_id = None if suite in ("bookworm", "trixie") else f"{suite}-{channel}"
@@ -427,6 +433,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertEqual([row["snapshot_build"] for row in json.loads(results["snapshot_ids"])],
                          ["jammy-public", "jammy-early"])
         self.assertEqual(builder.call_count, 8)
+        self.assertFalse(any(root.exists() for root in roots.values()))
         self.assertNotIn("focal-public", log.getvalue())
         self.assertIn("Snapshot assembly failed for focal: early download failed", diagnostics.getvalue())
 
@@ -435,19 +442,17 @@ class SnapshotAssemblyContract(unittest.TestCase):
             releases = [None] if suite == "focal" and channel == "early" else []
             return {"releases": releases, "active_snapshot": None}
 
-        with tempfile.TemporaryDirectory() as temporary, \
-             patch.object(BUILD, "fetch_inventory", side_effect=fetch) as inventory, \
+        with patch.object(BUILD, "fetch_inventory", side_effect=fetch) as inventory, \
              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as diagnostics:
-            result = BUILD.assemble_targets("https://repo.getpatched.dev", Path(temporary))
+            result = BUILD.assemble_targets("https://repo.getpatched.dev")
         self.assertEqual(result, ([], ["focal"]))
         self.assertEqual(inventory.call_count, 8)
         self.assertIn("invalid pilot package record", diagnostics.getvalue())
 
     def test_workflow_build_with_no_changes_returns_no_signing_work(self):
-        with tempfile.TemporaryDirectory() as temporary, \
-             patch.object(BUILD, "fetch_inventory", return_value={"releases": [], "active_snapshot": None}), \
+        with patch.object(BUILD, "fetch_inventory", return_value={"releases": [], "active_snapshot": None}), \
              patch.object(BUILD, "register_unsigned_build") as register, redirect_stdout(io.StringIO()):
-            result = BUILD.assemble_targets("https://repo.getpatched.dev", Path(temporary))
+            result = BUILD.assemble_targets("https://repo.getpatched.dev")
         self.assertEqual(result, ([], []))
         register.assert_not_called()
 

@@ -406,13 +406,15 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
             "snapshot_build": snapshot_id, "release_count": len(release_ids), "index_count": len(result["indexes"]), "file_count": count}
 
 
-def assemble_targets(endpoint, root, *, force_refresh=False):
+def assemble_targets(endpoint, *, force_refresh=False):
     snapshot_ids = []
     failed_suites = []
     for suite in SUPPORTED_SNAPSHOT_TARGETS:
         try:
-            results = [assemble_channel(endpoint, channel, root, suite=suite, force_refresh=force_refresh)
-                       for channel in ("public", "early")]
+            with tempfile.TemporaryDirectory(prefix=f"getpatched-{suite}-") as temporary:
+                root = Path(temporary)
+                results = [assemble_channel(endpoint, channel, root, suite=suite, force_refresh=force_refresh)
+                           for channel in ("public", "early")]
         except (OSError, http.client.HTTPException, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
             print(f"Snapshot assembly failed for {suite}: {error}", file=sys.stderr, flush=True)
             failed_suites.append(suite)
@@ -473,14 +475,14 @@ def main():
         if failures:
             raise SystemExit(f"Focal libxml2 inventory verification failed for {', '.join(failures)}")
         return
+    if args.workflow_output:
+        snapshot_ids, failed_suites = assemble_targets(endpoint, force_refresh=args.force_refresh)
+        with args.workflow_output.open("a") as output:
+            output.write(f"snapshot_ids={json.dumps(snapshot_ids, separators=(',', ':'))}\n")
+            output.write(f"failed_suites={json.dumps(failed_suites, separators=(',', ':'))}\n")
+        return
     with tempfile.TemporaryDirectory(prefix="getpatched-repository-build-") as temporary:
         root = Path(temporary)
-        if args.workflow_output:
-            snapshot_ids, failed_suites = assemble_targets(endpoint, root, force_refresh=args.force_refresh)
-            with args.workflow_output.open("a") as output:
-                output.write(f"snapshot_ids={json.dumps(snapshot_ids, separators=(',', ':'))}\n")
-                output.write(f"failed_suites={json.dumps(failed_suites, separators=(',', ':'))}\n")
-            return
         results = []
         for channel in channels:
             results.append(assemble_channel(endpoint, channel, root, suite=args.suite, architecture=args.architecture,
