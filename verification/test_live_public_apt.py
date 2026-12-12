@@ -422,13 +422,14 @@ class LivePublicAptMetadata(unittest.TestCase):
         version = target["packageVersion"]
         index = "\n".join(f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n"
                           for name in target["binaryPackages"])
-        for duplicate_source, duplicate_version in ((source, version), ("different-source", version),
-                                                     (source, f"0:{version}")):
+        duplicates = ((source, version, "all"), ("different-source", version, "all"),
+                      (source, f"0:{version}", "all"), (source, version, ""))
+        for duplicate_source, duplicate_version, duplicate_arch in duplicates:
             duplicate = (f"Package: {target['binaryPackages'][0]}\nSource: {duplicate_source}\n"
-                         f"Version: {duplicate_version}\nArchitecture: all\n")
+                         f"Version: {duplicate_version}\nArchitecture: {duplicate_arch}\n")
             indexes = {"main/binary-amd64/Packages.xz": f"{index}\n{duplicate}", "main/source/Sources.xz": ""}
             with (
-                self.subTest(source=duplicate_source, version=duplicate_version),
+                self.subTest(source=duplicate_source, version=duplicate_version, architecture=duplicate_arch),
                 tempfile.TemporaryDirectory() as output,
                 patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
                              "--target-id", target_id, "--output", output]),

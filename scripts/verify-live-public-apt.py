@@ -529,8 +529,7 @@ def verify_live_source(args):
         expected_binaries = set(target["binaryPackages"])
         expected_version = target["packageVersion"]
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
-                           if fields.get("architecture") in {architecture, "all"}
-                           and (fields.get("package") in expected_binaries or source_name(fields) == args.source)
+                           if (fields.get("package") in expected_binaries or source_name(fields) == args.source)
                            and debian_version_compare(fields.get("version"), expected_version) == 0]
         observed_binaries = {fields["package"] for fields in package_records if "package" in fields}
         source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
@@ -545,7 +544,8 @@ def verify_live_source(args):
         if promotion_error is not None:
             raise promotion_error
         if (observed_binaries != expected_binaries or len(package_records) != len(expected_binaries)
-                or any(source_name(fields) != args.source for fields in package_records)):
+                or any(source_name(fields) != args.source or fields.get("architecture") not in {architecture, "all"}
+                       for fields in package_records)):
             raise ValueError("live public binary index does not contain exactly the configured package set")
         version = configured_binary_version(package_records, expected_version)
         artifact_records = []
