@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Verification-only package dispatch — 12 December 2026 UTC
+
+- Package verification on `main` defaults to build and test only. Focal libarchive and Jammy libgit2 passed from `main`, and both staging and snapshot workflows skipped. Authorized release runs explicitly enable `stage_on_success` and still require the protected staging and publication checks. [Workflow change](https://github.com/getpatched/platform/pull/257) · [Verification evidence](EVIDENCE.md#verification-only-package-dispatch--12-december-2026-utc)
+- The 02:35 UTC public recheck authenticated Focal and Jammy metadata and matched all 18 binary and 13 source asset hashes across the four published package-target combinations. Libxml2’s timed promotion and active-sponsor installation remain open. Downstream campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Signed public download results](evidence/public-apt-verification-only-rollout-20261212.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Private staging transport and schedule health — 12 December 2026 UTC
 
 - New private staging runs use the protected workflow revision for authenticated uploads and reject redirects. They rebuild with the verification run's original tooling and check the original policy bytes against the candidate digest. Hosted quality passed, and no live staging or publication was run for this change. [Staging PR](https://github.com/getpatched/platform/pull/255) · [Verification evidence](EVIDENCE.md#private-staging-transport-and-schedule-health--12-december-2026-utc)
