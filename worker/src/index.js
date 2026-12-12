@@ -937,6 +937,15 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   if (expectedActiveId !== undefined && (active?.record.id !== expectedActiveId || active.etag !== expectedActiveEtag)) {
     return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
   }
+  if (expectedActiveId === undefined && active?.record.id && active.record.id !== id) {
+    const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, suite, architecture)))?.record;
+    const candidateTime = snapshotTimestampFromId(id, suite, architecture);
+    const activeTime = snapshotTimestampFromId(active.record.id, suite, architecture);
+    if (candidateTime === null || activeTime === null || candidateTime <= activeTime ||
+        (history && (!Array.isArray(history.snapshot_ids) || history.snapshot_ids.includes(id)))) {
+      return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
+    }
+  }
   if (channel === "early" && active?.record.id && active.record.id !== id) {
     const previous = (await readRecord(env.RELEASES, snapshotKey(channel, active.record.id)))?.record;
     if (!previous || !Array.isArray(previous.release_ids)) return json({ error: "active early snapshot is invalid" }, 409);

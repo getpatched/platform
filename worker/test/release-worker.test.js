@@ -1536,6 +1536,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
       method: "POST", headers: { authorization: otherRun }, body: "{}",
     }), env);
     assert.equal(legacy.status, 409);
+    const staleSameRun = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
+    assert.equal(staleSameRun.status, 409);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollbackUrl = `https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/rollback`;
     const activeEtag = bucket.entries.get("repository-current/public.json").etag;
