@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -27,6 +29,19 @@ def request_json(url):
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + PUBLISH.request_token()})
     with PUBLISH.open_without_redirect(request, timeout=60) as response:
         return json.load(response)
+
+
+def read_signing_state(url):
+    # Main can start a signer before the independent Worker deployment finishes.
+    for delay in (5, 10, 20, 40, 60):
+        try:
+            return request_json(url)
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            error.close()
+            time.sleep(delay)
+    return request_json(url)
 
 
 def read_build(endpoint, channel, snapshot_id, repository, suite="focal", architecture="amd64"):
@@ -73,7 +88,7 @@ def read_build(endpoint, channel, snapshot_id, repository, suite="focal", archit
 
 def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root):
     base = f"{endpoint}/internal/repository-snapshots/{channel}"
-    status = request_json(f"{base}/{snapshot_id}/signing-state")
+    status = read_signing_state(f"{base}/{snapshot_id}/signing-state")
     if not isinstance(status, dict) or status.get("id") != snapshot_id:
         raise RuntimeError("repository Worker returned the wrong signing state")
     state = status.get("state")

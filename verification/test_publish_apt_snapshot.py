@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,6 +99,14 @@ class AptSnapshotPublisher(unittest.TestCase):
                                      body={"expected_active_id": finished, "expected_active_etag": "pointer-etag"})
         resumed_repository = publish.call_args.args[4]
         self.assertEqual({path: (resumed_repository / path).read_bytes() for path in signatures}, signatures)
+
+    def test_signer_waits_for_worker_route_during_rollout(self):
+        url = "https://repo.getpatched.dev/internal/repository-snapshots/public/focal-20261025T120000-r123-public/signing-state"
+        not_deployed = HTTPError(url, 404, "not found", {}, None)
+        with patch.object(SIGNER, "request_json", side_effect=[not_deployed, {"state": "unregistered"}]) as get, patch.object(SIGNER.time, "sleep") as sleep:
+            self.assertEqual(SIGNER.read_signing_state(url), {"state": "unregistered"})
+        self.assertEqual(get.call_count, 2)
+        sleep.assert_called_once_with(5)
 
     def test_bookworm_snapshot_manifest_uses_suite_specific_indexes_and_paths(self):
         root = Path(self.temp.name) / "bookworm-repo"
