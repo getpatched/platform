@@ -4,9 +4,12 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 import unittest
 
@@ -15,6 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("build_apt_snapshot", ROOT / "scripts" / "build-apt-snapshot.py")
 BUILD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BUILD)
+
+
+def asset_response(content, declared_size=None):
+    response = io.BytesIO(content)
+    response.headers = {"Content-Length": str(len(content) if declared_size is None else declared_size)}
+    return response
 
 
 def release_record(state="public"):
@@ -342,6 +351,91 @@ class SnapshotAssemblyContract(unittest.TestCase):
             target = Path(temporary) / "private.deb"
             BUILD.download_asset("https://repo.getpatched.dev", "early", release, {**asset, "name": "pkg.deb"}, target, private_binary=True)
             self.assertEqual(target.read_bytes(), b"asset123")
+
+    def test_public_asset_download_recovers_from_a_transient_github_failure(self):
+        asset_url = "https://github.com/getpatched/packaging-libarchive/releases/download/tag/libarchive.dsc"
+        release = release_record()
+        content = b"verified asset"
+        asset = {"name": "libarchive.dsc", "sha256": hashlib.sha256(content).hexdigest()}
+        opener = BUILD.urllib.request.build_opener()
+        with patch.object(BUILD, "public_asset_url", return_value=asset_url) as lookup, \
+             patch.object(BUILD.urllib.request, "build_opener", return_value=opener), \
+             patch.object(opener, "open", side_effect=[HTTPError(asset_url, 503, "unavailable", {}, None), asset_response(content)]) as open_asset, \
+             patch.object(BUILD.time, "sleep") as retry_wait, \
+             tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / asset["name"]
+            BUILD.download_asset("https://repo.getpatched.dev", "public", release, asset, target)
+            self.assertEqual(target.read_bytes(), content)
+            self.assertEqual(open_asset.call_count, 2)
+            self.assertEqual(lookup.call_count, 2)
+            self.assertEqual(list(target.parent.iterdir()), [target])
+            retry_wait.assert_called_once_with(1)
+
+    def test_partial_private_asset_download_retries_without_exposing_incomplete_files(self):
+        content = b"verified asset"
+        asset = {"name": "libarchive.deb", "sha256": hashlib.sha256(content).hexdigest()}
+        responses = [asset_response(content[:4], len(content)), asset_response(content[:7], len(content)), asset_response(content)]
+        with patch.object(BUILD, "request_headers", return_value={"Authorization": "Bearer test"}), \
+             patch.object(BUILD.PUBLISH, "open_without_redirect", side_effect=responses) as open_asset, \
+             patch.object(BUILD.time, "sleep") as retry_wait, \
+             tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / asset["name"]
+
+            def check_cleanup(_delay):
+                self.assertEqual(list(target.parent.iterdir()), [])
+
+            retry_wait.side_effect = check_cleanup
+            BUILD.download_asset("https://repo.getpatched.dev", "early", release_record(), asset, target, private_binary=True)
+            self.assertEqual(target.read_bytes(), content)
+            self.assertEqual(open_asset.call_count, 3)
+            self.assertEqual([call.args for call in retry_wait.call_args_list], [(1,), (2,)])
+
+    def test_download_stops_on_credentials_or_bad_digest_and_bounds_transient_retries(self):
+        failures = [
+            (HTTPError("https://example.test/asset", 401, "denied", {}, None), RuntimeError, "HTTP 401", 1),
+            (HTTPError("https://repo.getpatched.dev/pool/main/l/libarchive/libarchive.dsc", 500, "stored release identity", {}, None), RuntimeError, "HTTP 500", 1),
+            (HTTPError("https://repo.getpatched.dev/asset", 502, "stored checksum", {}, None), RuntimeError, "HTTP 502", 1),
+            (HTTPError("https://repo.getpatched.dev/asset", 503, "stored release identity", {}, None), RuntimeError, "HTTP 503", 1),
+            (asset_response(b"bad bytes"), ValueError, "SHA-256", 1),
+            (TimeoutError(), RuntimeError, "transfer interrupted", 3),
+            (URLError(socket.gaierror(socket.EAI_NONAME, "unknown host")), RuntimeError, "connection failed", 1),
+            (URLError(ssl.SSLCertVerificationError("certificate could not be verified")), RuntimeError, "connection failed", 1),
+        ]
+        asset = {"name": "libarchive.dsc", "sha256": "a" * 64}
+        for failure, error_type, message, attempts in failures:
+            result = [failure] if not isinstance(failure, BaseException) else failure
+            with self.subTest(message=message), \
+                 patch.object(BUILD, "open_release_asset", side_effect=result) as open_asset, \
+                 patch.object(BUILD.time, "sleep"), tempfile.TemporaryDirectory() as temporary:
+                target = Path(temporary) / asset["name"]
+                with self.assertRaisesRegex(error_type, message):
+                    BUILD.download_asset("https://repo.getpatched.dev", "public", release_record(), asset, target)
+                self.assertEqual(open_asset.call_count, attempts)
+                self.assertEqual(list(target.parent.iterdir()), [])
+
+    def test_temporary_dns_and_tls_interruptions_retry(self):
+        content = b"verified asset"
+        asset = {"name": "libarchive.dsc", "sha256": hashlib.sha256(content).hexdigest()}
+        reasons = [socket.gaierror(socket.EAI_AGAIN, "temporary DNS failure"), ssl.SSLEOFError("TLS connection interrupted")]
+        for reason in reasons:
+            with self.subTest(reason=reason), \
+                 patch.object(BUILD, "open_release_asset", side_effect=[URLError(reason), asset_response(content)]) as open_asset, \
+                 patch.object(BUILD.time, "sleep"), tempfile.TemporaryDirectory() as temporary:
+                target = Path(temporary) / asset["name"]
+                BUILD.download_asset("https://repo.getpatched.dev", "public", release_record(), asset, target)
+                self.assertEqual(open_asset.call_count, 2)
+                self.assertEqual(target.read_bytes(), content)
+
+    def test_verified_download_does_not_replace_an_existing_pool_file(self):
+        content = b"verified asset"
+        asset = {"name": "libarchive.dsc", "sha256": hashlib.sha256(content).hexdigest()}
+        with patch.object(BUILD, "open_release_asset", return_value=asset_response(content)), tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / asset["name"]
+            target.write_bytes(b"first build")
+            with self.assertRaises(FileExistsError):
+                BUILD.download_asset("https://repo.getpatched.dev", "public", release_record(), asset, target)
+            self.assertEqual(target.read_bytes(), b"first build")
+            self.assertEqual(list(target.parent.iterdir()), [target])
 
 
 if __name__ == "__main__":
