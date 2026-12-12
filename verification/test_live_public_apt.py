@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -75,11 +76,14 @@ class LivePublicAptMetadata(unittest.TestCase):
             "main/source/Sources.xz": "Package: test-source\n",
         }
         payloads = {}
-        release_lines = ["Acquire-By-Hash: yes", "SHA256:"]
+        release_lines = ["Origin: GetPatched", "Label: getpatched.dev", "Suite: focal", "Codename: focal",
+                         "Architectures: amd64", "Components: main", "Acquire-By-Hash: yes", "SHA256:"]
         for path, content in index_contents.items():
             payload = lzma.compress(content.encode())
             digest = hashlib.sha256(payload).hexdigest()
             release_lines.append(f" {digest} {len(payload)} {path}")
+            raw = content.encode()
+            release_lines.append(f" {hashlib.sha256(raw).hexdigest()} {len(raw)} {path.removesuffix('.xz')}")
             payloads[f"{LIVE_APT.REPOSITORY}/dists/focal/{Path(path).parent}/by-hash/SHA256/{digest}"] = payload
         release = "\n".join(release_lines) + "\n"
 
@@ -93,6 +97,39 @@ class LivePublicAptMetadata(unittest.TestCase):
             self.assertEqual({row["path"] for row in artifacts}, set(index_contents))
             with self.assertRaisesRegex(ValueError, "does not enable by-hash"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release.replace(": yes", ": no"), Path(temporary))
+            for invalid in (release.replace("Suite: focal", "Suite: jammy"),
+                            release.replace("Architectures: amd64", "Architectures: arm64"),
+                            release.replace("Codename: focal", "Codename: focal\n jammy")):
+                with self.subTest(release=invalid), \
+                     self.assertRaisesRegex(ValueError, "signed Release must declare"):
+                    LIVE_APT.verify_signed_indexes("focal", "amd64", invalid, Path(temporary))
+            for duplicate in ("codename: focal", "Acquire-By-Hash: no", "SHA256:"):
+                with self.subTest(duplicate=duplicate), \
+                     self.assertRaisesRegex(ValueError, "duplicate field"):
+                    LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate + "\n", Path(temporary))
+            with self.assertRaisesRegex(ValueError, "unsupported index format"):
+                unexpected = f" {'a' * 64} 12 main/source/Sources.zst\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + unexpected, Path(temporary))
+            with self.assertRaisesRegex(ValueError, "no SHA256 entry for advertised index"):
+                alternate_only = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.gz\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + alternate_only, Path(temporary))
+            with self.assertRaisesRegex(ValueError, "checksum disagrees"):
+                conflicting = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.xz\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + conflicting, Path(temporary))
+            with self.assertRaisesRegex(ValueError, "repeats SHA512 entry"):
+                duplicate_sha512 = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.xz\n" + f" {'b' * 128} 12 main/source/Sources.xz\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate_sha512, Path(temporary))
+            with self.assertRaisesRegex(ValueError, "repeats SHA256 entry"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + release_lines[-1] + "\n", Path(temporary))
+            with self.assertRaisesRegex(ValueError, "signed Release must declare"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release.replace("Suite: focal", "Suite:\n focal"), Path(temporary))
+            gz_path = "main/source/Sources.gz"
+            gzip_body = gzip.compress(b"Package: different-source\n")
+            gzip_digest = hashlib.sha256(gzip_body).hexdigest()
+            gzip_url = f"{LIVE_APT.REPOSITORY}/dists/focal/main/source/by-hash/SHA256/{gzip_digest}"
+            payloads[gzip_url] = gzip_body
+            with self.assertRaisesRegex(ValueError, "signed index formats disagree"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + f" {gzip_digest} {len(gzip_body)} {gz_path}\n", Path(temporary))
             payloads[next(iter(payloads))] = b"wrong index"
             with self.assertRaisesRegex(ValueError, "does not match signed index metadata"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release, Path(temporary))
@@ -371,11 +408,14 @@ class LivePublicAptMetadata(unittest.TestCase):
             ):
                 binaries = target["binaryPackages"] if scenario == "present" else []
                 source_index = f"Package: {source}\nVersion: {version}\n" if binaries else ""
+                if binaries:
+                    source_index += f"\nPackage: {source}\nVersion: 1.0+getpatched1\n"
                 if scenario == "malformed-index":
                     source_index = "invalid control paragraph"
                 indexes.return_value = ({
                     "main/binary-amd64/Packages.xz": "\n".join(
-                        f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n" for name in binaries),
+                        f"Package: {name}\nSource: {source}\nVersion: {indexed_version}\nArchitecture: amd64\n"
+                        for indexed_version in (version, "1.0+getpatched1") for name in binaries),
                     "main/source/Sources.xz": source_index,
                 }, [])
                 message = ("malformed Debian control paragraph" if scenario == "malformed-index"
@@ -398,6 +438,42 @@ class LivePublicAptMetadata(unittest.TestCase):
                 self.assertFalse((output / "promotion-release-verification.json").exists())
                 self.assertFalse((output / "client-input.tsv").exists())
                 verify_file.assert_not_called()
+
+    def test_duplicate_binary_entries_cannot_pass_public_verification(self):
+        source, target_id = "libgit2", "ubuntu-jammy-amd64"
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = policy["packages"][source]["targets"][target_id]
+        version = target["packageVersion"]
+        index = "\n".join(f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n"
+                          for name in target["binaryPackages"])
+        duplicates = ((source, version, "all"), ("different-source", version, "all"),
+                      (source, f"0:{version}", "all"), (source, version, ""))
+        for duplicate_source, duplicate_version, duplicate_arch in duplicates:
+            duplicate = (f"Package: {target['binaryPackages'][0]}\nSource: {duplicate_source}\n"
+                         f"Version: {duplicate_version}\nArchitecture: {duplicate_arch}\n")
+            indexes = {"main/binary-amd64/Packages.xz": f"{index}\n{duplicate}", "main/source/Sources.xz": ""}
+            with (
+                self.subTest(source=duplicate_source, version=duplicate_version, architecture=duplicate_arch),
+                tempfile.TemporaryDirectory() as output,
+                patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
+                             "--target-id", target_id, "--output", output]),
+                patch.object(LIVE_APT, "fetch"),
+                patch.object(LIVE_APT, "run", return_value=SimpleNamespace(stdout="")),
+                patch.object(LIVE_APT, "archive_key_fingerprint", return_value="A" * 40),
+                patch.object(LIVE_APT, "verify_release_metadata", return_value=("", {"signatureVerified": True})),
+                patch.object(LIVE_APT, "verify_signed_indexes", return_value=(indexes, [])),
+                patch.object(LIVE_APT, "verify_file") as verify_file,
+                self.assertRaisesRegex(ValueError, "does not contain exactly the configured package set"),
+            ):
+                LIVE_APT.main()
+            verify_file.assert_not_called()
+
+    def test_client_checks_the_authenticated_inrelease_before_package_operations(self):
+        script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
+        checksum = script.index("sha256sum --check --strict /evidence/public-inrelease.sha256")
+        self.assertLess(script.index("  apt-get update\n"), checksum)
+        self.assertLess(script.index("  apt-get update --error-on=any\n"), checksum)
+        self.assertLess(checksum, script.index("apt-get install"))
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()
@@ -502,30 +578,47 @@ class LivePublicAptMetadata(unittest.TestCase):
         self.assertTrue(all("check-valid-until=no" not in line for line in lines if "snapshot.ubuntu.com" not in line))
 
     def test_signed_sha256_entries_are_limited_to_the_sha256_section(self):
-        entries = LIVE_APT.signed_sha256_entries(
+        fields = LIVE_APT.control_fields(
             "Origin: GetPatched\nSHA256:\n " + "a" * 64 + " 12 main/source/Sources.xz\n"
             "MD5Sum:\n " + "b" * 32 + " 12 ignored"
         )
+        entries = LIVE_APT.signed_checksum_entries(fields, "sha256", 64)
         self.assertEqual(entries, {"main/source/Sources.xz": ("a" * 64, 12)})
 
     def test_malformed_signed_sha256_entry_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "malformed SHA256"):
-            LIVE_APT.signed_sha256_entries("SHA256:\n invalid 12 main/source/Sources.xz\n")
+            LIVE_APT.signed_checksum_entries({"sha256": "invalid 12 main/source/Sources.xz"}, "sha256", 64)
 
     def test_binary_version_must_match_exact_configured_target(self):
-        packages = [{"Version": "1.2.3+getpatched1"}, {"Version": "1.2.3+getpatched1"}]
+        packages = [{"version": "1.2.3+getpatched1"}, {"version": "1.2.3+getpatched1"}]
         self.assertEqual(LIVE_APT.configured_binary_version(packages, "1.2.3+getpatched1"),
                          "1.2.3+getpatched1")
         with self.assertRaisesRegex(ValueError, "configured target version"):
             LIVE_APT.configured_binary_version(packages, "1.2.3+getpatched2")
 
+    def test_configured_version_check_rejects_malformed_alternate_revisions(self):
+        expected = "1.2.3-1+getpatched1"
+        for malformed in ("", "invalid", "1.2/invalid", "٠:1.2.3", "1.2.3-", "1.2.3-1:invalid"):
+            with self.subTest(version=malformed), self.assertRaisesRegex(ValueError, "invalid Debian version"):
+                LIVE_APT.matches_configured_version({"version": malformed}, expected)
+        self.assertTrue(LIVE_APT.matches_configured_version({"version": f"0:{expected}"}, expected))
+        self.assertFalse(LIVE_APT.matches_configured_version({"version": "1.2.3-1"}, expected))
+
+    def test_explicit_binary_source_version_must_match_the_retrieved_source(self):
+        version = "1.2.3+getpatched1"
+        matching = {"version": version, "source": f"libexample ({version})"}
+        self.assertEqual(LIVE_APT.configured_binary_version([matching], version), version)
+        mismatched = {**matching, "source": "libexample (1.2.3)"}
+        with self.assertRaisesRegex(ValueError, "different source version"):
+            LIVE_APT.configured_binary_version([mismatched], version)
+
     def test_source_record_must_cover_every_configured_binary(self):
         expected = {"libarchive13", "libarchive-tools"}
         self.assertEqual(LIVE_APT.validate_source_binaries(
-            {"Binary": "libarchive13, libarchive-tools, libarchive-dev"}, expected
+            {"binary": "libarchive13, libarchive-tools, libarchive-dev"}, expected
         ), {"libarchive13", "libarchive-tools", "libarchive-dev"})
         with self.assertRaisesRegex(ValueError, "every configured binary"):
-            LIVE_APT.validate_source_binaries({"Binary": "libarchive13, libarchive-dev"}, expected)
+            LIVE_APT.validate_source_binaries({"binary": "libarchive13, libarchive-dev"}, expected)
 
     def test_source_descriptor_archives_match_the_complete_signed_source_inventory(self):
         dsc = (
@@ -534,15 +627,20 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Files:\n " + "b" * 32 + " 20 example.orig.tar.gz\n"
         )
         source = {
-            "Checksums-Sha256": "\n" + "c" * 64 + " 100 example_1.0+getpatched1.dsc\n"
+            "checksums-sha256": "\n" + "c" * 64 + " 100 example_1.0+getpatched1.dsc\n"
             + "a" * 64 + " 20 example.orig.tar.gz",
-            "Files": "\n" + "d" * 32 + " 100 example_1.0+getpatched1.dsc\n"
+            "files": "\n" + "d" * 32 + " 100 example_1.0+getpatched1.dsc\n"
             + "b" * 32 + " 20 example.orig.tar.gz",
         }
         LIVE_APT.validate_source_descriptor(source, dsc, "example", "1.0+getpatched1", {"example-bin"})
-        source["Checksums-Sha256"] = source["Checksums-Sha256"].replace("a" * 64, "e" * 64)
+        source["checksums-sha256"] = source["checksums-sha256"].replace("a" * 64, "e" * 64)
         with self.assertRaisesRegex(ValueError, "differ from the signed source index"):
             LIVE_APT.validate_source_descriptor(source, dsc, "example", "1.0+getpatched1", {"example-bin"})
+
+    def test_source_descriptor_rejects_multiple_stanzas(self):
+        descriptor = "Source: example\nVersion: 1.0\n\nSource: other\nVersion: 2.0\n"
+        with self.assertRaisesRegex(ValueError, "exactly one Debian control paragraph"):
+            LIVE_APT.validate_source_descriptor({}, descriptor, "example", "1.0", set())
 
     def test_clear_signed_source_descriptor_payload_is_unwrapped(self):
         payload = (
@@ -567,12 +665,24 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Package: libarchive\nVersion: 3.4.0+getpatched1\n"
             "Checksums-Sha256:\n " + "c" * 64 + " 4 libarchive.dsc\n\n"
         ))
-        self.assertEqual(fields["Package"], "libarchive")
-        self.assertEqual(fields["Checksums-Sha256"], "" + "c" * 64 + " 4 libarchive.dsc")
+        self.assertEqual(fields["package"], "libarchive")
+        self.assertEqual(fields["checksums-sha256"], "\n" + "c" * 64 + " 4 libarchive.dsc")
+
+    def test_deb822_parser_accepts_crlf_stanza_separators(self):
+        stanzas = list(LIVE_APT.paragraphs("Package: first\r\n\r\nPackage: second\r\n"))
+        self.assertEqual(stanzas, [{"package": "first"}, {"package": "second"}])
+
+    def test_deb822_parser_accepts_mixed_case_and_valid_extension_names(self):
+        fields = next(LIVE_APT.paragraphs("package: libexample \nVeRsIoN: 1.0\nX-Build_Info: present\n"))
+        self.assertEqual(fields, {"package": "libexample", "version": "1.0", "x-build_info": "present"})
+
+    def test_deb822_parser_rejects_case_insensitive_duplicate_fields(self):
+        with self.assertRaisesRegex(ValueError, "duplicate field"):
+            list(LIVE_APT.paragraphs("Package: libexample\nArchitecture: arm64\narchitecture: amd64\n"))
 
     def test_source_field_selects_source_name_not_binary_name(self):
-        self.assertEqual(LIVE_APT.source_name({"Package": "libgit2-28", "Source": "libgit2 (0.28.4)"}), "libgit2")
-        self.assertEqual(LIVE_APT.source_name({"Package": "poppler"}), "poppler")
+        self.assertEqual(LIVE_APT.source_name({"package": "libgit2-28", "source": "libgit2 (0.28.4)"}), "libgit2")
+        self.assertEqual(LIVE_APT.source_name({"package": "poppler"}), "poppler")
 
     def test_pool_paths_reject_traversal_and_preserve_debian_plus_signs(self):
         with self.assertRaisesRegex(ValueError, "unsafe artifact path"):

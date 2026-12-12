@@ -2,6 +2,7 @@
 """Verify live public APT metadata and prepare an isolated client check."""
 import argparse
 from datetime import datetime, timedelta, timezone
+import gzip
 import hashlib
 import json
 import lzma
@@ -16,6 +17,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_environment import verify_exact_archive_imports
+from debian_versions import debian_version_compare
 from platform_policy import apt_inrelease_checksums, apt_source_list, package_archive_profile, target_profile
 
 
@@ -81,36 +83,44 @@ def fetch_github_release(api_url, destination, kind, tag):
         raise ValueError(f"{context} returned invalid JSON") from error
 
 
+def control_fields(block):
+    fields = {}
+    name = None
+    for line in block.splitlines():
+        if line.startswith((" ", "\t")) and name:
+            if line.strip():
+                fields[name] += "\n" + line[1:]
+            continue
+        label, separator, value = line.partition(":")
+        if not separator or label.startswith(("#", "-")) or not re.fullmatch(r"[!-9;-~]+", label):
+            raise ValueError("malformed Debian control paragraph")
+        name = label.lower()
+        if name in fields:
+            raise ValueError(f"Debian control paragraph contains a duplicate field: {label}")
+        fields[name] = value.strip(" \t")
+    return fields
+
+
 def paragraphs(text):
-    for block in re.split(r"\n\s*\n", text.strip()):
-        fields = {}
-        key = None
-        for line in block.splitlines():
-            if line[:1].isspace():
-                if key is not None and line.strip():
-                    fields[key] = (fields[key] + "\n" + line[1:]).lstrip("\n")
-                continue
-            if ":" not in line:
-                raise ValueError("malformed Debian control paragraph")
-            key, value = line.split(":", 1)
-            fields[key] = value.lstrip()
+    for block in re.split(r"\n[ \t]*\n", text.replace("\r\n", "\n").strip("\n")):
+        fields = control_fields(block)
         if fields:
             yield fields
 
 
-def signed_sha256_entries(release):
-    lines = release.splitlines()
-    try:
-        start = lines.index("SHA256:") + 1
-    except ValueError as exc:
-        raise ValueError("signed Release metadata has no SHA256 section") from exc
+def signed_checksum_entries(fields, name, digest_length):
+    if name not in fields:
+        raise ValueError(f"signed Release metadata has no {name.upper()} section")
     entries = {}
-    for line in lines[start:]:
-        if not line.startswith(" "):
-            break
-        digest, size, path = line.split()
-        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not size.isdecimal():
-            raise ValueError("signed Release has a malformed SHA256 entry")
+    for line in fields[name].strip().splitlines():
+        parts = line.split()
+        if len(parts) != 3:
+            raise ValueError(f"signed Release has a malformed {name.upper()} entry")
+        digest, size, path = parts
+        if len(digest) != digest_length or not re.fullmatch(r"[0-9a-f]+", digest) or not re.fullmatch(r"[0-9]+", size):
+            raise ValueError(f"signed Release has a malformed {name.upper()} entry")
+        if path in entries:
+            raise ValueError(f"signed Release repeats {name.upper()} entry: {path}")
         entries[path] = (digest, int(size))
     return entries
 
@@ -124,21 +134,60 @@ def verify_file(url, destination, expected_sha256, expected_size):
     return {"url": url, "size": len(data), "sha256": actual}
 
 
+def verify_index_checksums(checksums, path, data):
+    for algorithm, entries in checksums.items():
+        if path not in entries:
+            continue
+        actual = hashlib.new(algorithm, data, usedforsecurity=False).hexdigest(), len(data)
+        if actual != entries[path]:
+            raise ValueError(f"signed index checksum disagrees for {path} ({algorithm})")
+
+
 def verify_signed_indexes(suite, architecture, release, directory):
-    if not re.search(r"^Acquire-By-Hash: yes$", release, re.MULTILINE):
+    fields = control_fields(release.rstrip("\n"))
+    expected = {"origin": "GetPatched", "label": "getpatched.dev", "suite": suite,
+                "codename": suite, "architectures": architecture, "components": "main"}
+    for name, value in expected.items():
+        if fields.get(name) != value:
+            raise ValueError(f"signed Release must declare {name}: {value}")
+    if fields.get("acquire-by-hash") != "yes":
         raise ValueError("signed Release does not enable by-hash indexes")
-    signed = signed_sha256_entries(release)
+    signed = signed_checksum_entries(fields, "sha256", 64)
+    other_checksums = {
+        algorithm: signed_checksum_entries(fields, name, length)
+        for algorithm, name, length in (("sha512", "sha512", 128), ("sha1", "sha1", 40), ("md5", "md5sum", 32))
+        if name in fields
+    }
+    advertised_paths = set(signed).union(*other_checksums.values())
     indexes = {}
     artifacts = []
-    for path in (f"main/binary-{architecture}/Packages.xz", "main/source/Sources.xz"):
+    for base in (f"main/binary-{architecture}/Packages", "main/source/Sources"):
+        path = base + ".xz"
+        if any(index.startswith(base + ".") and index not in (path, base + ".gz")
+               for index in advertised_paths):
+            raise ValueError(f"signed Release advertises an unsupported index format for {base}")
         if path not in signed:
             raise ValueError(f"signed Release does not list required index {path}")
-        digest, size = signed[path]
-        relative = Path(path)
-        compressed = directory / relative.name
-        url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
-        artifacts.append(verify_file(url, compressed, digest, size) | {"path": path})
-        indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
+        if base not in signed:
+            raise ValueError(f"signed Release does not list required index {base}")
+        for variant, decompress in ((path, lzma.decompress), (base + ".gz", gzip.decompress)):
+            if variant not in signed:
+                if any(variant in entries for entries in other_checksums.values()):
+                    raise ValueError(f"signed Release has no SHA256 entry for advertised index {variant}")
+                continue
+            digest, size = signed[variant]
+            relative = Path(variant)
+            destination = directory / relative.name
+            url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
+            artifacts.append(verify_file(url, destination, digest, size) | {"path": variant})
+            compressed = destination.read_bytes()
+            verify_index_checksums(other_checksums, variant, compressed)
+            raw = decompress(compressed)
+            if (hashlib.sha256(raw).hexdigest(), len(raw)) != signed[base]:
+                raise ValueError(f"signed index formats disagree for {base}")
+            verify_index_checksums(other_checksums, base, raw)
+            if variant == path:
+                indexes[path] = raw.decode("utf-8")
     return indexes, artifacts
 
 
@@ -204,22 +253,47 @@ def safe_pool_path(path):
 
 
 def source_name(fields):
-    value = fields.get("Source", fields.get("Package", ""))
-    return value.split(" ", 1)[0]
+    value = fields.get("source", fields.get("package", ""))
+    return value.split(maxsplit=1)[0] if value else ""
+
+
+def matches_configured_version(fields, expected_version):
+    version = fields.get("version", "")
+    epoch_body = version.split(":", 1)
+    if len(epoch_body) == 2:
+        epoch, body = epoch_body
+        if not re.fullmatch(r"[0-9]+", epoch):
+            raise ValueError("signed index contains an invalid Debian version")
+    else:
+        body = version
+    upstream, separator, revision = body.rpartition("-")
+    if not separator:
+        upstream, revision = body, "0"
+    upstream_pattern = r"[0-9][0-9A-Za-z.+~:-]*" if len(epoch_body) == 2 else r"[0-9][0-9A-Za-z.+~-]*"
+    if not re.fullmatch(upstream_pattern, upstream) or not re.fullmatch(r"[0-9A-Za-z.+~]+", revision):
+        raise ValueError("signed index contains an invalid Debian version")
+    return debian_version_compare(version, expected_version) == 0
 
 
 def configured_binary_version(package_records, expected_version):
-    versions = {fields.get("Version") for fields in package_records}
+    versions = {fields.get("version") for fields in package_records}
     if len(versions) != 1 or None in versions or "+getpatched" not in next(iter(versions)):
         raise ValueError("live public binary records do not share one GetPatched version")
     version = next(iter(versions))
     if version != expected_version:
         raise ValueError("live public binary version does not match the configured target version")
+    for fields in package_records:
+        declared_source = fields.get("source")
+        if declared_source is None:
+            continue
+        parts = declared_source.split(maxsplit=1)
+        if not parts or (len(parts) == 2 and parts[1] != f"({version})"):
+            raise ValueError("live public binary refers to a different source version")
     return version
 
 
 def validate_source_binaries(source_record, expected_binaries):
-    source_binaries = set(source_record.get("Binary", "").replace(",", " ").split())
+    source_binaries = set(source_record.get("binary", "").replace(",", " ").split())
     if not expected_binaries.issubset(source_binaries):
         raise ValueError("live source record does not declare every configured binary package")
     return source_binaries
@@ -260,16 +334,19 @@ def source_descriptor_payload(descriptor):
 
 def validate_source_descriptor(source_record, descriptor, source, version, expected_binaries):
     payload, encoding = source_descriptor_payload(descriptor)
-    dsc = next(paragraphs(payload))
-    if dsc.get("Source") != source or dsc.get("Version") != version:
+    stanzas = list(paragraphs(payload))
+    if len(stanzas) != 1:
+        raise ValueError("source descriptor must contain exactly one Debian control paragraph")
+    dsc = stanzas[0]
+    if dsc.get("source") != source or dsc.get("version") != version:
         raise ValueError("retrieved source descriptor identity differs from the signed source index")
-    descriptor_binaries = set(dsc.get("Binary", "").replace(",", " ").split())
+    descriptor_binaries = set(dsc.get("binary", "").replace(",", " ").split())
     if not expected_binaries.issubset(descriptor_binaries):
         raise ValueError("retrieved source descriptor does not declare every configured binary")
-    dsc_sha = checksum_entries(dsc, "Checksums-Sha256", 64)
-    dsc_md5 = checksum_entries(dsc, "Files", 32)
-    index_sha = checksum_entries(source_record, "Checksums-Sha256", 64)
-    index_md5 = checksum_entries(source_record, "Files", 32)
+    dsc_sha = checksum_entries(dsc, "checksums-sha256", 64)
+    dsc_md5 = checksum_entries(dsc, "files", 32)
+    index_sha = checksum_entries(source_record, "checksums-sha256", 64)
+    index_md5 = checksum_entries(source_record, "files", 32)
     dsc_files = [name for name in index_sha if name.endswith(".dsc")]
     if len(dsc_files) != 1:
         raise ValueError("signed source index must contain exactly one source descriptor")
@@ -427,7 +504,8 @@ def main():
         "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
         "client.log", "metadata-verification.json", "metadata-verification-state.json",
         "promotion-release-verification.json", "promotion-release-failure.json", "signed-index-verification.json",
-        "source-artifacts.tsv", "sources.list", "vendor-inrelease.sha256", "verification-failure.json",
+        "source-artifacts.tsv", "sources.list", "public-inrelease.sha256", "vendor-inrelease.sha256",
+        "verification-failure.json",
     ):
         (args.output / filename).unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
@@ -501,13 +579,14 @@ def verify_live_source(args):
         index_checkpoint = args.output / "signed-index-verification.json"
         index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         expected_binaries = set(target["binaryPackages"])
+        expected_version = target["packageVersion"]
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
-                           if source_name(fields) == args.source
-                           and fields.get("Architecture") in {architecture, "all"}
-                           and fields.get("Version") == target.get("packageVersion")]
-        observed_binaries = {fields["Package"] for fields in package_records if "Package" in fields}
+                           if (fields.get("package") in expected_binaries or source_name(fields) == args.source)
+                           and matches_configured_version(fields, expected_version)]
+        observed_binaries = {fields["package"] for fields in package_records if "package" in fields}
         source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
-                          if fields.get("Package") == args.source and fields.get("Version") == target.get("packageVersion")]
+                          if fields.get("package") == args.source
+                          and matches_configured_version(fields, expected_version)]
         signed_index_result["configuredPackage"] = {
             "source": args.source, "version": target["packageVersion"],
             "expectedBinaries": sorted(expected_binaries), "indexedBinaries": sorted(observed_binaries),
@@ -516,29 +595,31 @@ def verify_live_source(args):
         index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         if promotion_error is not None:
             raise promotion_error
-        if observed_binaries != expected_binaries or any("Package" not in fields for fields in package_records):
+        if (observed_binaries != expected_binaries or len(package_records) != len(expected_binaries)
+                or any(source_name(fields) != args.source or fields.get("architecture") not in {architecture, "all"}
+                       for fields in package_records)):
             raise ValueError("live public binary index does not contain exactly the configured package set")
-        version = configured_binary_version(package_records, target.get("packageVersion"))
+        version = configured_binary_version(package_records, expected_version)
         artifact_records = []
         for fields in package_records:
-            path = safe_pool_path(fields["Filename"])
-            filename = Path(fields["Filename"]).name
+            path = safe_pool_path(fields["filename"])
+            filename = Path(fields["filename"]).name
             if not re.fullmatch(r"[A-Za-z0-9.+_~-]+\.deb", filename):
                 raise ValueError("binary index contains an unsafe package filename")
             artifact_records.append(verify_file(
                 f"{REPOSITORY}/{path}", download_dir / Path(path).name,
-                fields["SHA256"], int(fields["Size"]),
-            ) | {"package": fields["Package"], "version": fields["Version"], "filename": filename})
+                fields["sha256"], int(fields["size"]),
+            ) | {"package": fields["package"], "version": fields["version"], "filename": filename})
 
-        if len(source_records) != 1:
+        if len(source_records) != 1 or source_records[0]["version"] != expected_version:
             raise ValueError("live public source index does not contain the exact binary source version")
         source_record = source_records[0]
         source_binaries = validate_source_binaries(source_record, expected_binaries)
-        directory = source_record.get("Directory", "")
+        directory = source_record.get("directory", "")
         if not directory or ".." in Path(directory).parts or directory.startswith("/"):
             raise ValueError("source index contains an unsafe source directory")
         source_assets = []
-        checksums = source_record.get("Checksums-Sha256", "")
+        checksums = source_record.get("checksums-sha256", "")
         for line in checksums.splitlines():
             if not line.strip():
                 continue
@@ -577,6 +658,8 @@ def verify_live_source(args):
             f"deb-src [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
         ])
         (args.output / "sources.list").write_text("\n".join(source_lines) + "\n")
+        (args.output / "public-inrelease.sha256").write_text(
+            f"{signatures['inReleaseSha256']}  /var/lib/apt/lists/repo.getpatched.dev_dists_{suite}_InRelease\n")
         (args.output / "client-input.tsv").write_text(
             f"{args.source}\n{version}\n{' '.join(sorted(expected_binaries))}\n{suite}\n{architecture}\n")
         (args.output / "binary-artifacts.tsv").write_text("".join(
