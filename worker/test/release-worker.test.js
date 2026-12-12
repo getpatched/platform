@@ -1414,12 +1414,14 @@ test("public pool URLs need no GitHub credentials and preserve release tag and f
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("identical original source tarballs shared by successive releases resolve unambiguously", async () => {
+test("an earlier prepared release cannot shadow an identical published source tarball", async () => {
   const name = "libarchive_3.4.0.orig.tar.gz";
   const digest = "b".repeat(64);
   const records = [1, 2].map((revision) => ({
-    id: `libarchive-getpatched${revision}`, state: "public", repository: "getpatched/packaging-libarchive",
-    tag: `getpatched/3.4.0-2ubuntu1.5+getpatched${revision}`, source_release_id: 900 + revision, sponsor_delay_hours: 0,
+    id: `libarchive-getpatched${revision}`, state: revision === 1 ? "prepared" : "public",
+    repository: "getpatched/packaging-libarchive",
+    tag: `getpatched/3.4.0-2ubuntu1.5+getpatched${revision}`,
+    source_release_id: revision === 1 ? undefined : 902, sponsor_delay_hours: 0,
     required_assets: [{ name: `libarchive13_getpatched${revision}_amd64.deb`, sha256: "a".repeat(64), r2_key: `staging/libarchive-getpatched${revision}/binary` }],
     source_assets: [{ name, sha256: digest, r2_key: `staging/libarchive-getpatched${revision}/source` }],
   }));
@@ -1431,6 +1433,8 @@ test("identical original source tarballs shared by successive releases resolve u
       RELEASES: bucket,
     });
     assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"),
+      `https://github.com/getpatched/packaging-libarchive/releases/download/getpatched-source/3.4.0-2ubuntu1.5%2Bgetpatched2/${name}`);
   } finally { globalThis.fetch = originalFetch; }
 });
 

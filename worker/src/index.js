@@ -2250,7 +2250,13 @@ async function servePoolAsset(request, env, path, channel) {
   if (matches.some((candidate) => candidate.kind !== match.kind || candidate.asset.sha256 !== match.asset.sha256)) {
     return json({ error: "repository asset mapping is ambiguous" }, 409);
   }
-  if (match.kind === "source") return servePublicSourceAsset(match.record, match.asset);
+  if (match.kind === "source") {
+    // A prepared release can share an original tarball with an existing public source release.
+    const published = matches.find(({ record }) => Number.isSafeInteger(record.source_release_id) &&
+      (record.source_release_tag === undefined || record.source_release_tag === sourceReleaseTag(record)));
+    const selected = published || match;
+    return servePublicSourceAsset(selected.record, selected.asset);
+  }
   return serveEarlyAsset(request, env, match.id, match.name, new Date(), channel);
 }
 
