@@ -2652,7 +2652,8 @@ async function registerRelease(request, env) {
     try {
       await requireImmutableReleasesEnabled(env, record.repository);
       const { creationRestricted } = await requireSourceTagProtection(env, record.repository);
-      if (creationRestricted && !await verifySourceReleaseTag(env, record, false)) {
+      const sourceTagExists = await verifySourceReleaseTag(env, record, false);
+      if (creationRestricted && !sourceTagExists) {
         throw new Error("protected source release tag must already exist when its creation is restricted");
       }
     } catch (error) {

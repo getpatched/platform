@@ -2337,6 +2337,7 @@ test("release gate requires the named successful package job and exact tested so
   let immutableHeaders = {};
   let immutableOverride;
   let sourceReleaseTagStatus = 404;
+  let sourceReleaseCommit = "b".repeat(40);
   const tagRuleset = {
     target: "tag", enforcement: "active", bypass_actors: [{ actor_id: 1 }],
     conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
@@ -2375,7 +2376,7 @@ test("release gate requires the named successful package job and exact tested so
     }
     if (String(url).endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
       return sourceReleaseTagStatus === 200
-        ? Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } })
+        ? Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: sourceReleaseCommit } })
         : Response.json({}, { status: sourceReleaseTagStatus });
     }
     if (String(url).endsWith("/git/ref/tags/getpatched/1.2.3")) {
@@ -2487,6 +2488,10 @@ test("release gate requires the named successful package job and exact tested so
     sourceReleaseTagStatus = 200;
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
+    sourceReleaseCommit = "f".repeat(40);
+    assert.equal((await register("libxml2-wrong-source-tag")).status, 412, "an existing source tag must point to the verified commit");
+    assert.equal(env.RELEASES.entries.size, 1);
+    sourceReleaseCommit = "b".repeat(40);
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/immutable-releases"), "Bearer release-only");
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/rulesets/17"), "Bearer release-only");
     const key = `release-state/${registration.id}.json`;
