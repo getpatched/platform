@@ -19,6 +19,54 @@ SPEC.loader.exec_module(LIVE_APT)
 
 
 class LivePublicAptMetadata(unittest.TestCase):
+    def test_release_signatures_must_authenticate_identical_metadata(self):
+        candidate = b"Codename: focal\n"
+        other = b"Codename: focal\nDate: different snapshot\n"
+        detached_attempts = []
+        requests = []
+
+        def fake_fetch(url, path):
+            requests.append(url)
+            path.write_bytes({"InRelease": candidate if "?verification=" in url else other, "Release": candidate,
+                              "Release.gpg": b"detached-signature"}[path.name])
+
+        def fake_gpgv(command):
+            if command[1] == "--output":
+                self.assertEqual(Path(command[-1]).name, "InRelease")
+                Path(command[2]).write_bytes(Path(command[-1]).read_bytes())
+            else:
+                self.assertEqual([Path(value).name for value in command[-2:]], ["Release.gpg", "Release"])
+                detached_attempts.append(command)
+
+        with (
+            tempfile.TemporaryDirectory() as temporary,
+            patch.object(LIVE_APT, "fetch", side_effect=fake_fetch),
+            patch.object(LIVE_APT, "run", side_effect=fake_gpgv),
+            patch.object(LIVE_APT.time, "sleep") as wait,
+        ):
+            directory = Path(temporary)
+            keyring = directory / "archive-keyring.gpg"
+            release, record = LIVE_APT.verify_release_metadata("focal", keyring, directory)
+            self.assertEqual(release.encode(), candidate)
+            self.assertTrue(record["signatureVerified"])
+            self.assertTrue(record["detachedSignatureVerified"])
+            self.assertEqual(record["releaseSha256"], hashlib.sha256(candidate).hexdigest())
+            self.assertEqual(record["releaseGpgSha256"], hashlib.sha256(b"detached-signature").hexdigest())
+            self.assertEqual(len(detached_attempts), 2)
+            self.assertTrue(all("?verification=" not in url for url in requests[:3]))
+            self.assertEqual(len({url.split("?verification=")[1] for url in requests[3:]}), 1)
+            wait.assert_called_once_with(2)
+
+            def reject_detached(command):
+                if command[1] != "--output":
+                    raise RuntimeError("detached signature did not verify")
+                Path(command[2]).write_bytes(candidate)
+
+            with patch.object(LIVE_APT, "run", side_effect=reject_detached) as verify:
+                with self.assertRaisesRegex(RuntimeError, "detached signature did not verify"):
+                    LIVE_APT.verify_release_metadata("focal", keyring, directory)
+                self.assertEqual(verify.call_count, 6)
+
     def test_signed_indexes_use_only_signed_content_addresses(self):
         index_contents = {
             "main/binary-amd64/Packages.xz": "Package: test-binary\n",
