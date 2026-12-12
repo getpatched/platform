@@ -51,7 +51,10 @@ def fetch_inventory(endpoint, channel, suite="focal", architecture="amd64"):
     releases = payload.get("releases")
     if not isinstance(releases, list) or len(releases) > MAX_SNAPSHOT_RELEASES:
         raise RuntimeError("release Worker returned an invalid or oversized snapshot inventory")
-    return {"releases": releases, "active_snapshot": payload.get("active_snapshot")}
+    inventory = {"releases": releases, "active_snapshot": payload.get("active_snapshot")}
+    if "active_pointer_etag" in payload:
+        inventory["active_pointer_etag"] = payload["active_pointer_etag"]
+    return inventory
 
 
 def snapshot_inventory_matches(releases, active_snapshot, suite="focal", architecture="amd64"):
@@ -219,13 +222,15 @@ def index_manifest(repository, suite="focal"):
     return files
 
 
-def register_unsigned_build(endpoint, channel, snapshot_id, release_ids, repository, suite="focal", architecture="amd64"):
+def register_unsigned_build(endpoint, channel, snapshot_id, release_ids, repository, suite="focal", architecture="amd64", *, inventory=None):
     files = index_manifest(repository, suite)
     if any(path in {f"dists/{suite}/InRelease", f"dists/{suite}/Release.gpg"} for path in (item["path"] for item in files)):
         raise ValueError("unsigned snapshot unexpectedly contains signature files")
     base = f"{endpoint}/internal/repository-snapshot-builds/{channel}"
-    status, _ = PUBLISH.call(base, "POST", body={"id": snapshot_id, "suite": suite, "architecture": architecture,
-                                                  "release_ids": release_ids, "files": files})
+    manifest = {"id": snapshot_id, "suite": suite, "architecture": architecture, "release_ids": release_ids, "files": files}
+    if inventory is not None and "active_pointer_etag" in inventory:
+        manifest["active_pointer_etag"] = inventory["active_pointer_etag"]
+    status, _ = PUBLISH.call(base, "POST", body=manifest)
     if status not in (200, 201):
         raise RuntimeError(f"snapshot build registration returned unexpected HTTP {status}")
     for item in files:
@@ -281,7 +286,7 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
     if not re.fullmatch(r"[0-9]{1,20}", run_id):
         raise RuntimeError("GitHub Actions run identity is required for immutable snapshot ids")
     snapshot_id = snapshot_id_prefix(suite, architecture) + inventory_started_at.strftime("%Y%m%dT%H%M%S") + "-r" + run_id + "-" + channel
-    count = register_unsigned_build(endpoint, channel, snapshot_id, release_ids, repository, suite, architecture)
+    count = register_unsigned_build(endpoint, channel, snapshot_id, release_ids, repository, suite, architecture, inventory=inventory)
     return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": False,
             "snapshot_build": snapshot_id, "release_count": len(release_ids), "index_count": len(result["indexes"]), "file_count": count}
 

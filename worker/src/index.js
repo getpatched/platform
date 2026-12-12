@@ -618,6 +618,7 @@ async function listSnapshotReleases(request, env, channel) {
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
   let cursor;
   const releases = [];
+  const activePointer = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
   do {
     const page = await env.RELEASES.list({ prefix: STATE_PREFIX, cursor, limit: 1000 });
     for (const item of page.objects) {
@@ -643,9 +644,9 @@ async function listSnapshotReleases(request, env, channel) {
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   releases.sort((a, b) => a.id.localeCompare(b.id));
-  const activePointer = (await readRecord(env.RELEASES, repositoryCurrentKey(channel, target)))?.record;
-  const activeSnapshot = await activeSnapshotHealth(env, channel, activePointer?.id, target.suite, target.architecture);
-  return json({ channel, suite: target.suite, architecture: target.architecture, releases, active_snapshot: activeSnapshot });
+  const activeSnapshot = await activeSnapshotHealth(env, channel, activePointer?.record.id, target.suite, target.architecture);
+  return json({ channel, suite: target.suite, architecture: target.architecture, releases,
+    active_snapshot: activeSnapshot, active_pointer_etag: activePointer?.etag ?? null });
 }
 
 async function readSnapshotReleaseAsset(request, env, channel, id, name) {
@@ -695,6 +696,12 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
   if (ineligibility) return json({ error: ineligibility }, 409);
   const record = { id: body.id, channel, suite: target.suite, architecture: target.architecture,
     release_ids: [...body.release_ids].sort(), files, created_at: new Date().toISOString() };
+  if (Object.hasOwn(body, "active_pointer_etag")) {
+    if (body.active_pointer_etag !== null && (typeof body.active_pointer_etag !== "string" || !/^[!-~]{1,256}$/.test(body.active_pointer_etag))) {
+      return json({ error: "invalid snapshot build pointer ETag" }, 400);
+    }
+    record.active_pointer_etag = body.active_pointer_etag;
+  }
   const prior = await readRecord(env.RELEASES, key);
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...record, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot build id is immutable and already registered" }, 409);
@@ -939,6 +946,12 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   const active = await readRecord(env.RELEASES, currentKey);
   if (expectedActiveId !== undefined && (active?.record.id !== expectedActiveId || active.etag !== expectedActiveEtag)) {
     return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
+  }
+  if (expectedActiveId === undefined && active?.record.id !== id) {
+    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
+    if (build && Object.hasOwn(build, "active_pointer_etag") && build.active_pointer_etag !== (active?.etag ?? null)) {
+      return json({ error: "active snapshot changed since build inventory; rebuild before publishing" }, 409);
+    }
   }
   if (expectedActiveId === undefined && active?.record.id && active.record.id !== id) {
     const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, suite, architecture)))?.record;

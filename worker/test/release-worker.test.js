@@ -1510,7 +1510,9 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [firstId]);
     const inventoryAfterActivation = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases", { headers: { authorization: builderAuthorization } }), env);
     assert.equal(inventoryAfterActivation.status, 200);
-    assert.deepEqual((await inventoryAfterActivation.json()).active_snapshot, { id: firstId, release_ids: ["pilot"], healthy: true });
+    const observed = await inventoryAfterActivation.json();
+    assert.deepEqual(observed.active_snapshot, { id: firstId, release_ids: ["pilot"], healthy: true });
+    assert.equal(observed.active_pointer_etag, bucket.entries.get("repository-current/public.json").etag);
     const activeReleaseObject = bucket.blobs.get(`repository-snapshots/public/${firstId}/dists/focal/Release`);
     activeReleaseObject.customMetadata.path = "tampered";
     const unhealthyInventory = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases", { headers: { authorization: builderAuthorization } }), env);
@@ -1528,6 +1530,14 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
       assert.equal(uploaded.status, 201, path);
     }
+    const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
+    bucket.entries.set(buildKey, { value: { active_pointer_etag: "stale-inventory", files: [] }, etag: "build" });
+    const activateSecond = `https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`;
+    const staleInventory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(staleInventory.status, 409);
+    assert.match((await staleInventory.json()).error, /changed since build inventory/);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
+    bucket.entries.get(buildKey).value.active_pointer_etag = observed.active_pointer_etag;
     const historyKey = "repository-history/public.json";
     bucket.entries.delete(historyKey);
     const put = bucket.put.bind(bucket);
@@ -1535,7 +1545,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
       if (key === historyKey) throw new Error("transient history write failure");
       return put(key, ...args);
     };
-    const secondActivation = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`, "POST", "{}"), env);
+    const secondActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
     bucket.put = put;
     assert.equal(secondActivation.status, 503);
     assert.equal((await secondActivation.json()).history_update_pending, true);
