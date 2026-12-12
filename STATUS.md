@@ -2,11 +2,24 @@
 
 ## Package CI rollout and release status — 12 December 2026 UTC
 
-12 of 13 reviewed branch changes merged. The first 10 automatic runs passed all 16 target jobs. See the table for the outstanding runs. The two refreshed Expat branches passed four additional upstream and installed-package jobs. [Branch and test evidence](EVIDENCE.md#package-ci-outside-platform-release-policy--12-december-2026-utc)
+13 of 13 reviewed branch changes merged. The first 12 automatic runs passed all 18 target jobs. See the table for the outstanding runs. The two refreshed Expat branches passed four additional upstream and installed-package jobs. [Branch and test evidence](EVIDENCE.md#package-ci-outside-platform-release-policy--12-december-2026-utc)
 
 Four Ubuntu amd64 package and suite combinations remain public. The 06:32 UTC protected inventory reported current Focal and Jammy snapshots and confirmed libxml2 was still absent from public inventory. Anonymous denial probes and preview health passed. GitHub's last native snapshot run was at 00:48:44 UTC. Libxml2's public deadline is 14 December at 07:11:05.031 UTC and active-sponsor testing remains deferred. [Inventory](https://github.com/getpatched/platform/actions/runs/48942054540) · [Native publisher](https://github.com/getpatched/platform/actions/runs/48908470864) · [Sponsor window](evidence/production-apt-libxml2-sponsor-window-20261207.json)
 
 Immutable releases are still disabled for c-ares, Brotli, libpng1.6, and TIFF. Before authorizing c-ares or Brotli production releases, verify the Worker credential covers both repositories. Debian production publication remains disabled. The rollout published no production packages or indexes. The downstream campaign is **0 merged, 1 ready, 0 patches left to prepare**. [Release requirements](docs/operations-runbook.md#candidate-build-and-release) · [Armada #235](https://github.com/armadaplatform/armada/pull/235)
+
+### Platform publication readiness
+
+| Configured targets | Current state |
+| --- | --- |
+| Focal libarchive, Focal libgit2, Focal Poppler, Jammy libgit2 | Four public versions passed fresh anonymous clean-client installation and source retrieval. |
+| Focal libxml2 | Sponsor window runs until 14 December at 07:11:05.031 UTC. The live public transition is pending. |
+| Focal c-ares and Brotli | Sponsor-flow candidate status is pending. Verify release-token scope and enable immutable releases before authorized staging. |
+| Focal libpng1.6 | Candidate remains unverified. The stored Focal baseline result did not establish the required reproduction. GitHub immutable releases are disabled. |
+| Focal, Bookworm, and Trixie TIFF | Candidate approval and immutable releases are pending. Debian channels are disabled. The maintained Bookworm build sorts below the vendor security version. |
+| Bookworm and Trixie Poppler | Both candidates sort above the checked vendor binaries. Debian production publication remains disabled. |
+
+The five unpatched vendor rebuild repositories and four additional patched Debian repositories run package CI outside Platform release policy. Their build jobs exercise temporary signed installation. [Release policy](packages.json) · [Package coverage and evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
 
 ## Debian vendor version comparison — 12 December 2026 UTC
 
