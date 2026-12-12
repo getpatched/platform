@@ -227,6 +227,7 @@
           "sourcePocket": "release",
           "packageEcosystem": "Ubuntu:20.04:LTS",
           "packageVersion": "1.6.37-2+getpatched1",
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
           "releaseSerial": 1,
           "binaryPackages": [
             "libpng16-16",
@@ -397,6 +398,7 @@
           "sourcePocket": "updates",
           "packageEcosystem": "Ubuntu:20.04:LTS",
           "packageVersion": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
           "releaseSerial": 2,
           "binaryPackages": ["libtiff5", "libtiff-tools"],
           "advisoryPackages": ["libtiff-tools"],
@@ -457,6 +459,7 @@
           "sourcePocket": "updates",
           "packageEcosystem": "Ubuntu:20.04:LTS",
           "packageVersion": "1.0.7-6ubuntu0.1+getpatched1",
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
           "releaseSerial": 1,
           "binaryPackages": ["python3-brotli", "brotli", "libbrotli-dev", "libbrotli1"],
           "advisoryPackages": ["python3-brotli", "brotli", "libbrotli1"],
