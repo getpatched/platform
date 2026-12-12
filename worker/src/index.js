@@ -949,19 +949,24 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   }
   if (expectedActiveId === undefined && active?.record.id !== id) {
     const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
-    if (build && Object.hasOwn(build, "active_pointer_etag") && build.active_pointer_etag !== (active?.etag ?? null)) {
+    const pointerBound = build && Object.hasOwn(build, "active_pointer_etag");
+    if (pointerBound && build.active_pointer_etag !== (active?.etag ?? null)) {
       return json({ error: "active snapshot changed since build inventory; rebuild before publishing" }, 409);
     }
-  }
-  if (expectedActiveId === undefined && active?.record.id && active.record.id !== id) {
-    const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, suite, architecture)))?.record;
-    const candidateTime = snapshotTimestampFromId(id, suite, architecture);
-    const activeTime = snapshotTimestampFromId(active.record.id, suite, architecture);
-    const pointerTime = active.record.activated_at === undefined ? activeTime : Date.parse(active.record.activated_at);
-    if (candidateTime === null || activeTime === null || candidateTime <= activeTime ||
-        !Number.isFinite(pointerTime) || candidateTime <= pointerTime ||
-        (history && (!Array.isArray(history.snapshot_ids) || history.snapshot_ids.includes(id)))) {
-      return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
+    if (active?.record.id) {
+      const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, suite, architecture)))?.record;
+      if (history && (!Array.isArray(history.snapshot_ids) || history.snapshot_ids.includes(id))) {
+        return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
+      }
+      if (!pointerBound) {
+        const candidateTime = snapshotTimestampFromId(id, suite, architecture);
+        const activeTime = snapshotTimestampFromId(active.record.id, suite, architecture);
+        const pointerTime = active.record.activated_at === undefined ? activeTime : Date.parse(active.record.activated_at);
+        if (candidateTime === null || activeTime === null || candidateTime <= activeTime ||
+            !Number.isFinite(pointerTime) || candidateTime <= pointerTime) {
+          return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
+        }
+      }
     }
   }
   if (channel === "early" && active?.record.id && active.record.id !== id) {

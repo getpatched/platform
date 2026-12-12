@@ -1506,7 +1506,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(stagingActivation.status, 401, "the artifact staging workflow cannot activate repository metadata");
     const activated = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
     assert.equal(activated.status, 201);
-    bucket.entries.get("repository-current/public.json").value.activated_at = "2026-10-25T12:00:30.000Z";
+    bucket.entries.get("repository-current/public.json").value.activated_at = "2026-10-25T12:01:00.050Z";
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [firstId]);
     const inventoryAfterActivation = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases", { headers: { authorization: builderAuthorization } }), env);
     assert.equal(inventoryAfterActivation.status, 200);
