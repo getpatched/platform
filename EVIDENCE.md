@@ -4,23 +4,23 @@
 
 The README changes identify where each package declares its pinned source, package versions, patch metadata, and build workflow. The scope text describes userspace builds on the declared distribution and architecture. The containers share the runner kernel. Kernel-specific support requires separate evidence. Libgit2 and Poppler also corrected stale release status using the exact signed public APT verification runs. [Support scope](docs/project-policies.md#support-scope) · [Public APT evidence](#clean-clients-with-default-ubuntu-archives--12-december-2026-utc)
 
-At 08:27 UTC, 11 of 15 README pull requests had merged. 10 exact automatic push runs had passed all 14 target jobs. The README changes do not modify release policy, source recipes, or production artifacts.
+At 09:08 UTC, 14 of 15 README pull requests had merged. 14 exact automatic push runs had passed all 20 target jobs. The README changes do not modify release policy, source recipes, or production artifacts.
 
 | Repository and branch | PR | Merge SHA | Push run | Verification |
 | --- | --- | --- | --- | --- |
 | apache2 `main` | [6](https://github.com/getpatched/packaging-apache2/pull/6) | `2008260ba684` | [48951373875](https://github.com/getpatched/packaging-apache2/actions/runs/48951373875) | 1 target job passed |
-| bind9 `main` | [6](https://github.com/getpatched/packaging-bind9/pull/6) | `e01b51d90ef7` | [48951749574](https://github.com/getpatched/packaging-bind9/actions/runs/48951749574) | Post-merge build pending |
+| bind9 `main` | [6](https://github.com/getpatched/packaging-bind9/pull/6) | `e01b51d90ef7` | [48951749574](https://github.com/getpatched/packaging-bind9/actions/runs/48951749574) | 1 target job passed |
 | brotli `getpatched/focal` | [11](https://github.com/getpatched/packaging-brotli/pull/11) | `c13e58e1fc5a` | [48951592370](https://github.com/getpatched/packaging-brotli/actions/runs/48951592370) | 1 target job passed |
 | c-ares `getpatched/focal` | [22](https://github.com/getpatched/packaging-c-ares/pull/22) | `3dc349dd2b7b` | [48951553650](https://github.com/getpatched/packaging-c-ares/actions/runs/48951553650) | 1 target job passed |
-| curl `main` | [12](https://github.com/getpatched/packaging-curl/pull/12) | Pending |  | PR checks pending |
+| curl `main` | [12](https://github.com/getpatched/packaging-curl/pull/12) | `ed7f86766a6d` | [48953164487](https://github.com/getpatched/packaging-curl/actions/runs/48953164487) | 1 target job passed |
 | expat `main` | [27](https://github.com/getpatched/packaging-expat/pull/27) | `6061e449fe06` | [48951372508](https://github.com/getpatched/packaging-expat/actions/runs/48951372508) | 2 target jobs passed |
 | ffmpeg `main` | [6](https://github.com/getpatched/packaging-ffmpeg/pull/6) | Pending |  | PR checks pending |
-| imagemagick `getpatched/debian-trixie` | [13](https://github.com/getpatched/packaging-imagemagick/pull/13) | Pending |  | PR checks pending |
+| imagemagick `getpatched/debian-trixie` | [13](https://github.com/getpatched/packaging-imagemagick/pull/13) | `da302d6aaade` | [48953129072](https://github.com/getpatched/packaging-imagemagick/actions/runs/48953129072) | 1 target job passed |
 | libgit2 `main` | [25](https://github.com/getpatched/packaging-libgit2/pull/25) | `0cdea0893389` | [48951832956](https://github.com/getpatched/packaging-libgit2/actions/runs/48951832956) | 1 target job passed |
 | libpng1.6 `main` | [20](https://github.com/getpatched/packaging-libpng1.6/pull/20) | `2c6cf988ffb4` | [48951535438](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48951535438) | 1 target job passed |
 | openssh `main` | [6](https://github.com/getpatched/packaging-openssh/pull/6) | `597995b89c11` | [48951753895](https://github.com/getpatched/packaging-openssh/actions/runs/48951753895) | 1 target job passed |
 | packagekit `main` | [6](https://github.com/getpatched/packaging-packagekit/pull/6) | `72720213c0a3` | [48951245113](https://github.com/getpatched/packaging-packagekit/actions/runs/48951245113) | 1 target job passed |
-| poppler `main` | [29](https://github.com/getpatched/packaging-poppler/pull/29) | Pending |  | PR checks pending |
+| poppler `main` | [29](https://github.com/getpatched/packaging-poppler/pull/29) | `c48362d86239` | [48952975935](https://github.com/getpatched/packaging-poppler/actions/runs/48952975935) | 3 target jobs passed |
 | python-msgpack `main` | [23](https://github.com/getpatched/packaging-python-msgpack/pull/23) | `3f7e5009ba3e` | [48951318876](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48951318876) | 2 target jobs passed |
 | tiff `main` | [34](https://github.com/getpatched/packaging-tiff/pull/34) | `800b265bcd64` | [48951535142](https://github.com/getpatched/packaging-tiff/actions/runs/48951535142) | 3 target jobs passed |
 
