@@ -2603,8 +2603,11 @@ function vendorAssetListsMatch(reported, registered) {
   return registered.every((asset) => assets.get(asset.name) === asset.sha256);
 }
 
-function strictlyNewerDebianVersion(candidate, vendor) {
-  try { return compareDebianVersions(candidate, vendor) > 0; }
+function passingVendorVersions(version, row) {
+  try {
+    return compareDebianVersions(version, row.highestVendorVersion) > 0 &&
+      compareDebianVersions(row.highestVendorVersion, row.vendorCandidate) >= 0;
+  }
   catch { return false; }
 }
 
@@ -2632,7 +2635,7 @@ function requireVendorAptReport(report, record, packageTarget, targetProfile, no
       !Array.isArray(rows) || rows.length !== binaries.length ||
       new Set(rows.map((row) => row?.binary)).size !== binaries.length ||
       rows.some((row) => row?.source !== packageKey || row.configuredVersion !== version || row.ordering !== "newer" ||
-        !binaries.includes(row.binary) || !strictlyNewerDebianVersion(version, row.highestVendorVersion))) {
+        !binaries.includes(row.binary) || !passingVendorVersions(version, row))) {
     throw requestError("new releases require a recent stock vendor APT report for the exact candidate", 428);
   }
   return report;

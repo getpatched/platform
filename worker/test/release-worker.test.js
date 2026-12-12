@@ -2447,7 +2447,7 @@ test("release gate requires the named successful package job and exact tested so
         candidate: { source: "libxml2", version: "1.2.3", sourceCommit: "b".repeat(40), manifestSha256: "c".repeat(64),
           binaryAssets: requiredAssets, sourceAssets },
         comparisons: configuredBinaries.map((binary) => ({
-          source: "libxml2", binary, configuredVersion: "1.2.3", highestVendorVersion: "1.2.2", ordering: "newer",
+          source: "libxml2", binary, configuredVersion: "1.2.3", vendorCandidate: "1.2.2", highestVendorVersion: "1.2.2", ordering: "newer",
         })),
       },
     };
@@ -2579,6 +2579,8 @@ test("release gate requires the named successful package job and exact tested so
       { ...vendor, candidate: { ...vendor.candidate, sourceAssets: [{ ...sourceAssets[0], sha256: "d".repeat(64) }] } },
       { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, highestVendorVersion: "1:1.0" })) },
       { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, highestVendorVersion: "1.2.3-0" })) },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, vendorCandidate: undefined })) },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, vendorCandidate: "1:1.0" })) },
       { ...vendor, comparisons: [] }, { ...vendor, comparisons: [vendor.comparisons[0], vendor.comparisons[0]] },
       ...["older", "equal", "missing"].map((ordering) => ({
         ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, ordering })),
