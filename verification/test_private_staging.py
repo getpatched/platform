@@ -205,7 +205,7 @@ class PrivateStagingManifest(unittest.TestCase):
         with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
             STAGE.PUBLISH, "open_without_redirect", side_effect=error
         ) as request:
-            with self.assertRaisesRegex(RuntimeError, "release repository preflight failed.*Administration read.*bypass_actors"):
+            with self.assertRaisesRegex(RuntimeError, "release repository protection check failed.*Administration read.*bypass_actors"):
                 STAGE.call(endpoint, "POST", body={})
             self.assertEqual(request.call_count, 1)
 

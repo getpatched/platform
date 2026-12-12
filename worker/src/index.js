@@ -2660,7 +2660,7 @@ async function registerRelease(request, env) {
       const { creationRestricted } = await requireSourceTagProtection(env, record.repository);
       const sourceTagExists = await verifySourceReleaseTag(env, record, false);
       if (creationRestricted && !sourceTagExists) {
-        throw new Error("protected source release tag must already exist when its creation is restricted");
+        throw requestError("protected source release tag must already exist when its creation is restricted", 412);
       }
     } catch (error) {
       existing = await readRecord(env.RELEASES, key);
@@ -2977,11 +2977,11 @@ async function requireSourceTagProtection(env, repository) {
           includes.includes("refs/tags/getpatched-source/**/*") &&
           (rule.conditions?.ref_name?.exclude || []).length === 0 &&
           names.has("update") && names.has("deletion")) return { creationRestricted: names.has("creation") };
-      throw new Error("source release tag ruleset is incomplete or allows bypass");
+      throw requestError("source release tag ruleset is incomplete or allows bypass", 412);
     }
     page += 1;
   } while (rulesets.length === 100);
-  throw new Error("source release tag protection is not configured");
+  throw requestError("source release tag protection is not configured", 412);
 }
 
 async function verifySourceReleaseTag(env, record, required) {
@@ -2999,7 +2999,7 @@ async function verifySourceReleaseTag(env, record, required) {
     object = tag.object;
   }
   if (ref.ref !== `refs/tags/${tagName}` || object?.type !== "commit" || object.sha !== record.source_commit) {
-    throw new Error("source release tag does not point to the verified source commit");
+    throw requestError("source release tag does not point to the verified source commit", 412);
   }
   return true;
 }
@@ -3159,7 +3159,7 @@ async function assetReadback(env, release, name) {
 async function requireImmutableReleasesEnabled(env, repository) {
   const response = await githubRequest(env, `/repos/${repository}/immutable-releases`);
   const policy = await githubJson(response);
-  if (policy.enabled !== true) throw new Error("GitHub immutable releases must be enabled before publishing");
+  if (policy.enabled !== true) throw requestError("GitHub immutable releases must be enabled before publishing", 412);
 }
 
 async function auditPublicRelease(env, record) {

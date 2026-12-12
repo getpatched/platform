@@ -56,9 +56,9 @@ def call(endpoint, method, body=None, path=None):
             with error:
                 if 300 <= error.code < 400:
                     raise RuntimeError(f"private staging refused an HTTP {error.code} redirect") from None
-                if error.code == 412 and method == "POST" and endpoint.endswith("/internal/releases"):
+                if error.code == 412 and method == "POST":
                     raise RuntimeError(
-                        "release repository preflight failed: check immutable releases and the Worker release credential's "
+                        "release repository protection check failed: check immutable releases and the Worker release credential's "
                         "repository scope and Administration read permission. Confirm the source-tag ruleset exposes an "
                         "empty bypass_actors list to that credential and any existing source-release tag points to "
                         "the verified commit. If the named ruleset restricts tag creation, the exact source tag must "

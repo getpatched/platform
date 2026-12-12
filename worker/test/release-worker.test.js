@@ -3108,6 +3108,7 @@ test("zero-hour package publication is authenticated and completes synchronously
   let binaryUploadThrottle = false;
   let brokenReadback = false;
   let sourceFinalized = false;
+  let immutablePublications = true;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -3165,7 +3166,7 @@ test("zero-hour package publication is authenticated and completes synchronously
       }
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
-    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: immutablePublications });
     if (target.pathname.endsWith("/releases") && (!options.method || options.method === "GET")) {
       return malformedDraftList ? new Response("synthetic-sensitive-marker") : Response.json([]);
     }
@@ -3211,6 +3212,12 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal(readbackError.status, 503);
     assert.deepEqual(await readbackError.json(), { error: "GitHub source publication check is temporarily unavailable" });
     brokenReadback = false;
+    immutablePublications = false;
+    const sourceBlocked = await requestPublication("publish-sources", replayToken);
+    assert.equal(sourceBlocked.status, 412);
+    assert.deepEqual(await sourceBlocked.json(), { error: "GitHub immutable releases must be enabled before publishing" });
+    assert.equal(sourceFinalized, false);
+    immutablePublications = true;
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
       method: "POST", headers: { authorization: `Bearer ${replayToken}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
@@ -3243,11 +3250,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
-    assert.equal(jammyComparisons, 6);
+    assert.equal(jammyComparisons, 7);
     await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
       GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
       "release-state/pilot.json", new Date(saved.public_published_at));
-    assert.equal(jammyComparisons, 7);
+    assert.equal(jammyComparisons, 8);
 
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
