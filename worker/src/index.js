@@ -944,7 +944,9 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, suite, architecture)))?.record;
     const candidateTime = snapshotTimestampFromId(id, suite, architecture);
     const activeTime = snapshotTimestampFromId(active.record.id, suite, architecture);
+    const pointerTime = active.record.activated_at === undefined ? activeTime : Date.parse(active.record.activated_at);
     if (candidateTime === null || activeTime === null || candidateTime <= activeTime ||
+        !Number.isFinite(pointerTime) || candidateTime <= pointerTime ||
         (history && (!Array.isArray(history.snapshot_ids) || history.snapshot_ids.includes(id)))) {
       return json({ error: "publication would reactivate an older snapshot; use guarded rollback" }, 409);
     }

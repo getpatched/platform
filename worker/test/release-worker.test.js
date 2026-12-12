@@ -1506,6 +1506,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(stagingActivation.status, 401, "the artifact staging workflow cannot activate repository metadata");
     const activated = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, "POST", "{}"), env);
     assert.equal(activated.status, 201);
+    bucket.entries.get("repository-current/public.json").value.activated_at = "2026-10-25T12:00:30.000Z";
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [firstId]);
     const inventoryAfterActivation = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases", { headers: { authorization: builderAuthorization } }), env);
     assert.equal(inventoryAfterActivation.status, 200);
@@ -1571,6 +1572,10 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal((await rollback.json()).id, firstId);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [firstId, secondId]);
+    bucket.entries.delete("repository-history/public.json");
+    const staleBuild = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`, "POST", "{}"), env);
+    assert.equal(staleBuild.status, 409, "a build from before the latest pointer change stays blocked without history");
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     const restored = await gateway.fetch(new Request("https://repo.getpatched.dev/dists/focal/InRelease"), env);
     assert.equal(await restored.text(), contents.get("dists/focal/InRelease"));
 
