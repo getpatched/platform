@@ -1,13 +1,18 @@
 # GetPatched implementation status
 
+## Resumable snapshot signing — 12 December 2026 UTC
+
+- The deployed Worker lets the protected signer resume partially published targets with their original signatures and recognize targets that already activated. Forward activation rechecks eligible releases and the guarded pointer. CI exercised recovery with isolated fixtures. [Signing recovery](https://github.com/getpatched/platform/pull/250) · [Verification evidence](EVIDENCE.md#resumable-snapshot-signing--12-december-2026-utc)
+- Public Focal and Jammy signed metadata was unchanged by deployment. Libxml2's live promotion remains to be verified after `2026-12-14T07:11:05.031Z`. Authenticated sponsor testing remains deferred. Campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Native snapshot schedule delivery — 12 December 2026 UTC
 
 - GitHub delivered a native snapshot run at 00:48:44 UTC, the first observed after the December 11 run at 03:55:10 UTC. All configured suite and channel combinations were unchanged, so signing and publication skipped normally. Continued schedule delivery and libxml2 promotion after its sponsor deadline still need verification. [Scheduled run](https://github.com/getpatched/platform/actions/runs/48908470864) · [Verification evidence](EVIDENCE.md#native-snapshot-schedule-delivery--12-december-2026-utc)
 
 ## Guarded snapshot recovery — 12 December 2026 UTC
 
-- The deployed Worker rejects publication from a superseded inventory pointer and requires the observed pointer ID and ETag for rollback. The protected same-ID recovery procedure repairs activation history after a partial commit. Fresh signing-job reruns can still fail after partial publication. [Recovery runbook](docs/operations-runbook.md#recovery-and-key-custody) · [Verification evidence](EVIDENCE.md#guarded-snapshot-recovery--12-december-2026-utc)
-- The four public Ubuntu amd64 package and target combinations remain available. The public Focal and Jammy signed metadata was unchanged by deployment. Native GitHub snapshot scheduling still shows no event after 11 December at 03:55 UTC. Libxml2's live promotion remains to be verified after `2026-12-14T07:11:05.031Z`. Authenticated sponsor testing remains deferred. Campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Public APT guide](docs/public-apt.md) · [Last scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+- The deployed Worker rejects publication from a superseded inventory pointer and requires the observed pointer ID and ETag for rollback. The protected same-ID recovery procedure repairs activation history after a partial commit. [Recovery runbook](docs/operations-runbook.md#recovery-and-key-custody) · [Verification evidence](EVIDENCE.md#guarded-snapshot-recovery--12-december-2026-utc)
+- The 00:20 UTC post-deployment check found all four public Ubuntu amd64 package and target combinations available and both public index digests unchanged. The latest scheduler event at that checkpoint was the December 11 run at 03:55 UTC. [Public APT guide](docs/public-apt.md) · [Scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451)
 
 ## Signed public index verification — 11 December 2026
 
