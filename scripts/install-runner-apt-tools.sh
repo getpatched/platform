@@ -12,5 +12,5 @@ apt_options=(
   -o "Dir::Etc::sourcelist=$ubuntu_sources"
   -o Dir::Etc::sourceparts=-
 )
-sudo apt-get "${apt_options[@]}" update
+sudo apt-get "${apt_options[@]}" update --error-on=any
 sudo apt-get "${apt_options[@]}" install --yes --no-install-recommends "$@"
