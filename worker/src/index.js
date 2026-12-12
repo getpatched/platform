@@ -840,6 +840,14 @@ async function registerRepositorySnapshot(request, env, channel) {
   const snapshot = { id: body.id, channel, suite: target.suite, architecture: target.architecture,
     release_ids: [...body.release_ids].sort(), files, created_at: new Date().toISOString() };
   const prior = await readRecord(env.RELEASES, key);
+  if (prior && Object.hasOwn(prior.record, "active_pointer_etag")) {
+    snapshot.active_pointer_etag = prior.record.active_pointer_etag;
+  } else if (!prior) {
+    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
+    if (build && Object.hasOwn(build, "active_pointer_etag")) {
+      snapshot.active_pointer_etag = build.active_pointer_etag;
+    }
+  }
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...snapshot, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot id is immutable and already registered" }, 409);
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
@@ -948,9 +956,8 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
   }
   if (expectedActiveId === undefined && active?.record.id !== id) {
-    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
-    const pointerBound = build && Object.hasOwn(build, "active_pointer_etag");
-    if (pointerBound && build.active_pointer_etag !== (active?.etag ?? null)) {
+    const pointerBound = Object.hasOwn(snapshot, "active_pointer_etag");
+    if (pointerBound && snapshot.active_pointer_etag !== (active?.etag ?? null)) {
       return json({ error: "active snapshot changed since build inventory; rebuild before publishing" }, 409);
     }
     if (active?.record.id) {

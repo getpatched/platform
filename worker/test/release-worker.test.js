@@ -1524,20 +1524,23 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(served.headers.get("cache-control"), "public, max-age=300");
 
     const secondId = "focal-20261025T120100-r40210000000-public";
+    const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
+    bucket.entries.set(buildKey, { value: { active_pointer_etag: observed.active_pointer_etag, files: [] }, etag: "build" });
     const secondRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: secondId, release_ids: ["pilot"], files })), env);
     assert.equal(secondRegistration.status, 201);
+    bucket.entries.delete(buildKey);
     for (const [path, content] of contents) {
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
       assert.equal(uploaded.status, 201, path);
     }
-    const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
-    bucket.entries.set(buildKey, { value: { active_pointer_etag: "stale-inventory", files: [] }, etag: "build" });
+    const pointer = bucket.entries.get("repository-current/public.json");
+    bucket.entries.set("repository-current/public.json", { ...pointer, etag: "changed-after-build" });
     const activateSecond = `https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`;
     const staleInventory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
     assert.equal(staleInventory.status, 409);
     assert.match((await staleInventory.json()).error, /changed since build inventory/);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
-    bucket.entries.get(buildKey).value.active_pointer_etag = observed.active_pointer_etag;
+    bucket.entries.set("repository-current/public.json", pointer);
     const historyKey = "repository-history/public.json";
     bucket.entries.delete(historyKey);
     const put = bucket.put.bind(bucket);
