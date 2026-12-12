@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Website and verification handoff · 12 December 2026 UTC
+
+The [live catalogue](https://getpatched.dev/#catalogue) displays public recipe and history records alongside verified candidates. The protected deployment passed four clean APT client checks. Platform can now take a public package CI run URL and target, check the exact push evidence, and optionally start fresh verification with staging disabled. The manual Jammy libgit2 handoff passed the full verification build and remained ineligible for staging. Automatic release initiation from package repositories and automatic directory updates remain open. [Results and target runs](EVIDENCE.md#website-rollout-and-package-verification-handoff--12-december-2026-utc)
+
 ## Public recipe inventory · 12 December 2026 UTC
 
 The website directory covers 17 public repositories. Twelve select patches on 22 maintained amd64 targets. Five build unpatched baselines. The nine development-verified rows remain separate from unverified builds and history. Current signed APT availability is four public Ubuntu targets and one Focal libxml2 sponsor trial. No Debian suite is live. Each package runs shared CI, but production handoff still requires the protected Platform workflow. [Inventory, caveats and refresh procedure](EVIDENCE.md#public-recipe-directory--12-december-2026-utc)

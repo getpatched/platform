@@ -1,5 +1,75 @@
 # GetPatched evidence index
 
+## Website rollout and package verification handoff — 12 December 2026 UTC
+
+[Directory PR](https://github.com/getpatched/platform/pull/356) · [Main quality](https://github.com/getpatched/platform/actions/runs/49038024372) · [Deployment and four public APT clients](https://github.com/getpatched/platform/actions/runs/49038024336)
+
+The deployed HTML, CSS, catalogue JavaScript and both JSON files matched the reviewed site bytes. Browser checks on [getpatched.dev](https://getpatched.dev/#catalogue) showed 31 records across 17 public repositories. Nine were development-verified candidates, 13 were other current recipes, five were baseline builds and four were history rows. The history search returned the Bookworm TIFF patch and pinned metadata for CVE-2026-12912. Release policy and actual availability remain separate fields.
+
+The four fresh stock Ubuntu amd64 clients passed signature verification, index and file checks, installation of 18 binaries and retrieval of 13 source files after deployment. Focal and Jammy retained the [previously verified index digests](#exact-signed-public-apt-snapshot--12-december-2026-utc). An anonymous early Focal InRelease request returned HTTP 401. The active-sponsor check is deferred.
+
+The [23:19 UTC schedule diagnostic](https://github.com/getpatched/platform/actions/runs/49039409287) failed because GitHub created no scheduled snapshot run within 75 minutes. Both workflows were active. The [most recent scheduled event](https://github.com/getpatched/platform/actions/runs/48989650117) was created at 15:09 UTC and succeeded. This is a delivery gap. The publisher did not start and skip its build during that gap. The [protected inventory](https://github.com/getpatched/platform/actions/runs/49037119852) and the GitHub organization settings both confirmed the enablement switch was effective. Recheck actual promotion and public byte identity after the libxml2 deadline.
+
+[Handoff PR](https://github.com/getpatched/platform/pull/357) · [Main quality](https://github.com/getpatched/platform/actions/runs/49039128266) · [Procedure](docs/operations-runbook.md#handoff-from-public-package-ci)
+
+Main passed 322 Python tests, 92 Worker tests, six catalogue tests and two account tests. The new manual workflow resolves a public Package CI push URL to an exact commit and target. The [default hosted check](https://github.com/getpatched/platform/actions/runs/49039130396) resolved Bookworm Poppler without starting a build. The [opted-in Jammy check](https://github.com/getpatched/platform/actions/runs/49039173684) started [verification-only libgit2](https://github.com/getpatched/platform/actions/runs/49039199992) for `dc0f86e4fd044a9436ae8b196a42fd18acab562f`. It cannot request staging.
+
+The Jammy job passed in 7m52s. Its retained `verification-libgit2-ubuntu-jammy-amd64-49039199992-1` reports show passing baseline and patched regressions and advisory comparison. The candidate manifest matched the source SHA and version `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1`. The build log confirmed consumer and signed APT binary and source checks. The eligibility report recorded `verificationChecksPassed=true` and `releaseEligible=false` because staging was not requested. No new staging or publication event appeared in the workflow-run history at the post-build check. The Focal and Jammy signed index hashes remained unchanged.
+
+Local read-only resolution against GitHub matched the latest successful pushes for all 13 Platform targets to the directory commits and the reviewed shared CI reference. This checks workflow, attempt, job, step and artifact metadata. The table links the public package runs. It does not imply Platform release eligibility.
+
+| Source | Target | Package CI commit and run |
+| --- | --- | --- |
+| brotli | ubuntu-focal-amd64 | [`8fcc04c2384b`](https://github.com/getpatched/packaging-brotli/actions/runs/49009861711) |
+| c-ares | ubuntu-focal-amd64 | [`d1477dca9c61`](https://github.com/getpatched/packaging-c-ares/actions/runs/49009719692) |
+| libarchive | ubuntu-focal-amd64 | [`dfb6855524fa`](https://github.com/getpatched/packaging-libarchive/actions/runs/49010809300) |
+| libgit2 | ubuntu-focal-amd64 | [`76bfb5303899`](https://github.com/getpatched/packaging-libgit2/actions/runs/49010130882) |
+| libgit2 | ubuntu-jammy-amd64 | [`dc0f86e4fd04`](https://github.com/getpatched/packaging-libgit2/actions/runs/49010709220) |
+| libpng1.6 | ubuntu-focal-amd64 | [`7090e035727a`](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49009718600) |
+| libxml2 | ubuntu-focal-amd64 | [`05466e7e95e6`](https://github.com/getpatched/packaging-libxml2/actions/runs/49011491518) |
+| poppler | debian-bookworm-amd64 | [`60674cc283ee`](https://github.com/getpatched/packaging-poppler/actions/runs/49012230160) |
+| poppler | debian-trixie-amd64 | [`d58542a5f933`](https://github.com/getpatched/packaging-poppler/actions/runs/49011811299) |
+| poppler | ubuntu-focal-amd64 | [`02ac9e02cae5`](https://github.com/getpatched/packaging-poppler/actions/runs/49011433985) |
+| tiff | debian-bookworm-amd64 | [`d8abae7304ee`](https://github.com/getpatched/packaging-tiff/actions/runs/49010810751) |
+| tiff | debian-trixie-amd64 | [`aa7410d80016`](https://github.com/getpatched/packaging-tiff/actions/runs/49010894976) |
+| tiff | ubuntu-focal-amd64 | [`ea9deb015e8c`](https://github.com/getpatched/packaging-tiff/actions/runs/49011018482) |
+
+Nine additional patched targets lack Platform release policies. These are Curl, ImageMagick and libarchive on Trixie plus Expat, libxml2 and python-msgpack on both Bookworm and Trixie. Production handoff is still manual. No package-side credential or signing key was added. No production binary, index or release was published by the directory or handoff. Campaign counts remain **0 merged, 1 ready, 0 patches left to prepare**. [Armada #235](https://github.com/armadaplatform/armada/pull/235)
+
+### Configured tests in the public recipes
+
+Inspection of the pinned [directory](site/recipes.json) commits found an installed-package `smoke.sh` and paired scanning enabled for all 27 maintained targets, including the five baselines. The [shared builder](https://github.com/getpatched/actions/blob/a777d68174a0c9ec801c2f59918121c17eb7c51b/scripts/build.sh) enables distribution build tests. Individual distribution rules decide which suites run. Thirteen targets configure extra upstream suites, 19 have compatibility hooks and ten have installed distribution tests. These are configuration counts. They do not prove execution of every upstream suite or baseline reproduction of each CVE. The links show the exact test inputs.
+
+| Source | Target and checks | Additional hooks beyond the installed smoke test |
+| --- | --- | --- |
+| apache2 | [debian-trixie-amd64](https://github.com/getpatched/packaging-apache2/tree/da88abf262a09b00480ab79343a8d56851c4df80/ci/debian-trixie-amd64) | — |
+| bind9 | [debian-trixie-amd64](https://github.com/getpatched/packaging-bind9/tree/a76e0457745f1d77af36e32e57e95c34716707c8/ci/debian-trixie-amd64) | — |
+| brotli | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-brotli/tree/8fcc04c2384b447ec810ee58394b6f1e0ef5b4eb/ci/ubuntu-focal-amd64) | `compatibility.sh`, `autopkgtest.sh` |
+| c-ares | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-c-ares/tree/d1477dca9c614178e2513b796525f6c1fe2306ca/ci/ubuntu-focal-amd64) | `upstream-tests.json`, `compatibility.sh` |
+| curl | [debian-trixie-amd64](https://github.com/getpatched/packaging-curl/tree/fdfd7b44ab0c4ccdd55b1c932f7971cc95a0e6b2/ci/debian-trixie-amd64) | `upstream.sh`, `compatibility.sh` |
+| expat | [debian-bookworm-amd64](https://github.com/getpatched/packaging-expat/tree/ea42bf98388c22c961c13ada78ed4721c17062c5/ci/debian-bookworm-amd64) | `upstream-tests.json`, `compatibility.sh` |
+| expat | [debian-trixie-amd64](https://github.com/getpatched/packaging-expat/tree/141236e9bab0a82b67532e0ca5df01efa1b30586/ci/debian-trixie-amd64) | `upstream-tests.json`, `compatibility.sh` |
+| ffmpeg | [debian-trixie-amd64](https://github.com/getpatched/packaging-ffmpeg/tree/ae498bf5915aed609d4f857e7c1c951585b08225/ci/debian-trixie-amd64) | — |
+| imagemagick | [debian-trixie-amd64](https://github.com/getpatched/packaging-imagemagick/tree/cd7ed7f4ebc94d2a1670092a7659e791804210de/ci/debian-trixie-amd64) | `compatibility.sh` |
+| libarchive | [debian-trixie-amd64](https://github.com/getpatched/packaging-libarchive/tree/404320b80563c559017d0143383c948f3bede17e/ci/debian-trixie-amd64) | `compatibility.sh` |
+| libarchive | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-libarchive/tree/dfb6855524fa42e94e48e8019caef3fb3151ba94/ci/ubuntu-focal-amd64) | `compatibility.sh` |
+| libgit2 | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-libgit2/tree/76bfb53038992a8bfc52486231de98ff09b4e4e9/ci/ubuntu-focal-amd64) | `compatibility.sh`, `autopkgtest.sh` |
+| libgit2 | [ubuntu-jammy-amd64](https://github.com/getpatched/packaging-libgit2/tree/dc0f86e4fd044a9436ae8b196a42fd18acab562f/ci/ubuntu-jammy-amd64) | `compatibility.sh`, `autopkgtest.sh` |
+| libpng1.6 | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-libpng1.6/tree/7090e035727a5b36f677ec4ebcb0b550cdb3fd91/ci/ubuntu-focal-amd64) | `compatibility.sh` |
+| libxml2 | [debian-bookworm-amd64](https://github.com/getpatched/packaging-libxml2/tree/b3987b419023ed5b7575e04d2b8c0c3a56bdea61/ci/debian-bookworm-amd64) | `upstream-tests.json`, `compatibility.sh`, `autopkgtest.sh` |
+| libxml2 | [debian-trixie-amd64](https://github.com/getpatched/packaging-libxml2/tree/1cd0614dd21a9f4e196b837056475f49b55bd5d6/ci/debian-trixie-amd64) | `upstream-tests.json`, `compatibility.sh`, `autopkgtest.sh` |
+| libxml2 | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-libxml2/tree/05466e7e95e68e7b80a56b2d9fd73459b77b23b9/ci/ubuntu-focal-amd64) | `upstream-tests.json`, `compatibility.sh` |
+| openssh | [debian-trixie-amd64](https://github.com/getpatched/packaging-openssh/tree/597a8df387dd552a8ac87d048dec360915518456/ci/debian-trixie-amd64) | — |
+| packagekit | [debian-trixie-amd64](https://github.com/getpatched/packaging-packagekit/tree/75224daf6bbd5f4d2cdf4a10f5221e8829c5a250/ci/debian-trixie-amd64) | `upstream-tests.json` |
+| poppler | [debian-bookworm-amd64](https://github.com/getpatched/packaging-poppler/tree/60674cc283eee0e36938de5809262befabc9e8fb/ci/debian-bookworm-amd64) | `upstream-tests.json`, `autopkgtest.sh` |
+| poppler | [debian-trixie-amd64](https://github.com/getpatched/packaging-poppler/tree/d58542a5f9335ae49a4ab1fd3d8655f635f4e29f/ci/debian-trixie-amd64) | `upstream-tests.json`, `autopkgtest.sh` |
+| poppler | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-poppler/tree/02ac9e02cae5fd8a6e51822a7b68175a964a0fa7/ci/ubuntu-focal-amd64) | `upstream-tests.json`, `autopkgtest.sh` |
+| python-msgpack | [debian-bookworm-amd64](https://github.com/getpatched/packaging-python-msgpack/tree/69c9f90ed376f331aada61004f29c1691fc3f7a0/ci/debian-bookworm-amd64) | `upstream.sh`, `compatibility.sh`, `autopkgtest.sh` |
+| python-msgpack | [debian-trixie-amd64](https://github.com/getpatched/packaging-python-msgpack/tree/d135f73b5b1fe536fd87e4025a2fb65da7b023f4/ci/debian-trixie-amd64) | `upstream.sh`, `compatibility.sh`, `autopkgtest.sh` |
+| tiff | [debian-bookworm-amd64](https://github.com/getpatched/packaging-tiff/tree/d8abae7304eeb9fe7450a341447821e6e058260a/ci/debian-bookworm-amd64) | `compatibility.sh` |
+| tiff | [debian-trixie-amd64](https://github.com/getpatched/packaging-tiff/tree/aa7410d8001659a1199866f125945dbe8c09f033/ci/debian-trixie-amd64) | `compatibility.sh` |
+| tiff | [ubuntu-focal-amd64](https://github.com/getpatched/packaging-tiff/tree/ea9deb015e8c8398d457ce7b79b00ca94254f37b/ci/ubuntu-focal-amd64) | `compatibility.sh` |
+
 ## Public recipe directory — 12 December 2026 UTC
 
 The [directory snapshot](site/recipes.json) records 17 public package repositories. It uses the distro branch for each target when available, otherwise the default branch. The current 22 patched targets across 12 packages select 35 patch applications with 30 distinct SHA-256 digests. The directory also records five unpatched baselines, one retired c-ares target with two patches, and seven other file revisions in three packages. All 39 distinct files matched their recipe checksums. The nine verified catalogue rows matched their respective versions and ordered patch hashes. The release catalogue remains the source of verification and download claims. [Earlier hosted fleet results](#fleet-wide-detached-apt-verification--12-december-2026-utc) · [Recipe directory procedure](docs/recipe-directory.md)
