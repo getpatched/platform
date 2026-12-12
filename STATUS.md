@@ -16,6 +16,8 @@ All four stock Ubuntu public clients now install the exact archives they previou
 
 The opt-in public audit matched all 18 published binaries and 13 source files to their exact immutable GitHub releases. Production APT index hashes stayed unchanged. [Public APT release provenance](EVIDENCE.md#public-apt-release-provenance--12-december-2026-utc)
 
+The deployed release Worker now matches the c-ares recipe and Platform policy. Focal retains its 168-hour sponsor policy, and the retired Trixie target has no production release record. [Worker target policy evidence](EVIDENCE.md#release-worker-c-ares-target-policy--12-december-2026-utc)
+
 The isolated preview verified both signature formats, installation, and source retrieval on clean Focal, Jammy, Bookworm, and Trixie amd64 clients. Only the harmless test package was used. Production Focal and Jammy index hashes matched the baseline, and Debian production publication remains disabled. [Preview evidence](EVIDENCE.md#signed-apt-preview-on-four-suites--12-december-2026-utc)
 
 Cloudflare now records failed scheduled Worker reconciliation as an exception. Native GitHub snapshot scheduling remains intermittent. The signed Ubuntu indexes retained their hashes and all pre-deadline anonymous sponsor checks passed. [Scheduled reconciliation evidence](EVIDENCE.md#cloudflare-scheduled-reconciliation-outcomes--12-december-2026-utc)
