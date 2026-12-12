@@ -1554,6 +1554,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     bucket.entries.set(leaseKey, { value: { owner: "retention", expires_at: Date.now() + 60_000 }, etag: "retention" });
     const blockedUpload = await gateway.fetch(request(releasePath, "PUT", contents.get("dists/focal/Release")), env);
     assert.equal(blockedUpload.status, 409);
+    assert.equal(blockedUpload.headers.get("retry-after"), "5");
     assert.equal(bucket.blobs.has(`repository-snapshots/public/${secondId}/dists/focal/Release`), false);
     bucket.entries.delete(leaseKey);
     const deferred = [];
@@ -1623,6 +1624,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(stale.status, 409);
     const staleEtag = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId, "older-pointer-version")), env);
     assert.equal(staleEtag.status, 409);
+    assert.equal(staleEtag.headers.get("retry-after"), null);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId],
       "stale recovery requests must not rewrite pending history");

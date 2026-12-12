@@ -183,6 +183,12 @@ function parseUtc(value) {
   return parsed;
 }
 
+function snapshotJsonError(error, fallbackStatus) {
+  const response = json({ error: String(error.message || error) }, error.status || fallbackStatus);
+  if (error.snapshotLeaseBusy) response.headers.set("retry-after", "5");
+  return response;
+}
+
 function parseSponsorDeadline(value) {
   const parts = typeof value === "string" && value.match(
     /^(\d{4}|[+-]\d{6})(?:-(\d{2})(?:-(\d{2}))?)?[Tt ](\d{2}:\d{2})(?::(\d{2})(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/,
@@ -591,7 +597,7 @@ async function pruneRepositorySnapshots(request, env) {
   try {
     for (const channel of body.channels) results[channel] = await pruneRepositorySnapshotChannel(env, channel);
   } catch (error) {
-    return json({ error: String(error.message || error) }, error.status || 503);
+    return snapshotJsonError(error, 503);
   }
   return json({ channels: results, rollback_snapshots_kept_per_channel: SNAPSHOT_ROLLBACK_RETENTION });
 }
@@ -1007,7 +1013,7 @@ async function activateRepositorySnapshot(request, env, channel, id, guarded = f
   try {
     return await withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture),
       () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag));
-  } catch (error) { return json({ error: String(error.message || error) }, error.status || 503); }
+  } catch (error) { return snapshotJsonError(error, 503); }
 }
 
 async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag) {
@@ -2839,11 +2845,11 @@ function verifiedReleaseAssets(record) {
 async function withReleaseLease(env, lockKey, operation) {
   const previous = await readRecord(env.RELEASES, lockKey);
   const started = Date.now();
-  if (previous && previous.record.expires_at > started) throw requestError("release reconciliation is already running", 409);
+  if (previous && previous.record.expires_at > started) throw leaseBusyError();
   const owner = crypto.randomUUID();
   const lease = { owner, expires_at: started + 16 * 60 * 1000 };
   const acquired = await writeRecord(env.RELEASES, lockKey, lease, previous?.etag);
-  if (!acquired) throw requestError("release reconciliation is already running", 409);
+  if (!acquired) throw leaseBusyError();
   try {
     return await operation();
   } finally {
@@ -2852,6 +2858,12 @@ async function withReleaseLease(env, lockKey, operation) {
       await writeRecord(env.RELEASES, lockKey, { owner, expires_at: 0 }, current.etag);
     }
   }
+}
+
+function leaseBusyError() {
+  const error = requestError("release reconciliation is already running", 409);
+  error.snapshotLeaseBusy = true;
+  return error;
 }
 
 function finishSnapshotRequest(context, result) {
@@ -3079,7 +3091,7 @@ export default {
     const snapshotUploadRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/files\/(.+)$/);
     if (request.method === "PUT" && snapshotUploadRoute) {
       try { return await finishSnapshotRequest(context, uploadRepositorySnapshotFile(request, env, snapshotUploadRoute[1], snapshotUploadRoute[2], snapshotUploadRoute[3])); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+      catch (error) { return snapshotJsonError(error, 500); }
     }
     const snapshotBuildFileRoute = url.pathname.match(/^\/internal\/repository-snapshot-builds\/(public|early)\/([^/]+)\/files\/(.+)$/);
     if (["GET", "HEAD", "PUT"].includes(request.method) && snapshotBuildFileRoute) {
@@ -3087,7 +3099,7 @@ export default {
       try {
         if (request.method === "PUT") return await finishSnapshotRequest(context, uploadRepositorySnapshotBuildFile(request, env, channel, id, encodedPath));
         return await readRepositorySnapshotBuild(request, env, channel, id, encodedPath);
-      } catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+      } catch (error) { return snapshotJsonError(error, 500); }
     }
     const snapshotBuildManifestRoute = url.pathname.match(/^\/internal\/repository-snapshot-builds\/(public|early)\/([^/]+)$/);
     if (request.method === "GET" && snapshotBuildManifestRoute) {
@@ -3099,7 +3111,7 @@ export default {
     const snapshotBuildRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshot-builds\/(public|early)$/);
     if (request.method === "POST" && snapshotBuildRegistrationRoute) {
       try { return await finishSnapshotRequest(context, registerRepositorySnapshotBuild(request, env, snapshotBuildRegistrationRoute[1])); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+      catch (error) { return snapshotJsonError(error, 500); }
     }
     const snapshotActivationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/(activate|rollback)$/);
     if (request.method === "POST" && snapshotActivationRoute) {
@@ -3115,7 +3127,7 @@ export default {
     const snapshotRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)$/);
     if (request.method === "POST" && snapshotRegistrationRoute) {
       try { return await finishSnapshotRequest(context, registerRepositorySnapshot(request, env, snapshotRegistrationRoute[1])); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+      catch (error) { return snapshotJsonError(error, 500); }
     }
     if (request.method === "POST" && url.pathname === "/internal/repository-snapshots/retention") {
       try { return await finishSnapshotRequest(context, pruneRepositorySnapshots(request, env)); }

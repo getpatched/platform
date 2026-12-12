@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
 
@@ -118,6 +118,25 @@ class AptSnapshotPublisher(unittest.TestCase):
         self.assertTrue(attempt.call_args.kwargs["require_registered"])
         self.assertEqual(attempt.call_args.args[2], snapshot_id)
 
+    def test_publisher_retries_only_the_explicit_storage_lease_conflict(self):
+        url = "https://repo.getpatched.dev/internal/repository-snapshots/public/focal-20261025T120000-r123-public/files/dists/focal/Release"
+        lease_busy = HTTPError(url, 409, "conflict", {"retry-after": "5"}, None)
+        immutable_conflict = HTTPError(url, 409, "conflict", {}, None)
+        response = MagicMock()
+        response.__enter__.return_value.status = 201
+        response.__enter__.return_value.headers = {}
+        with (
+            patch.object(PUBLISH, "request_token", return_value="fixture"),
+            patch.object(PUBLISH, "open_without_redirect", side_effect=[lease_busy, response, immutable_conflict]) as request,
+            patch.object(PUBLISH.time, "sleep") as sleep,
+        ):
+            self.assertEqual(PUBLISH.call(url, "PUT", body=b"original"), (201, None))
+            with self.assertRaisesRegex(RuntimeError, "HTTP 409"):
+                PUBLISH.call(url, "PUT", body=b"changed")
+        sleep.assert_called_once_with(5)
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual([attempt.args[0].data for attempt in request.call_args_list], [b"original", b"original", b"changed"])
+
     def test_bookworm_snapshot_manifest_uses_suite_specific_indexes_and_paths(self):
         root = Path(self.temp.name) / "bookworm-repo"
         for relative in PUBLISH.required_files("bookworm", "amd64"):
@@ -206,8 +225,8 @@ class AptSnapshotPublisher(unittest.TestCase):
             call.assert_not_called()
 
     def test_retention_uses_only_the_canonical_gateway_and_requires_confirmed_channel_counts(self):
-        counts = {"retained_snapshots": 6, "deleted_snapshots": 1, "pending_snapshots": 0,
-                  "retained_builds": 0, "deleted_builds": 2, "pending_builds": 0, "deleted_objects": 20}
+        counts = {"retained_snapshots": 10, "deleted_snapshots": 1, "pending_snapshots": 0,
+                  "retained_builds": 3, "deleted_builds": 2, "pending_builds": 0, "deleted_objects": 20}
         result = {"channels": {"public": counts, "early": counts}, "rollback_snapshots_kept_per_channel": 5}
         with patch.object(RETENTION.PUBLISH, "call", return_value=(200, result)) as call:
             self.assertEqual(RETENTION.retain("https://repo.getpatched.dev", ["public", "early"]), result)

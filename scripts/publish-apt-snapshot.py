@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -197,15 +198,22 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
         headers["Content-Type"] = content_type
         headers["Content-Length"] = str(len(data))
     request = urllib.request.Request(endpoint, data=data, headers=headers, method=method)
-    try:
-        with open_without_redirect(request, timeout=300) as response:
-            return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
-    except urllib.error.HTTPError as error:
-        if error.code == 409 and method == "POST" and endpoint.endswith(("/repository-snapshots/public", "/repository-snapshots/early")):
-            raise SnapshotRegistrationConflict("repository Worker rejected snapshot registration with HTTP 409") from None
-        if error.code == 503 and method == "POST" and endpoint.endswith(("/activate", "/rollback")):
-            raise RuntimeError("repository Worker returned HTTP 503; read the active pointer before retrying because activation may have committed") from None
-        raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
+    for attempt in range(4):
+        try:
+            with open_without_redirect(request, timeout=300) as response:
+                return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code == 409 and error.headers.get("retry-after") == "5":
+                if attempt == 3:
+                    raise RuntimeError("snapshot storage lease remained busy after bounded retries") from None
+                time.sleep(5)
+                continue
+            if error.code == 409 and method == "POST" and endpoint.endswith(("/repository-snapshots/public", "/repository-snapshots/early")):
+                raise SnapshotRegistrationConflict("repository Worker rejected snapshot registration with HTTP 409") from None
+            if error.code == 503 and method == "POST" and endpoint.endswith(("/activate", "/rollback")):
+                raise RuntimeError("repository Worker returned HTTP 503; read the active pointer before retrying because activation may have committed") from None
+            raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
 
 
 def activate(base, channel, snapshot_id, *, active_etag=None):
