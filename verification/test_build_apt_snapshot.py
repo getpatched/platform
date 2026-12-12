@@ -2,6 +2,7 @@ from contextlib import redirect_stdout
 import hashlib
 import importlib.util
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -155,6 +156,36 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertNotIn(private["tag"], result)
         with self.assertRaisesRegex(ValueError, "release that is not public"):
             BUILD.inventory_status({"releases": [private], "active_snapshot": None}, "public", "focal", "amd64")
+
+    def test_exact_libxml2_public_inventory_distinguishes_eligibility_from_active_snapshot(self):
+        evidence = json.loads((ROOT / "evidence/production-apt-libxml2-sponsor-window-20261207.json").read_text())
+        release = {
+            **release_record(), "id": "recorded-libxml2", "repository": "getpatched/packaging-libxml2",
+            "tag": f"getpatched/ubuntu-focal-amd64/{evidence['sourceVersion']}",
+            "required_assets": [{"name": name, "sha256": digest}
+                                for name, digest in evidence["privateBinaryExpectedHashes"].items()],
+            "source_assets": [{"name": name, "sha256": digest}
+                              for name, digest in evidence["verifiedSourceHashes"].items()],
+        }
+        active = {"id": "focal-20261214T073000-r123-public", "release_ids": ["recorded-libxml2"], "healthy": True}
+        for records, snapshot, expected in (
+            ([release_record()], active, "absent from public inventory"),
+            ([release], None, "No healthy public snapshot"),
+            ([release], {**active, "id": active["id"].replace("public", "early")}, "No healthy public snapshot"),
+            ([release], {**active, "release_ids": ["different-release"]}, "active public snapshot omits it"),
+            ([release], active, "is in the active public snapshot"),
+        ):
+            with self.subTest(expected=expected):
+                result = BUILD.libxml2_public_inventory_status({"releases": records, "active_snapshot": snapshot})
+                self.assertIn(expected, result)
+                self.assertNotIn(release["id"], result)
+        changed_binary = {**release["required_assets"][0], "sha256": "0" * 64}
+        with self.assertRaisesRegex(ValueError, "digests differ"):
+            BUILD.libxml2_public_inventory_status({"releases": [{**release, "required_assets": [
+                changed_binary, *release["required_assets"][1:],
+            ]}], "active_snapshot": active})
+        with self.assertRaisesRegex(ValueError, "ambiguous or nonpublic"):
+            BUILD.libxml2_public_inventory_status({"releases": [release, release], "active_snapshot": active})
 
     def test_inventory_status_accepts_legacy_records_without_source_assets(self):
         release = {**release_record(), "source_assets": []}

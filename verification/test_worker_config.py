@@ -57,12 +57,13 @@ class WorkerRouteConfig(unittest.TestCase):
         )
         self.assertIn(
             "if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory'\n"
-            "        run: |\n"
-            "          set -euo pipefail\n"
-            "          for suite in focal jammy bookworm trixie; do",
+            "        env:\n"
+            "          CHECK_LIBXML2_PUBLIC: ${{ inputs.check_libxml2_public }}",
             workflow,
         )
-        self.assertIn('python3 scripts/build-apt-snapshot.py --suite "$suite" --channel both --inventory-only', workflow)
+        self.assertIn('args=(--suite "$suite" --channel both --inventory-only)', workflow)
+        self.assertIn('if [[ "$suite" == focal && "$CHECK_LIBXML2_PUBLIC" == true ]]; then', workflow)
+        self.assertIn('python3 scripts/build-apt-snapshot.py "${args[@]}"', workflow)
         self.assertIn("          done\n      - name: Install Ubuntu and Debian repository metadata tools", workflow)
         self.assertEqual(workflow.count("github.event_name != 'workflow_dispatch' || inputs.operation == 'publish'"), 3)
         self.assertNotIn("run: python3 scripts/build-apt-snapshot.py --suite focal --channel public --inventory-only", workflow)
