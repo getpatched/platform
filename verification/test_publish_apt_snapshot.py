@@ -300,6 +300,18 @@ class AptSnapshotPublisher(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unexpected rollback retention policy"):
                 RETENTION.retain("https://repo.getpatched.dev", ["public"])
 
+        target = "ubuntu-focal-amd64"
+        per_target = {"target_id": target, "channels": {"public": {**counts, "swept_orphan_prefixes": 1,
+                      "pending_orphan_prefixes": 0, "pending_scan_targets": 1}}, "rollback_snapshots_kept_per_channel": 5}
+        with patch.object(RETENTION.PUBLISH, "call", return_value=(200, per_target)) as call:
+            self.assertEqual(RETENTION.retain("https://repo.getpatched.dev", ["public"], target), per_target)
+            call.assert_called_once_with("https://repo.getpatched.dev/internal/repository-snapshots/target/retention", "POST",
+                                         body={"channels": ["public"], "target_id": target})
+            with self.assertRaisesRegex(RuntimeError, "requested retention target"):
+                RETENTION.retain("https://repo.getpatched.dev", ["public"], "ubuntu-jammy-amd64")
+            with self.assertRaisesRegex(ValueError, "one channel"):
+                RETENTION.retain("https://repo.getpatched.dev", ["public", "early"], target)
+
     def test_snapshot_files_reject_symlinked_index_files(self):
         target = self.dist / "main/binary-amd64/Packages.gz"
         target.unlink()
