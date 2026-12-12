@@ -267,6 +267,10 @@ function snapshotLeaseKey(channel, suite, architecture) {
   return `release-reconciliation-lock/${channel}-${suite}-${architecture}.json`;
 }
 
+function snapshotInventoryLeaseKey(targetId) {
+  return `release-reconciliation-lock/inventory/${targetId}.json`;
+}
+
 function validSnapshotId(id, channel, suite, architecture) {
   const channelPattern = channel === "public" || channel === "early" ? channel : "(?!)";
   const prefix = suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
@@ -635,6 +639,28 @@ async function githubActionsClaims(request, env) {
   } catch { return null; }
 }
 
+async function snapshotInventoryRecords(env, channel, target) {
+  let cursor;
+  const releases = [];
+  do {
+    const page = await env.RELEASES.list({ prefix: STATE_PREFIX, cursor, limit: 1000 });
+    for (const item of page.objects) {
+      const loaded = await readRecord(env.RELEASES, item.key);
+      const record = loaded?.record;
+      if (!record || !["public", "sponsor-period"].includes(record.state)) continue;
+      if ((record.target_id || "ubuntu-focal-amd64") !== target.targetId) continue;
+      try { assertRelease(record); } catch { throw requestError("stored release state failed validation", 503); }
+      if (record.release_checks_passed !== true || (channel === "public" && record.state !== "public")) continue;
+      if (channel === "early" && record.state === "sponsor-period" &&
+          (record.sponsor_publication_complete !== true || !Number.isFinite(Date.parse(record.public_after)))) continue;
+      releases.push(record);
+      if (releases.length > 32) throw requestError(`too many releases for one ${target.suite} snapshot`, 413);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return releases;
+}
+
 async function listSnapshotReleases(request, env, channel) {
   if (!await snapshotBuilderIdentity(request, env)) return json({ error: "protected snapshot builder identity required" }, 401);
   if (!env.RELEASES) return json({ error: "release storage is unavailable" }, 503);
@@ -643,34 +669,15 @@ async function listSnapshotReleases(request, env, channel) {
     const url = new URL(request.url);
     target = repositoryTarget(url.searchParams.get("suite") || "focal", url.searchParams.get("architecture") || "amd64");
   } catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
-  let cursor;
-  const releases = [];
   const activePointer = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
-  do {
-    const page = await env.RELEASES.list({ prefix: STATE_PREFIX, cursor, limit: 1000 });
-    for (const item of page.objects) {
-      const loaded = await readRecord(env.RELEASES, item.key);
-      const record = loaded?.record;
-      if (!record || !["public", "sponsor-period"].includes(record.state)) continue;
-      if ((record.target_id || "ubuntu-focal-amd64") !== target.targetId) continue;
-      try { assertRelease(record); } catch { return json({ error: "stored release state failed validation" }, 503); }
-      if (record.release_checks_passed !== true || (channel === "public" && record.state !== "public")) continue;
-      if (channel === "early" && record.state === "sponsor-period" &&
-          (record.sponsor_publication_complete !== true || !Number.isFinite(Date.parse(record.public_after)))) continue;
-      const required = canonicalAssets(record.required_assets);
-      const source = record.source_assets?.length ? canonicalAssets(record.source_assets) : [];
-      releases.push({
-        id: record.id, state: record.state, repository: record.repository, tag: record.tag, source_commit: record.source_commit,
-        public_release_id: record.public_release_id ?? null, source_release_id: record.source_release_id ?? null,
-        public_after: record.public_after ?? null,
-        required_assets: required.map(({ name, sha256 }) => ({ name, sha256 })),
-        source_assets: source.map(({ name, sha256 }) => ({ name, sha256 })),
-      });
-      if (releases.length > 32) return json({ error: `too many releases for one ${target.suite} snapshot` }, 413);
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  releases.sort((a, b) => a.id.localeCompare(b.id));
+  const records = await snapshotInventoryRecords(env, channel, target);
+  const releases = records.sort((a, b) => a.id.localeCompare(b.id)).map((record) => ({
+    id: record.id, state: record.state, repository: record.repository, tag: record.tag, source_commit: record.source_commit,
+    public_release_id: record.public_release_id ?? null, source_release_id: record.source_release_id ?? null,
+    public_after: record.public_after ?? null,
+    required_assets: canonicalAssets(record.required_assets).map(({ name, sha256 }) => ({ name, sha256 })),
+    source_assets: (record.source_assets?.length ? canonicalAssets(record.source_assets) : []).map(({ name, sha256 }) => ({ name, sha256 })),
+  }));
   const activeSnapshot = await activeSnapshotHealth(env, channel, activePointer?.record.id, target.suite, target.architecture);
   return json({ channel, suite: target.suite, architecture: target.architecture, releases,
     active_snapshot: activeSnapshot, active_pointer_etag: activePointer?.etag ?? null });
@@ -1123,7 +1130,16 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     }
   }
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
-  const saved = await writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
+  const writePointer = () => writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
+  const saved = expectedActiveId === undefined && snapshot.signature_files
+    ? await withReleaseLease(env, snapshotInventoryLeaseKey(target.targetId), async () => {
+      const eligible = await snapshotInventoryRecords(env, channel, target);
+      if (eligible.length !== snapshot.release_ids.length || eligible.some(({ id: releaseId }) => !snapshot.release_ids.includes(releaseId))) {
+        throw requestError("eligible releases changed since build inventory; rebuild before publishing", 409);
+      }
+      return writePointer();
+    })
+    : await writePointer();
   if (!saved) return json({ error: "repository pointer changed concurrently; retry activation" }, 409);
   try { await recordSnapshotActivation(env, channel, id, active?.record.id || null, suite, architecture); }
   catch (error) { return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503); }
@@ -2019,7 +2035,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
         throw requestError(`private sponsor publication is incomplete or failed integrity check: ${asset.name}`, 409);
       }
     }
-    pending = await updateState(env.RELEASES, key, (current) => {
+    pending = await withReleaseLease(env, snapshotInventoryLeaseKey(record.target_id || "ubuntu-focal-amd64"), () => updateState(env.RELEASES, key, (current) => {
       if (current.state === "sponsor-period" && current.sponsor_publication_complete === true) return current;
       if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || current.release_checks_passed !== true ||
           !Number.isSafeInteger(current.source_release_id)) {
@@ -2027,7 +2043,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
       }
       return { ...current, state: "sponsor-period", sponsor_publication_complete: true,
         sponsor_clock_pending: true, public_after: "9999-12-31T23:59:59.999Z" };
-    });
+    }));
   }
   if (pending.state !== "sponsor-period" || pending.sponsor_publication_complete !== true) {
     throw requestError("release and public source must be prepared", 409);
@@ -2956,7 +2972,7 @@ async function publishOneUnlocked(env, key, now) {
   if (sponsorDeadline && now < sponsorDeadline) return;
   const release = await publishAssets(env, record);
   if (!release) return false;
-  await updateState(env.RELEASES, key, (current) => {
+  await withReleaseLease(env, snapshotInventoryLeaseKey(record.target_id || "ubuntu-focal-amd64"), () => updateState(env.RELEASES, key, (current) => {
     if (current.state === "public") return current;
     if (current.state === "sponsor-period" && now < parseSponsorDeadline(current.public_after)) throw new Error("promotion deadline has not arrived");
     if (current.state === "sponsor-period" && JSON.stringify(verifiedReleaseAssets(current)) !== JSON.stringify(verifiedReleaseAssets(record))) {
@@ -2970,7 +2986,7 @@ async function publishOneUnlocked(env, key, now) {
       staging_cleanup_after: new Date(now.getTime() + PUBLIC_RELEASE_STAGING_RECOVERY_MS).toISOString(),
       verified_assets: verifiedReleaseAssets(current),
     };
-  });
+  }));
 }
 
 async function reconcile(env, now = new Date()) {

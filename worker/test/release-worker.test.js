@@ -1583,6 +1583,14 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.match((await staleInventory.json()).error, /changed since build inventory/);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     bucket.entries.set("repository-current/public.json", pointer);
+    bucket.entries.set("release-state/another-release.json", {
+      value: { ...release, id: "another-release" }, etag: "another-release",
+    });
+    const changedReleaseSet = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(changedReleaseSet.status, 409);
+    assert.match((await changedReleaseSet.json()).error, /eligible releases changed/);
+    assert.equal(bucket.entries.get("repository-current/public.json").etag, pointer.etag);
+    bucket.entries.delete("release-state/another-release.json");
     const historyKey = "repository-history/public.json";
     const firstHistory = bucket.entries.get(historyKey);
     bucket.entries.delete(historyKey);
