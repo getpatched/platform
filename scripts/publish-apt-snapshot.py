@@ -192,7 +192,7 @@ class SnapshotActivationConflict(RuntimeError):
     """A guarded activation must be checked against the current pointer."""
 
 
-def call(endpoint, method, *, body=None, content_type="application/json"):
+def call(endpoint, method, *, body=None, content_type="application/json", timeout=300):
     headers = {"Authorization": "Bearer " + request_token()}
     data = body
     if isinstance(body, dict):
@@ -203,7 +203,7 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
     request = urllib.request.Request(endpoint, data=data, headers=headers, method=method)
     for attempt in range(4):
         try:
-            with open_without_redirect(request, timeout=300) as response:
+            with open_without_redirect(request, timeout=timeout) as response:
                 return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
         except urllib.error.HTTPError as error:
             error.close()

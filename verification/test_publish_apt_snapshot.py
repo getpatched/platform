@@ -3,6 +3,7 @@ import hashlib
 import http.client
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -306,7 +307,7 @@ class AptSnapshotPublisher(unittest.TestCase):
         with patch.object(RETENTION.PUBLISH, "call", return_value=(200, per_target)) as call:
             self.assertEqual(RETENTION.retain("https://repo.getpatched.dev", ["public"], target), per_target)
             call.assert_called_once_with("https://repo.getpatched.dev/internal/repository-snapshots/target/retention", "POST",
-                                         body={"channels": ["public"], "target_id": target})
+                                         body={"channels": ["public"], "target_id": target}, timeout=45)
             with self.assertRaisesRegex(RuntimeError, "requested retention target"):
                 RETENTION.retain("https://repo.getpatched.dev", ["public"], "ubuntu-jammy-amd64")
             with self.assertRaisesRegex(ValueError, "one channel"):
@@ -316,12 +317,12 @@ class AptSnapshotPublisher(unittest.TestCase):
         with (
             patch("sys.argv", ["retain-apt-snapshots.py"]),
             patch.object(RETENTION.PUBLISH, "validate_identity"),
-            patch.object(RETENTION, "retain", side_effect=[RuntimeError("invalid active snapshot")] +
-                     [{"channels": {channel: scoped_counts}} for channel in ["public"] * 3 + ["early"] * 4]) as retain,
+            patch.object(RETENTION, "retain", side_effect=[RuntimeError("invalid active snapshot"), json.JSONDecodeError("truncated response", "", 0)] +
+                     [{"channels": {channel: scoped_counts}} for channel in ["public"] * 2 + ["early"] * 4]) as retain,
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
-            with self.assertRaisesRegex(SystemExit, "ubuntu-focal-amd64 public"):
+            with self.assertRaisesRegex(SystemExit, "ubuntu-focal-amd64 public, ubuntu-jammy-amd64 public"):
                 RETENTION.main()
             self.assertEqual(retain.call_count, 8)
 

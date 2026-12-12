@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Run the protected, bounded retention policy for immutable APT snapshots."""
 import argparse
+import http.client
 import importlib.util
+import json
 import os
 from pathlib import Path
 import sys
@@ -27,7 +29,8 @@ def retain(endpoint, channels, target_id=None):
             raise ValueError("targeted retention requires one channel and a supported target ID")
         body["target_id"] = target_id
         route = "/internal/repository-snapshots/target/retention"
-    status, result = PUBLISH.call(endpoint.rstrip("/") + route, "POST", body=body)
+    options = {"timeout": 45} if target_id is not None else {}
+    status, result = PUBLISH.call(endpoint.rstrip("/") + route, "POST", body=body, **options)
     results = result.get("channels") if isinstance(result, dict) else None
     if status != 200 or not isinstance(results, dict) or set(results) != set(channels):
         raise RuntimeError("Worker did not confirm retention for every requested channel")
@@ -62,7 +65,7 @@ def main():
         for target in TARGETS:
             try:
                 counts = retain(args.endpoint, [channel], target)["channels"][channel]
-            except (OSError, RuntimeError) as error:
+            except (OSError, RuntimeError, http.client.HTTPException, json.JSONDecodeError, UnicodeError) as error:
                 print(f"{target} {channel}: retention failed: {error}", file=sys.stderr)
                 failed_targets.append(f"{target} {channel}")
                 continue
