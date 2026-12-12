@@ -14,6 +14,17 @@ The five maintained workflows now skip their package job on push events that del
 
 The 13 target jobs had succeeded by 07:49 UTC. Each merge tree matched the independently reviewed tree. Each build-input report matched the pushed commit, tooling revision, target architecture, pinned source files, exact version, and toolchain inventory hash. All 13 jobs passed temporary signed installation and retained paired scans. Libxml2 also passed the configured upstream tests and the Debian installed consumer check. The package workflows did not invoke production staging or publication.
 
+## Focal c-ares and Brotli release eligibility — 12 December 2026 UTC
+
+Readback of the retained Platform artifacts matched the exact Focal amd64 source commits and versions in the eligibility, candidate, advisory, and temporary repository reports. Both advisory comparisons passed. Both clean clients verified `InRelease` and `Release.gpg`, installed the candidate, and retrieved its source using a temporary key.
+
+| Package | Candidate version | Recipe commit | Retained evidence |
+| --- | --- | --- | --- |
+| c-ares | `1.15.0-1ubuntu0.5+getpatched1` | `06af7850cc14` | [Verification run 48791970478](https://github.com/getpatched/platform/actions/runs/48791970478) |
+| brotli | `1.0.7-6ubuntu0.1+getpatched1` | `362f1a344f00` | [Verification run 48791969036](https://github.com/getpatched/platform/actions/runs/48791969036) |
+
+Both eligibility artifacts separately record verification checks passed and `releaseEligible: false`, with sponsor-first flow verification outstanding. The private staging job requires approved candidate status and a positive eligibility report. The GitHub credential scope and immutable-release settings are additional prerequisites. No policy, credential, or publication was changed. [Package eligibility policy](scripts/build-package.py) · [Protected staging workflow](.github/workflows/private-staging.yml)
+
 ## Package CI outside Platform release policy — 12 December 2026 UTC
 
 The independent review verified that all 13 callers still use their exact tooling pins, existing PR, merge queue, dispatch and drift triggers, and read-only permissions. Each new push filter covers maintained refs and the package job skips branch deletion. A fresh workflow audit across all 17 repositories confirmed exact push filters and read-only workflow permissions for all 33 maintained branches. The following checkpoint reflects GitHub Actions at 07:36 UTC.
