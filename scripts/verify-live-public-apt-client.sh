@@ -2,43 +2,57 @@
 set -euo pipefail
 
 export DEBIAN_FRONTEND=noninteractive
+export LC_ALL=C
 [[ "$GETPATCHED_SUITE" =~ ^[a-z0-9]+$ ]]
 mkdir -p /etc/ssl/certs
 cp /tmp/getpatched-runner-ca.crt /etc/ssl/certs/ca-certificates.crt
 chmod 0644 /etc/ssl/certs/ca-certificates.crt
-rm -f /etc/apt/sources.list.d/*
-cp /tmp/getpatched-sources.list /etc/apt/sources.list
-apt-get update
-apt-get install --yes --no-install-recommends dpkg-dev
+live_ubuntu_sources="${GETPATCHED_LIVE_UBUNTU_SOURCES:-false}"
+if [[ "$live_ubuntu_sources" == true ]]; then
+  cp /tmp/getpatched-sources.list /etc/apt/sources.list.d/getpatched.list
+  required_priority=
+  apt-get update --error-on=any
+else
+  rm -f /etc/apt/sources.list.d/*
+  cp /tmp/getpatched-sources.list /etc/apt/sources.list
+  required_priority=990
+  apt-get update
+  apt-get install --yes --no-install-recommends dpkg-dev
+fi
 
 read -r -a packages <<< "$GETPATCHED_BINARY_PACKAGES"
-: > /etc/apt/preferences.d/getpatched-public.pref
-for package in "${packages[@]}"; do
-  printf "Package: %s\nPin: origin \"repo.getpatched.dev\"\nPin-Priority: 990\n\n" "$package" \
-    >> /etc/apt/preferences.d/getpatched-public.pref
-done
+if [[ -n "$required_priority" ]]; then
+  : > /etc/apt/preferences.d/getpatched-public.pref
+  for package in "${packages[@]}"; do
+    printf "Package: %s\nPin: origin \"repo.getpatched.dev\"\nPin-Priority: %s\n\n" "$package" "$required_priority" \
+      >> /etc/apt/preferences.d/getpatched-public.pref
+  done
+fi
 
 mkdir -m 1777 /tmp/getpatched-package-downloads
 cd /tmp/getpatched-package-downloads
+package_versions=()
 for package in "${packages[@]}"; do
   policy="$(apt-cache policy "$package")"
   printf '%s\n' "$policy"
-  printf '%s\n' "$policy" | grep -Fq "Candidate: $GETPATCHED_VERSION"
-  printf '%s\n' "$policy" | awk -v version="$GETPATCHED_VERSION" -v suite="$GETPATCHED_SUITE" '
+  printf '%s\n' "$policy" | awk -v version="$GETPATCHED_VERSION" -v suite="$GETPATCHED_SUITE" -v priority="$required_priority" '
+    $1 == "Candidate:" { candidate = $2; next }
     NF == 2 && $2 ~ /^[0-9]+$/ {
-      in_candidate = ($1 == version && $2 == "990")
+      in_candidate = ($1 == version && (priority == "" || $2 == priority))
       next
     }
     NF == 3 && $1 == "***" && $3 ~ /^[0-9]+$/ {
-      in_candidate = ($2 == version && $3 == "990")
+      in_candidate = ($2 == version && (priority == "" || $3 == priority))
       next
     }
     in_candidate && $2 == "https://repo.getpatched.dev" && $3 == suite "/main" {
       found = 1
     }
-    END { exit !found }
+    END { exit !(candidate == version && found) }
   '
-  apt-get download "${package}=${GETPATCHED_VERSION}"
+  package_version="${package}=${GETPATCHED_VERSION}"
+  package_versions+=("$package_version")
+  apt-get download "$package_version"
 done
 
 deb_files=()
@@ -53,7 +67,15 @@ while IFS=$'\t' read -r package filename expected_size expected_sha256; do
   deb_files+=("./$filename")
 done < /evidence/binary-artifacts.tsv
 test "${#deb_files[@]}" -eq "${#packages[@]}"
-apt-get install --yes --no-install-recommends "${deb_files[@]}"
+install_options=(--yes --no-remove -o APT::Get::allow-downgrades=false)
+if [[ "$live_ubuntu_sources" == true ]]; then
+  for package_version in "${package_versions[@]}"; do
+    apt-get --simulate install "${install_options[@]}" "$package_version"
+  done
+  apt-get install "${install_options[@]}" "${package_versions[@]}"
+else
+  apt-get install "${install_options[@]}" --no-install-recommends "${deb_files[@]}"
+fi
 
 for package in "${packages[@]}"; do
   installed="$(dpkg-query -W -f="\${Version}" "$package")"
@@ -62,6 +84,9 @@ for package in "${packages[@]}"; do
     | grep -Fx "installed $GETPATCHED_VERSION"
 done
 
+if [[ "$live_ubuntu_sources" == true ]]; then
+  apt-get install "${install_options[@]}" --no-install-recommends dpkg-dev
+fi
 mkdir -m 1777 /tmp/getpatched-source
 cd /tmp/getpatched-source
 apt-get source "${GETPATCHED_SOURCE}=${GETPATCHED_VERSION}"

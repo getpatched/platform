@@ -222,10 +222,12 @@ class LivePublicAptMetadata(unittest.TestCase):
             self.assertTrue(line.endswith("\\"), f"Docker argument line does not continue: {line}")
             self.assertFalse(line.endswith("\\\\"), f"Docker argument line has an escaped continuation: {line}")
 
-    def test_apt_policy_checks_candidate_priority_and_public_origin_separately(self):
+    def test_apt_policy_requires_exact_candidate_and_public_origin_in_both_source_modes(self):
         script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
-        self.assertIn('grep -Fq "Candidate: $GETPATCHED_VERSION"', script)
-        marker = 'awk -v version="$GETPATCHED_VERSION" -v suite="$GETPATCHED_SUITE" \'\n'
+        marker = (
+            'awk -v version="$GETPATCHED_VERSION" -v suite="$GETPATCHED_SUITE" '
+            '-v priority="$required_priority" \'\n'
+        )
         start = script.index(marker) + len(marker)
         end = script.index("\n  '\n", start)
         awk_program = script[start:end]
@@ -236,20 +238,10 @@ class LivePublicAptMetadata(unittest.TestCase):
             "  3.4.0-2ubuntu1.5 500\n"
             "    500 https://snapshot.ubuntu.com focal-updates/universe amd64 Packages\n"
         )
-        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=focal", awk_program],
-                                input=valid, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
         jammy = valid.replace("focal/main", "jammy/main").replace("focal-updates", "jammy-updates")
-        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=jammy", awk_program],
-                                input=jammy, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=jammy", awk_program],
-                                input=valid, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
         installed = valid.replace(f"  {version} 990\n", f" *** {version} 990\n")
-        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=focal", awk_program],
-                                input=installed, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        default_priority = valid.replace(f"  {version} 990\n", f"  {version} 500\n")
+        newer_candidate = default_priority.replace(f"Candidate: {version}\n", f"Candidate: {version}.1\n")
         misleading = valid.replace(
             "    500 https://repo.getpatched.dev focal/main amd64 Packages\n",
             "    500 https://snapshot.ubuntu.com focal/main amd64 Packages\n",
@@ -257,9 +249,23 @@ class LivePublicAptMetadata(unittest.TestCase):
             "    500 https://snapshot.ubuntu.com focal-updates/universe amd64 Packages\n",
             "    500 https://repo.getpatched.dev focal/main amd64 Packages\n",
         )
-        result = subprocess.run(["awk", "-v", f"version={version}", "-v", "suite=focal", awk_program],
-                                input=misleading, capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
+        for policy, suite, priority, accepted in (
+            (valid, "focal", "990", True),
+            (jammy, "jammy", "990", True),
+            (valid, "jammy", "990", False),
+            (installed, "focal", "990", True),
+            (default_priority, "focal", "990", False),
+            (default_priority, "focal", "", True),
+            (newer_candidate, "focal", "", False),
+            (misleading, "focal", "990", False),
+            (misleading, "focal", "", False),
+        ):
+            with self.subTest(suite=suite, priority=priority, policy=policy):
+                result = subprocess.run(
+                    ["awk", "-v", f"version={version}", "-v", f"suite={suite}", "-v", f"priority={priority}", awk_program],
+                    input=policy, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
 
     def test_clean_client_checks_dsc_from_signed_manifest_without_plain_header_grep(self):
         script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
