@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## GitHub release lookup diagnostics — 12 December 2026 UTC
+
+The public APT verifier now identifies the exact release tag and distinguishes an anonymous HTTP 404 from GitHub API quota exhaustion and other request failures. It records GitHub's numeric retry delay or reset time when available, omits the response body, and leaves retrying a throttled request to the operator. Independent review and hosted checks preserved the deadline, signed index, and immutable digest requirements. The final anonymous reader matched all 18 binaries and 13 source files in the prior signed reports to their eight exact immutable release records. [Reviewed change](https://github.com/getpatched/platform/pull/319) · [Hosted PR checks](https://github.com/getpatched/platform/actions/runs/48982068090) · [Hosted main quality](https://github.com/getpatched/platform/actions/runs/48982272069)
+
+The exact libxml2 binary tag returned HTTP 404 after the local quota reset, and all three public immutable source asset digests matched the sponsor-window record. All 11 anonymous sponsor checks returned the expected denial. The two production `InRelease` hashes matched their prior values. The isolated preview health check passed. [Recorded sponsor window and route inventory](evidence/production-apt-libxml2-sponsor-window-20261207.json)
+
+The merged Jammy amd64 check preserved stock Ubuntu sources, verified both signatures and the unchanged signed index, matched two binary and three source files to immutable releases, installed the exact binaries, and retrieved matching source. The separate libxml2 job stopped before release lookup and installation at the expected `2026-12-14T07:11:05.031Z` guard. The live transition is pending. [Jammy client](https://github.com/getpatched/platform/actions/runs/48982316443) · [Libxml2 deadline guard](https://github.com/getpatched/platform/actions/runs/48982316659)
+
 ## Verification-only release eligibility — 12 December 2026 UTC
 
 The earlier verification-only Jammy libgit2 run retained a passing verification report with `releaseEligible: true`. Platform now reports `releaseEligible: false` for verification-only dispatches and records the package check results separately. The workflow passes the staging opt-in only on `main`. Independent review confirmed the protected rebuild still compares the original and rebuilt candidate manifests and applies the same staging guards. The hosted Platform quality checks passed on the reviewed and merged revisions. [Previous report](https://github.com/getpatched/platform/actions/runs/48919819790#artifacts) · [Reviewed change](https://github.com/getpatched/platform/pull/317) · [Main-branch quality](https://github.com/getpatched/platform/actions/runs/48980636349)
