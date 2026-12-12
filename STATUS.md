@@ -53,6 +53,8 @@ The five unpatched vendor rebuild repositories and four additional patched Debia
 
 Clean stock Ubuntu and Debian clients compared all 63 configured Platform binaries with their signed vendor archives. The only older versions were both Bookworm TIFF binaries. The proposed TIFF refresh clears version ordering and still needs Platform release qualification. [Full binary version matrix](EVIDENCE.md#stock-apt-version-ordering-for-every-platform-binary--12-december-2026-utc)
 
+The public verifier supports stock Debian clients. Bookworm and Trixie passed isolated preview tests, and hosted checks confirmed production policy still disables both. The existing Ubuntu input passed a live Jammy install and source retrieval. [Stock public client evidence](EVIDENCE.md#stock-public-apt-client-coverage-for-debian--12-december-2026-utc)
+
 ## Debian vendor version comparison — 12 December 2026 UTC
 
 The signed Debian indexes confirm that the maintained Bookworm TIFF and historical Trixie ImageMagick candidates sort below the newest Debian versions. Both Debian Poppler candidates sort above the checked vendor versions. Bookworm and Trixie publication remain disabled. The TIFF refresh still requires separate release verification. [Signed-index comparisons](EVIDENCE.md#debian-vendor-version-comparison--12-december-2026-utc)
