@@ -27,6 +27,7 @@ class PublicAvailability(unittest.TestCase):
         rows = json.loads((ROOT / "site/recipes.json").read_text())
         catalogue = json.loads((ROOT / "site/catalogue.json").read_text())
         validate(rows, catalogue, rows)
-        for partial in [[], rows[1:], rows + rows]:
+        validate(rows[1:], catalogue, rows, [rows[0]["source"] + "/" + rows[0]["target"]])
+        for partial in [[], rows[1:], rows + rows, [dict(rows[0], state="retired")] + rows[1:]]:
             with self.assertRaises(ValueError):
                 validate(partial, catalogue, rows)

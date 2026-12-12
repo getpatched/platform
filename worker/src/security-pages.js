@@ -344,7 +344,7 @@ function notFoundPage(method) {
   return htmlResponse(body, 404, method, "no-store");
 }
 
-export async function handleSecurityPage(request, env, enrich) {
+export async function handleSecurityPage(request, env) {
   const url = new URL(request.url);
   const pathname = url.pathname;
   const isVulnerabilityPath = pathname.startsWith("/vulnerabilities/");
@@ -368,7 +368,6 @@ export async function handleSecurityPage(request, env, enrich) {
   const [, kind, slug] = match;
   const format = isBadge ? "badge" : isJson ? "json" : "html";
   const catalogue = await readCatalogue(request, env);
-  if (catalogue && enrich) await enrich(catalogue, env);
   if (!catalogue) {
     if (format === "badge") return svgResponse(false, method, 503);
     const body = { error: "catalogue_unavailable" };

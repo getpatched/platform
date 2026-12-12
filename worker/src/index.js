@@ -3487,28 +3487,34 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
 }
 
 const DIRECTORY_KEY = "website/recipe-directory-v1.json";
-const PUBLISHED = "Published in the public signed APT repository";
 
 async function refreshDirectory(request, env) {
   const identity = await githubActionsIdentity(request, env, true);
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
   const { rows, checks } = await readBoundedJson(request, 8 * 1024 * 1024);
   if (!Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
-      rows.some(row => !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) ||
+      rows.some(row => !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) || (row.state === "baseline") !== !row.patches.length ||
         !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
-      checks.some(check => typeof check.published !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
+      checks.some(check => typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
     return json({ error: "invalid directory" }, 400);
   }
   const last = await readRecord(env.RELEASES, DIRECTORY_KEY);
   const keys = new Set(rows.filter(r => r.target).map(r => r.source + "/" + r.target));
+  const missing = last?.record.rows.filter(r => r.target && !keys.has(r.source + "/" + r.target)) || [];
+  if (missing.length) {
+    const asset = await env.ASSETS.fetch(new Request("https://getpatched.dev/recipe-removals.json"));
+    const removed = asset.ok && await asset.json();
+    if (!Array.isArray(removed) || missing.some(r => !removed.includes(r.source + "/" + r.target))) {
+      return json({ error: "unreviewed directory removal" }, 409);
+    }
+  }
   if (last && (identity.run_id < last.record.run ||
-      (identity.run_id === last.record.run && identity.run_attempt <= last.record.attempt) ||
-      last.record.rows.some(r => r.target && !keys.has(r.source + "/" + r.target)))) {
+      (identity.run_id === last.record.run && identity.run_attempt <= last.record.attempt))) {
     return json({ error: "stale or incomplete refresh" }, 409);
   }
   const data = { run: identity.run_id, attempt: identity.run_attempt, updated: new Date().toISOString(), rows, checks };
   if (!await writeRecord(env.RELEASES, DIRECTORY_KEY, data, last?.etag)) return json({ error: "concurrent refresh" }, 409);
-  return json({ rows: rows.length, published: checks.filter(check => check.published).length, run: data.run });
+  return json({ rows: rows.length, listed: checks.filter(check => check.listed).length, run: data.run });
 }
 
 async function directoryData(env) {
@@ -3524,9 +3530,7 @@ async function applyAvailability(catalogue, env) {
     for (const [id, target] of Object.entries(pkg.targets)) {
       const check = checks.get(pkg.source + "/" + id);
       if (!check || check.version !== target.version) continue;
-      if (check.published) target.releaseStatus = PUBLISHED;
-      else if (target.releaseStatus === PUBLISHED) target.releaseStatus = "Absent from the latest checked public indexes";
-      target.publicIndex = { published: check.published, sha256: check.inRelease, checked: data.updated, run: data.run };
+      target.publicIndex = { listed: check.listed, sha256: check.inRelease, checked: data.updated, run: data.run };
     }
   }
   return catalogue;
@@ -3558,7 +3562,7 @@ export default {
         return json(await applyAvailability(await response.json(), env));
       }
     }
-    const securityPage = await handleSecurityPage(request, env, applyAvailability);
+    const securityPage = await handleSecurityPage(request, env);
     if (securityPage) return securityPage;
     if (request.method === "GET" && url.pathname === "/api/me") {
       try { return await accountStatus(request, env); }

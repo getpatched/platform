@@ -4093,7 +4093,7 @@ test("only the public directory workflow updates website data and cannot sign or
     const catalogue = await (await get("catalogue.json")).json();
     const target = "ubuntu-focal-amd64";
     const xml = data => data.packages.find(pkg => pkg.source === "libxml2").targets[target];
-    const checks = [{ source: "libxml2", target, version: xml(catalogue).version, published: true, inRelease: "a".repeat(64) }];
+    const checks = [{ source: "libxml2", target, version: xml(catalogue).version, listed: true, inRelease: "a".repeat(64) }];
     const req = (overrides = {}, payload = { rows, checks }) => new Request("https://getpatched.dev/internal/recipe-directory", {
       method: "POST", body: JSON.stringify(payload),
       headers: { authorization: "Bearer " + signedOidcToken(privateKey, { ...claims, ...overrides }, privateKey, kid) },
@@ -4110,9 +4110,16 @@ test("only the public directory workflow updates website data and cannot sign or
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 409);
     assert.deepEqual([...env.RELEASES.entries.keys()], ["website/recipe-directory-v1.json"]);
     assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), "40210000000");
-    assert.match(xml(await (await get("catalogue.json")).json()).releaseStatus, /^Published/);
+    const observed = xml(await (await get("catalogue.json")).json());
+    assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
+    assert.equal(observed.publicIndex.listed, true);
+    assert.equal((await post({ run_attempt: 2 }, { rows: [{ ...rows[0], state: "retired" }], checks })).status, 400);
+    const bundled = env.ASSETS.fetch;
+    env.ASSETS.fetch = req => req.url.endsWith("/recipe-removals.json")
+      ? Response.json([rows[0].source + "/" + rows[0].target]) : bundled(req);
+    assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 200);
     checks[0].version += "1";
-    assert.equal((await post({ run_attempt: 2 })).status, 200);
+    assert.equal((await post({ run_attempt: 3 })).status, 200);
     assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));
     env.RELEASES.get = async () => { throw new Error("offline"); };
     assert.deepEqual(await (await get("recipes.json")).json(), rows);

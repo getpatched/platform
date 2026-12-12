@@ -58,19 +58,22 @@ def availability(policy, directory):
             target = package["targets"].get(target_id)
             if target:
                 results.append(dict(source=source, target=target_id, version=target["packageVersion"],
-                                    published=listed(indexes, arch, source, target),
+                                    listed=listed(indexes, arch, source, target),
                                     inRelease=proof["inReleaseSha256"]))
     return results
 
 
-def validate(rows, catalogue, previous):
+def validate(rows, catalogue, previous, removed=()):
     keys = {(r["source"], r["target"]) for r in rows}
     if len(keys) != len(rows) or not keys or any(r["target"] not in catalogue["targets"]
                                                  for r in rows if r["state"] != "unselected"):
         raise ValueError("Invalid directory targets")
-    if any((r["source"], r["target"]) not in keys for r in previous if r["target"]):
+    if any((r["source"], r["target"]) not in keys and r["source"] + "/" + r["target"] not in removed for r in previous if r["target"]):
         raise ValueError("A bundled recipe disappeared. Review retirement before refreshing.")
     for row in rows:
+        if (row["state"] not in ("recipe", "baseline", "retired", "unselected")
+                or (row["state"] == "baseline") != (not row["patches"])):
+            raise ValueError("Invalid directory state or patch count")
         for patch in row["patches"]:
             if not all(isinstance(patch[k], str) and patch[k] for k in ("title", "id", "file")):
                 raise ValueError("Invalid patch metadata")
@@ -87,7 +90,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     rows = json.loads((ROOT / "site/recipes.json").read_text())
     previous = json.loads(subprocess.check_output(["git", "show", "HEAD:site/recipes.json"], cwd=ROOT))
-    validate(rows, json.loads((ROOT / "site/catalogue.json").read_text()), previous)
+    removed = json.loads((ROOT / "site/recipe-removals.json").read_text())
+    validate(rows, json.loads((ROOT / "site/catalogue.json").read_text()), previous, removed)
     with tempfile.TemporaryDirectory() as tmp:
         checks = availability(json.loads((ROOT / "packages.json").read_text()), Path(tmp))
     print(len(rows), "recipe records", json.dumps(checks), flush=True)
