@@ -1,6 +1,6 @@
 # GetPatched implementation status
 
-31 of 33 maintained package workflows across 17 public repositories have merged the detached-signature upgrade. Exact automatic push evidence is verified for 27 workflows and 50 target jobs. The clean production Ubuntu and isolated preview checks passed. Bookworm and Trixie production publication remains disabled. [Fleet and live APT evidence](EVIDENCE.md#fleet-wide-detached-apt-verification--12-december-2026-utc)
+As of 18:54 UTC on 12 December, 32 of 33 maintained package workflows across 17 public repositories have merged the detached-signature upgrade. Exact automatic push evidence is verified for 28 workflows and 51 target jobs. The clean production Ubuntu and isolated preview checks passed. Bookworm and Trixie production publication remains disabled. [Fleet and live APT evidence](EVIDENCE.md#fleet-wide-detached-apt-verification--12-december-2026-utc)
 
 Shared Package CI now checks both APT signature formats and retrieves source using the detached signature. The reviewed Curl and Python msgpack caller updates have merged after hosted checks. Five maintained Curl, Expat, and Python msgpack Debian candidates sort above their current signed vendor versions. They still need Platform release integration, qualification, and immutable GitHub releases. Bookworm and Trixie publication remain disabled. [Detached CI and Debian version evidence](EVIDENCE.md#detached-signatures-in-package-ci-and-debian-version-checks--12-december-2026-utc)
 
