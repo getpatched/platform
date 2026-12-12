@@ -14,8 +14,8 @@ on:
         description: Publish indexes, check inventory, prune old snapshots, or restore a retained snapshot
         type: choice
         required: true
-        default: publish
-        options: [publish, inventory, rollback, prune]
+        default: inventory
+        options: [inventory, publish, rollback, prune]
       rollback_channel:
         description: Channel to restore when operation is rollback
         type: choice

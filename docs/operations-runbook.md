@@ -76,7 +76,7 @@ The verifier fetches the compressed indexes using the SHA-256 paths in signed me
 
 **Check APT snapshot schedule delivery** is scheduled for minute 41 UTC and can also be dispatched from `main`. It reports the latest scheduled snapshot run and fails when that run is more than 75 minutes old or absent. A scheduled diagnostic run that finds stale snapshot history confirms GitHub delivered the diagnostic event while the publisher's schedule remains behind. If the diagnostic's own scheduled runs are absent, check both histories externally. This workflow has only Actions read access. Its result checks event delivery. Use the public APT client verifier separately to check actual publication.
 
-To check whether the active APT indexes match release inventory, dispatch **Publish signed APT repository snapshots** from `main` with operation `inventory`. It reports aggregate release counts and snapshot status for each channel and suite.
+To check whether the active APT indexes match release inventory, dispatch **Publish signed APT repository snapshots** from `main` with the default operation `inventory`. It reports aggregate release counts and snapshot status for each channel and suite. A manual publication requires explicitly selecting `publish` after authorization. Scheduled and successful staging-triggered runs keep their existing behavior.
 
 - `current snapshot` means the healthy active snapshot covers the exact eligible release set.
 - `snapshot inventory differs from eligible releases` means the healthy active snapshot covers a different release set.
@@ -84,6 +84,8 @@ To check whether the active APT indexes match release inventory, dispatch **Publ
 - `unhealthy snapshot` means the reported metadata failed identity, integrity, or eligibility checks even though the inventory request succeeded.
 
 An HTTP error fails the inventory request. Use the public client verifier to confirm an exact release is downloadable after promotion. The inventory operation does not build, sign, or publish indexes.
+
+After the sponsor deadline, check `promotion-release-verification.json` in the public verifier's evidence. If it is absent, confirm that the exact public immutable binary release exists and inspect any failure artifact. If the inventory still reports a due sponsor record, investigate the Worker release reconciler. If the immutable release checks pass and inventory reports that the public snapshot differs, the release exists and index reconciliation is pending. For an authorized manual recovery, select `publish` with `force_refresh` off, and then rerun the public verifier. If inventory is current but the verifier fails, use its signed-index evidence to locate the mismatch before requesting a refresh.
 
 For the early channel, the inventory reports aggregate sponsor counts for the eligible records returned by the Worker. An awaiting-clock record has yet to complete the early snapshot and clock reconciliation that starts the 168-hour period. A within-window record is still gated. A due record has reached its deadline and remains in sponsor state at the time of the inventory. Check Worker reconciliation if due records persist, then use the public snapshot and clean-client checks to verify APT availability. The Worker filters out incomplete sponsor records and missing or unparseable deadlines before returning inventory. The report counts any returned deadline it cannot interpret as unrecognized. The log omits release identities and timestamps.
 
