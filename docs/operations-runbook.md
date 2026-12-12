@@ -78,6 +78,8 @@ The verifier fetches the compressed indexes using the SHA-256 paths in signed me
 
 To check whether the active APT indexes match release inventory, dispatch **Publish signed APT repository snapshots** from `main` with the default operation `inventory`. It reports aggregate release counts and snapshot status for each channel and suite. A manual publication requires explicitly selecting `publish` after authorization. Scheduled and successful staging-triggered runs keep their existing behavior.
 
+Eligible publication, rollback, and pruning runs share one serialized queue. GitHub allows up to 100 pending runs with this setting. Read-only inventory uses a separate queue. Ineligible events stay out of the publication queue. Queueing applies once GitHub has delivered an event. [GitHub Actions concurrency](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency#example-queueing-multiple-pending-runs)
+
 - `current snapshot` means the healthy active snapshot covers the exact eligible release set.
 - `snapshot inventory differs from eligible releases` means the healthy active snapshot covers a different release set.
 - `active snapshot unavailable` means the Worker returned inventory successfully without usable active snapshot metadata. The release count shows whether eligible releases exist.

@@ -55,8 +55,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory' && 'getpatched-repository-snapshot-inventory' || 'getpatched-repository-snapshots' }}
-  cancel-in-progress: false
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory' && 'getpatched-repository-snapshot-inventory' ||
+        (github.ref == 'refs/heads/main' && vars.GETPATCHED_REPOSITORY_ENABLED == 'true' &&
+         (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && contains(fromJSON('["publish","rollback","prune"]'), inputs.operation)) ||
+          (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+           github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.repository.full_name == 'getpatched/platform')) &&
+         'getpatched-repository-snapshots') || format('getpatched-repository-snapshot-skipped-{0}', github.run_id) }}
+  queue: max
 
 jobs:
   build-indexes:
