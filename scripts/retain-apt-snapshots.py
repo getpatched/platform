@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import os
 from pathlib import Path
+import sys
 import urllib.parse
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,11 +57,19 @@ def main():
     args = parser.parse_args()
     PUBLISH.validate_identity()
     channels = ["public", "early"] if args.channel == "both" else [args.channel]
+    failed_targets = []
     for channel in channels:
         for target in TARGETS:
-            counts = retain(args.endpoint, [channel], target)["channels"][channel]
+            try:
+                counts = retain(args.endpoint, [channel], target)["channels"][channel]
+            except (OSError, RuntimeError) as error:
+                print(f"{target} {channel}: retention failed: {error}", file=sys.stderr)
+                failed_targets.append(f"{target} {channel}")
+                continue
             print(f"{target} {channel}: retained {counts['retained_snapshots']} snapshots and {counts['retained_builds']} builds in this pass; removed {counts['deleted_snapshots']} snapshots and {counts['deleted_builds']} stale builds; pending in inspected pages {counts['pending_snapshots']} snapshots and {counts['pending_builds']} builds")
             print(f"{target} {channel}: swept {counts['swept_orphan_prefixes']} orphaned prefixes; pending {counts['pending_orphan_prefixes']}; incomplete inventory scans {counts['pending_scan_targets']}")
+    if failed_targets:
+        raise SystemExit("Snapshot retention failed for " + ", ".join(failed_targets))
 
 
 if __name__ == "__main__":

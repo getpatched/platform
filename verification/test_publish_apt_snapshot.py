@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
@@ -311,6 +311,19 @@ class AptSnapshotPublisher(unittest.TestCase):
                 RETENTION.retain("https://repo.getpatched.dev", ["public"], "ubuntu-jammy-amd64")
             with self.assertRaisesRegex(ValueError, "one channel"):
                 RETENTION.retain("https://repo.getpatched.dev", ["public", "early"], target)
+
+        scoped_counts = per_target["channels"]["public"]
+        with (
+            patch("sys.argv", ["retain-apt-snapshots.py"]),
+            patch.object(RETENTION.PUBLISH, "validate_identity"),
+            patch.object(RETENTION, "retain", side_effect=[RuntimeError("invalid active snapshot")] +
+                     [{"channels": {channel: scoped_counts}} for channel in ["public"] * 3 + ["early"] * 4]) as retain,
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            with self.assertRaisesRegex(SystemExit, "ubuntu-focal-amd64 public"):
+                RETENTION.main()
+            self.assertEqual(retain.call_count, 8)
 
     def test_snapshot_files_reject_symlinked_index_files(self):
         target = self.dist / "main/binary-amd64/Packages.gz"
