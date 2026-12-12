@@ -2339,7 +2339,7 @@ async function beginSponsorPublication(request, env, id, now) {
     if (error.status === 409 && error.message === "release reconciliation is already running") {
       return json({ id, publication_in_progress: true }, 202);
     }
-    return json({ error: String(error.message || error) }, error.status || 409);
+    return releaseStorageError(error, "sponsor publication", 409);
   }
 }
 
@@ -3459,7 +3459,7 @@ export default {
       try { id = decodeURIComponent(sponsorPublishRoute[1]); }
       catch { return json({ error: "invalid path encoding" }, 400); }
       try { return await beginSponsorPublication(request, env, id); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+      catch (error) { return releaseStorageError(error, "sponsor publication", 500); }
     }
     const publishNowRoute = url.pathname.match(/^\/internal\/releases\/([^/]+)\/publish-now$/);
     if (request.method === "POST" && publishNowRoute) {

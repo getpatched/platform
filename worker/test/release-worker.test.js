@@ -1117,6 +1117,16 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
   const sponsorRequest = () => new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
   });
+  const put = bucket.put.bind(bucket);
+  bucket.put = async (storageKey, ...args) => {
+    if (storageKey === "release-reconciliation-lock/pilot.json") throw new Error("private upstream storage details (10058)");
+    return put(storageKey, ...args);
+  };
+  const throttle = await gateway.fetch(sponsorRequest(), env);
+  assert.equal(throttle.status, 503);
+  assert.deepEqual(await throttle.json(), { error: "release sponsor publication storage is temporarily unavailable" });
+  assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
+  bucket.put = put;
   assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 200);
   const currentId = installHealthyEarlySnapshot(bucket);
   const nextId = "focal-20261025T130000-r40210000000-early";
