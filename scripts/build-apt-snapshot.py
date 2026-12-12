@@ -358,6 +358,8 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
     inventory_started_at = dt.datetime.now(dt.timezone.utc)
     inventory = fetch_inventory(endpoint, channel, suite, architecture)
     releases = inventory["releases"]
+    for release in releases:
+        validate_release(release, suite, architecture)
     if channel == "public":
         releases = [release for release in releases if release["state"] == "public"]
     elif channel == "early":
@@ -367,8 +369,6 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
             raise RuntimeError(f"no currently eligible releases for {channel} channel, but an active snapshot still exists")
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": 0, "index_count": 0, "file_count": 0}
-    for release in releases:
-        validate_release(release, suite, architecture)
     if not force_refresh and snapshot_inventory_matches(releases, inventory.get("active_snapshot"), suite, architecture):
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": len(releases), "index_count": 0, "file_count": 0}
