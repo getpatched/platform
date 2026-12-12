@@ -18,6 +18,8 @@ The opt-in public audit matched all 18 published binaries and 13 source files to
 
 The deployed release Worker now matches the c-ares recipe and Platform policy. Focal retains its 168-hour sponsor policy, and the retired Trixie target has no production release record. [Worker target policy evidence](EVIDENCE.md#release-worker-c-ares-target-policy--12-december-2026-utc)
 
+Verification-only workflow reports separate passing package checks from release eligibility. GitHub delivered 16 native snapshot workflow runs in the seven days through 12 December at 13:38 UTC. The longest observed gap was over 20 hours. [Verification-only evidence](EVIDENCE.md#verification-only-release-eligibility--12-december-2026-utc) · [Schedule evidence](EVIDENCE.md#native-snapshot-schedule-delivery-over-seven-days--12-december-2026-utc)
+
 The isolated preview verified both signature formats, installation, and source retrieval on clean Focal, Jammy, Bookworm, and Trixie amd64 clients. Only the harmless test package was used. Production Focal and Jammy index hashes matched the baseline, and Debian production publication remains disabled. [Preview evidence](EVIDENCE.md#signed-apt-preview-on-four-suites--12-december-2026-utc)
 
 Cloudflare now records failed scheduled Worker reconciliation as an exception. Native GitHub snapshot scheduling remains intermittent. The signed Ubuntu indexes retained their hashes and all pre-deadline anonymous sponsor checks passed. [Scheduled reconciliation evidence](EVIDENCE.md#cloudflare-scheduled-reconciliation-outcomes--12-december-2026-utc)
