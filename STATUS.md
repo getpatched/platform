@@ -1,6 +1,6 @@
 # GetPatched implementation status
 
-The 16:46 UTC protected inventory matched the exact Focal libxml2 hashes and recorded deadline. The release was in the healthy early snapshot and absent from public inventory. [Exact sponsor inventory evidence](EVIDENCE.md#exact-libxml2-sponsor-inventory--12-december-2026-utc)
+The Bookworm TIFF policy update is live. All four public Ubuntu clean clients passed after deployment. The 17:23 UTC protected inventory matched the exact Focal libxml2 release, confirmed it remains in the healthy early snapshot, and found it absent from public inventory. Debian publication is still disabled. [Rollout and inventory evidence](EVIDENCE.md#bookworm-tiff-policy-alignment--12-december-2026-utc)
 
 The post-deadline verifier now reports GitHub release proof separately from the contents of the signed APT indexes. The merged workflow confirmed the libxml2 deadline guard before the real sponsor window ended. [Promotion verification evidence](EVIDENCE.md#independent-promotion-and-signed-index-checkpoints--12-december-2026-utc)
 
