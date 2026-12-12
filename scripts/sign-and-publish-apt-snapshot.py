@@ -87,6 +87,16 @@ def read_build(endpoint, channel, snapshot_id, repository, suite="focal", archit
 
 
 def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root):
+    try:
+        return publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root)
+    except PUBLISH.SnapshotRegistrationConflict:
+        # A previous request may have committed between our state read and registration.
+        with tempfile.TemporaryDirectory(dir=root) as retry_root:
+            return publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint,
+                                           Path(retry_root), require_registered=True)
+
+
+def publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root, *, require_registered=False):
     base = f"{endpoint}/internal/repository-snapshots/{channel}"
     status = read_signing_state(f"{base}/{snapshot_id}/signing-state")
     if not isinstance(status, dict) or status.get("id") != snapshot_id:
@@ -103,6 +113,8 @@ def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture
         return {**result, "already_activated": True, "superseded": True}
     if state not in {"unregistered", "registered"}:
         raise RuntimeError("repository Worker returned an unknown signing state")
+    if require_registered and state == "unregistered":
+        raise PUBLISH.SnapshotRegistrationConflict("snapshot registration conflicted without a recoverable record; check inventory before retrying")
 
     repository = root / f"{suite}-{architecture}-{channel}"
     repository.mkdir(mode=0o700)

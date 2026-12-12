@@ -108,6 +108,16 @@ class AptSnapshotPublisher(unittest.TestCase):
         self.assertEqual(get.call_count, 2)
         sleep.assert_called_once_with(5)
 
+    def test_signing_conflict_reloads_committed_registration(self):
+        snapshot_id = "focal-20261025T120000-r123-public"
+        result = {"snapshot": snapshot_id, "published_file_count": 10}
+        with patch.object(SIGNER, "publish_channel_attempt", side_effect=[SIGNER.PUBLISH.SnapshotRegistrationConflict(), result]) as attempt:
+            resumed = SIGNER.sign_and_publish_channel("https://repo.getpatched.dev", "public", snapshot_id,
+                                                     "focal", "amd64", self.repository, "0" * 40, self.repository)
+        self.assertEqual(resumed, result)
+        self.assertTrue(attempt.call_args.kwargs["require_registered"])
+        self.assertEqual(attempt.call_args.args[2], snapshot_id)
+
     def test_bookworm_snapshot_manifest_uses_suite_specific_indexes_and_paths(self):
         root = Path(self.temp.name) / "bookworm-repo"
         for relative in PUBLISH.required_files("bookworm", "amd64"):
