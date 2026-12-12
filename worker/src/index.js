@@ -273,6 +273,15 @@ function validSnapshotId(id, channel, suite, architecture) {
   return typeof id === "string" && new RegExp(`^${prefix}([0-9]{8})T([0-9]{6})-r[0-9]{1,20}-${channelPattern}$`).test(id);
 }
 
+function targetFromSnapshotId(id, channel) {
+  for (const [suite, architectures] of Object.entries(REPOSITORY_TARGETS)) {
+    for (const architecture of Object.keys(architectures)) {
+      if (validSnapshotId(id, channel, suite, architecture)) return repositoryTarget(suite, architecture);
+    }
+  }
+  throw requestError("snapshot ID does not match a supported target and channel", 400);
+}
+
 function snapshotKey(channel, id) {
   if (!['public', 'early'].includes(channel) || !/^[A-Za-z0-9][A-Za-z0-9-]{2,79}$/.test(id)) {
     throw requestError("invalid repository snapshot identity", 400);
@@ -925,16 +934,17 @@ async function readSnapshotSigningState(request, env, channel, id) {
   if (!id.endsWith(`-r${identity.run_id}-${channel}`)) {
     return json({ error: "signing state requires a snapshot from this signing run" }, 409);
   }
+  const target = targetFromSnapshotId(id, channel);
   const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
-  if (!snapshot) return json({ id, state: "unregistered" });
-  const target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64");
-  if (!validRetainedSnapshot(snapshot, channel, id, target.suite, target.architecture)) {
-    return json({ error: "stored signed snapshot manifest is invalid" }, 503);
-  }
   const active = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
+  if ((snapshot || active?.record.id === id) &&
+      !validRetainedSnapshot(snapshot, channel, id, target.suite, target.architecture)) {
+    return json({ error: "stored signed snapshot manifest is missing or invalid" }, 503);
+  }
   if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
   const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
   if (Array.isArray(history?.snapshot_ids) && history.snapshot_ids.includes(id)) return json({ id, state: "superseded" });
+  if (!snapshot) return json({ id, state: "unregistered" });
   return json({ id, state: "registered", signature_files: snapshot.signature_files ?? null });
 }
 

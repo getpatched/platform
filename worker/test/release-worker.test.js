@@ -1638,6 +1638,12 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(repair.status, 200);
     assert.equal((await repair.json()).replay, true);
     assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [secondId, firstId]);
+    const firstRecordKey = `repository-snapshots/public/${firstId}.json`;
+    const firstRecord = bucket.entries.get(firstRecordKey);
+    bucket.entries.delete(firstRecordKey);
+    const prunedSigningState = await gateway.fetch(request(signingStateUrl.replace(secondId, firstId), "GET"), env);
+    assert.deepEqual(await prunedSigningState.json(), { id: firstId, state: "superseded" });
+    bucket.entries.set(firstRecordKey, firstRecord);
     const neverActiveId = "focal-20261025T120200-r40210000000-public";
     const registeredOnly = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST",
       JSON.stringify({ id: neverActiveId, release_ids: ["pilot"], files })), env);
