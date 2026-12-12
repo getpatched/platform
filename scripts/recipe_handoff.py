@@ -1,0 +1,81 @@
+"""Resolve a public recipe CI URL into a verification-only Platform dispatch."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+
+from platform_policy import package_target_policy, target_source_branch
+
+ROOT = Path(__file__).resolve().parents[1]
+RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})")
+SHA = re.compile(r"[0-9a-f]{40}")
+
+
+def github(endpoint):
+    return json.loads(subprocess.check_output(["gh", "api", "--hostname", "github.com", endpoint]))
+
+
+def one(records, name):
+    matches = [item for item in records if item["name"] == name]
+    if len(matches) != 1:
+        raise ValueError(f"Expected exactly one {name}")
+    return matches[0]
+
+
+def resolve(policy, url, target, api=github):
+    match = RUN_URL.fullmatch(url)
+    if not match:
+        raise ValueError("Expected a public GetPatched package run URL")
+    source, run_id = match.groups()
+    package_target_policy(policy, source, target)
+    branch = target_source_branch(policy, target)
+    repository = f"getpatched/packaging-{source}"
+    endpoint = f"repos/{repository}/actions/runs/{run_id}"
+    run = api(endpoint)
+    attempt = run["run_attempt"]
+    commit = run["head_sha"]
+    if (run["id"] != int(run_id) or run["event"] != "push" or run["head_branch"] != branch
+            or run["path"] != ".github/workflows/package-ci.yml"
+            or run["status"] != "completed" or run["conclusion"] != "success"
+            or type(attempt) is not int or attempt < 1 or not SHA.fullmatch(commit)
+            or any(run[key]["full_name"] != repository or run[key]["private"] is not False
+                   for key in ("repository", "head_repository"))):
+        raise ValueError("Expected successful public Package CI push on the configured source branch")
+    jobs = api(f"{endpoint}/attempts/{attempt}/jobs?per_page=100")["jobs"]
+    build = f"Build and test ({target})"
+    for name in ("Recipe validation", "Package CI", build):
+        job = one(jobs, "package / " + name)
+        if (job["conclusion"] != "success" or job["run_attempt"] != attempt
+                or job["run_id"] != int(run_id) or job["head_sha"] != commit):
+            raise ValueError(f"Wrong attempt, commit or conclusion for {name}")
+        if name == build:
+            for step in ("Build, test and install", "Validate required build evidence", "Upload verified build inputs"):
+                if one(job["steps"], step)["conclusion"] != "success":
+                    raise ValueError(f"Required step did not pass: {step}")
+    artifacts = api(endpoint + "/artifacts?per_page=100")["artifacts"]
+    artifact = one(artifacts, f"package-build-inputs-{target}-{attempt}")
+    if (artifact["expired"] is not False or artifact["workflow_run"]["id"] != int(run_id)
+            or artifact["workflow_run"]["head_sha"] != commit
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact.get("digest") or "")):
+        raise ValueError("Build input artifact missing, expired or for a different commit")
+    return dict(package=source, source_commit=commit, target_id=target,
+                run_url=url, attempt=attempt, artifact_digest=artifact["digest"])
+
+
+def dispatch_args(candidate):
+    return ["gh", "workflow", "run", "package-verification.yml", "--repo", "getpatched/platform",
+            "--ref", "main", "-f", "package=" + candidate["package"], "-f", "target_id=" + candidate["target_id"],
+            "-f", "source_commit=" + candidate["source_commit"], "-f", "stage_on_success=false"]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run-url", required=True)
+    parser.add_argument("--target", required=True)
+    parser.add_argument("--verify", action="store_true", help="dispatch Platform verification without staging")
+    args = parser.parse_args()
+    candidate = resolve(json.loads((ROOT / "packages.json").read_text()), args.run_url, args.target)
+    print(json.dumps(candidate, sort_keys=True), flush=True)
+    if args.verify:
+        subprocess.run(dispatch_args(candidate), check=True)
