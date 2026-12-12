@@ -451,15 +451,10 @@ async function listR2CleanupKeys(bucket, prefix) {
   return keys;
 }
 
-async function deleteSnapshotRecord(bucket, key, assertSafe, retireSigned = false) {
+async function deleteSnapshotRecord(bucket, key, assertSafe, retireSigned) {
   const keys = await listR2CleanupKeys(bucket, `${key.slice(0, -5)}/`);
   if (retireSigned) {
-    const stored = await readRecord(bucket, key);
-    if (stored && stored.record.retired !== true) {
-      await assertSafe();
-      const saved = await writeRecord(bucket, key, { ...stored.record, retired: true }, stored.etag);
-      if (!saved) throw requestError("snapshot changed before retention could retire it", 409);
-    }
+    await retireSigned();
   }
   if (keys.length) {
     await assertSafe();
@@ -495,7 +490,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   const now = Date.now();
   const target = repositoryTarget(suite, architecture);
   const currentKey = repositoryCurrentKey(channel, target);
-  const active = await readRecord(env.RELEASES, currentKey);
+  let active = await readRecord(env.RELEASES, currentKey);
   const pointer = active?.record;
   const activeId = pointer?.id ?? null;
   if (activeId !== null && !validSnapshotId(activeId, channel, suite, architecture)) {
@@ -563,7 +558,8 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   const retainedBuilds = new Set(recentBuilds.slice(0, 1).map(({ id }) => id));
   for (const { id } of recentBuilds) {
     const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
-    if (!build || !Object.hasOwn(build, "active_pointer_etag") || build.active_pointer_etag !== (active?.etag ?? null)) continue;
+    if (!build || !Object.hasOwn(build, "active_pointer_etag") ||
+        !snapshotBindingMatches(build.active_pointer_etag, active)) continue;
     retainedBuilds.add(id);
     if (allIds.has(id)) retainedIds.add(id);
   }
@@ -583,8 +579,27 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     }
     await assertLease();
   };
+  const retireSnapshot = async (id) => {
+    const key = snapshotKey(channel, id);
+    const stored = await readRecord(env.RELEASES, key);
+    if (!stored || stored.record.retired === true) return;
+    await assertSnapshotSafe();
+    const fenced = { ...(active?.record || { id: null, channel }), revision: crypto.randomUUID(),
+      inventory_etag: snapshotInventoryBinding(active) };
+    if (!await writeRecord(env.RELEASES, currentKey, fenced, active?.etag ?? null)) {
+      throw requestError("repository pointer moved before retention could fence activation", 409);
+    }
+    active = await readRecord(env.RELEASES, currentKey);
+    if (active?.record.revision !== fenced.revision) {
+      throw requestError("repository pointer moved during retention", 409);
+    }
+    await assertSnapshotSafe();
+    if (!await writeRecord(env.RELEASES, key, { ...stored.record, retired: true }, stored.etag)) {
+      throw requestError("snapshot changed before retention could retire it", 409);
+    }
+  };
   for (const id of snapshotBatch) {
-    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe, true);
+    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe, () => retireSnapshot(id));
   }
 
   return {
@@ -695,7 +710,16 @@ async function listSnapshotReleases(request, env, channel) {
   }));
   const activeSnapshot = await activeSnapshotHealth(env, channel, activePointer?.record.id, target.suite, target.architecture);
   return json({ channel, suite: target.suite, architecture: target.architecture, releases,
-    active_snapshot: activeSnapshot, active_pointer_etag: activePointer?.etag ?? null });
+    active_snapshot: activeSnapshot,
+    active_pointer_etag: snapshotInventoryBinding(activePointer) });
+}
+
+function snapshotInventoryBinding(active) {
+  return active && Object.hasOwn(active.record, "inventory_etag") ? active.record.inventory_etag : active?.etag ?? null;
+}
+
+function snapshotBindingMatches(expected, active) {
+  return expected === snapshotInventoryBinding(active);
 }
 
 async function readSnapshotReleaseAsset(request, env, channel, id, name) {
@@ -1104,7 +1128,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   }
   if (expectedActiveId === undefined && active?.record.id !== id) {
     const pointerBound = Object.hasOwn(snapshot, "active_pointer_etag");
-    if (pointerBound && snapshot.active_pointer_etag !== (active?.etag ?? null)) {
+    if (pointerBound && !snapshotBindingMatches(snapshot.active_pointer_etag, active)) {
       return json({ error: "active snapshot changed since build inventory; rebuild before publishing" }, 409);
     }
     if (active?.record.id) {
@@ -1189,7 +1213,7 @@ async function serveRepositoryFile(request, env, channel, path) {
   const selectedChannel = keyring ? "public" : channel;
   const selectedTarget = repositoryTarget(target.suite, target.architecture);
   const active = (await readRecord(env.RELEASES, repositoryCurrentKey(selectedChannel, selectedTarget)))?.record;
-  if (!active) return json({ error: "repository snapshot is not available" }, 503);
+  if (!active?.id) return json({ error: "repository snapshot is not available" }, 503);
   const snapshot = (await readRecord(env.RELEASES, snapshotKey(selectedChannel, active.id)))?.record;
   if (!snapshot || snapshot.retired === true || (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) return json({ error: "repository snapshot is not available" }, 503);
   const ineligibility = await snapshotEligibilityError(env, selectedChannel, snapshot.release_ids, Date.now(), target.suite, target.architecture);
