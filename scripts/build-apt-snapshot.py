@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import socket
 import ssl
+import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -212,8 +214,9 @@ def validate_release(release, suite="focal", architecture="amd64"):
     distribution = "ubuntu" if suite in ("focal", "jammy") else "debian"
     target = re.escape(f"{distribution}-{suite}-{architecture}")
     tag_pattern = rf"getpatched/(?:{target}/)?[A-Za-z0-9.+~-]+"
-    if (not isinstance(release, dict) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", str(release.get("id", ""))) or
-            release.get("state") not in {"public", "sponsor-period"} or
+    if (not isinstance(release, dict) or not isinstance(release.get("id"), str) or
+            not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", release["id"]) or
+            release.get("state") not in ("public", "sponsor-period") or
             not re.fullmatch(r"getpatched/packaging-(?:libxml2|libarchive|libpng1\.6|libgit2|tiff|poppler|c-ares|brotli)", str(release.get("repository", ""))) or
             not re.fullmatch(tag_pattern, str(release.get("tag", ""))) or
             not re.fullmatch(r"[a-f0-9]{40}", str(release.get("source_commit", "")))):
@@ -356,6 +359,8 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
     inventory_started_at = dt.datetime.now(dt.timezone.utc)
     inventory = fetch_inventory(endpoint, channel, suite, architecture)
     releases = inventory["releases"]
+    for release in releases:
+        validate_release(release, suite, architecture)
     if channel == "public":
         releases = [release for release in releases if release["state"] == "public"]
     elif channel == "early":
@@ -365,8 +370,6 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
             raise RuntimeError(f"no currently eligible releases for {channel} channel, but an active snapshot still exists")
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": 0, "index_count": 0, "file_count": 0}
-    for release in releases:
-        validate_release(release, suite, architecture)
     if not force_refresh and snapshot_inventory_matches(releases, inventory.get("active_snapshot"), suite, architecture):
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": len(releases), "index_count": 0, "file_count": 0}
@@ -404,6 +407,26 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
             "snapshot_build": snapshot_id, "release_count": len(release_ids), "index_count": len(result["indexes"]), "file_count": count}
 
 
+def assemble_targets(endpoint, *, force_refresh=False):
+    snapshot_ids = []
+    failed_suites = []
+    for suite in SUPPORTED_SNAPSHOT_TARGETS:
+        try:
+            with tempfile.TemporaryDirectory(prefix=f"getpatched-{suite}-") as temporary:
+                root = Path(temporary)
+                results = [assemble_channel(endpoint, channel, root, suite=suite, force_refresh=force_refresh)
+                           for channel in ("public", "early")]
+        except (OSError, http.client.HTTPException, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+            print(f"Snapshot assembly failed for {suite}: {error}", file=sys.stderr, flush=True)
+            failed_suites.append(suite)
+            continue
+        for result in results:
+            print(json.dumps(result, sort_keys=True), flush=True)
+            if result["snapshot_build"]:
+                snapshot_ids.append({key: result[key] for key in ("suite", "architecture", "channel", "snapshot_build")})
+    return snapshot_ids, failed_suites
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--endpoint", default=os.environ.get("GETPATCHED_RELEASE_ENDPOINT", "https://repo.getpatched.dev"))
@@ -414,7 +437,10 @@ def main():
     parser.add_argument("--force-refresh", action="store_true", help="rebuild even when the eligible release set matches the healthy active snapshot")
     parser.add_argument("--inventory-only", action="store_true", help="check authenticated inventory without staging indexes")
     parser.add_argument("--check-libxml2-public", action="store_true", help="compare Focal inventory with the recorded libxml2 digests and sponsor deadline")
+    parser.add_argument("--workflow-output", type=Path, help="assemble every supported suite and write job outputs")
     args = parser.parse_args()
+    if args.workflow_output and (args.inventory_only or args.channel != "both"):
+        parser.error("--workflow-output requires both channels in publication mode")
     if args.check_libxml2_public and (not args.inventory_only or args.suite != "focal" or args.channel == "early"):
         parser.error("--check-libxml2-public requires Focal public inventory")
     PUBLISH.validate_identity()
@@ -449,6 +475,12 @@ def main():
                                                args.suite, args.architecture))
         if failures:
             raise SystemExit(f"Focal libxml2 inventory verification failed for {', '.join(failures)}")
+        return
+    if args.workflow_output:
+        snapshot_ids, failed_suites = assemble_targets(endpoint, force_refresh=args.force_refresh)
+        with args.workflow_output.open("a") as output:
+            output.write(f"snapshot_ids={json.dumps(snapshot_ids, separators=(',', ':'))}\n")
+            output.write(f"failed_suites={json.dumps(failed_suites, separators=(',', ':'))}\n")
         return
     with tempfile.TemporaryDirectory(prefix="getpatched-repository-build-") as temporary:
         root = Path(temporary)
