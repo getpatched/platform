@@ -314,10 +314,16 @@ class AptSnapshotPublisher(unittest.TestCase):
                 RETENTION.retain("https://repo.getpatched.dev", ["public", "early"], target)
 
         scoped_counts = per_target["channels"]["public"]
+        def malformed_gateway_response(*args, **kwargs):
+            return 200, json.loads('{"count":' + '1' * 4301 + '}')
+
+        with patch.object(RETENTION.PUBLISH, "call", side_effect=malformed_gateway_response):
+            with self.assertRaisesRegex(RuntimeError, "unreadable retention response"):
+                RETENTION.retain("https://repo.getpatched.dev", ["public"], target)
         with (
             patch("sys.argv", ["retain-apt-snapshots.py"]),
             patch.object(RETENTION.PUBLISH, "validate_identity"),
-            patch.object(RETENTION, "retain", side_effect=[RuntimeError("invalid active snapshot"), json.JSONDecodeError("truncated response", "", 0)] +
+            patch.object(RETENTION, "retain", side_effect=[RuntimeError("invalid active snapshot"), RuntimeError("unreadable retention response")] +
                      [{"channels": {channel: scoped_counts}} for channel in ["public"] * 2 + ["early"] * 4]) as retain,
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
