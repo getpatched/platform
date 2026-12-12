@@ -36,6 +36,8 @@ All 17 public package repositories document the pinned build inputs, candidate v
 
 Shared Package CI now supports exact source retrieval from its disposable signed APT repository. The Focal, Jammy, Bookworm, and Trixie amd64 pilots passed and retained the source hashes. All 33 maintained caller updates have merged across 17 package repositories. The verified pull requests and all 33 exact automatic push runs each covered 62 branch and target combinations. Every target retained a verified source report. [Signed source CI evidence](EVIDENCE.md#signed-source-retrieval-in-package-ci--12-december-2026-utc)
 
+Clean candidate clients now verify both APT signatures and the exact source version. Four hosted verification-only runs passed across Focal, Jammy, Bookworm, and Trixie amd64. These runs used disposable archives, and production indexes retained their hashes. [Candidate client evidence](EVIDENCE.md#clean-client-candidate-apt-signatures-and-exact-sources--12-december-2026-utc)
+
 ### Platform publication readiness
 
 | Configured targets | Current state |
