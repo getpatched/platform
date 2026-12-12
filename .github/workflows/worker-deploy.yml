@@ -96,3 +96,25 @@ jobs:
           done
           echo "Deployed package policy did not match the reviewed file" >&2
           exit 1
+
+  verify-public-apt:
+    name: Verify published APT (${{ matrix.source }}, ${{ matrix.target_id }})
+    needs: deploy
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: libarchive
+            target_id: ubuntu-focal-amd64
+          - source: libgit2
+            target_id: ubuntu-focal-amd64
+          - source: libgit2
+            target_id: ubuntu-jammy-amd64
+          - source: poppler
+            target_id: ubuntu-focal-amd64
+    uses: ./.github/workflows/verify-public-apt.yml
+    with:
+      source: ${{ matrix.source }}
+      target_id: ${{ matrix.target_id }}
+      live_ubuntu_sources: true
+      artifact_prefix: live-public-apt-${{ matrix.source }}-${{ matrix.target_id }}

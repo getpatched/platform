@@ -74,6 +74,8 @@ After the libxml2 sponsor window ends on 14 December 2026 at 07:11:05.031 UTC, d
 
 Set `live_ubuntu_sources=true` to check the installation path in the public guide. The clean client keeps the Ubuntu image's default archives and APT priorities, refreshes all indexes, and requires the exact GetPatched build to be the candidate. A failed refresh or a newer Ubuntu candidate stops the check before installation. The workflow defaults to pinned Ubuntu snapshots for reproducible checks. [Public APT guide](public-apt.md)
 
+After a successful Worker deployment, the workflow runs the public APT client verifier for the published Focal libarchive, Focal libgit2, Focal Poppler, and Jammy libgit2 targets. Each job keeps the default Ubuntu archives and APT priorities, verifies the signed indexes and assets, installs the exact binaries, and retrieves the matching source. Update this matrix with release evidence when an immediately public target is published or retired. Continue using the separate promotion check above for the sponsor-first libxml2 candidate. Inspect the failed target’s retained artifact if the deployment smoke check fails.
+
 Published pool assets redirect to their existing immutable GitHub release URLs from verified release records. Public asset requests do not consume the GitHub API quota. If signed metadata works while asset downloads fail, check the pool route and final GitHub response independently, then verify the exact package through the clean APT client.
 
 The verifier fetches the compressed indexes using the SHA-256 paths in signed metadata. `signed-index-verification.json` records the verified snapshot and index digests even if the requested package is absent or a later download fails.

@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 import unittest
 
@@ -105,6 +106,26 @@ class WorkerRouteConfig(unittest.TestCase):
         self.assertIn("secrets.CLOUDFLARE_BOOTSTRAP_TOKEN", workflow)
         self.assertIn("secrets.CLOUDFLARE_ACCOUNT_ID", workflow)
         self.assertIn('"https://getpatched.dev${path}"', workflow)
+
+    def test_worker_deployment_runs_clean_client_checks_for_each_published_target(self):
+        workflow = (ROOT / ".github/workflows/worker-deploy.yml").read_text()
+        _, check = workflow.split("  verify-public-apt:\n", 1)
+        self.assertIn("needs: deploy", check)
+        self.assertIn("uses: ./.github/workflows/verify-public-apt.yml", check)
+        self.assertIn("live_ubuntu_sources: true", check)
+        catalogue = json.loads((ROOT / "site/catalogue.json").read_text())
+        published = {
+            (package["source"], target_id)
+            for package in catalogue["packages"]
+            for target_id, target in package["targets"].items()
+            if target["releaseStatus"] == "Published in the public signed APT repository"
+        }
+        configured = re.findall(r"- source: ([^\s]+)\n\s+target_id: ([^\s]+)", check)
+        self.assertCountEqual(configured, published)
+        verifier = (ROOT / ".github/workflows/verify-public-apt.yml").read_text()
+        self.assertIn("  workflow_call:\n", verifier)
+        self.assertIn("artifact_prefix: live-public-apt-${{ matrix.source }}-${{ matrix.target_id }}", check)
+        self.assertIn("inputs.artifact_prefix || format('live-public-apt-{0}', inputs.source)", verifier)
 
     def test_r2_self_test_is_manual_main_only_and_does_not_enable_publication(self):
         workflow = (ROOT / ".github" / "workflows" / "r2-storage-self-test.yml").read_text()
