@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import importlib.util
 import os
@@ -60,6 +61,44 @@ class AptSnapshotPublisher(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-empty list"):
             SIGNER.validate_snapshot_ids([])
 
+    def test_signer_retry_reuses_registered_signatures_and_skips_cleaned_build(self):
+        endpoint = "https://repo.getpatched.dev"
+        finished = "focal-20261025T120000-r123-public"
+        interrupted = "focal-20261025T120000-r123-early"
+        signatures = {
+            "dists/focal/InRelease": b"original inline signature",
+            "dists/focal/Release.gpg": b"original detached signature",
+            "getpatched-archive-keyring.gpg": b"original archive key",
+        }
+        manifest = {"release_ids": ["pilot"]}
+        state = [
+            {"id": finished, "state": "active", "active_pointer_etag": "pointer-etag"},
+            {"id": interrupted, "state": "registered",
+             "signature_files": {path: base64.b64encode(data).decode() for path, data in signatures.items()}},
+        ]
+        def staged_build(_endpoint, _channel, _snapshot_id, repository, suite, _architecture):
+            (repository / "dists" / suite).mkdir(parents=True)
+            return manifest
+
+        with (
+            patch.object(SIGNER, "request_json", side_effect=state),
+            patch.object(SIGNER, "read_build", side_effect=staged_build) as read_build,
+            patch.object(SIGNER.GENERATOR, "sign_release") as sign,
+            patch.object(SIGNER.PUBLISH, "verify_release_indexes"),
+            patch.object(SIGNER.PUBLISH, "call", return_value=(200, {"id": finished, "active": True, "channel": "public"})) as call,
+            patch.object(SIGNER.PUBLISH, "publish", return_value=10) as publish,
+        ):
+            SIGNER.sign_and_publish_channel(endpoint, "public", finished, "focal", "amd64", self.repository, "0" * 40, self.repository)
+            SIGNER.sign_and_publish_channel(endpoint, "early", interrupted, "focal", "amd64", self.repository, "0" * 40, self.repository)
+        read_build.assert_called_once()
+        self.assertEqual(read_build.call_args.args[2], interrupted)
+        sign.assert_not_called()
+        publish.assert_called_once()
+        call.assert_called_once_with(f"{endpoint}/internal/repository-snapshots/public/{finished}/rollback", "POST",
+                                     body={"expected_active_id": finished, "expected_active_etag": "pointer-etag"})
+        resumed_repository = publish.call_args.args[4]
+        self.assertEqual({path: (resumed_repository / path).read_bytes() for path in signatures}, signatures)
+
     def test_bookworm_snapshot_manifest_uses_suite_specific_indexes_and_paths(self):
         root = Path(self.temp.name) / "bookworm-repo"
         for relative in PUBLISH.required_files("bookworm", "amd64"):
@@ -78,7 +117,7 @@ class AptSnapshotPublisher(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(("fixture:" + relative).encode())
         snapshot_id = "bookworm-amd64-20261025T120000-r123-public"
-        with patch.object(PUBLISH, "verify_release"), patch.object(PUBLISH, "call", return_value=(201, {})) as call:
+        with patch.object(PUBLISH, "verify_release"), patch.object(PUBLISH, "call", return_value=(201, {"id": snapshot_id, "channel": "public", "active": True})) as call:
             PUBLISH.publish("https://repo.getpatched.dev", "public", snapshot_id, ["tiff-bookworm"], root, "0" * 40,
                             "bookworm", "amd64", build_manifest={"active_pointer_etag": None})
         registration = call.call_args_list[0]
@@ -97,7 +136,7 @@ class AptSnapshotPublisher(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(("fixture:" + relative).encode())
         snapshot_id = "jammy-amd64-20261025T120000-r125-public"
-        with patch.object(PUBLISH, "verify_release"), patch.object(PUBLISH, "call", return_value=(201, {})) as call:
+        with patch.object(PUBLISH, "verify_release"), patch.object(PUBLISH, "call", return_value=(201, {"id": snapshot_id, "channel": "public", "active": True})) as call:
             PUBLISH.publish("https://repo.getpatched.dev", "public", snapshot_id, ["libgit2-jammy"], root, "0" * 40,
                             "jammy", "amd64")
         registration = call.call_args_list[0]

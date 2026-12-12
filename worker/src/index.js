@@ -4,6 +4,8 @@ const STATE_PREFIX = "release-state/";
 const MAX_RETRIES = 5;
 const MAX_RELEASE_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_REGISTRATION_BYTES = 64 * 1024;
+const MAX_SNAPSHOT_SIGNING_REGISTRATION_BYTES = 160 * 1024;
+const MAX_SNAPSHOT_SIGNATURE_FILE_BYTES = 32 * 1024;
 const MAX_SNAPSHOT_FILES = 256;
 const SNAPSHOT_ROLLBACK_RETENTION = 5;
 const MAX_RETENTION_MANIFESTS = 10000;
@@ -520,11 +522,6 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
     retainedIds.add(id);
   }
 
-  const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
-  const snapshotBatch = candidates.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
-  let deletedObjects = 0;
-  for (const id of snapshotBatch) deletedObjects += await deleteRepositorySnapshot(env, channel, id);
-
   const buildPrefix = `repository-snapshot-builds/${channel}/`;
   const buildManifestKeys = await listRetentionManifests(env.RELEASES, buildPrefix);
   const buildIds = [];
@@ -540,6 +537,15 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
   const newestBuild = buildIds.find((build) => build.timestamp !== null && build.timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS);
   const expiredBuilds = buildIds.filter((build) => build !== newestBuild).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
   const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
+  if (newestBuild && allIds.has(newestBuild.id)) {
+    const pending = (await readRecord(env.RELEASES, snapshotKey(channel, newestBuild.id)))?.record;
+    if (pending?.signature_files && validRetainedSnapshot(pending, channel, newestBuild.id, suite, architecture) &&
+        !await snapshotEligibilityError(env, channel, pending.release_ids, now, suite, architecture)) retainedIds.add(newestBuild.id);
+  }
+  const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
+  const snapshotBatch = candidates.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
+  let deletedObjects = 0;
+  for (const id of snapshotBatch) deletedObjects += await deleteRepositorySnapshot(env, channel, id);
   for (const build of buildBatch) deletedObjects += await deleteRepositorySnapshotBuild(env, channel, build.id);
 
   return {
@@ -702,11 +708,13 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
     }
     record.active_pointer_etag = body.active_pointer_etag;
   }
-  const prior = await readRecord(env.RELEASES, key);
-  if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...record, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
-  if (prior) return json({ error: "snapshot build id is immutable and already registered" }, 409);
-  const saved = await writeRecord(env.RELEASES, key, record, null);
-  return saved ? json({ id: body.id, channel, files: files.length }, 201) : json({ error: "snapshot build id already exists" }, 409);
+  return withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture), async () => {
+    const prior = await readRecord(env.RELEASES, key);
+    if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...record, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
+    if (prior) return json({ error: "snapshot build id is immutable and already registered" }, 409);
+    const saved = await writeRecord(env.RELEASES, key, record, null);
+    return saved ? json({ id: body.id, channel, files: files.length }, 201) : json({ error: "snapshot build id already exists" }, 409);
+  });
 }
 
 async function uploadRepositorySnapshotBuildFile(request, env, channel, id, encodedPath) {
@@ -721,6 +729,14 @@ async function uploadRepositorySnapshotBuildFile(request, env, channel, id, enco
   if (!build) return json({ error: "snapshot build is not registered" }, 404);
   const suite = build.suite || "focal";
   const architecture = build.architecture || "amd64";
+  return withReleaseLease(env, snapshotLeaseKey(channel, suite, architecture), async () => {
+    const currentBuild = (await readRecord(env.RELEASES, key))?.record;
+    if (!currentBuild) return json({ error: "snapshot build is no longer registered" }, 404);
+    return uploadRepositorySnapshotBuildFileLocked(request, env, channel, id, path, currentBuild, suite, architecture);
+  });
+}
+
+async function uploadRepositorySnapshotBuildFileLocked(request, env, channel, id, path, build, suite, architecture) {
   if (!snapshotBuildFilePath(path, suite)) return json({ error: "invalid snapshot build file path" }, 400);
   const ineligibility = await snapshotEligibilityError(env, channel, build.release_ids, Date.now(), suite, architecture);
   if (ineligibility) return json({ error: ineligibility }, 409);
@@ -821,9 +837,10 @@ async function recordSnapshotActivation(env, channel, id, previousId = null, sui
 }
 
 async function registerRepositorySnapshot(request, env, channel) {
-  if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot workflow identity required" }, 401);
+  const identity = await snapshotPublisherIdentity(request, env);
+  if (!identity) return json({ error: "protected snapshot workflow identity required" }, 401);
   let body;
-  try { body = await readBoundedJson(request, MAX_REGISTRATION_BYTES); }
+  try { body = await readBoundedJson(request, MAX_SNAPSHOT_SIGNING_REGISTRATION_BYTES); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
   let target;
   try { target = repositoryTarget(body.suite || "focal", body.architecture || "amd64"); }
@@ -841,17 +858,73 @@ async function registerRepositorySnapshot(request, env, channel) {
   if (ineligibility) return json({ error: ineligibility }, 409);
   const snapshot = { id: body.id, channel, suite: target.suite, architecture: target.architecture,
     release_ids: [...body.release_ids].sort(), files, created_at: new Date().toISOString() };
+  if (Object.hasOwn(body, "signature_files")) {
+    if (!body.id.endsWith(`-r${identity.run_id}-${channel}`)) {
+      return json({ error: "signature recovery requires a snapshot from this signing run" }, 409);
+    }
+    snapshot.signature_files = await validateSnapshotSignatureFiles(body.signature_files, files, target.suite);
+  }
+  return withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture),
+    () => saveRepositorySnapshot(env, channel, key, snapshot, body));
+}
+
+async function validateSnapshotSignatureFiles(signatureFiles, files, suite) {
+  const paths = [`dists/${suite}/InRelease`, `dists/${suite}/Release.gpg`, "getpatched-archive-keyring.gpg"];
+  if (!signatureFiles || typeof signatureFiles !== "object" || Object.keys(signatureFiles).length !== paths.length) {
+    throw requestError("snapshot recovery requires exactly the three signature and key files", 400);
+  }
+  const verified = {};
+  for (const path of paths) {
+    const file = files.find((item) => item.path === path);
+    const encoded = signatureFiles[path];
+    if (typeof encoded !== "string" || file.size > MAX_SNAPSHOT_SIGNATURE_FILE_BYTES ||
+        encoded.length !== Math.ceil(file.size / 3) * 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
+      throw requestError("snapshot recovery file encoding or size is invalid", 400);
+    }
+    let bytes;
+    try { bytes = atob(encoded); }
+    catch { throw requestError("snapshot recovery file encoding is invalid", 400); }
+    if (bytes.length !== file.size || btoa(bytes) !== encoded ||
+        checksumHex(await crypto.subtle.digest("SHA-256", Uint8Array.from(bytes, (byte) => byte.charCodeAt(0)))) !== file.sha256) {
+      throw requestError("snapshot recovery file failed immutable manifest verification", 400);
+    }
+    verified[path] = encoded;
+  }
+  return verified;
+}
+
+async function saveRepositorySnapshot(env, channel, key, snapshot, body) {
   const prior = await readRecord(env.RELEASES, key);
   const binding = prior?.record ?? (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
   const hasBinding = Boolean(binding && Object.hasOwn(binding, "active_pointer_etag"));
-  if (Object.hasOwn(body, "active_pointer_etag") && (!hasBinding || body.active_pointer_etag !== binding.active_pointer_etag)) {
+  if ((snapshot.signature_files || Object.hasOwn(body, "active_pointer_etag")) &&
+      (!hasBinding || !Object.hasOwn(body, "active_pointer_etag") || body.active_pointer_etag !== binding.active_pointer_etag)) {
     return json({ error: "signed snapshot must match its registered build inventory binding" }, 409);
   }
   if (hasBinding) snapshot.active_pointer_etag = binding.active_pointer_etag;
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...snapshot, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot id is immutable and already registered" }, 409);
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
-  return saved ? json({ id: body.id, channel, files: files.length }, 201) : json({ error: "snapshot id already exists" }, 409);
+  return saved ? json({ id: body.id, channel, files: snapshot.files.length }, 201) : json({ error: "snapshot id already exists" }, 409);
+}
+
+async function readSnapshotSigningState(request, env, channel, id) {
+  const identity = await snapshotPublisherIdentity(request, env);
+  if (!identity) return json({ error: "protected snapshot signer identity required" }, 401);
+  if (!id.endsWith(`-r${identity.run_id}-${channel}`)) {
+    return json({ error: "signing state requires a snapshot from this signing run" }, 409);
+  }
+  const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
+  if (!snapshot) return json({ id, state: "unregistered" });
+  const target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64");
+  if (!validRetainedSnapshot(snapshot, channel, id, target.suite, target.architecture)) {
+    return json({ error: "stored signed snapshot manifest is invalid" }, 503);
+  }
+  const active = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
+  if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
+  const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
+  if (Array.isArray(history?.snapshot_ids) && history.snapshot_ids.includes(id)) return json({ id, state: "superseded" });
+  return json({ id, state: "registered", signature_files: snapshot.signature_files ?? null });
 }
 
 async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPath) {
@@ -866,6 +939,14 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
   if (!snapshot) return json({ error: "repository snapshot is not registered" }, 404);
   const suite = snapshot.suite || "focal";
   const architecture = snapshot.architecture || "amd64";
+  return withReleaseLease(env, snapshotLeaseKey(channel, suite, architecture), async () => {
+    const currentSnapshot = (await readRecord(env.RELEASES, key))?.record;
+    if (!currentSnapshot) return json({ error: "repository snapshot is no longer registered" }, 404);
+    return uploadRepositorySnapshotFileLocked(request, env, channel, id, path, currentSnapshot, suite, architecture);
+  });
+}
+
+async function uploadRepositorySnapshotFileLocked(request, env, channel, id, path, snapshot, suite, architecture) {
   if (!snapshotFilePath(path, suite)) return json({ error: "invalid snapshot file path" }, 400);
   const ineligibility = await snapshotEligibilityError(env, channel, snapshot.release_ids, Date.now(), suite, architecture);
   if (ineligibility) return json({ error: ineligibility }, 409);
@@ -3013,6 +3094,11 @@ export default {
     if (request.method === "POST" && snapshotActivationRoute) {
       const [, channel, id, operation] = snapshotActivationRoute;
       try { return await activateRepositorySnapshot(request, env, channel, id, operation === "rollback"); }
+      catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+    }
+    const snapshotSigningStateRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/signing-state$/);
+    if (request.method === "GET" && snapshotSigningStateRoute) {
+      try { return await readSnapshotSigningState(request, env, snapshotSigningStateRoute[1], snapshotSigningStateRoute[2]); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)$/);

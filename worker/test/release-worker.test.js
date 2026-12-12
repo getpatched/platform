@@ -1526,14 +1526,29 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const secondId = "focal-20261025T120100-r40210000000-public";
     const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
     const registrationUrl = "https://repo.getpatched.dev/internal/repository-snapshots/public";
-    const signedManifest = { id: secondId, release_ids: ["pilot"], files, active_pointer_etag: observed.active_pointer_etag };
+    const signatureFiles = Object.fromEntries(
+      ["dists/focal/InRelease", "dists/focal/Release.gpg", "getpatched-archive-keyring.gpg"]
+        .map((path) => [path, Buffer.from(contents.get(path)).toString("base64")]),
+    );
+    const signedManifest = { id: secondId, release_ids: ["pilot"], files, active_pointer_etag: observed.active_pointer_etag,
+      signature_files: signatureFiles };
+    const signingStateUrl = `${registrationUrl}/${secondId}/signing-state`;
+    const unauthorizedState = await gateway.fetch(stagingRequest(signingStateUrl, "GET"), env);
+    assert.equal(unauthorizedState.status, 401);
+    const initialSigningState = await gateway.fetch(request(signingStateUrl, "GET"), env);
+    assert.deepEqual(await initialSigningState.json(), { id: secondId, state: "unregistered" });
     const missingBuild = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(missingBuild.status, 409, "pruning before signed registration must not drop the inventory binding");
     bucket.entries.set(buildKey, { value: { active_pointer_etag: observed.active_pointer_etag, files: [] }, etag: "build" });
     const wrongBinding = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, active_pointer_etag: null })), env);
     assert.equal(wrongBinding.status, 409);
+    const wrongSignature = { ...signatureFiles, "getpatched-archive-keyring.gpg": Buffer.from("x".repeat(contents.get("getpatched-archive-keyring.gpg").length)).toString("base64") };
+    const corruptRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, signature_files: wrongSignature })), env);
+    assert.equal(corruptRegistration.status, 400);
     const secondRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(secondRegistration.status, 201);
+    const resumedState = await gateway.fetch(request(signingStateUrl, "GET"), env);
+    assert.deepEqual(await resumedState.json(), { id: secondId, state: "registered", signature_files: signatureFiles });
     bucket.entries.delete(buildKey);
     const signedReplay = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(signedReplay.status, 200, "an exact signed replay uses the immutable binding after staging is gone");
@@ -1568,6 +1583,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal((await secondActivation.json()).history_update_pending, true);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const otherRun = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, run_id: "40210000001" }, privateKey, keyId)}`;
+    const otherRunState = await gateway.fetch(new Request(signingStateUrl, { headers: { authorization: otherRun } }), env);
+    assert.equal(otherRunState.status, 409);
     const legacy = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, {
       method: "POST", headers: { authorization: otherRun }, body: "{}",
     }), env);
@@ -1577,6 +1594,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollbackUrl = `https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/rollback`;
     const activeEtag = bucket.entries.get("repository-current/public.json").etag;
+    const committedState = await gateway.fetch(request(signingStateUrl, "GET"), env);
+    assert.deepEqual(await committedState.json(), { id: secondId, state: "active", active_pointer_etag: activeEtag });
     const guard = (id, etag = activeEtag) => JSON.stringify({ expected_active_id: id, expected_active_etag: etag });
     bucket.put = async (key, ...args) => {
       if (key === historyKey) throw new Error("transient history write failure");
@@ -1711,6 +1730,13 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     });
     for (const file of buildFiles) bucket.blobs.set(`repository-snapshot-builds/public/${id}/${file.path}`, { bytes: Buffer.from("x") });
   }
+  const pendingSignedKey = `repository-snapshots/public/${freshBuildId}.json`;
+  bucket.entries.set(pendingSignedKey, { value: {
+    id: freshBuildId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files,
+    signature_files: {
+      "dists/focal/InRelease": "eA==", "dists/focal/Release.gpg": "eA==", "getpatched-archive-keyring.gpg": "eA==",
+    },
+  }, etag: "pending-signed" });
   bucket.entries.set("repository-current/public.json", { value: { id: ids[0], channel: "public" }, etag: "active" });
   const debianOrphanId = "bookworm-amd64-20261001T000000-r88-public";
   const debianStaleBuildId = "bookworm-amd64-20261001T000000-r89-public";
@@ -1757,6 +1783,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${staleBuildId}.json`), false, "stale unsigned build manifests are pruned");
     assert.equal(bucket.blobs.has(`repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`), false);
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "the newest build is retained during its recovery window");
+    assert.equal(bucket.entries.has(pendingSignedKey), true, "the signed record for the recoverable build is also retained");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[0]}.json`), true, "the active snapshot remains even when old");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), false);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[2]}.json`), false);
@@ -1771,7 +1798,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     }), env);
     assert.equal(afterRevocation.status, 200, await afterRevocation.clone().text());
     const pruned = await afterRevocation.json();
-    assert.equal(pruned.channels.public.retained_snapshots, 5, "a history entry whose referenced release is missing is removed from the rollback set");
+    assert.equal(pruned.channels.public.retained_snapshots, 6, "retention keeps five eligible history entries and the recoverable signing record");
     assert.equal(pruned.channels.public.deleted_snapshots, 1);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[7]}.json`), false);
     assert.equal(bucket.blobs.has(`repository-snapshots/public/${ids[7]}/${files[0].path}`), false, "payload is removed before its manifest");

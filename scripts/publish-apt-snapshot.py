@@ -202,8 +202,17 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
         raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
 
 
+def activate(base, channel, snapshot_id, *, active_etag=None):
+    operation = "activate" if active_etag is None else "rollback"
+    body = {} if active_etag is None else {"expected_active_id": snapshot_id, "expected_active_etag": active_etag}
+    status, result = call(f"{base}/{snapshot_id}/{operation}", "POST", body=body)
+    if (status not in (200, 201) or not isinstance(result, dict) or result.get("id") != snapshot_id or
+            result.get("channel") != channel or result.get("active") is not True):
+        raise RuntimeError("Worker did not confirm activation of the requested snapshot")
+
+
 def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fingerprint, suite="focal", architecture="amd64",
-            *, build_manifest=None):
+            *, build_manifest=None, signature_files=None):
     if channel not in {"public", "early"} or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{2,79}", snapshot_id):
         raise ValueError("invalid repository channel or snapshot id")
     if architecture not in SUPPORTED_TARGETS.get(suite, set()):
@@ -222,6 +231,8 @@ def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fi
     manifest = {"id": snapshot_id, "suite": suite, "architecture": architecture, "release_ids": release_ids, "files": files}
     if build_manifest is not None and "active_pointer_etag" in build_manifest:
         manifest["active_pointer_etag"] = build_manifest["active_pointer_etag"]
+    if signature_files is not None:
+        manifest["signature_files"] = signature_files
     status, _ = call(base, "POST", body=manifest)
     if status not in (200, 201):
         raise RuntimeError(f"snapshot registration returned unexpected HTTP {status}")
@@ -230,9 +241,7 @@ def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fi
         status, _ = call(f"{base}/{snapshot_id}/files/{encoded}", "PUT", body=(repository / item["path"]).read_bytes(), content_type="application/octet-stream")
         if status not in (200, 201):
             raise RuntimeError(f"snapshot upload returned unexpected HTTP {status}: {item['path']}")
-    status, _ = call(f"{base}/{snapshot_id}/activate", "POST", body={})
-    if status not in (200, 201):
-        raise RuntimeError(f"snapshot activation returned unexpected HTTP {status}")
+    activate(base, channel, snapshot_id)
     return len(files)
 
 

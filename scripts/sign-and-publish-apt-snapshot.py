@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Verify unsigned index snapshots, sign metadata, and activate the APT channels."""
 import argparse
+import base64
 import hashlib
 import importlib.util
 import json
@@ -71,15 +72,42 @@ def read_build(endpoint, channel, snapshot_id, repository, suite="focal", archit
 
 
 def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root):
+    base = f"{endpoint}/internal/repository-snapshots/{channel}"
+    status = request_json(f"{base}/{snapshot_id}/signing-state")
+    if not isinstance(status, dict) or status.get("id") != snapshot_id:
+        raise RuntimeError("repository Worker returned the wrong signing state")
+    state = status.get("state")
+    result = {"snapshot": snapshot_id, "channel": channel, "suite": suite, "architecture": architecture}
+    if state == "active":
+        etag = status.get("active_pointer_etag")
+        if not isinstance(etag, str) or not re.fullmatch(r"[!-~]{1,256}", etag):
+            raise RuntimeError("repository Worker returned an invalid active pointer ETag")
+        PUBLISH.activate(base, channel, snapshot_id, active_etag=etag)
+        return {**result, "already_activated": True}
+    if state == "superseded":
+        return {**result, "already_activated": True, "superseded": True}
+    if state not in {"unregistered", "registered"}:
+        raise RuntimeError("repository Worker returned an unknown signing state")
+
     repository = root / f"{suite}-{architecture}-{channel}"
     repository.mkdir(mode=0o700)
     manifest = read_build(endpoint, channel, snapshot_id, repository, suite, architecture)
     PUBLISH.verify_release_indexes(repository, suite)
-    GENERATOR.sign_release(repository / "dists" / suite, key_home, fingerprint)
-    PUBLISH.verify_release(repository, fingerprint, suite)
+    paths = (f"dists/{suite}/InRelease", f"dists/{suite}/Release.gpg", "getpatched-archive-keyring.gpg")
+    if state == "registered":
+        signature_files = status.get("signature_files")
+        if not isinstance(signature_files, dict) or signature_files.keys() != set(paths):
+            raise RuntimeError("signed manifest has no complete recovery files; start a fresh snapshot publication")
+        for path in paths:
+            data = base64.b64decode(signature_files[path], validate=True)
+            with (repository / path).open("xb") as output:
+                output.write(data)
+    else:
+        GENERATOR.sign_release(repository / "dists" / suite, key_home, fingerprint)
+        signature_files = {path: base64.b64encode((repository / path).read_bytes()).decode("ascii") for path in paths}
     count = PUBLISH.publish(endpoint, channel, snapshot_id, manifest["release_ids"], repository, fingerprint, suite, architecture,
-                            build_manifest=manifest)
-    return {"snapshot": snapshot_id, "channel": channel, "suite": suite, "architecture": architecture,
+                            build_manifest=manifest, signature_files=signature_files)
+    return {**result,
             "release_count": len(manifest["release_ids"]), "published_file_count": count}
 
 
