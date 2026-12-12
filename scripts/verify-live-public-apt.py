@@ -81,34 +81,42 @@ def fetch_github_release(api_url, destination, kind, tag):
         raise ValueError(f"{context} returned invalid JSON") from error
 
 
+def control_fields(block):
+    fields = {}
+    seen = set()
+    name = None
+    for line in block.splitlines():
+        if line.startswith((" ", "\t")) and name:
+            if line.strip():
+                fields[name] = (fields[name] + "\n" + line[1:]).lstrip("\n")
+            continue
+        name, separator, value = line.partition(":")
+        lower_name = name.lower()
+        if not separator or not re.fullmatch(r"[a-z0-9-]+", lower_name):
+            raise ValueError("malformed Debian control paragraph")
+        if lower_name in seen:
+            raise ValueError(f"Debian control paragraph contains a duplicate field: {name}")
+        seen.add(lower_name)
+        fields[name] = value.lstrip()
+    return fields
+
+
 def paragraphs(text):
-    for block in re.split(r"\n\s*\n", text.strip()):
-        fields = {}
-        key = None
-        for line in block.splitlines():
-            if line[:1].isspace():
-                if key is not None and line.strip():
-                    fields[key] = (fields[key] + "\n" + line[1:]).lstrip("\n")
-                continue
-            if ":" not in line:
-                raise ValueError("malformed Debian control paragraph")
-            key, value = line.split(":", 1)
-            fields[key] = value.lstrip()
+    for block in re.split(r"\n[ \t]*\n", text.strip("\n")):
+        fields = control_fields(block)
         if fields:
             yield fields
 
 
-def signed_sha256_entries(release):
-    lines = release.splitlines()
-    try:
-        start = lines.index("SHA256:") + 1
-    except ValueError as exc:
-        raise ValueError("signed Release metadata has no SHA256 section") from exc
+def signed_sha256_entries(fields):
+    if "sha256" not in fields:
+        raise ValueError("signed Release metadata has no SHA256 section")
     entries = {}
-    for line in lines[start:]:
-        if not line.startswith(" "):
-            break
-        digest, size, path = line.split()
+    for line in fields["sha256"].strip().splitlines():
+        parts = line.split()
+        if len(parts) != 3:
+            raise ValueError("signed Release has a malformed SHA256 entry")
+        digest, size, path = parts
         if not re.fullmatch(r"[0-9a-f]{64}", digest) or not size.isdecimal():
             raise ValueError("signed Release has a malformed SHA256 entry")
         if path in entries:
@@ -126,20 +134,16 @@ def verify_file(url, destination, expected_sha256, expected_size):
     return {"url": url, "size": len(data), "sha256": actual}
 
 
-def require_signed_release_target(release, suite, architecture):
-    expected = {"Origin": "GetPatched", "Label": "getpatched.dev", "Suite": suite,
-                "Codename": suite, "Architectures": architecture, "Components": "main"}
-    for name, value in expected.items():
-        fields = re.findall(rf"^{name}:[ \t]*(.*)$", release, re.MULTILINE | re.IGNORECASE)
-        if [field.strip() for field in fields] != [value]:
-            raise ValueError(f"signed Release must declare {name}: {value} exactly once")
-
-
 def verify_signed_indexes(suite, architecture, release, directory):
-    require_signed_release_target(release, suite, architecture)
-    if not re.search(r"^Acquire-By-Hash: yes$", release, re.MULTILINE):
+    fields = {name.lower(): value.strip() for name, value in control_fields(release.rstrip("\n")).items()}
+    expected = {"origin": "GetPatched", "label": "getpatched.dev", "suite": suite,
+                "codename": suite, "architectures": architecture, "components": "main"}
+    for name, value in expected.items():
+        if fields.get(name) != value:
+            raise ValueError(f"signed Release must declare {name}: {value}")
+    if fields.get("acquire-by-hash") != "yes":
         raise ValueError("signed Release does not enable by-hash indexes")
-    signed = signed_sha256_entries(release)
+    signed = signed_sha256_entries(fields)
     indexes = {}
     artifacts = []
     for path in (f"main/binary-{architecture}/Packages.xz", "main/source/Sources.xz"):

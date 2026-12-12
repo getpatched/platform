@@ -96,10 +96,14 @@ class LivePublicAptMetadata(unittest.TestCase):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release.replace(": yes", ": no"), Path(temporary))
             for invalid in (release.replace("Suite: focal", "Suite: jammy"),
                             release.replace("Architectures: amd64", "Architectures: arm64"),
-                            release.replace("Codename: focal", "Codename: focal\ncodename: focal")):
+                            release.replace("Codename: focal", "Codename: focal\n jammy")):
                 with self.subTest(release=invalid), \
                      self.assertRaisesRegex(ValueError, "signed Release must declare"):
                     LIVE_APT.verify_signed_indexes("focal", "amd64", invalid, Path(temporary))
+            for duplicate in ("codename: focal", "Acquire-By-Hash: no", "SHA256:"):
+                with self.subTest(duplicate=duplicate), \
+                     self.assertRaisesRegex(ValueError, "duplicate field"):
+                    LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate + "\n", Path(temporary))
             with self.assertRaisesRegex(ValueError, "repeats SHA256 entry"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release + release_lines[-1] + "\n", Path(temporary))
             payloads[next(iter(payloads))] = b"wrong index"
@@ -535,15 +539,16 @@ class LivePublicAptMetadata(unittest.TestCase):
         self.assertTrue(all("check-valid-until=no" not in line for line in lines if "snapshot.ubuntu.com" not in line))
 
     def test_signed_sha256_entries_are_limited_to_the_sha256_section(self):
-        entries = LIVE_APT.signed_sha256_entries(
+        fields = LIVE_APT.control_fields(
             "Origin: GetPatched\nSHA256:\n " + "a" * 64 + " 12 main/source/Sources.xz\n"
             "MD5Sum:\n " + "b" * 32 + " 12 ignored"
         )
+        entries = LIVE_APT.signed_sha256_entries({k.lower(): v for k, v in fields.items()})
         self.assertEqual(entries, {"main/source/Sources.xz": ("a" * 64, 12)})
 
     def test_malformed_signed_sha256_entry_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "malformed SHA256"):
-            LIVE_APT.signed_sha256_entries("SHA256:\n invalid 12 main/source/Sources.xz\n")
+            LIVE_APT.signed_sha256_entries({"sha256": "invalid 12 main/source/Sources.xz"})
 
     def test_binary_version_must_match_exact_configured_target(self):
         packages = [{"Version": "1.2.3+getpatched1"}, {"Version": "1.2.3+getpatched1"}]
@@ -602,6 +607,10 @@ class LivePublicAptMetadata(unittest.TestCase):
         ))
         self.assertEqual(fields["Package"], "libarchive")
         self.assertEqual(fields["Checksums-Sha256"], "" + "c" * 64 + " 4 libarchive.dsc")
+
+    def test_deb822_parser_rejects_case_insensitive_duplicate_fields(self):
+        with self.assertRaisesRegex(ValueError, "duplicate field"):
+            list(LIVE_APT.paragraphs("Package: libexample\nArchitecture: arm64\narchitecture: amd64\n"))
 
     def test_source_field_selects_source_name_not_binary_name(self):
         self.assertEqual(LIVE_APT.source_name({"Package": "libgit2-28", "Source": "libgit2 (0.28.4)"}), "libgit2")
