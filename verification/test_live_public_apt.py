@@ -311,7 +311,7 @@ class LivePublicAptMetadata(unittest.TestCase):
             previous_files = [output / filename for filename in (
                 "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
                 "client.log", "metadata-verification.json", "signed-index-verification.json",
-                "source-artifacts.tsv", "sources.list",
+                "source-artifacts.tsv", "sources.list", "vendor-inrelease.sha256",
             )]
             for path in previous_files:
                 path.write_text("previous verification\n")

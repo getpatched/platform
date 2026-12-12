@@ -427,7 +427,7 @@ def main():
         "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
         "client.log", "metadata-verification.json", "metadata-verification-state.json",
         "promotion-release-verification.json", "promotion-release-failure.json", "signed-index-verification.json",
-        "source-artifacts.tsv", "sources.list", "verification-failure.json",
+        "source-artifacts.tsv", "sources.list", "vendor-inrelease.sha256", "verification-failure.json",
     ):
         (args.output / filename).unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
