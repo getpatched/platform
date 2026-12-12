@@ -131,15 +131,22 @@ def libxml2_inventory_status(inventory, channel, now):
     evidence = json.loads(evidence_path.read_text())
     version = evidence["sourceVersion"]
     tag = f"getpatched/ubuntu-focal-amd64/{version}"
+    release_id = "libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1"
     releases = [record for record in inventory["releases"]
-                if record.get("repository") == "getpatched/packaging-libxml2" and record.get("tag") == tag]
+                if record.get("id") == release_id or
+                (record.get("repository") == "getpatched/packaging-libxml2" and record.get("tag") == tag)]
     if not releases:
+        active_ids = healthy_snapshot_release_ids(inventory["active_snapshot"], channel, "focal", "amd64")
+        if active_ids is not None and release_id in active_ids:
+            raise ValueError(f"active {channel} snapshot includes the recorded libxml2 ID without an eligible record")
         return f"Recorded Focal libxml2 release is absent from {channel} inventory."
     expected_states = {"public"} if channel == "public" else {"public", "sponsor-period"}
     if len(releases) != 1 or releases[0].get("state") not in expected_states:
         raise ValueError(f"{channel} inventory returned an ambiguous or unexpected libxml2 release state")
     release = releases[0]
     validate_release(release, "focal", "amd64")
+    if release["id"] != release_id or release["repository"] != "getpatched/packaging-libxml2" or release["tag"] != tag:
+        raise ValueError(f"{channel} libxml2 inventory identity differs from the recorded release")
     for field, expected in (("required_assets", evidence["privateBinaryExpectedHashes"]),
                             ("source_assets", evidence["verifiedSourceHashes"])):
         assets = release[field]
@@ -163,7 +170,7 @@ def libxml2_inventory_status(inventory, channel, now):
     active_ids = healthy_snapshot_release_ids(inventory["active_snapshot"], channel, "focal", "amd64")
     if active_ids is None:
         summary += f" No healthy {channel} snapshot was reported."
-    elif release["id"] not in active_ids:
+    elif release_id not in active_ids:
         summary += f" The active {channel} snapshot omits it."
     else:
         summary += f" It is in the active {channel} snapshot."
