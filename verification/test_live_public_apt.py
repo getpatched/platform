@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -106,6 +107,15 @@ class LivePublicAptMetadata(unittest.TestCase):
                     LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate + "\n", Path(temporary))
             with self.assertRaisesRegex(ValueError, "repeats SHA256 entry"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release + release_lines[-1] + "\n", Path(temporary))
+            with self.assertRaisesRegex(ValueError, "signed Release must declare"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release.replace("Suite: focal", "Suite:\n focal"), Path(temporary))
+            gz_path = "main/source/Sources.gz"
+            gzip_body = gzip.compress(b"Package: different-source\n")
+            gzip_digest = hashlib.sha256(gzip_body).hexdigest()
+            gzip_url = f"{LIVE_APT.REPOSITORY}/dists/focal/main/source/by-hash/SHA256/{gzip_digest}"
+            payloads[gzip_url] = gzip_body
+            with self.assertRaisesRegex(ValueError, "signed index formats disagree"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + f" {gzip_digest} {len(gzip_body)} {gz_path}\n", Path(temporary))
             payloads[next(iter(payloads))] = b"wrong index"
             with self.assertRaisesRegex(ValueError, "does not match signed index metadata"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release, Path(temporary))
@@ -572,6 +582,14 @@ class LivePublicAptMetadata(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "configured target version"):
             LIVE_APT.configured_binary_version(packages, "1.2.3+getpatched2")
 
+    def test_configured_version_check_rejects_malformed_alternate_revisions(self):
+        expected = "1.2.3-1+getpatched1"
+        for malformed in ("", "invalid", "1.2/invalid", "٠:1.2.3", "1.2.3-", "1.2.3-1:invalid"):
+            with self.subTest(version=malformed), self.assertRaisesRegex(ValueError, "invalid Debian version"):
+                LIVE_APT.matches_configured_version({"version": malformed}, expected)
+        self.assertTrue(LIVE_APT.matches_configured_version({"version": f"0:{expected}"}, expected))
+        self.assertFalse(LIVE_APT.matches_configured_version({"version": "1.2.3-1"}, expected))
+
     def test_explicit_binary_source_version_must_match_the_retrieved_source(self):
         version = "1.2.3+getpatched1"
         matching = {"version": version, "source": f"libexample ({version})"}
@@ -634,7 +652,7 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Checksums-Sha256:\n " + "c" * 64 + " 4 libarchive.dsc\n\n"
         ))
         self.assertEqual(fields["package"], "libarchive")
-        self.assertEqual(fields["checksums-sha256"], "" + "c" * 64 + " 4 libarchive.dsc")
+        self.assertEqual(fields["checksums-sha256"], "\n" + "c" * 64 + " 4 libarchive.dsc")
 
     def test_deb822_parser_accepts_crlf_stanza_separators(self):
         stanzas = list(LIVE_APT.paragraphs("Package: first\r\n\r\nPackage: second\r\n"))

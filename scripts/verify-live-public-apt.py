@@ -2,6 +2,7 @@
 """Verify live public APT metadata and prepare an isolated client check."""
 import argparse
 from datetime import datetime, timedelta, timezone
+import gzip
 import hashlib
 import json
 import lzma
@@ -88,7 +89,7 @@ def control_fields(block):
     for line in block.splitlines():
         if line.startswith((" ", "\t")) and name:
             if line.strip():
-                fields[name] = (fields[name] + "\n" + line[1:]).lstrip("\n")
+                fields[name] += "\n" + line[1:]
             continue
         label, separator, value = line.partition(":")
         if not separator or label.startswith(("#", "-")) or not re.fullmatch(r"[!-9;-~]+", label):
@@ -134,7 +135,7 @@ def verify_file(url, destination, expected_sha256, expected_size):
 
 
 def verify_signed_indexes(suite, architecture, release, directory):
-    fields = {name.lower(): value.strip() for name, value in control_fields(release.rstrip("\n")).items()}
+    fields = control_fields(release.rstrip("\n"))
     expected = {"origin": "GetPatched", "label": "getpatched.dev", "suite": suite,
                 "codename": suite, "architectures": architecture, "components": "main"}
     for name, value in expected.items():
@@ -145,15 +146,28 @@ def verify_signed_indexes(suite, architecture, release, directory):
     signed = signed_sha256_entries(fields)
     indexes = {}
     artifacts = []
-    for path in (f"main/binary-{architecture}/Packages.xz", "main/source/Sources.xz"):
+    for base in (f"main/binary-{architecture}/Packages", "main/source/Sources"):
+        path = base + ".xz"
         if path not in signed:
             raise ValueError(f"signed Release does not list required index {path}")
-        digest, size = signed[path]
-        relative = Path(path)
-        compressed = directory / relative.name
-        url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
-        artifacts.append(verify_file(url, compressed, digest, size) | {"path": path})
-        indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
+        raw_path = directory / Path(path).name
+        for variant in (path, base, base + ".gz"):
+            if variant not in signed:
+                continue
+            digest, size = signed[variant]
+            relative = Path(variant)
+            destination = directory / relative.name
+            url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
+            artifacts.append(verify_file(url, destination, digest, size) | {"path": variant})
+            if variant == path:
+                raw = lzma.decompress(raw_path.read_bytes())
+                indexes[path] = raw.decode("utf-8")
+            else:
+                alternate = destination.read_bytes()
+                if variant.endswith(".gz"):
+                    alternate = gzip.decompress(alternate)
+                if alternate != raw:
+                    raise ValueError(f"signed index formats disagree for {base}")
     return indexes, artifacts
 
 
@@ -221,6 +235,24 @@ def safe_pool_path(path):
 def source_name(fields):
     value = fields.get("source", fields.get("package", ""))
     return value.split(maxsplit=1)[0] if value else ""
+
+
+def matches_configured_version(fields, expected_version):
+    version = fields.get("version", "")
+    epoch_body = version.split(":", 1)
+    if len(epoch_body) == 2:
+        epoch, body = epoch_body
+        if not re.fullmatch(r"[0-9]+", epoch):
+            raise ValueError("signed index contains an invalid Debian version")
+    else:
+        body = version
+    upstream, separator, revision = body.rpartition("-")
+    if not separator:
+        upstream, revision = body, "0"
+    upstream_pattern = r"[0-9][0-9A-Za-z.+~:-]*" if len(epoch_body) == 2 else r"[0-9][0-9A-Za-z.+~-]*"
+    if not re.fullmatch(upstream_pattern, upstream) or not re.fullmatch(r"[0-9A-Za-z.+~]+", revision):
+        raise ValueError("signed index contains an invalid Debian version")
+    return debian_version_compare(version, expected_version) == 0
 
 
 def configured_binary_version(package_records, expected_version):
@@ -530,11 +562,11 @@ def verify_live_source(args):
         expected_version = target["packageVersion"]
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
                            if (fields.get("package") in expected_binaries or source_name(fields) == args.source)
-                           and debian_version_compare(fields.get("version"), expected_version) == 0]
+                           and matches_configured_version(fields, expected_version)]
         observed_binaries = {fields["package"] for fields in package_records if "package" in fields}
         source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
                           if fields.get("package") == args.source
-                          and debian_version_compare(fields.get("version"), expected_version) == 0]
+                          and matches_configured_version(fields, expected_version)]
         signed_index_result["configuredPackage"] = {
             "source": args.source, "version": target["packageVersion"],
             "expectedBinaries": sorted(expected_binaries), "indexedBinaries": sorted(observed_binaries),
