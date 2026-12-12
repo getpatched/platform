@@ -232,7 +232,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-poppler/blob/getpatched/focal/patches/CVE-2025-52885-focal.patch",
           "testsUrl": "https://github.com/getpatched/packaging-poppler/tree/getpatched/focal/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-poppler/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         },
         "debian-bookworm-amd64": {

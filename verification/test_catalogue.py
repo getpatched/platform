@@ -307,7 +307,12 @@ class PublicCatalogueContract(unittest.TestCase):
                 branch = target_profile(platform, target_id)["sourceBranch"]
                 self.assertEqual(entry["testsUrl"], f"https://github.com/getpatched/packaging-{source}/tree/{branch}/tests")
                 self.assertEqual(entry["releasesUrl"], f"https://github.com/getpatched/packaging-{source}/releases")
-                if (source, target_id) in {("libarchive", "ubuntu-focal-amd64"), ("libgit2", "ubuntu-focal-amd64"), ("libgit2", "ubuntu-jammy-amd64")}:
+                if (source, target_id) in {
+                    ("libarchive", "ubuntu-focal-amd64"),
+                    ("libgit2", "ubuntu-focal-amd64"),
+                    ("libgit2", "ubuntu-jammy-amd64"),
+                    ("poppler", "ubuntu-focal-amd64"),
+                }:
                     self.assertEqual(entry["releaseStatus"], "Published in the public signed APT repository")
                 elif (source, target_id) == ("libxml2", "ubuntu-focal-amd64"):
                     self.assertIn("Public eligibility begins 14 December at 07:11:05.031 UTC", entry["releaseStatus"])
