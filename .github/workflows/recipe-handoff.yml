@@ -1,0 +1,45 @@
+name: Verify a public package CI run
+run-name: Package CI handoff for ${{ inputs.target_id }} from ${{ inputs.run_url }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_url:
+        description: URL of a successful package repository push run
+        required: true
+        type: string
+      target_id:
+        description: Exact configured package target ID
+        required: true
+        type: string
+      verify:
+        description: Start a fresh Platform build and regression checks without staging
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate public CI metadata and optionally request fresh verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ inputs.run_url }}
+          TARGET_ID: ${{ inputs.target_id }}
+          VERIFY: ${{ inputs.verify }}
+        run: |
+          set -euo pipefail
+          args=("--run-url=$RUN_URL" "--target=$TARGET_ID")
+          if [[ "$VERIFY" == true ]]; then args+=(--verify); fi
+          python3 -B scripts/recipe_handoff.py "${args[@]}"
