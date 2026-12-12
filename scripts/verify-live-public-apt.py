@@ -460,6 +460,34 @@ def verify_promoted_apt_artifacts(evidence, binary_assets, source_assets):
             raise ValueError(f"public APT {kind} artifacts differ from recorded sponsor-window hashes")
 
 
+def github_commit_id(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{40}", value) is not None
+
+
+def resolve_public_source_tag(source, tag, temporary):
+    repository = f"https://api.github.com/repos/getpatched/packaging-{source}"
+    tag_path = "/".join(quote(part, safe="") for part in tag.split("/"))
+    ref = fetch_github_release(f"{repository}/git/ref/tags/{tag_path}", temporary / "public-source-ref.json",
+                               "source tag ref", tag)
+    if not isinstance(ref, dict) or ref.get("ref") != f"refs/tags/{tag}":
+        raise ValueError("GitHub source tag ref does not match the selected release")
+    target = ref.get("object")
+    for depth in range(6):
+        if not isinstance(target, dict) or not github_commit_id(target.get("sha")):
+            break
+        if target.get("type") == "commit":
+            return target["sha"]
+        if target.get("type") != "tag" or depth == 5:
+            break
+        sha = target["sha"]
+        annotated = fetch_github_release(f"{repository}/git/tags/{sha}", temporary / "public-source-tag.json",
+                                         "source tag object", tag)
+        if not isinstance(annotated, dict) or annotated.get("sha") != sha:
+            break
+        target = annotated.get("object")
+    raise ValueError("GitHub source tag does not resolve to a valid source commit")
+
+
 def verify_release_provenance(source, target_id, version, tag, observed, temporary):
     root = f"https://github.com/getpatched/packaging-{source}/releases/download"
     tag_path = "/".join(quote(part, safe="") for part in tag.split("/"))
@@ -479,12 +507,14 @@ def verify_release_provenance(source, target_id, version, tag, observed, tempora
     for document, version_field in ((build, "version"), (recipe, "packageVersion")):
         if (document.get("source"), document.get("targetId"), document.get(version_field)) != (source, target_id, version):
             raise ValueError("GitHub provenance identity does not match the selected package release")
-    if (not re.fullmatch(r"[a-f0-9]{40}", str(build.get("sourceCommit", "")))
-            or recipe.get("recipeCommit") != build["sourceCommit"]):
+    if not github_commit_id(build.get("sourceCommit")) or recipe.get("recipeCommit") != build["sourceCommit"]:
         raise ValueError("GitHub build and source provenance do not identify the same source commit")
     for field in ("platformPolicySha256", "recipeManifestSha256"):
-        if (not re.fullmatch(r"[a-f0-9]{64}", str(build.get(field, ""))) or recipe.get(field) != build[field]):
+        digest = build.get(field)
+        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest) or recipe.get(field) != digest:
             raise ValueError(f"GitHub build and source provenance disagree on {field}")
+    if resolve_public_source_tag(source, tag, temporary) != build["sourceCommit"]:
+        raise ValueError("GitHub provenance commit does not match the immutable source release tag")
     return {"sourceCommit": build["sourceCommit"], "platformPolicySha256": build["platformPolicySha256"],
             "recipeManifestSha256": build["recipeManifestSha256"], "assets": verified}
 

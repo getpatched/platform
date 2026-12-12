@@ -274,19 +274,32 @@ class LivePublicAptMetadata(unittest.TestCase):
                 self.assertIn("/releases/download/getpatched-source/ubuntu-focal-amd64/", url)
                 path.write_bytes(encoded(path.name))
                 return None
-            record, tag = (binary_response, binary_tag) if path.name.startswith("public-binary") else (source_response, source_tag)
-            self.assertEqual(url, "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe=""))
+            if path.name == "public-source-ref.json":
+                expected = "https://api.github.com/repos/getpatched/packaging-libxml2/git/ref/tags/" + source_tag.replace("+", "%2B")
+                self.assertEqual(url, expected)
+                record = {"ref": f"refs/tags/{source_tag}", "object": {"type": "tag", "sha": "e" * 40}}
+            elif path.name == "public-source-tag.json":
+                self.assertTrue(url.endswith("/git/tags/" + "e" * 40))
+                record = {"sha": "e" * 40, "object": {"type": "commit", "sha": tag_commit}}
+            else:
+                record, tag = (binary_response, binary_tag) if path.name.startswith("public-binary") else (source_response, source_tag)
+                self.assertEqual(url, "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe=""))
             path.write_text(json.dumps(record))
             return "200"
 
         with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
             args = ("libxml2", target_id, version, [binary], [source], Path(temporary))
             binary_response, source_response = binary_record, source_record
+            tag_commit = "c" * 40
             result = LIVE_APT.verify_public_release_assets(*args)
             self.assertEqual(result["source"]["provenanceAssets"], sorted(LIVE_APT.SOURCE_PROVENANCE_ASSETS))
             self.assertEqual(result["binary"]["indexedAssetCount"], 1)
             self.assertEqual(result["source"]["provenance"]["sourceCommit"], "c" * 40)
             self.assertEqual(set(result["source"]["provenance"]["assets"]), set(documents))
+            tag_commit = "d" * 40
+            with self.assertRaisesRegex(ValueError, "does not match the immutable source release tag"):
+                LIVE_APT.verify_public_release_assets(*args, require_provenance=True)
+            tag_commit = "c" * 40
             original = documents["source-provenance.json"]["recipeCommit"]
             documents["source-provenance.json"]["recipeCommit"] = "d" * 40
             with self.assertRaisesRegex(ValueError, "does not match signed index metadata"):
