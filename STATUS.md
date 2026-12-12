@@ -1,5 +1,13 @@
 # GetPatched implementation status
 
+## Poppler, TIFF, and libpng builds on maintained branches — 12 December 2026 UTC
+
+All 24 post-merge target jobs passed on ten automatic push runs across Poppler, TIFF, and libpng. All eight repositories in the Platform release policy now have verified exact-commit build triggers on their maintained branches. The nine public recipe repositories outside the Platform release policy still use pull-request or manual Package CI. [Build matrix and evidence](EVIDENCE.md#poppler-tiff-and-libpng-builds-on-maintained-branches--12-december-2026-utc)
+
+## Public Poppler catalogue correction — 12 December 2026 UTC
+
+The live catalogue now shows the already published Focal amd64 Poppler version as available in the public signed APT repository. Both Debian entries still show no production release. The protected website deployment passed and production index hashes stayed unchanged. [Catalogue PR](https://github.com/getpatched/platform/pull/279) · [Protected deployment](https://github.com/getpatched/platform/actions/runs/48939633043)
+
 ## Libgit2, Brotli, and c-ares builds on maintained branches — 12 December 2026 UTC
 
 Package CI now runs after commits land on libgit2's `main`, `getpatched/focal`, and `getpatched/jammy` branches, and on Brotli and c-ares `getpatched/focal`. All six post-merge jobs passed and verified the exact branch commits, pinned inputs, and temporary signed APT installation. Production staging remains a separate protected workflow. [Builds and verification evidence](EVIDENCE.md#libgit2-brotli-and-c-ares-builds-on-maintained-branches--12-december-2026-utc)
