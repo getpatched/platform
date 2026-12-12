@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Native snapshot schedule delivery — 12 December 2026 UTC
+
+- GitHub created the publisher's first observed native `schedule` run after a 20-hour, 53-minute gap at 00:48:44 UTC. The builder reported all eight suite and channel combinations unchanged. Focal had 3 public and 4 early records, Jammy had 1 public and 1 early record, and both Debian suites had zero eligible records. No snapshot was staged or signed. Rollback and retention also skipped. The separate diagnostic still had no native schedule run when checked after this event. One publisher run confirms delivery resumed. Its regular cadence and the underlying cause remain unverified. [Resumed publisher run](https://github.com/getpatched/platform/actions/runs/48908470864) · [Previous schedule run](https://github.com/getpatched/platform/actions/runs/48709351451) · [Diagnostic history](https://github.com/getpatched/platform/actions/workflows/snapshot-schedule-health.yml)
+
 ## Guarded snapshot recovery — 12 December 2026 UTC
 
 - The protected signing workflow preserves the pointer ETag from inventory through signed registration. The Worker rejects stale activation, checks rollback against the observed pointer ID and ETag, and requires prior activation history for a different rollback target. Tests simulated stale inventory, missing unsigned staging, a pending history write, and overlapping prune and activation. Independent review identified existing limitations in rerunning signing jobs and in retention overlapping uploads outside the shared Actions concurrency group. The runbook gives the supported recovery procedure. All 257 hosted Python checks and 88 Worker tests passed, including the real GPG signature check. [Recovery PR](https://github.com/getpatched/platform/pull/248) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48904521496) · [Protected deployment](https://github.com/getpatched/platform/actions/runs/48904814800)
