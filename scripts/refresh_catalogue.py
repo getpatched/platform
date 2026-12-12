@@ -74,6 +74,9 @@ def validate(rows, catalogue, previous, removed=()):
         if (row["state"] not in ("recipe", "baseline", "retired", "unselected")
                 or (row["state"] == "baseline") != (not row["patches"])):
             raise ValueError("Invalid directory state or patch count")
+        if row["state"] != "unselected" and not all(
+                isinstance(row[k], str) and row[k] for k in ("baseVersion", "version", "commit", "target")):
+            raise ValueError("Invalid recipe identity or version")
         for patch in row["patches"]:
             if not all(isinstance(patch[k], str) and patch[k] for k in ("title", "id", "file")):
                 raise ValueError("Invalid patch metadata")

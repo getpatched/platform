@@ -4113,7 +4113,11 @@ test("only the public directory workflow updates website data and cannot sign or
     const observed = xml(await (await get("catalogue.json")).json());
     assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
     assert.equal(observed.publicIndex.listed, true);
-    assert.equal((await post({ run_attempt: 2 }, { rows: [{ ...rows[0], state: "retired" }], checks })).status, 400);
+    const baseline = rows.find(row => row.state === "baseline");
+    for (const bad of [{ ...baseline, state: "retired" }, { ...baseline, baseVersion: { toString: "bad" } }]) {
+      assert.equal((await post({ run_attempt: 2 }, { rows: [bad], checks })).status, 400);
+      assert.deepEqual(await (await get("recipes.json")).json(), rows);
+    }
     const bundled = env.ASSETS.fetch;
     env.ASSETS.fetch = req => req.url.endsWith("/recipe-removals.json")
       ? Response.json([rows[0].source + "/" + rows[0].target]) : bundled(req);

@@ -3493,7 +3493,8 @@ async function refreshDirectory(request, env) {
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
   const { rows, checks } = await readBoundedJson(request, 8 * 1024 * 1024);
   if (!Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
-      rows.some(row => !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) || (row.state === "baseline") !== !row.patches.length ||
+      rows.some(row => (row.state !== "unselected" && ![row.baseVersion, row.version, row.commit, row.target]
+        .every(value => typeof value === "string" && value)) || !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) || (row.state === "baseline") !== !row.patches.length ||
         !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
       checks.some(check => typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
     return json({ error: "invalid directory" }, 400);

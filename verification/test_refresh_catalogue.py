@@ -28,6 +28,10 @@ class PublicAvailability(unittest.TestCase):
         catalogue = json.loads((ROOT / "site/catalogue.json").read_text())
         validate(rows, catalogue, rows)
         validate(rows[1:], catalogue, rows, [rows[0]["source"] + "/" + rows[0]["target"]])
-        for partial in [[], rows[1:], rows + rows, [dict(rows[0], state="retired")] + rows[1:]]:
+        baseline = next(row for row in rows if row["state"] == "baseline")
+        for invalid in [dict(baseline, state="retired"), dict(baseline, baseVersion={"toString": "bad"})]:
+            with self.assertRaises(ValueError):
+                validate([invalid], catalogue, [])
+        for partial in [[], rows[1:], rows + rows]:
             with self.assertRaises(ValueError):
                 validate(partial, catalogue, rows)
