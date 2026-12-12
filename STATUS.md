@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Libgit2, Brotli, and c-ares builds on maintained branches — 12 December 2026 UTC
+
+Package CI now runs after commits land on libgit2's `main`, `getpatched/focal`, and `getpatched/jammy` branches, and on Brotli and c-ares `getpatched/focal`. All six post-merge jobs passed and verified the exact branch commits, pinned inputs, and temporary signed APT installation. Production staging remains a separate protected workflow. [Builds and verification evidence](EVIDENCE.md#libgit2-brotli-and-c-ares-builds-on-maintained-branches--12-december-2026-utc)
+
 ## Libxml2 builds on maintained branches — 12 December 2026 UTC
 
 Package CI now starts on pushes to `getpatched/focal`, `getpatched/debian-bookworm`, and `getpatched/debian-trixie`. All nine automatic target jobs passed on the actual merge commits. The maintained Trixie branch built its Trixie `+getpatched4` recipe. Each run verified the pinned inputs, upstream cases, and temporary signed binary installation. The existing libxml2 sponsor window still ends on 14 December at 07:11:05.031 UTC. [Focal push](https://github.com/getpatched/packaging-libxml2/actions/runs/48934645556) · [Bookworm push](https://github.com/getpatched/packaging-libxml2/actions/runs/48934551457) · [Trixie push](https://github.com/getpatched/packaging-libxml2/actions/runs/48934570532)
