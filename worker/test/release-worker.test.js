@@ -2334,6 +2334,7 @@ test("release gate requires the named successful package job and exact tested so
   let immutableStatus = 403;
   let releaseTagStatus = 200;
   let actionsStatus = 200;
+  let signerErrors = null;
   let immutableNetworkFailure = false;
   let immutableHeaders = {};
   let immutableOverride;
@@ -2384,6 +2385,7 @@ test("release gate requires the named successful package job and exact tested so
     if (String(url).endsWith("/git/ref/tags/getpatched/1.2.3")) {
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } }, { status: releaseTagStatus });
     }
+    if (String(url).endsWith("/graphql") && signerErrors) return Response.json({ errors: signerErrors }, { headers: { "retry-after": "75" } });
     if (String(url).endsWith("/graphql")) return Response.json({ data: { repository: { object: {
       __typename: "Tag", oid: "d".repeat(40), name: "getpatched/1.2.3",
       tagger: { email: "releases@getpatched.dev", user: { login: signerLogin } },
@@ -2502,6 +2504,17 @@ test("release gate requires the named successful package job and exact tested so
     assert.deepEqual(await provenanceThrottle.json(), { error: "GitHub rate limited the release provenance check" });
     assert.equal(env.RELEASES.entries.size, 0);
     releaseTagStatus = 200;
+    signerErrors = [{ type: "RATE_LIMITED", message: "private upstream details" }];
+    const graphThrottle = await register();
+    assert.equal(graphThrottle.status, 503);
+    assert.equal(graphThrottle.headers.get("retry-after"), "75");
+    assert.deepEqual(await graphThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    signerErrors = [{ type: "FORBIDDEN", message: "private upstream details" }];
+    const signerDenied = await register();
+    assert.equal(signerDenied.status, 400);
+    assert.deepEqual(await signerDenied.json(), { error: "GitHub signer lookup failed" });
+    assert.equal(env.RELEASES.entries.size, 0);
+    signerErrors = null;
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
     sourceReleaseCommit = "f".repeat(40);

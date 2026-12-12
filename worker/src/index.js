@@ -2555,7 +2555,11 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   const signerResponse = await githubGraphqlRequest(env, signerRequest);
   if (!signerResponse.ok) throw await githubHttpError(signerResponse, `GitHub signer lookup returned ${signerResponse.status}`);
   const signerPayload = await signerResponse.json();
-  if (signerPayload.errors?.length) throw new Error("GitHub signer lookup failed");
+  if (signerPayload.errors?.length) {
+    const throttled = signerResponse.headers.get("x-ratelimit-remaining") === "0" || signerPayload.errors.some(
+      (error) => error?.type === "RATE_LIMITED" || /(?:secondary|primary|API) rate limit/i.test(error?.message ?? ""));
+    throw await githubHttpError(signerResponse, "GitHub signer lookup failed", throttled);
+  }
   const signedTag = signerPayload.data?.repository?.object;
   if (signedTag?.__typename !== "Tag" || signedTag.oid !== object.sha || signedTag.name !== tag ||
       !signedTag.tagger?.email || signedTag.tagger.email.toLowerCase() !== annotated.tagger?.email?.toLowerCase() ||
@@ -2786,7 +2790,7 @@ async function githubFetch(url, options) {
   }
 }
 
-async function githubHttpError(response, message) {
+async function githubHttpError(response, message, graphqlThrottled = false) {
   const error = new Error(message);
   error.githubStatus = response.status;
   const retryAfter = response.headers.get("retry-after") || "";
@@ -2796,9 +2800,9 @@ async function githubHttpError(response, message) {
   if ((response.status === 408 || response.status >= 500) && explicit > 0) {
     error.githubRetryAfter = explicit;
   }
-  if (response.status === 403 || response.status === 429) {
+  if (graphqlThrottled || response.status === 403 || response.status === 429) {
     const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
-    if (response.status === 429 || exhausted || retryAfter ||
+    if (graphqlThrottled || response.status === 429 || exhausted || retryAfter ||
         /rate limit/i.test((await response.json().catch(() => null))?.message ?? "")) {
       const reset = exhausted ? Number(response.headers.get("x-ratelimit-reset")) : 0;
       const resetDelay = Number.isSafeInteger(reset) ? reset - Math.floor(Date.now() / 1000) : 0;
