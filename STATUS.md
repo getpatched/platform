@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+The public APT verifier checks the signed suite and architecture, and requires the clean client to use that exact authenticated snapshot. All four public Ubuntu targets passed installation and source retrieval again. [Signed snapshot verification](EVIDENCE.md#exact-signed-public-apt-snapshot--12-december-2026-utc)
+
 The snapshot workflow can continue to protected signing for suites whose public and early builds finish when another suite fails assembly. Main passed the regression checks and read-only inventory. Focal and Jammy remain current, and Focal libxml2 remains within its sponsor window. [Publisher and inventory evidence](EVIDENCE.md#snapshot-assembly-isolation--12-december-2026-utc)
 
 The snapshot builder now keeps every eligible binary revision in the signed index and leaves release provenance on the exact immutable GitHub source release. A disposable Debian Bookworm amd64 client verified both signature formats and installed and retrieved source for both test revisions. Production Ubuntu index hashes stayed unchanged. [Multiversion evidence](EVIDENCE.md#multiple-versions-in-signed-apt-snapshots--12-december-2026-utc)
