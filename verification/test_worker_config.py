@@ -124,7 +124,8 @@ class WorkerRouteConfig(unittest.TestCase):
         self.assertCountEqual(configured, published)
         verifier = (ROOT / ".github/workflows/verify-public-apt.yml").read_text()
         self.assertIn("  workflow_call:\n", verifier)
-        self.assertIn("name: live-public-apt-${{ inputs.source }}-${{ inputs.target_id }}-", verifier)
+        self.assertIn("artifact_prefix: live-public-apt-${{ matrix.source }}-${{ matrix.target_id }}", check)
+        self.assertIn("inputs.artifact_prefix || format('live-public-apt-{0}', inputs.source)", verifier)
 
     def test_r2_self_test_is_manual_main_only_and_does_not_enable_publication(self):
         workflow = (ROOT / ".github" / "workflows" / "r2-storage-self-test.yml").read_text()

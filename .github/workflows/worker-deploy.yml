@@ -117,3 +117,4 @@ jobs:
       source: ${{ matrix.source }}
       target_id: ${{ matrix.target_id }}
       live_ubuntu_sources: true
+      artifact_prefix: live-public-apt-${{ matrix.source }}-${{ matrix.target_id }}

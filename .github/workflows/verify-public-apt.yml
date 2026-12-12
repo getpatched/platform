@@ -39,6 +39,9 @@ on:
         description: Use the clean Ubuntu image's default archives and APT priorities
         type: boolean
         default: false
+      artifact_prefix:
+        description: Distinguish evidence artifacts for jobs in a shared workflow run
+        type: string
 
 permissions:
   contents: read
@@ -121,7 +124,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: live-public-apt-${{ inputs.source }}-${{ inputs.target_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ inputs.artifact_prefix || format('live-public-apt-{0}', inputs.source) }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/live-apt/
           if-no-files-found: error
           retention-days: 30
