@@ -3,18 +3,22 @@
 import argparse
 import datetime as dt
 import hashlib
+import http.client
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_ASSET_BYTES = 64 * 1024 * 1024
+ASSET_DOWNLOAD_ATTEMPTS = 3
+TRANSIENT_ASSET_STATUSES = {408, 429, 500, 502, 503, 504}
 MAX_SNAPSHOT_RELEASES = 32
 PENDING_SPONSOR_DEADLINE = "9999-12-31T23:59:59.999Z"
 SUPPORTED_SNAPSHOT_TARGETS = {"focal": {"amd64"}, "jammy": {"amd64"}, "bookworm": {"amd64"}, "trixie": {"amd64"}}
@@ -198,13 +202,13 @@ def public_asset_url(endpoint, release, asset):
     path = f"/pool/main/{source[0]}/{source}/{asset['name']}"
     request = urllib.request.Request(endpoint + path, method="GET")
     try:
-        PUBLISH.open_without_redirect(request, timeout=60)
+        with PUBLISH.open_without_redirect(request, timeout=60):
+            raise RuntimeError("public pool asset lookup did not redirect to an immutable GitHub Release asset")
     except urllib.error.HTTPError as error:
         if error.code not in (301, 302, 303, 307, 308):
-            raise RuntimeError(f"public pool asset lookup returned HTTP {error.code}") from None
-        destination = error.headers.get("Location", "")
-    else:
-        raise RuntimeError("public pool asset lookup did not redirect to an immutable GitHub Release asset")
+            raise
+        with error:
+            destination = error.headers.get("Location", "")
     parsed = urllib.parse.urlsplit(destination)
     owner, repository = release["repository"].split("/")
     prefix = f"/{owner}/{repository}/releases/download/"
@@ -213,21 +217,22 @@ def public_asset_url(endpoint, release, asset):
     return destination
 
 
-def download_asset(endpoint, channel, release, asset, target, *, private_binary=False):
+def open_release_asset(endpoint, channel, release, asset, private_binary):
     if private_binary:
         url = (f"{endpoint}/internal/repository-snapshots/{channel}/releases/"+
                f"{urllib.parse.quote(release['id'], safe='')}/assets/{urllib.parse.quote(asset['name'], safe='')}")
-        request = urllib.request.Request(url, headers=request_headers())
-    else:
-        url = public_asset_url(endpoint, release, asset)
-        request = urllib.request.Request(url)
+        return PUBLISH.open_without_redirect(urllib.request.Request(url, headers=request_headers()), timeout=180)
+    url = public_asset_url(endpoint, release, asset)
+    return urllib.request.build_opener().open(urllib.request.Request(url), timeout=180)
+
+
+def write_verified_asset(response, asset, target):
     total = 0
     digest = hashlib.sha256()
-    open_asset = PUBLISH.open_without_redirect if private_binary else urllib.request.build_opener().open
-    with open_asset(request, timeout=180) as response, target.open("xb") as output:
-        declared = response.headers.get("Content-Length")
-        if declared is not None and (not declared.isdigit() or int(declared) > MAX_ASSET_BYTES):
-            raise ValueError("package asset exceeds the 64 MiB limit")
+    declared = response.headers.get("Content-Length")
+    if declared is not None and (not declared.isdigit() or int(declared) > MAX_ASSET_BYTES):
+        raise ValueError("package asset exceeds the 64 MiB limit")
+    with target.open("xb") as output:
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
@@ -237,9 +242,38 @@ def download_asset(endpoint, channel, release, asset, target, *, private_binary=
                 raise ValueError("package asset exceeds the 64 MiB limit")
             digest.update(chunk)
             output.write(chunk)
+    if declared is not None and total < int(declared):
+        raise ConnectionError("package asset transfer ended before Content-Length")
     if not total or digest.hexdigest() != asset["sha256"]:
-        target.unlink(missing_ok=True)
         raise ValueError(f"downloaded package asset did not match its release SHA-256: {asset['name']}")
+
+
+def download_asset(endpoint, channel, release, asset, target, *, private_binary=False):
+    # Use a fresh temporary file for each read. A failed transfer must never
+    # become a pool file or overwrite an existing verified file.
+    transient_errors = (TimeoutError, ConnectionError, http.client.IncompleteRead)
+    for attempt in range(ASSET_DOWNLOAD_ATTEMPTS):
+        with tempfile.TemporaryDirectory(prefix=".snapshot-asset-", dir=target.parent) as temporary:
+            candidate = Path(temporary) / "asset"
+            try:
+                with open_release_asset(endpoint, channel, release, asset, private_binary) as response:
+                    write_verified_asset(response, asset, candidate)
+            except urllib.error.HTTPError as error:
+                error.close()
+                reason = f"HTTP {error.code}"
+                retryable = error.code in TRANSIENT_ASSET_STATUSES
+            except urllib.error.URLError as error:
+                reason = "connection failed"
+                retryable = isinstance(error.reason, transient_errors)
+            except transient_errors:
+                reason = "transfer interrupted"
+                retryable = True
+            else:
+                os.link(candidate, target)
+                return
+        if not retryable or attempt == ASSET_DOWNLOAD_ATTEMPTS - 1:
+            raise RuntimeError(f"could not download snapshot asset {asset['name']}: {reason}") from None
+        time.sleep(2 ** attempt)
 
 
 def index_manifest(repository, suite="focal"):
