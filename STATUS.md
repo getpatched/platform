@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+GitHub delivered a native snapshot run at 15:09 UTC after a 14-hour gap. The Ubuntu archives were current and the workflow skipped signing and activation. The Bookworm TIFF refresh now uses exact Debian archive imports in the maintained CI workflow. Platform release qualification remains pending. [Native run and TIFF evidence](EVIDENCE.md#native-snapshot-delivery-resumed-and-bookworm-tiff-refresh--12-december-2026-utc)
+
 ## Package CI rollout and release status — 12 December 2026 UTC
 
 All 13 reviewed changes merged and all 19 post-merge jobs passed across the nine repositories outside Platform's release policy. All 17 active public recipe repositories have hosted evidence for automatic builds across 33 maintained branches. The refreshed Expat branches and the Apache installed HTTP check passed five additional target jobs. [Branch and test evidence](EVIDENCE.md#package-ci-outside-platform-release-policy--12-december-2026-utc)
