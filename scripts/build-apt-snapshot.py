@@ -22,6 +22,7 @@ MAX_ASSET_BYTES = 64 * 1024 * 1024
 ASSET_DOWNLOAD_ATTEMPTS = 3
 TRANSIENT_ASSET_STATUSES = {408, 429, 500, 502, 503, 504}
 INTERRUPTED_ASSET_READ = (TimeoutError, ConnectionError, http.client.IncompleteRead, ssl.SSLEOFError)
+GATEWAY_VALIDATION_STATUSES = {502, 503}
 MAX_SNAPSHOT_RELEASES = 32
 PENDING_SPONSOR_DEADLINE = "9999-12-31T23:59:59.999Z"
 SUPPORTED_SNAPSHOT_TARGETS = {"focal": {"amd64"}, "jammy": {"amd64"}, "bookworm": {"amd64"}, "trixie": {"amd64"}}
@@ -263,7 +264,10 @@ def download_asset(endpoint, channel, release, asset, target, *, private_binary=
             except urllib.error.HTTPError as error:
                 error.close()
                 reason = f"HTTP {error.code}"
-                retryable = error.code in TRANSIENT_ASSET_STATUSES
+                # The Worker uses these statuses for stored release identity and checksum failures.
+                gateway_error = urllib.parse.urlsplit(error.url).hostname == urllib.parse.urlsplit(endpoint).hostname
+                retryable = (error.code in TRANSIENT_ASSET_STATUSES and
+                             not (gateway_error and error.code in GATEWAY_VALIDATION_STATUSES))
             except urllib.error.URLError as error:
                 reason = "connection failed"
                 cause = error.reason

@@ -393,6 +393,8 @@ class SnapshotAssemblyContract(unittest.TestCase):
     def test_download_stops_on_credentials_or_bad_digest_and_bounds_transient_retries(self):
         failures = [
             (HTTPError("https://example.test/asset", 401, "denied", {}, None), RuntimeError, "HTTP 401", 1),
+            (HTTPError("https://repo.getpatched.dev/asset", 502, "stored checksum", {}, None), RuntimeError, "HTTP 502", 1),
+            (HTTPError("https://repo.getpatched.dev/asset", 503, "stored release identity", {}, None), RuntimeError, "HTTP 503", 1),
             (asset_response(b"bad bytes"), ValueError, "SHA-256", 1),
             (TimeoutError(), RuntimeError, "transfer interrupted", 3),
             (URLError(socket.gaierror(socket.EAI_NONAME, "unknown host")), RuntimeError, "connection failed", 1),
