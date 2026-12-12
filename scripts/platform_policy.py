@@ -8,6 +8,8 @@ SUPPORTED_DISTRIBUTIONS = {"Ubuntu", "Debian"}
 SUPPORTED_ARCHITECTURES = {"amd64", "arm64"}
 TARGET_ID_RE = re.compile(r"^[a-z0-9]+-[a-z0-9][a-z0-9.-]*-(amd64|arm64)$")
 SOURCE_BRANCH_RE = re.compile(r"^getpatched/[a-z0-9][a-z0-9._/-]*$")
+SNAPSHOT_TIMESTAMP_RE = re.compile(r"[0-9]{8}T[0-9]{6}Z")
+DEBIAN_ARCHIVES = {"debian", "debian-security"}
 
 
 def package_ecosystem_matches_target(distribution, release_version, ecosystem):
@@ -62,7 +64,7 @@ def target_profile(config, target_id):
     if not isinstance(sources, list) or not sources:
         raise ValueError("target must pin at least one APT snapshot source")
     snapshot = profile.get("archiveSnapshot")
-    if not isinstance(snapshot, str) or not re.fullmatch(r"[0-9]{8}T[0-9]{6}Z", snapshot):
+    if not isinstance(snapshot, str) or not SNAPSHOT_TIMESTAMP_RE.fullmatch(snapshot):
         raise ValueError("target must pin an immutable archive snapshot timestamp")
     allowed_hosts = {
         "Ubuntu": {"snapshot.ubuntu.com"},
@@ -93,6 +95,34 @@ def target_profile(config, target_id):
 
 def target_source_branch(config, target_id):
     return target_profile(config, target_id)["sourceBranch"]
+
+
+def package_archive_profile(profile, policy):
+    """Apply package-specific Debian timestamps to the target's existing archives."""
+    if "archiveSnapshots" not in policy:
+        return profile
+    snapshots = policy["archiveSnapshots"]
+    if (profile["distribution"] != "Debian" or not isinstance(snapshots, dict)
+            or snapshots.keys() != DEBIAN_ARCHIVES
+            or any(not isinstance(value, str) or not SNAPSHOT_TIMESTAMP_RE.fullmatch(value)
+                   for value in snapshots.values())):
+        raise ValueError("package archiveSnapshots must pin both Debian archive timestamps")
+    sources = []
+    seen = set()
+    for source in profile["aptSources"]:
+        uri = urlsplit(source["uri"])
+        match = re.fullmatch(r"/archive/(debian|debian-security)/([0-9]{8}T[0-9]{6}Z)/", uri.path)
+        if not match or match[2] != profile["archiveSnapshot"] or uri.query or uri.fragment:
+            raise ValueError("package archiveSnapshots require canonical Debian target archive URLs")
+        archive = match[1]
+        seen.add(archive)
+        path = f"/archive/{archive}/{snapshots[archive]}/"
+        sources.append(dict(source, uri=uri._replace(path=path).geturl()))
+    if seen != DEBIAN_ARCHIVES:
+        raise ValueError("package archiveSnapshots require both Debian target archives")
+    resolved = dict(profile, aptSources=sources, archiveSnapshots=dict(snapshots))
+    del resolved["archiveSnapshot"]
+    return resolved
 
 
 def package_target_policy(config, package, target_id):
@@ -192,8 +222,10 @@ def package_target_policy(config, package, target_id):
                     "scanner absence alone is not remediation evidence"
                 )):
             raise ValueError(f"package {package}/{target_id} has an invalid follow-up CVE assessment")
-    ecosystem = policy.get("packageEcosystem", target_profile(config, target_id)["packageEcosystem"])
     profile = target_profile(config, target_id)
+    if "archiveSnapshots" in policy:
+        package_archive_profile(profile, policy)
+    ecosystem = policy.get("packageEcosystem", profile["packageEcosystem"])
     if not isinstance(ecosystem, str) or not package_ecosystem_matches_target(
         profile["distribution"], profile["releaseVersion"], ecosystem
     ):

@@ -177,6 +177,10 @@ def load_recipe(root, platform_config, target_id=None):
 
     profile = target_profile(platform_config, target["id"])
     central = package_target_policy(platform_config, package, target["id"])
+    if "archiveSnapshots" in central:
+        snapshot_file = recipe_path(root, f"ci/{target['id']}/archive-snapshots.json")
+        if load_json(snapshot_file) != central["archiveSnapshots"]:
+            raise RuntimeError("Recipe Debian archive snapshots differ from platform target policy")
     base = target.get("base", {})
     source = target.get("source", {})
     version = source.get("version")

@@ -9,7 +9,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_environment import offline_resolver_config, runner_ca_bundle
+from build_environment import offline_resolver_config, runner_ca_bundle, verify_exact_archive_imports
 
 
 class RunnerCaBundleTests(unittest.TestCase):
@@ -59,6 +59,24 @@ class OfflineResolverConfigTests(unittest.TestCase):
 
 
 class PinnedAptSourceTests(unittest.TestCase):
+    def test_exact_archive_import_requires_direct_success_for_every_override_uri(self):
+        primary = "https://snapshot.debian.org/archive/debian/20261203T204948Z/"
+        security = "https://snapshot.debian.org/archive/debian-security/20261203T232339Z/"
+        profile = {"archiveSnapshots": {}, "aptSources": [{"uri": primary}, {"uri": security}]}
+        with patch("build_environment.subprocess.run") as request:
+            request.return_value.stdout = "200"
+            verify_exact_archive_imports({})
+            request.assert_not_called()
+            verify_exact_archive_imports(profile)
+            self.assertEqual([call.args[0][-1] for call in request.call_args_list], [primary, security])
+            options = request.call_args.args[0]
+            self.assertIn("--head", options)
+            self.assertEqual(options[1], "--disable")
+            self.assertNotIn("--location", options)
+            request.return_value.stdout = "302"
+            with self.assertRaisesRegex(RuntimeError, r"exact archive import.*HTTP 302"):
+                verify_exact_archive_imports(profile)
+
     def test_container_builds_remove_image_default_apt_sources(self):
         for name in ("packaging", "baseline", "patched-scan"):
             with self.subTest(container=name):

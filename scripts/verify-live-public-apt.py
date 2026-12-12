@@ -15,7 +15,8 @@ from urllib.parse import quote
 from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from platform_policy import apt_source_list, target_profile
+from build_environment import verify_exact_archive_imports
+from platform_policy import apt_source_list, package_archive_profile, target_profile
 
 
 REPOSITORY = "https://repo.getpatched.dev"
@@ -311,7 +312,7 @@ def live_target_policy(config, source, target_id, *, promotion=False):
             or access.get("sponsorDelayHours") != expected_delay):
         raise ValueError("selected source and target are not configured for "
                          + ("sponsor-first promotion" if promotion else "immediate public access"))
-    return {"profile": profile, "target": target, "suite": profile["codename"],
+    return {"profile": package_archive_profile(profile, target), "target": target, "suite": profile["codename"],
             "architecture": profile["architecture"]}
 
 
@@ -564,7 +565,10 @@ def verify_live_source(args):
             immutable_releases = verify_public_release_assets(args.source, args.target_id, version,
                                                               artifact_records, source_assets, temp)
 
-        source_lines = [] if args.live_vendor_sources else client_apt_source_list(profile)
+        source_lines = []
+        if not args.live_vendor_sources:
+            verify_exact_archive_imports(profile)
+            source_lines = client_apt_source_list(profile)
         source_lines.extend([
             f"deb [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
             f"deb-src [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
