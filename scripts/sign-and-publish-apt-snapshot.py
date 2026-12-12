@@ -145,6 +145,8 @@ def publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture,
         if completed:
             return completed
         raise
+    if "active_pointer_etag" not in manifest:
+        raise RuntimeError("staged build predates inventory binding; start a fresh snapshot publication")
     PUBLISH.verify_release_indexes(repository, suite)
     paths = (f"dists/{suite}/InRelease", f"dists/{suite}/Release.gpg", "getpatched-archive-keyring.gpg")
     if state == "registered":

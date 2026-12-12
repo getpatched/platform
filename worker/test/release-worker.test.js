@@ -1820,6 +1820,21 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(locked.headers.get("retry-after"), null, "a prune response must not trigger a repeat of earlier target deletions");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
     bucket.entries.delete(lease);
+    const list = bucket.list.bind(bucket);
+    bucket.list = async (options) => {
+      if (options.prefix === "repository-snapshot-builds/public/") {
+        const held = bucket.entries.get(lease);
+        bucket.entries.set(lease, { ...held, value: { ...held.value, expires_at: 0 } });
+      }
+      return list(options);
+    };
+    const lostLease = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    bucket.list = list;
+    assert.equal(lostLease.status, 409);
+    assert.equal(bucket.entries.has(staleSignedKey), true);
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${staleBuildId}.json`), true);
     const activeObject = bucket.blobs.get(`repository-snapshots/public/${ids[0]}/${files[0].path}`);
     activeObject.customMetadata.path = "tampered";
     const refused = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {

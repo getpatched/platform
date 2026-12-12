@@ -74,7 +74,7 @@ class AptSnapshotPublisher(unittest.TestCase):
             "dists/focal/Release.gpg": b"original detached signature",
             "getpatched-archive-keyring.gpg": b"original archive key",
         }
-        manifest = {"release_ids": ["pilot"]}
+        manifest = {"release_ids": ["pilot"], "active_pointer_etag": "inventory-etag"}
         state = [
             {"id": finished, "state": "active", "active_pointer_etag": "pointer-etag"},
             {"id": interrupted, "state": "registered",

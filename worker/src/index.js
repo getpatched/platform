@@ -487,10 +487,11 @@ function validRetainedSnapshot(snapshot, channel, id, suite = "focal", architect
   return true;
 }
 
-async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) {
+async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, assertLease) {
   const now = Date.now();
   const target = repositoryTarget(suite, architecture);
-  const active = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
+  const currentKey = repositoryCurrentKey(channel, target);
+  const active = await readRecord(env.RELEASES, currentKey);
   const pointer = active?.record;
   const activeId = pointer?.id ?? null;
   if (activeId !== null && !validSnapshotId(activeId, channel, suite, architecture)) {
@@ -569,8 +570,17 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
   const snapshotBatch = candidates.filter((id) => !remainingBuilds.has(id)).slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
   let deletedObjects = 0;
   // A retry must never see an unsigned manifest survive its signed record.
-  for (const build of buildBatch) deletedObjects += await deleteRepositorySnapshotBuild(env, channel, build.id);
-  for (const id of snapshotBatch) deletedObjects += await deleteRepositorySnapshot(env, channel, id);
+  for (const build of buildBatch) {
+    await assertLease();
+    deletedObjects += await deleteRepositorySnapshotBuild(env, channel, build.id);
+  }
+  for (const id of snapshotBatch) {
+    if ((await readRecord(env.RELEASES, currentKey))?.etag !== active?.etag) {
+      throw requestError("repository pointer moved during retention", 409);
+    }
+    await assertLease();
+    deletedObjects += await deleteRepositorySnapshot(env, channel, id);
+  }
 
   return {
     retained_snapshots: retainedIds.size,
@@ -588,7 +598,7 @@ async function pruneRepositorySnapshotChannel(env, channel) {
   for (const [suite, architectures] of Object.entries(REPOSITORY_TARGETS)) {
     for (const architecture of Object.keys(architectures)) {
       results.push(await withReleaseLease(env, snapshotLeaseKey(channel, suite, architecture),
-        () => pruneRepositorySnapshotTarget(env, channel, suite, architecture)));
+        (assertLease) => pruneRepositorySnapshotTarget(env, channel, suite, architecture, assertLease)));
     }
   }
   return results.reduce((total, result) => Object.fromEntries(
@@ -2909,7 +2919,12 @@ async function withReleaseLease(env, lockKey, operation) {
   const acquired = await writeRecord(env.RELEASES, lockKey, lease, previous?.etag);
   if (!acquired) throw leaseBusyError();
   try {
-    return await operation();
+    return await operation(async () => {
+      const current = await readRecord(env.RELEASES, lockKey);
+      if (current?.record.owner !== owner || current.record.expires_at <= Date.now()) {
+        throw requestError("storage operation lost its reconciliation lease", 409);
+      }
+    });
   } finally {
     const current = await readRecord(env.RELEASES, lockKey);
     if (current?.record.owner === owner) {
