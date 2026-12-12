@@ -646,7 +646,8 @@ class MemorySnapshotBucket extends MemoryBucket {
     const delimitedPrefixes = delimiter ? keys.filter((key) => key.endsWith(delimiter)) : [];
     return { objects: keys.filter((key) => !delimitedPrefixes.includes(key)).map((key) => ({
       key, customMetadata: this.entries.get(key)?.customMetadata,
-    })), delimitedPrefixes, truncated, ...(truncated ? { cursor: keys.at(-1) } : {}) };
+    })), delimitedPrefixes: delimitedPrefixes.map((key) => this.groupWithoutDelimiter ? key.slice(0, -delimiter.length) : key),
+    truncated, ...(truncated ? { cursor: keys.at(-1) } : {}) };
   }
   async get(key) {
     const object = this.blobs.get(key);
@@ -1988,6 +1989,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.blobs.has(unrelated), true, "cleanup remains scoped to canonical snapshot IDs");
     const lateHistorical = `repository-snapshots/public/${ids[7]}/${files[0].path}`;
     bucket.blobs.set(lateHistorical, { bytes: Buffer.from("x") });
+    bucket.groupWithoutDelimiter = true;
     const afterLateUpload = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
       method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
     }), env);

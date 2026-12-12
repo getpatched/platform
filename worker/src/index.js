@@ -446,10 +446,10 @@ async function listRetentionEntries(bucket, prefix, channel, suite, architecture
       if (validSnapshotId(id, channel, suite, architecture)) manifests.add(id);
     }
     for (const group of page.delimitedPrefixes) {
-      if (typeof group !== "string" || !group.startsWith(prefix) || !group.endsWith("/")) {
+      if (typeof group !== "string" || !group.startsWith(prefix)) {
         throw new Error("R2 retention listing escaped its grouped prefix");
       }
-      const id = group.slice(prefix.length, -1);
+      const id = group.slice(prefix.length).replace(/\/$/, "");
       if (validSnapshotId(id, channel, suite, architecture)) payloads.add(id);
     }
     if (manifestCount > MAX_RETENTION_MANIFESTS) throw new Error("retention manifest inventory exceeds its safety limit");
