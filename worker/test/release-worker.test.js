@@ -1551,6 +1551,14 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const rollbackUrl = `https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/rollback`;
     const activeEtag = bucket.entries.get("repository-current/public.json").etag;
     const guard = (id, etag = activeEtag) => JSON.stringify({ expected_active_id: id, expected_active_etag: etag });
+    bucket.put = async (key, ...args) => {
+      if (key === historyKey) throw new Error("transient history write failure");
+      return put(key, ...args);
+    };
+    const pendingHistory = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
+    bucket.put = put;
+    assert.equal(pendingHistory.status, 503);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const stale = await gateway.fetch(request(rollbackUrl, "POST", guard(firstId)), env);
     assert.equal(stale.status, 409);
     const staleEtag = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId, "older-pointer-version")), env);
