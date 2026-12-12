@@ -1,5 +1,50 @@
 # GetPatched evidence index
 
+## Package CI outside Platform release policy — 12 December 2026 UTC
+
+The independent review verified that all 13 callers still use their exact tooling pins, existing PR, merge queue, dispatch and drift triggers, and read-only permissions. Each new push filter covers maintained refs and the package job skips branch deletion. The following checkpoint reflects GitHub Actions at 06:51 UTC.
+
+| Package repository and branch | PR | Merge SHA | Actions run | Target build result |
+| --- | --- | --- | --- | --- |
+| apache2 `main` | [#4](https://github.com/getpatched/packaging-apache2/pull/4) | `d9c1bcc751c9` | [48942105762](https://github.com/getpatched/packaging-apache2/actions/runs/48942105762) | Passed 1 target job |
+| bind9 `main` | [#4](https://github.com/getpatched/packaging-bind9/pull/4) | `2b1259b6df27` | [48942231058](https://github.com/getpatched/packaging-bind9/actions/runs/48942231058) | Passed 1 target job |
+| curl `main` | [#11](https://github.com/getpatched/packaging-curl/pull/11) | `5391d712e39b` | [48943048253](https://github.com/getpatched/packaging-curl/actions/runs/48943048253) | Push verification pending |
+| expat `main` | [#26](https://github.com/getpatched/packaging-expat/pull/26) | `149c36e1c324` | [48941943367](https://github.com/getpatched/packaging-expat/actions/runs/48941943367) | Passed 2 target jobs |
+| expat `getpatched/debian-bookworm` | [#24](https://github.com/getpatched/packaging-expat/pull/24) | `4267453e65ea` | [48941927474](https://github.com/getpatched/packaging-expat/actions/runs/48941927474) | Passed 2 target jobs |
+| expat `getpatched/debian-trixie` | [#25](https://github.com/getpatched/packaging-expat/pull/25) | `f8c03c9736ac` | [48941927197](https://github.com/getpatched/packaging-expat/actions/runs/48941927197) | Passed 2 target jobs |
+| ffmpeg `main` | [#4](https://github.com/getpatched/packaging-ffmpeg/pull/4) | Pending | [PR run 48941655008](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48941655008) | PR checks running |
+| imagemagick `getpatched/debian-trixie` | [#12](https://github.com/getpatched/packaging-imagemagick/pull/12) | `1228280a4067` | [48943800390](https://github.com/getpatched/packaging-imagemagick/actions/runs/48943800390) | Push verification pending |
+| openssh `main` | [#4](https://github.com/getpatched/packaging-openssh/pull/4) | `e8497162f965` | [48942119274](https://github.com/getpatched/packaging-openssh/actions/runs/48942119274) | Passed 1 target job |
+| packagekit `main` | [#5](https://github.com/getpatched/packaging-packagekit/pull/5) | `3c2cd7f52077` | [48941960213](https://github.com/getpatched/packaging-packagekit/actions/runs/48941960213) | Passed 1 target job |
+| python-msgpack `main` | [#20](https://github.com/getpatched/packaging-python-msgpack/pull/20) | `6e1cbc6d009c` | [48942046962](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48942046962) | Passed 2 target jobs |
+| python-msgpack `getpatched/debian-bookworm` | [#21](https://github.com/getpatched/packaging-python-msgpack/pull/21) | `e18be886545b` | [48941943249](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48941943249) | Passed 2 target jobs |
+| python-msgpack `getpatched/debian-trixie` | [#22](https://github.com/getpatched/packaging-python-msgpack/pull/22) | `b68b04e0046f` | [48941928907](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48941928907) | Passed 2 target jobs |
+
+For completed push runs, the merge trees matched the independently reviewed trees. Each report matched the pushed commit, reusable workflow revision, expected target and amd64 architecture, candidate and source versions, source-asset hashes and sizes, toolchain inventory hash, and binary list. Each completed target job verified a temporary signed installation and retained its paired scans. The builds used Debian userspace containers with the runner's shared kernel. [Kernel scope](docs/project-policies.md#support-scope)
+
+The first Expat maintained-branch push runs passed their existing checks. Their reports exposed that the separate upstream suite was only configured on `main`. The two existing suite PRs were refreshed with the maintained workflow pins, passed independent review and hosted checks, and merged. The four follow-up target jobs verified both exact branch tips and ran the supported upstream UTF-8 suites, signed installation, and installed compatibility. The Bookworm harness uses the candidate build's internal static test library. The installed consumer check separately exercises the packaged library. [Expat #19](https://github.com/getpatched/packaging-expat/pull/19) · [Push 48942931469](https://github.com/getpatched/packaging-expat/actions/runs/48942931469) · [Expat #20](https://github.com/getpatched/packaging-expat/pull/20) · [Push 48942976474](https://github.com/getpatched/packaging-expat/actions/runs/48942976474)
+
+The authenticated read-only inventory found three public and four early Focal release records and one each for Jammy. These snapshots were current. The exact Focal libxml2 release was absent from public inventory. Bookworm and Trixie each had zero releases and no active snapshots. Index assembly, signing, publication, rollback, and pruning skipped. Anonymous probes matched the prior Focal and Jammy `InRelease` hashes, received the expected denial for all 11 libxml2 probes, and reached the isolated preview health endpoint. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48942054540) · [Signed public baseline](#clean-clients-with-default-ubuntu-archives--12-december-2026-utc)
+
+## Debian vendor version comparison — 12 December 2026 UTC
+
+The read-only check authenticated Bookworm and Trixie main, updates, and security `InRelease` metadata against Debian's published archive fingerprints. All six source indexes and six amd64 binary indexes matched the SHA-256 digests and sizes in the signed metadata. Version ordering was checked offline with Debian's `dpkg`. This table covers the representative binary shown for each candidate and the highest version in the three audited pockets. [Debian archive signing keys](https://ftp-master.debian.org/keys.html)
+
+| Suite | Binary | GetPatched build | Highest signed Debian version | Ordering |
+| --- | --- | --- | --- | --- |
+| Bookworm | `poppler-utils` | `22.12.0-2+deb12u3+getpatched1` | `22.12.0-2+deb12u3` | Newer |
+| Trixie | `poppler-utils` | `25.03.0-5+deb13u4+getpatched1` | `25.03.0-5+deb13u4` | Newer |
+| Bookworm | `libtiff6` | `4.5.0-6+deb12u4+getpatched5` | `4.5.0-6+deb12u5` | Older |
+| Trixie | `libtiff6` | `4.7.0-3+deb13u3+getpatched3` | `4.7.0-3+deb13u3` | Newer |
+| Bookworm | `libexpat1` | `2.5.0-1+deb12u5+getpatched2` | `2.5.0-1+deb12u5` | Newer |
+| Trixie | `libexpat1` | `2.9.0-1~deb13u1+getpatched2` | `2.9.0-1~deb13u1` | Newer |
+| Bookworm | `python3-msgpack` | `1.0.3-2+getpatched1` | `1.0.3-2+b1` | Newer |
+| Trixie | `python3-msgpack` | `1.0.3-3+getpatched1` | `1.0.3-3+b4` | Newer |
+| Trixie | `curl` | `8.14.1-2+deb13u7+getpatched1` | `8.14.1-2+deb13u7` | Newer |
+| Trixie | `imagemagick-7.q16` | `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2` | `8:7.1.1.43+dfsg1-1+deb13u15` | Older |
+
+Bookworm TIFF and Trixie ImageMagick would lose normal APT candidate selection to newer Debian packages. The proposed TIFF Bookworm refresh still needs its separate release verification. Trixie ImageMagick stays historical and Debian carries both tracked fixes. Debian production publication remains disabled for both suites. Version ordering does not establish release eligibility. [Bookworm TIFF refresh CI](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262) · [ImageMagick vendor update](https://github.com/getpatched/packaging-imagemagick/pull/10) · [Platform release policy](packages.json)
+
 ## Poppler, TIFF, and libpng builds on maintained branches — 12 December 2026 UTC
 
 The recipe workflows now build each manifest target at the tip of a push to a maintained branch and skip deleted refs. Package CI uses read-only permissions and temporary signed APT repositories. These runs exercise package builds and configured tests. Publication still requires separate Platform verification and release authorization.
