@@ -21,6 +21,10 @@ on:
         description: Compare signed APT files with public immutable GitHub release assets
         type: boolean
         default: false
+      require_provenance:
+        description: Require and validate both provenance files on the immutable source release
+        type: boolean
+        default: false
       live_ubuntu_sources:
         description: Legacy alias for live_vendor_sources
         type: boolean
@@ -45,6 +49,10 @@ on:
         default: false
       verify_release_assets:
         description: Compare signed APT files with public immutable GitHub release assets
+        type: boolean
+        default: false
+      require_provenance:
+        description: Require and validate both provenance files on the immutable source release
         type: boolean
         default: false
       live_ubuntu_sources:
@@ -82,6 +90,7 @@ jobs:
           TARGET_ID: ${{ inputs.target_id }}
           VERIFY_PROMOTION: ${{ inputs.verify_promotion }}
           VERIFY_RELEASE_ASSETS: ${{ inputs.verify_release_assets }}
+          REQUIRE_PROVENANCE: ${{ inputs.require_provenance }}
           LIVE_VENDOR_SOURCES: ${{ inputs.live_vendor_sources || inputs.live_ubuntu_sources }}
         shell: bash
         run: |
@@ -91,6 +100,9 @@ jobs:
           fi
           if [[ "$VERIFY_RELEASE_ASSETS" == true ]]; then
             args+=(--verify-release-assets)
+          fi
+          if [[ "$REQUIRE_PROVENANCE" == true ]]; then
+            args+=(--require-provenance)
           fi
           if [[ "$LIVE_VENDOR_SOURCES" == true ]]; then
             args+=(--live-vendor-sources)
