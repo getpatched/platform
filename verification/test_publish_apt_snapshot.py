@@ -406,6 +406,9 @@ class AptSnapshotPublisher(unittest.TestCase):
         }
         with patch.dict(os.environ, values, clear=True):
             PUBLISH.validate_identity()
+            with patch.object(PUBLISH, "open_without_redirect", return_value=io.BytesIO(b"[]")):
+                with self.assertRaisesRegex(RuntimeError, "did not issue an OIDC token"):
+                    PUBLISH.request_token()
         with patch.dict(os.environ, {**values, "GITHUB_EVENT_NAME": "workflow_run"}, clear=True):
             PUBLISH.validate_identity()
         with patch.dict(os.environ, {**values, "GITHUB_REF": "refs/heads/feature"}, clear=True):

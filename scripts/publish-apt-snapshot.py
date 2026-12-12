@@ -179,7 +179,8 @@ def request_token():
     url += separator + urllib.parse.urlencode({"audience": "getpatched-release-gateway"})
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
     with open_without_redirect(request, timeout=20) as response:
-        token = json.load(response).get("value")
+        payload = json.load(response)
+    token = payload.get("value") if isinstance(payload, dict) else None
     if not isinstance(token, str) or not token:
         raise RuntimeError("GitHub did not issue an OIDC token")
     return token
