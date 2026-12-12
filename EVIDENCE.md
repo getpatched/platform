@@ -1,5 +1,19 @@
 # GetPatched evidence index
 
+## Installed package checks for Debian vendor rebuilds — 12 December 2026 UTC
+
+The installed tests exercise the exact Trixie amd64 rebuilds after a temporary signed installation, with external network access disabled. The checks use locally generated media, messages, or DNS data. The build jobs keep their paired scans and required source and toolchain provenance. This checkpoint reflects GitHub Actions at 08:19 UTC.
+
+| Package | Installed test | PR and hosted check | Verified merge commit and push run |
+| --- | --- | --- | --- |
+| openssh | Sign and verify an ordinary message with Ed25519; reject the modified message | [#5](https://github.com/getpatched/packaging-openssh/pull/5) · [48949630847](https://github.com/getpatched/packaging-openssh/actions/runs/48949630847) | [`b35e666cc988` · 48950172493](https://github.com/getpatched/packaging-openssh/actions/runs/48950172493) |
+| bind9 | Resolve the expected A record with both `dig` and `host` on loopback | [#5](https://github.com/getpatched/packaging-bind9/pull/5) · [48950148767](https://github.com/getpatched/packaging-bind9/actions/runs/48950148767) | [`f5a41f7daacd` · 48950961664](https://github.com/getpatched/packaging-bind9/actions/runs/48950961664) |
+| ffmpeg | Generate, encode, and probe a FLAC stream; compare decoded PCM byte for byte | [#5](https://github.com/getpatched/packaging-ffmpeg/pull/5) · [48949359615](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48949359615) | Waiting for PR or push verification |
+
+The previous exact FFmpeg build also invoked 1,631 distinct upstream FATE test names through Debian's build rules. The OpenSSH build invoked `unit` and `compat-tests`. These build-time tests are separate from the installed checks in the table. [FFmpeg build job](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48944793389/job/150537994219) · [OpenSSH build job](https://github.com/getpatched/packaging-openssh/actions/runs/48942119274/job/150529398688)
+
+BIND and OpenSSH also passed local tests using stock Debian Trixie amd64 utilities in a disposable container. The verified push results above cover the rebuilt packages, and their artifacts match the exact merge commit, candidate and source versions, source asset sizes and hashes, toolchain inventory, and selected binaries. No production binary, index, signing key, or release was published.
+
 ## Branch deletion guard for libarchive and libxml2 — 12 December 2026 UTC
 
 The five maintained workflows now skip their package job on push events that delete a branch. GitHub can report the default-branch SHA for such an event. Independent review confirmed the new condition preserved normal push builds, pull requests, merge queues, manual dispatch, and scheduled drift. The existing read-only permissions, tooling pins, and target matrices are unchanged. No branches were deleted for verification. [GitHub push event behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#push)
