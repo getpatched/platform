@@ -30,6 +30,19 @@ class AptRepositorySmokeEvidence(unittest.TestCase):
         listing = "pub:u:2048:1:ABCD:20261029::::::sc::::::\nfpr:::::::::" + fingerprint.lower() + ":\n"
         self.assertEqual(SMOKE.fingerprint_from_colons(listing), fingerprint)
 
+    def test_isolated_client_checks_both_signatures_before_install_and_exact_source_after(self):
+        source = (ROOT / "scripts" / "test-apt-repository.py").read_text()
+        client = source.split('client_script.write_text("""', 1)[1].split('""")', 1)[0]
+        inline = client.index('gpgv --keyring "$keyring" --output ./inline-release "$dist/InRelease"')
+        detached = client.index('gpgv --keyring "$keyring" "$dist/Release.gpg" "$dist/Release"')
+        same_release = client.index('cmp ./inline-release "$dist/Release"')
+        install = client.index('apt-get install -y --no-install-recommends $BINARY_PACKAGES')
+        fetch_source = client.index('apt-get source "$SOURCE_PACKAGE=$EXPECTED_VERSION"')
+        source_version = client.index('dpkg-parsechangelog --file "${source_dir[0]}/changelog" --show-field Version')
+        self.assertIn('test "$(dpkg-parsechangelog --file "${source_dir[0]}/changelog" --show-field Version)" = "$EXPECTED_VERSION"', client)
+        self.assertEqual([inline, detached, same_release, install, fetch_source, source_version],
+                         sorted((inline, detached, same_release, install, fetch_source, source_version)))
+
     def test_missing_or_ambiguous_signing_fingerprint_is_rejected(self):
         with self.assertRaisesRegex(RuntimeError, "exactly one valid fingerprint"):
             SMOKE.fingerprint_from_colons("pub:u:2048:1:ABCD::::::sc::::::\n")
@@ -156,6 +169,18 @@ class AptRepositoryIndex(unittest.TestCase):
         self.assertTrue(public_key.is_file())
         self.assertTrue((dist / "InRelease").is_file())
         self.assertTrue((dist / "Release.gpg").is_file())
+        client = (ROOT / "scripts" / "test-apt-repository.py").read_text()
+        signature_checks = client.split('gpgv --keyring "$keyring"', 1)[1].split('apt-get install', 1)[0]
+        signature_checks = 'gpgv --keyring "$keyring"' + signature_checks
+        client_env = {**os.environ, "dist": str(dist), "keyring": str(public_key)}
+        client_check = ["bash", "-euo", "pipefail", "-c", signature_checks]
+        checked = subprocess.run(client_check, cwd=self.temp.name, env=client_env, capture_output=True)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        (dist / "Release.gpg").write_bytes(b"corrupt signature")
+        (Path(self.temp.name) / "inline-release").unlink()
+        checked = subprocess.run(client_check, cwd=self.temp.name, env=client_env, capture_output=True)
+        self.assertNotEqual(checked.returncode, 0)
+        GENERATOR.sign_release(dist, key_home, fingerprint)
         (dist / "Release").write_text("Origin: Tampered\nArchitectures: amd64\n")
         verify_home = Path(self.temp.name) / "tamper-check"
         verify_home.mkdir(mode=0o700)

@@ -131,17 +131,25 @@ rm -f /etc/apt/sources.list.d/*
 printf '%s' "$APT_SOURCES_B64" | base64 -d > /etc/apt/sources.list
 printf 'deb [arch=%s signed-by=/usr/share/keyrings/getpatched-test-archive.gpg] file:/repo %s main\\n' "$ARCHITECTURE" "$SUITE" >> /etc/apt/sources.list
 printf 'deb-src [arch=%s signed-by=/usr/share/keyrings/getpatched-test-archive.gpg] file:/repo %s main\\n' "$ARCHITECTURE" "$SUITE" >> /etc/apt/sources.list
-apt-get update
-apt-get install -y --no-install-recommends dpkg-dev
+apt-get update --error-on=any
+apt-get install -y --no-install-recommends dpkg-dev gpgv
+dist="/repo/dists/$SUITE"
+keyring=/usr/share/keyrings/getpatched-test-archive.gpg
+gpgv --keyring "$keyring" --output ./inline-release "$dist/InRelease"
+gpgv --keyring "$keyring" "$dist/Release.gpg" "$dist/Release"
+cmp ./inline-release "$dist/Release"
 apt-get install -y --no-install-recommends $BINARY_PACKAGES
 for binary in $BINARY_PACKAGES; do
   version="$(dpkg-query -W -f='${Version}' "$binary")"
   test "$version" = "$EXPECTED_VERSION" || { echo "wrong installed version for $binary: $version" >&2; exit 1; }
 done
-apt-get source "$SOURCE_PACKAGE"
-test -f "$SOURCE_PACKAGE"*/debian/getpatched/release-policy.json
-test -f "$SOURCE_PACKAGE"*/debian/getpatched/package-manifest.json
-test -f "$SOURCE_PACKAGE"*/debian/getpatched/patches.json
+apt-get source "$SOURCE_PACKAGE=$EXPECTED_VERSION"
+source_dir=("$SOURCE_PACKAGE"*/debian)
+test "${#source_dir[@]}" = 1
+test "$(dpkg-parsechangelog --file "${source_dir[0]}/changelog" --show-field Version)" = "$EXPECTED_VERSION"
+test -f "${source_dir[0]}/getpatched/release-policy.json"
+test -f "${source_dir[0]}/getpatched/package-manifest.json"
+test -f "${source_dir[0]}/getpatched/patches.json"
 """)
     (client_context / "Dockerfile").write_text("""# syntax=docker/dockerfile:1.7
 ARG BASE_IMAGE
