@@ -187,6 +187,47 @@ class LivePublicAptMetadata(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "public APT binary artifacts differ"):
             LIVE_APT.verify_promoted_apt_artifacts(evidence, binaries, sources)
 
+    def test_public_release_assets_match_both_indexes_and_allow_the_source_provenance_pair(self):
+        target_id = "ubuntu-focal-amd64"
+        version = "2.9.10+getpatched1"
+        binary = {"filename": "libxml2.deb", "size": 12, "sha256": "a" * 64}
+        source = {"filename": "libxml2.dsc", "size": 34, "sha256": "b" * 64}
+        def asset(item):
+            return {"name": item["filename"], "size": item["size"], "digest": f"sha256:{item['sha256']}"}
+
+        binary_tag = f"getpatched/{target_id}/{version}"
+        source_tag = f"getpatched-source/{target_id}/{version}"
+        sidecars = [dict(name=name, size=1, digest="sha256:" + "c" * 64)
+                    for name in sorted(LIVE_APT.SOURCE_PROVENANCE_ASSETS)]
+        binary_record = {"tag_name": binary_tag, "immutable": True, "draft": False, "assets": [asset(binary)]}
+        source_record = {"tag_name": source_tag, "immutable": True, "draft": False, "assets": [asset(source), *sidecars]}
+
+        def fake_fetch(url, path):
+            record, tag = (binary_response, binary_tag) if path.name.startswith("public-binary") else (source_response, source_tag)
+            self.assertEqual(url, "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe=""))
+            path.write_text(json.dumps(record))
+
+        with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
+            args = ("libxml2", target_id, version, [binary], [source], Path(temporary))
+            binary_response, source_response = binary_record, source_record
+            result = LIVE_APT.verify_public_release_assets(*args)
+            self.assertEqual(result["source"]["provenanceAssets"], sorted(LIVE_APT.SOURCE_PROVENANCE_ASSETS))
+            self.assertEqual(result["binary"]["indexedAssetCount"], 1)
+            source_response = dict(source_record, assets=[asset(source)])
+            self.assertEqual(LIVE_APT.verify_public_release_assets(*args)["source"]["provenanceAssets"], [])
+            for change in ({"tag_name": source_tag}, {"immutable": False}, {"draft": True},
+                           {"assets": [dict(asset(binary), size=13)]},
+                           {"assets": [dict(asset(binary), digest="sha256:" + "d" * 64)]},
+                           {"assets": [asset(binary), asset(binary)]}):
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    binary_response = dict(binary_record, **change)
+                    LIVE_APT.verify_public_release_assets(*args)
+            binary_response = binary_record
+            for extra in ([sidecars[0]], [dict(sidecars[0], name="uncovered.deb")]):
+                with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "signed APT index"):
+                    source_response = dict(source_record, assets=[asset(source), *extra])
+                    LIVE_APT.verify_public_release_assets(*args)
+
     def test_promotion_checkpoint_survives_apt_failure_and_is_cleared_on_retry(self):
         source, target_id = "libxml2", "ubuntu-focal-amd64"
         evidence, deadline = LIVE_APT.promotion_window(

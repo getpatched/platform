@@ -17,6 +17,10 @@ on:
         description: Verify the recorded libxml2 sponsor promotion after its deadline
         type: boolean
         default: false
+      verify_release_assets:
+        description: Compare signed APT files with public immutable GitHub release assets
+        type: boolean
+        default: false
       live_ubuntu_sources:
         description: Use the clean Ubuntu image's default archives and APT priorities
         type: boolean
@@ -65,12 +69,16 @@ jobs:
           SOURCE: ${{ inputs.source }}
           TARGET_ID: ${{ inputs.target_id }}
           VERIFY_PROMOTION: ${{ inputs.verify_promotion }}
+          VERIFY_RELEASE_ASSETS: ${{ inputs.verify_release_assets }}
           LIVE_UBUNTU_SOURCES: ${{ inputs.live_ubuntu_sources }}
         shell: bash
         run: |
           args=(--source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt")
           if [[ "$VERIFY_PROMOTION" == true ]]; then
             args+=(--verify-promotion)
+          fi
+          if [[ "$VERIFY_RELEASE_ASSETS" == true ]]; then
+            args+=(--verify-release-assets)
           fi
           if [[ "$LIVE_UBUNTU_SOURCES" == true ]]; then
             args+=(--live-ubuntu-sources)

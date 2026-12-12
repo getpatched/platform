@@ -20,6 +20,7 @@ from platform_policy import apt_source_list, target_profile
 
 REPOSITORY = "https://repo.getpatched.dev"
 KEY_URL = "https://getpatched.dev/keys/getpatched-archive-key.asc"
+SOURCE_PROVENANCE_ASSETS = {"build-provenance.json", "source-provenance.json"}
 
 
 def run(command):
@@ -330,12 +331,42 @@ def verify_promoted_apt_artifacts(evidence, binary_assets, source_assets):
             raise ValueError(f"public APT {kind} artifacts differ from recorded sponsor-window hashes")
 
 
+def verify_public_release_assets(source, target_id, version, binaries, sources, temporary):
+    repository = f"https://api.github.com/repos/getpatched/packaging-{source}/releases/tags"
+    results = {}
+    for kind, prefix, artifacts in (("binary", "getpatched", binaries), ("source", "getpatched-source", sources)):
+        tag = f"{prefix}/{target_id}/{version}"
+        api_url = f"{repository}/{quote(tag, safe='')}"
+        response = temporary / f"public-{kind}-release.json"
+        fetch(api_url, response)
+        release = json.loads(response.read_text())
+        if release["tag_name"] != tag or release["immutable"] is not True or release["draft"] is not False:
+            raise ValueError(f"GitHub {kind} release is not the expected public immutable release")
+        expected = {asset["filename"]: (asset["size"], f"sha256:{asset['sha256']}") for asset in artifacts}
+        observed = {}
+        for asset in release["assets"]:
+            name, size, digest = asset["name"], asset["size"], asset["digest"]
+            if (not isinstance(name, str) or name in observed or type(size) is not int or size <= 0
+                    or not isinstance(digest, str) or not re.fullmatch(r"sha256:[a-f0-9]{64}", digest)):
+                raise ValueError(f"GitHub {kind} release contains an invalid or duplicate asset")
+            observed[name] = (size, digest)
+        sidecars = observed.keys() - expected.keys()
+        allowed_sidecars = (set(), SOURCE_PROVENANCE_ASSETS) if kind == "source" else (set(),)
+        if (len(expected) != len(artifacts) or not expected or sidecars not in allowed_sidecars
+                or any(observed.get(name) != identity for name, identity in expected.items())):
+            raise ValueError(f"GitHub {kind} release assets differ from the signed APT index")
+        results[kind] = {"apiUrl": api_url, "tag": tag, "immutable": True,
+                         "indexedAssetCount": len(expected), "provenanceAssets": sorted(sidecars)}
+    return results
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="configured source package to verify")
     parser.add_argument("--target-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
+    parser.add_argument("--verify-release-assets", action="store_true", help="match signed APT packages against the public immutable GitHub releases")
     parser.add_argument("--live-ubuntu-sources", action="store_true", help="keep the Ubuntu client's default vendor sources")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -454,6 +485,10 @@ def verify_live_source(args):
         )
         if promotion:
             verify_promoted_apt_artifacts(evidence, artifact_records, source_assets)
+        immutable_releases = None
+        if args.verify_release_assets:
+            immutable_releases = verify_public_release_assets(args.source, args.target_id, version,
+                                                              artifact_records, source_assets, temp)
 
         source_lines = [] if args.live_ubuntu_sources else client_apt_source_list(profile)
         source_lines.extend([
@@ -482,6 +517,8 @@ def verify_live_source(args):
         }
         if promotion_result:
             result["promotion"] = promotion_result
+        if immutable_releases is not None:
+            result["immutableReleases"] = immutable_releases
         (args.output / "metadata-verification.json").write_text(json.dumps(result, indent=2) + "\n")
         (args.output / "metadata-verification-state.json").write_text(json.dumps({
             "phase": "metadata-validation", "status": "passed",
