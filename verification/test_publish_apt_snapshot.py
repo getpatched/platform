@@ -3,12 +3,13 @@ import hashlib
 import http.client
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
@@ -300,6 +301,37 @@ class AptSnapshotPublisher(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unexpected rollback retention policy"):
                 RETENTION.retain("https://repo.getpatched.dev", ["public"])
 
+        target = "ubuntu-focal-amd64"
+        per_target = {"target_id": target, "channels": {"public": {**counts, "swept_orphan_prefixes": 1,
+                      "pending_orphan_prefixes": 0, "pending_scan_targets": 1}}, "rollback_snapshots_kept_per_channel": 5}
+        with patch.object(RETENTION.PUBLISH, "call", return_value=(200, per_target)) as call:
+            self.assertEqual(RETENTION.retain("https://repo.getpatched.dev", ["public"], target), per_target)
+            call.assert_called_once_with("https://repo.getpatched.dev/internal/repository-snapshots/target/retention", "POST",
+                                         body={"channels": ["public"], "target_id": target}, timeout=45)
+            with self.assertRaisesRegex(RuntimeError, "requested retention target"):
+                RETENTION.retain("https://repo.getpatched.dev", ["public"], "ubuntu-jammy-amd64")
+            with self.assertRaisesRegex(ValueError, "one channel"):
+                RETENTION.retain("https://repo.getpatched.dev", ["public", "early"], target)
+
+        scoped_counts = per_target["channels"]["public"]
+        def malformed_gateway_response(*args, **kwargs):
+            return 200, json.loads('{"count":' + '1' * 4301 + '}')
+
+        with patch.object(RETENTION.PUBLISH, "call", side_effect=malformed_gateway_response):
+            with self.assertRaisesRegex(RuntimeError, "unreadable retention response"):
+                RETENTION.retain("https://repo.getpatched.dev", ["public"], target)
+        with (
+            patch("sys.argv", ["retain-apt-snapshots.py"]),
+            patch.object(RETENTION.PUBLISH, "validate_identity"),
+            patch.object(RETENTION, "retain", side_effect=[RuntimeError("invalid active snapshot"), RuntimeError("unreadable retention response")] +
+                     [{"channels": {channel: scoped_counts}} for channel in ["public"] * 2 + ["early"] * 4]) as retain,
+            redirect_stdout(io.StringIO()),
+            redirect_stderr(io.StringIO()),
+        ):
+            with self.assertRaisesRegex(SystemExit, "ubuntu-focal-amd64 public, ubuntu-jammy-amd64 public"):
+                RETENTION.main()
+            self.assertEqual(retain.call_count, 8)
+
     def test_snapshot_files_reject_symlinked_index_files(self):
         target = self.dist / "main/binary-amd64/Packages.gz"
         target.unlink()
@@ -374,6 +406,9 @@ class AptSnapshotPublisher(unittest.TestCase):
         }
         with patch.dict(os.environ, values, clear=True):
             PUBLISH.validate_identity()
+            with patch.object(PUBLISH, "open_without_redirect", return_value=io.BytesIO(b"[]")):
+                with self.assertRaisesRegex(RuntimeError, "did not issue an OIDC token"):
+                    PUBLISH.request_token()
         with patch.dict(os.environ, {**values, "GITHUB_EVENT_NAME": "workflow_run"}, clear=True):
             PUBLISH.validate_identity()
         with patch.dict(os.environ, {**values, "GITHUB_REF": "refs/heads/feature"}, clear=True):

@@ -8,9 +8,10 @@ const MAX_SNAPSHOT_SIGNING_REGISTRATION_BYTES = 160 * 1024;
 const MAX_SNAPSHOT_SIGNATURE_FILE_BYTES = 32 * 1024;
 const MAX_SNAPSHOT_FILES = 256;
 const SNAPSHOT_ROLLBACK_RETENTION = 5;
-const MAX_RETENTION_MANIFESTS = 10000;
 const SNAPSHOT_BUILD_RECOVERY_MS = 24 * 60 * 60 * 1000;
-const MAX_RETENTION_DELETIONS_PER_CHANNEL = 50;
+const MAX_RETENTION_DELETIONS_PER_TARGET = 10;
+const MAX_RETENTION_LIST_PAGES = 8;
+const MAX_EXACT_CLEANUP_LIST_PAGES = 16;
 const PUBLIC_RELEASE_STAGING_RECOVERY_MS = 30 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_ID_PATTERN = /^focal-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})-r[0-9]{1,20}-(public|early)$/;
 const REPOSITORY_TARGETS = {
@@ -281,9 +282,13 @@ function targetFromRelease(record) {
   throw requestError("release repository target is unsupported", 409);
 }
 
+function snapshotIdPrefix(suite, architecture) {
+  return suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
+}
+
 function validSnapshotId(id, channel, suite, architecture) {
   const channelPattern = channel === "public" || channel === "early" ? channel : "(?!)";
-  const prefix = suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
+  const prefix = snapshotIdPrefix(suite, architecture);
   return typeof id === "string" && new RegExp(`^${prefix}([0-9]{8})T([0-9]{6})-r[0-9]{1,20}-${channelPattern}$`).test(id);
 }
 
@@ -308,6 +313,13 @@ function snapshotBuildKey(channel, id) {
     throw requestError("invalid repository snapshot build identity", 400);
   }
   return `repository-snapshot-builds/${channel}/${id}.json`;
+}
+
+async function snapshotPayloadExists(bucket, manifestKey) {
+  const prefix = `${manifestKey.slice(0, -5)}/`;
+  const page = await bucket.list({ prefix, limit: 1 });
+  if (!page || !Array.isArray(page.objects) || typeof page.truncated !== "boolean") throw new Error("R2 returned an invalid snapshot payload listing");
+  return page.objects.length > 0 || page.truncated;
 }
 
 function snapshotBuildFilePath(value, suite = "focal") {
@@ -426,43 +438,58 @@ async function activeSnapshotHealth(env, channel, activeId, suite = "focal", arc
   return { id: activeId, release_ids: snapshot.release_ids, healthy: true };
 }
 
-async function listRetentionManifests(bucket, prefix) {
-  const keys = [];
-  let cursor;
-  do {
-    const page = await bucket.list({ prefix, delimiter: "/", cursor, limit: 1000 });
-    if (!page || !Array.isArray(page.objects) || typeof page.truncated !== "boolean") throw new Error("R2 returned an invalid retention listing");
+async function listRetentionEntries(bucket, root, channel, suite, architecture, now, cursor) {
+  const prefix = `${root}${snapshotIdPrefix(suite, architecture)}`;
+  const manifests = new Set();
+  const expiredGroups = new Set();
+  for (let count = 0; count < MAX_RETENTION_LIST_PAGES; count++) {
+    const page = await bucket.list({ prefix, delimiter: "/", cursor: cursor ?? undefined, limit: 128 });
+    if (!page || !Array.isArray(page.objects) || !Array.isArray(page.delimitedPrefixes) ||
+        typeof page.truncated !== "boolean") throw new Error("R2 returned an invalid retention listing");
     for (const object of page.objects) {
-      if (typeof object.key === "string" && object.key.endsWith(".json")) keys.push(object.key);
+      if (typeof object.key !== "string" || !object.key.startsWith(prefix)) throw new Error("R2 retention listing escaped its prefix");
+      if (!object.key.endsWith(".json")) continue;
+      const id = object.key.slice(root.length, -5);
+      if (!/^[A-Za-z0-9][A-Za-z0-9-]{2,79}$/.test(id)) throw new Error("snapshot retention found an invalid manifest key");
+      if (validSnapshotId(id, channel, suite, architecture)) manifests.add(id);
     }
-    if (keys.length > MAX_RETENTION_MANIFESTS) throw new Error("retention manifest inventory exceeds its safety limit");
-    if (!page.truncated) break;
+    for (const group of page.delimitedPrefixes) {
+      if (typeof group !== "string" || !group.startsWith(prefix)) {
+        throw new Error("R2 retention listing escaped its grouped prefix");
+      }
+      const id = group.slice(root.length).replace(/\/$/, "");
+      if (validSnapshotId(id, channel, suite, architecture) && snapshotIdExpired(id, suite, architecture, now)) expiredGroups.add(id);
+    }
+    if (!page.truncated) return { manifests, expiredGroups, cursor: null };
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 retention listing returned an invalid cursor");
     cursor = page.cursor;
-  } while (cursor);
-  return keys;
+  }
+  return { manifests, expiredGroups, cursor };
 }
 
 async function listR2CleanupKeys(bucket, prefix) {
   const keys = [];
   let cursor;
+  let pages = 0;
   do {
-    const page = await bucket.list({ prefix, cursor, limit: 1000 });
+    const remaining = 1000 - keys.length;
+    const page = await bucket.list({ prefix, cursor, limit: remaining });
     if (!page || !Array.isArray(page.objects) || typeof page.truncated !== "boolean") throw new Error("R2 returned an invalid cleanup listing");
+    if (page.objects.length > remaining) throw new Error("R2 cleanup listing exceeded its requested limit");
     for (const object of page.objects) {
       if (typeof object.key !== "string" || !object.key.startsWith(prefix)) throw new Error("R2 cleanup listing escaped its exact object prefix");
       keys.push(object.key);
     }
-    if (keys.length > 1000) throw new Error("cleanup object prefix exceeds the R2 delete batch safety limit");
-    if (!page.truncated) break;
+    pages++;
+    if (!page.truncated) return { keys, complete: true };
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 cleanup listing returned an invalid cursor");
     cursor = page.cursor;
-  } while (cursor);
-  return keys;
+  } while (cursor && pages < MAX_EXACT_CLEANUP_LIST_PAGES && keys.length < 1000);
+  return { keys, complete: false };
 }
 
-async function deleteSnapshotRecord(bucket, key, assertSafe, retireSigned) {
-  const keys = await listR2CleanupKeys(bucket, `${key.slice(0, -5)}/`);
+async function deleteSnapshotRecord(bucket, key, assertSafe, { retireSigned, manifestPresent = true } = {}) {
+  const { keys, complete } = await listR2CleanupKeys(bucket, `${key.slice(0, -5)}/`);
   if (retireSigned) {
     await retireSigned();
   }
@@ -470,13 +497,15 @@ async function deleteSnapshotRecord(bucket, key, assertSafe, retireSigned) {
     await assertSafe();
     await bucket.delete(keys);
   }
-  await assertSafe();
-  await bucket.delete(key);
-  return keys.length + 1;
+  if (manifestPresent && complete) {
+    await assertSafe();
+    await bucket.delete(key);
+  }
+  return { complete, deletedObjects: keys.length + Number(manifestPresent && complete) };
 }
 
 function snapshotTimestampFromId(id, suite, architecture) {
-  const prefix = suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
+  const prefix = snapshotIdPrefix(suite, architecture);
   const match = typeof id === "string"
     ? new RegExp(`^${prefix}([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})-r[0-9]{1,20}-(?:public|early)$`).exec(id)
     : null;
@@ -485,6 +514,17 @@ function snapshotTimestampFromId(id, suite, architecture) {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== value.replace("Z", ".000Z")) return null;
   return timestamp;
+}
+
+function snapshotCanRegister(id, suite, architecture, now = Date.now()) {
+  const timestamp = snapshotTimestampFromId(id, suite, architecture);
+  return timestamp !== null && timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS && timestamp <= now + 5 * 60 * 1000;
+}
+
+function snapshotIdExpired(id, suite, architecture, now) {
+  const timestamp = snapshotTimestampFromId(id, suite, architecture);
+  // Legacy IDs may be future-dated. They can still enter the admission window.
+  return timestamp === null || timestamp <= now - SNAPSHOT_BUILD_RECOVERY_MS;
 }
 
 function validRetainedSnapshot(snapshot, channel, id, suite = "focal", architecture = "amd64") {
@@ -506,19 +546,8 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   if (activeId !== null && !validSnapshotId(activeId, channel, suite, architecture)) {
     throw new Error(`active ${channel} ${suite}/${architecture} snapshot pointer is invalid`);
   }
-  const manifestPrefix = `repository-snapshots/${channel}/`;
-  const manifestKeys = await listRetentionManifests(env.RELEASES, manifestPrefix);
-  const allIds = new Set();
-  for (const key of manifestKeys) {
-    const match = key.match(/^repository-snapshots\/(public|early)\/([A-Za-z0-9][A-Za-z0-9-]{2,79})\.json$/);
-    if (!match || match[1] !== channel) throw new Error("snapshot retention found an invalid manifest key");
-    if (validSnapshotId(match[2], channel, suite, architecture)) allIds.add(match[2]);
-  }
-  if (activeId && !allIds.has(activeId)) throw new Error("active snapshot manifest is missing; retention stopped");
-
-  let activeSnapshot = null;
   if (activeId) {
-    activeSnapshot = (await readRecord(env.RELEASES, snapshotKey(channel, activeId)))?.record;
+    const activeSnapshot = (await readRecord(env.RELEASES, snapshotKey(channel, activeId)))?.record;
     if (!validRetainedSnapshot(activeSnapshot, channel, activeId, suite, architecture)) throw new Error("active snapshot manifest is invalid; retention stopped");
     if (await snapshotEligibilityError(env, channel, activeSnapshot.release_ids, now, suite, architecture)) throw new Error("active snapshot is no longer eligible; retention stopped");
     for (const file of canonicalSnapshotFiles(activeSnapshot.files, suite, architecture)) {
@@ -545,49 +574,35 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   const updatedHistory = (await readRecord(env.RELEASES, historyKey))?.record;
   const retainedIds = new Set(activeId ? [activeId] : []);
   for (const id of updatedHistory?.snapshot_ids || []) {
-    if (id === activeId || !allIds.has(id)) continue;
+    if (id === activeId) continue;
     const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
     if (!validRetainedSnapshot(snapshot, channel, id, suite, architecture) ||
         await snapshotEligibilityError(env, channel, snapshot.release_ids, now, suite, architecture)) continue;
     retainedIds.add(id);
   }
 
-  const buildPrefix = `repository-snapshot-builds/${channel}/`;
-  const buildManifestKeys = await listRetentionManifests(env.RELEASES, buildPrefix);
-  const buildIds = [];
-  for (const key of buildManifestKeys) {
-    const match = key.match(/^repository-snapshot-builds\/(public|early)\/([A-Za-z0-9][A-Za-z0-9-]{2,79})\.json$/);
-    if (!match || match[1] !== channel) throw new Error("snapshot retention found an invalid build manifest key");
-    if (!validSnapshotId(match[2], channel, suite, architecture)) continue;
-    const timestamp = snapshotTimestampFromId(match[2], suite, architecture);
-    if (timestamp === null || timestamp > now + 5 * 60 * 1000) buildIds.push({ id: match[2], timestamp: null });
-    else buildIds.push({ id: match[2], timestamp });
+  const progressKey = `repository-retention/${channel}/${suite}/${architecture}.json`;
+  const progress = await readRecord(env.RELEASES, progressKey);
+  const position = progress?.record || { unsigned: null, signed: null };
+  if ([position.unsigned, position.signed].some((cursor) => cursor !== null && (typeof cursor !== "string" || !cursor))) {
+    throw new Error("snapshot retention checkpoint is invalid");
   }
-  buildIds.sort((a, b) => (b.timestamp ?? -1) - (a.timestamp ?? -1) || b.id.localeCompare(a.id));
-  const recentBuilds = buildIds.filter((build) => build.timestamp !== null && build.timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS);
-  const retainedBuilds = new Set(recentBuilds.slice(0, 1).map(({ id }) => id));
-  for (const { id } of recentBuilds) {
-    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
-    if (!build || !Object.hasOwn(build, "active_pointer_etag") ||
-        !snapshotBindingMatches(build.active_pointer_etag, active)) continue;
-    retainedBuilds.add(id);
-    if (allIds.has(id)) retainedIds.add(id);
-  }
-  const expiredBuilds = buildIds.filter(({ id }) => !retainedBuilds.has(id)).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
-  const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
-  const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
-  const remainingBuilds = new Set([...retainedBuilds, ...expiredBuilds.slice(buildBatch.length).map(({ id }) => id)]);
+  const unsigned = await listRetentionEntries(env.RELEASES, `repository-snapshot-builds/${channel}/`, channel, suite, architecture, now, position.unsigned);
+  const signed = await listRetentionEntries(env.RELEASES, `repository-snapshots/${channel}/`, channel, suite, architecture, now, position.signed);
   const retiring = active?.record.retiring_id;
-  const snapshotBatch = candidates.filter((id) => !remainingBuilds.has(id));
-  if (retiring && snapshotBatch.includes(retiring)) {
-    snapshotBatch.splice(snapshotBatch.indexOf(retiring), 1);
-    snapshotBatch.unshift(retiring);
+  const retiringIsEligible = retiring && retainedIds.has(retiring);
+  // Finish an interrupted retirement even when that manifest precedes the cursor.
+  if (retiring && retiring !== activeId && validSnapshotId(retiring, channel, suite, architecture) &&
+      await env.RELEASES.head(snapshotKey(channel, retiring))) signed.manifests.add(retiring);
+
+  const retainedBuilds = new Set();
+  const expiredBuilds = new Set();
+  for (const id of unsigned.manifests) {
+    if (snapshotIdExpired(id, suite, architecture, now)) expiredBuilds.add(id);
+    else retainedBuilds.add(id);
   }
-  snapshotBatch.splice(MAX_RETENTION_DELETIONS_PER_CHANNEL);
-  let deletedObjects = 0;
-  // A retry must never see an unsigned manifest survive its signed record.
-  for (const build of buildBatch) {
-    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotBuildKey(channel, build.id), assertLease);
+  for (const id of signed.manifests) {
+    if (!snapshotIdExpired(id, suite, architecture, now)) retainedIds.add(id);
   }
   const assertSnapshotSafe = async () => {
     if ((await readRecord(env.RELEASES, currentKey))?.etag !== active?.etag) {
@@ -621,25 +636,82 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
       throw requestError("snapshot changed before retention could retire it", 409);
     }
   };
-  for (const id of snapshotBatch) {
-    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe, () => retireSnapshot(id));
+  if (retiringIsEligible) {
+    // Eligibility can recover between attempts. Restore rollback access before pruning other IDs.
+    await assertSnapshotSafe();
+    const { retiring_id, ...pointerWithoutRetirement } = active.record;
+    const restored = { ...pointerWithoutRetirement, revision: crypto.randomUUID(), inventory_etag: snapshotInventoryBinding(active) };
+    if (!await writeRecord(env.RELEASES, currentKey, restored, active.etag)) {
+      throw requestError("repository pointer moved before retention could clear the fence", 409);
+    }
+    active = await readRecord(env.RELEASES, currentKey);
+    if (active?.record.revision !== restored.revision) throw requestError("repository pointer moved during retention", 409);
+  } else if (retiring && signed.manifests.has(retiring)) {
+    // Finish a prior fence without removing the immutable record before its admission window closes.
+    await retireSnapshot(retiring);
   }
-
-  return {
+  const expiredSnapshots = new Set([...signed.manifests].filter((id) => !retainedIds.has(id)));
+  const counts = {
     retained_snapshots: retainedIds.size,
-    deleted_snapshots: snapshotBatch.length,
-    pending_snapshots: candidates.length - snapshotBatch.length,
+    deleted_snapshots: 0,
+    pending_snapshots: expiredSnapshots.size,
     retained_builds: retainedBuilds.size,
-    deleted_builds: buildBatch.length,
-    pending_builds: expiredBuilds.length - buildBatch.length,
-    deleted_objects: deletedObjects,
+    deleted_builds: 0,
+    pending_builds: expiredBuilds.size,
+    swept_orphan_prefixes: 0,
+    pending_orphan_prefixes: 0,
+    pending_scan_targets: Number(unsigned.cursor !== null || signed.cursor !== null),
+    deleted_objects: 0,
   };
+  const sweep = async (listing, expired, signedSnapshots) => {
+    const keyForId = signedSnapshots ? snapshotKey : snapshotBuildKey;
+    const assertCurrent = signedSnapshots ? assertSnapshotSafe : assertLease;
+    const protectedIds = signedSnapshots ? retainedIds : retainedBuilds;
+    const groups = [...listing.expiredGroups].filter((id) => !listing.manifests.has(id) && !protectedIds.has(id));
+    // Reserve room for late writes when old registered snapshots also need cleanup.
+    const manifestLimit = MAX_RETENTION_DELETIONS_PER_TARGET - Math.min(groups.length, 2);
+    const candidates = [...expired].sort().slice(0, manifestLimit);
+    candidates.push(...groups.slice(0, MAX_RETENTION_DELETIONS_PER_TARGET - candidates.length));
+    const kind = signedSnapshots ? "snapshots" : "builds";
+    counts.pending_orphan_prefixes += groups.length;
+    for (const id of candidates) {
+      const key = keyForId(channel, id);
+      const manifestPresent = expired.has(id) || Boolean(await env.RELEASES.head(key));
+      // The unsigned scan can be at a different position. Its manifest must be gone before signed cleanup.
+      if (signedSnapshots && await env.RELEASES.head(snapshotBuildKey(channel, id))) continue;
+      const assertSafe = async () => {
+        if (!manifestPresent && await env.RELEASES.head(key)) throw requestError("snapshot manifest appeared during orphan cleanup", 409);
+        await assertCurrent();
+      };
+      const cleanup = await deleteSnapshotRecord(env.RELEASES, key, assertSafe, {
+        manifestPresent, retireSigned: signedSnapshots && manifestPresent ? () => retireSnapshot(id) : undefined,
+      });
+      counts.deleted_objects += cleanup.deletedObjects;
+      if (!cleanup.complete) continue;
+      if (manifestPresent) counts[`deleted_${kind}`]++;
+      else counts.swept_orphan_prefixes++;
+      if (expired.has(id)) counts[`pending_${kind}`]--;
+      else counts.pending_orphan_prefixes--;
+    }
+  };
+  // A retry must never see an unsigned manifest survive its signed record.
+  await sweep(unsigned, expiredBuilds, false);
+  await sweep(signed, expiredSnapshots, true);
+  // Save progress only after the selected deletions complete. Wrapping at EOF revisits earlier prefixes.
+  if (unsigned.cursor !== position.unsigned || signed.cursor !== position.signed) {
+    await assertLease();
+    if (!await writeRecord(env.RELEASES, progressKey, { unsigned: unsigned.cursor, signed: signed.cursor }, progress?.etag)) {
+      throw requestError("snapshot retention checkpoint changed concurrently", 409);
+    }
+  }
+  return counts;
 }
 
-async function pruneRepositorySnapshotChannel(env, channel) {
+async function pruneRepositorySnapshotChannel(env, channel, targetId) {
   const results = [];
   for (const [suite, architectures] of Object.entries(REPOSITORY_TARGETS)) {
     for (const architecture of Object.keys(architectures)) {
+      if (targetId && repositoryTarget(suite, architecture).targetId !== targetId) continue;
       results.push(await withReleaseLease(env, snapshotLeaseKey(channel, suite, architecture),
         (assertLease) => pruneRepositorySnapshotTarget(env, channel, suite, architecture, assertLease)));
     }
@@ -649,7 +721,7 @@ async function pruneRepositorySnapshotChannel(env, channel) {
   ), {});
 }
 
-async function pruneRepositorySnapshots(request, env) {
+async function pruneRepositorySnapshots(request, env, targeted = false) {
   if (!await snapshotPublisherIdentity(request, env)) return json({ error: "protected snapshot signer identity required" }, 401);
   if (!env.RELEASES) return json({ error: "release storage is unavailable" }, 503);
   let body;
@@ -659,14 +731,20 @@ async function pruneRepositorySnapshots(request, env) {
       new Set(body.channels).size !== body.channels.length || body.channels.some((channel) => !["public", "early"].includes(channel))) {
     return json({ error: "retention requires unique public and/or early channels" }, 400);
   }
+  if (targeted && (body.channels.length !== 1 ||
+      !Object.values(REPOSITORY_TARGETS).some((architectures) => Object.values(architectures).includes(body.target_id)))) {
+    return json({ error: "targeted retention requires one channel and a supported target ID" }, 400);
+  }
+  const targetId = targeted ? body.target_id : undefined;
   const results = {};
   try {
-    for (const channel of body.channels) results[channel] = await pruneRepositorySnapshotChannel(env, channel);
+    for (const channel of body.channels) results[channel] = await pruneRepositorySnapshotChannel(env, channel, targetId);
   } catch (error) {
     // A previous target may already have been pruned. Do not retry the whole batch automatically.
     return json({ error: String(error.message || error) }, error.status || 503);
   }
-  return json({ channels: results, rollback_snapshots_kept_per_channel: SNAPSHOT_ROLLBACK_RETENTION });
+  return json({ channels: results, rollback_snapshots_kept_per_channel: SNAPSHOT_ROLLBACK_RETENTION,
+    ...(targetId ? { target_id: targetId } : {}) });
 }
 
 async function snapshotPublisherIdentity(request, env) {
@@ -842,10 +920,23 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
     }
     record.active_pointer_etag = body.active_pointer_etag;
   }
-  return withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture), async () => {
+  return withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture), async (assertLease) => {
     const prior = await readRecord(env.RELEASES, key);
     if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...record, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
     if (prior) return json({ error: "snapshot build id is immutable and already registered" }, 409);
+    if (await readRecord(env.RELEASES, snapshotKey(channel, body.id))) {
+      return json({ error: "snapshot build ID has already been signed" }, 409);
+    }
+    if (!snapshotCanRegister(body.id, target.suite, target.architecture)) {
+      return json({ error: "snapshot build ID is outside the registration window" }, 409);
+    }
+    if (await snapshotWasActivated(env, channel, target, body.id)) {
+      return json({ error: "snapshot build ID has already been activated" }, 409);
+    }
+    if (await snapshotPayloadExists(env.RELEASES, key) || await snapshotPayloadExists(env.RELEASES, snapshotKey(channel, body.id))) {
+      return json({ error: "snapshot build ID has existing payloads without a manifest" }, 409);
+    }
+    await assertLease();
     const saved = await writeRecord(env.RELEASES, key, record, null);
     return saved ? json({ id: body.id, channel, files: files.length }, 201) : json({ error: "snapshot build id already exists" }, 409);
   });
@@ -944,6 +1035,17 @@ function snapshotHistoryKey(channel, suite = "focal", architecture = "amd64") {
     : `repository-history/${channel}/${suite}/${architecture}.json`;
 }
 
+function snapshotHistoryHasId(history, id) {
+  return [history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id));
+}
+
+async function snapshotWasActivated(env, channel, target, id) {
+  const active = (await readRecord(env.RELEASES, repositoryCurrentKey(channel, target)))?.record;
+  if ([active?.id, active?.previous_id, active?.retiring_id].includes(id)) return true;
+  const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
+  return snapshotHistoryHasId(history, id);
+}
+
 async function reconcileSnapshotHistory(env, channel, target, active) {
   const { suite, architecture } = target;
   const { id, previous_id: previousId = null } = active.record;
@@ -1018,7 +1120,7 @@ async function registerRepositorySnapshot(request, env, channel) {
     snapshot.signature_files = await validateSnapshotSignatureFiles(body.signature_files, files, target.suite);
   }
   return withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture),
-    () => saveRepositorySnapshot(env, channel, key, snapshot, body));
+    (assertLease) => saveRepositorySnapshot(env, channel, key, snapshot, body, assertLease));
 }
 
 async function validateSnapshotSignatureFiles(signatureFiles, files, suite) {
@@ -1046,9 +1148,10 @@ async function validateSnapshotSignatureFiles(signatureFiles, files, suite) {
   return verified;
 }
 
-async function saveRepositorySnapshot(env, channel, key, snapshot, body) {
+async function saveRepositorySnapshot(env, channel, key, snapshot, body, assertLease) {
   const prior = await readRecord(env.RELEASES, key);
-  const binding = prior?.record ?? (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
+  const buildKey = snapshotBuildKey(channel, body.id);
+  const binding = prior?.record ?? (await readRecord(env.RELEASES, buildKey))?.record;
   const hasBinding = Boolean(binding && Object.hasOwn(binding, "active_pointer_etag"));
   if ((snapshot.signature_files || Object.hasOwn(body, "active_pointer_etag")) &&
       (!hasBinding || !Object.hasOwn(body, "active_pointer_etag") || body.active_pointer_etag !== binding.active_pointer_etag)) {
@@ -1057,6 +1160,18 @@ async function saveRepositorySnapshot(env, channel, key, snapshot, body) {
   if (hasBinding) snapshot.active_pointer_etag = binding.active_pointer_etag;
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...snapshot, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot id is immutable and already registered" }, 409);
+  // An existing unsigned build still gates first signing of an older ID. Orphan
+  // cleanup excludes those IDs, and new unsigned registration cannot recreate one.
+  if (!snapshotCanRegister(body.id, snapshot.suite, snapshot.architecture) && !hasBinding) {
+    return json({ error: "snapshot ID is outside the registration window" }, 409);
+  }
+  if (await snapshotWasActivated(env, channel, snapshot, body.id)) {
+    return json({ error: "snapshot ID has already been activated" }, 409);
+  }
+  if (await snapshotPayloadExists(env.RELEASES, key) || (!binding && await snapshotPayloadExists(env.RELEASES, buildKey))) {
+    return json({ error: "snapshot ID has existing payloads without a manifest" }, 409);
+  }
+  await assertLease();
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
   return saved ? json({ id: body.id, channel, files: snapshot.files.length }, 201) : json({ error: "snapshot id already exists" }, 409);
 }
@@ -1080,7 +1195,7 @@ async function readSnapshotSigningState(request, env, channel, id) {
       return json({ error: "stored signed snapshot manifest is missing or invalid" }, 503);
     }
     if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
-    if ([history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id))) {
+    if (snapshotHistoryHasId(history, id)) {
       return json({ id, state: "superseded" });
     }
     if (!snapshot || snapshot.retired === true) return json({ id, state: "unregistered" });
@@ -3330,8 +3445,8 @@ export default {
       try { return await finishSnapshotRequest(context, registerRepositorySnapshot(request, env, snapshotRegistrationRoute[1])); }
       catch (error) { return snapshotJsonError(error, 500); }
     }
-    if (request.method === "POST" && url.pathname === "/internal/repository-snapshots/retention") {
-      try { return await finishSnapshotRequest(context, pruneRepositorySnapshots(request, env)); }
+    if (request.method === "POST" && ["/internal/repository-snapshots/retention", "/internal/repository-snapshots/target/retention"].includes(url.pathname)) {
+      try { return await finishSnapshotRequest(context, pruneRepositorySnapshots(request, env, url.pathname.endsWith("/target/retention"))); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotInventoryRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/releases$/);
