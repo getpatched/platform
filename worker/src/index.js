@@ -451,8 +451,16 @@ async function listR2CleanupKeys(bucket, prefix) {
   return keys;
 }
 
-async function deleteSnapshotRecord(bucket, key, assertSafe) {
+async function deleteSnapshotRecord(bucket, key, assertSafe, retireSigned = false) {
   const keys = await listR2CleanupKeys(bucket, `${key.slice(0, -5)}/`);
+  if (retireSigned) {
+    const stored = await readRecord(bucket, key);
+    if (stored && stored.record.retired !== true) {
+      await assertSafe();
+      const saved = await writeRecord(bucket, key, { ...stored.record, retired: true }, stored.etag);
+      if (!saved) throw requestError("snapshot changed before retention could retire it", 409);
+    }
+  }
   if (keys.length) {
     await assertSafe();
     await bucket.delete(keys);
@@ -475,7 +483,7 @@ function snapshotTimestampFromId(id, suite, architecture) {
 }
 
 function validRetainedSnapshot(snapshot, channel, id, suite = "focal", architecture = "amd64") {
-  if (!snapshot || snapshot.id !== id || snapshot.channel !== channel || !Array.isArray(snapshot.release_ids) ||
+  if (!snapshot || snapshot.retired === true || snapshot.id !== id || snapshot.channel !== channel || !Array.isArray(snapshot.release_ids) ||
       !snapshot.release_ids.length || snapshot.release_ids.length > 32 || new Set(snapshot.release_ids).size !== snapshot.release_ids.length ||
       snapshot.release_ids.some((releaseId) => typeof releaseId !== "string" || !/^[a-z0-9][a-z0-9-]{1,100}$/.test(releaseId)) ||
       (snapshot.suite || "focal") !== suite || (snapshot.architecture || "amd64") !== architecture) return false;
@@ -576,7 +584,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     await assertLease();
   };
   for (const id of snapshotBatch) {
-    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe);
+    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe, true);
   }
 
   return {
@@ -969,7 +977,7 @@ async function readSnapshotSigningState(request, env, channel, id) {
     const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
     const confirmed = await readRecord(env.RELEASES, pointerKey);
     if (confirmed?.etag !== active?.etag) continue;
-    if ((snapshot || active?.record.id === id) &&
+    if (((snapshot && snapshot.retired !== true) || active?.record.id === id) &&
         !validRetainedSnapshot(snapshot, channel, id, target.suite, target.architecture)) {
       return json({ error: "stored signed snapshot manifest is missing or invalid" }, 503);
     }
@@ -977,7 +985,7 @@ async function readSnapshotSigningState(request, env, channel, id) {
     if ([history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id))) {
       return json({ id, state: "superseded" });
     }
-    if (!snapshot) return json({ id, state: "unregistered" });
+    if (!snapshot || snapshot.retired === true) return json({ id, state: "unregistered" });
     return json({ id, state: "registered", signature_files: snapshot.signature_files ?? null });
   }
   return json({ error: "active snapshot changed while reading signing state" }, 409);
@@ -1003,6 +1011,7 @@ async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPa
 }
 
 async function uploadRepositorySnapshotFileLocked(request, env, channel, id, path, snapshot, suite, architecture) {
+  if (snapshot.retired === true) return json({ error: "repository snapshot has been retired" }, 409);
   if (!snapshotFilePath(path, suite)) return json({ error: "invalid snapshot file path" }, 400);
   const ineligibility = await snapshotEligibilityError(env, channel, snapshot.release_ids, Date.now(), suite, architecture);
   if (ineligibility) return json({ error: ineligibility }, 409);
@@ -1052,6 +1061,7 @@ async function activateRepositorySnapshot(request, env, channel, id, guarded = f
   catch { return json({ error: "invalid snapshot id" }, 400); }
   const snapshot = (await readRecord(env.RELEASES, key))?.record;
   if (!snapshot) return json({ error: "repository snapshot is not registered" }, 404);
+  if (snapshot.retired === true) return json({ error: "repository snapshot has been retired" }, 409);
   let target;
   try { target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64"); }
   catch (error) { return json({ error: String(error.message || error) }, 400); }
@@ -1139,6 +1149,10 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
   const writePointer = async () => {
     await assertLease();
+    const confirmedSnapshot = await readRecord(env.RELEASES, key);
+    if (!confirmedSnapshot || confirmedSnapshot.record.retired === true) {
+      throw requestError("repository snapshot was retired before activation", 409);
+    }
     return writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
   };
   const saved = expectedActiveId === undefined
@@ -1177,7 +1191,7 @@ async function serveRepositoryFile(request, env, channel, path) {
   const active = (await readRecord(env.RELEASES, repositoryCurrentKey(selectedChannel, selectedTarget)))?.record;
   if (!active) return json({ error: "repository snapshot is not available" }, 503);
   const snapshot = (await readRecord(env.RELEASES, snapshotKey(selectedChannel, active.id)))?.record;
-  if (!snapshot || (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) return json({ error: "repository snapshot is not available" }, 503);
+  if (!snapshot || snapshot.retired === true || (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) return json({ error: "repository snapshot is not available" }, 503);
   const ineligibility = await snapshotEligibilityError(env, selectedChannel, snapshot.release_ids, Date.now(), target.suite, target.architecture);
   if (ineligibility) return json({ error: "repository snapshot is unavailable pending release promotion" }, 503);
   let file = snapshot.files.find((candidate) => candidate.path === path);
@@ -1196,7 +1210,7 @@ async function serveRepositoryFile(request, env, channel, path) {
         const id = item.key.slice(prefix.length, -5);
         if (id === active.id || !/^[A-Za-z0-9][A-Za-z0-9-]{2,79}$/.test(id)) continue;
         const candidate = (await readRecord(env.RELEASES, snapshotKey(selectedChannel, id)))?.record;
-        if (!candidate || (candidate.suite || "focal") !== target.suite || (candidate.architecture || "amd64") !== target.architecture ||
+        if (!candidate || candidate.retired === true || (candidate.suite || "focal") !== target.suite || (candidate.architecture || "amd64") !== target.architecture ||
             await snapshotEligibilityError(env, selectedChannel, candidate.release_ids, Date.now(), target.suite, target.architecture)) continue;
         const oldFile = candidate.files?.find((entry) => entry.path === path);
         if (!oldFile || oldFile.sha256 !== hash) continue;
