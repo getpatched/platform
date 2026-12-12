@@ -100,7 +100,7 @@ def control_fields(block):
 
 
 def paragraphs(text):
-    for block in re.split(r"\n[ \t]*\n", text.strip("\n")):
+    for block in re.split(r"\n[ \t]*\n", text.replace("\r\n", "\n").strip("\n")):
         fields = control_fields(block)
         if fields:
             yield fields
@@ -523,9 +523,9 @@ def verify_live_source(args):
         index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         expected_binaries = set(target["binaryPackages"])
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
-                           if source_name(fields) == args.source
-                           and fields.get("architecture") in {architecture, "all"}
-                           and fields.get("version") == target.get("packageVersion")]
+                           if fields.get("architecture") in {architecture, "all"}
+                           and fields.get("version") == target.get("packageVersion")
+                           and (fields.get("package") in expected_binaries or source_name(fields) == args.source)]
         observed_binaries = {fields["package"] for fields in package_records if "package" in fields}
         source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
                           if fields.get("package") == args.source and fields.get("version") == target.get("packageVersion")]
@@ -537,7 +537,8 @@ def verify_live_source(args):
         index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         if promotion_error is not None:
             raise promotion_error
-        if observed_binaries != expected_binaries or len(package_records) != len(expected_binaries):
+        if (observed_binaries != expected_binaries or len(package_records) != len(expected_binaries)
+                or any(source_name(fields) != args.source for fields in package_records)):
             raise ValueError("live public binary index does not contain exactly the configured package set")
         version = configured_binary_version(package_records, target.get("packageVersion"))
         artifact_records = []

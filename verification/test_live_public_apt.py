@@ -417,24 +417,27 @@ class LivePublicAptMetadata(unittest.TestCase):
         policy = json.loads((ROOT / "packages.json").read_text())
         target = policy["packages"][source]["targets"][target_id]
         version = target["packageVersion"]
-        names = target["binaryPackages"] + target["binaryPackages"][:1]
         index = "\n".join(f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n"
-                          for name in names)
-        indexes = {"main/binary-amd64/Packages.xz": index, "main/source/Sources.xz": ""}
-        with (
-            tempfile.TemporaryDirectory() as output,
-            patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
-                         "--target-id", target_id, "--output", output]),
-            patch.object(LIVE_APT, "fetch"),
-            patch.object(LIVE_APT, "run", return_value=SimpleNamespace(stdout="")),
-            patch.object(LIVE_APT, "archive_key_fingerprint", return_value="A" * 40),
-            patch.object(LIVE_APT, "verify_release_metadata", return_value=("", {"signatureVerified": True})),
-            patch.object(LIVE_APT, "verify_signed_indexes", return_value=(indexes, [])),
-            patch.object(LIVE_APT, "verify_file") as verify_file,
-            self.assertRaisesRegex(ValueError, "does not contain exactly the configured package set"),
-        ):
-            LIVE_APT.main()
-        verify_file.assert_not_called()
+                          for name in target["binaryPackages"])
+        for duplicate_source in (source, "different-source"):
+            duplicate = (f"Package: {target['binaryPackages'][0]}\nSource: {duplicate_source}\n"
+                         f"Version: {version}\nArchitecture: all\n")
+            indexes = {"main/binary-amd64/Packages.xz": f"{index}\n{duplicate}", "main/source/Sources.xz": ""}
+            with (
+                self.subTest(source=duplicate_source),
+                tempfile.TemporaryDirectory() as output,
+                patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
+                             "--target-id", target_id, "--output", output]),
+                patch.object(LIVE_APT, "fetch"),
+                patch.object(LIVE_APT, "run", return_value=SimpleNamespace(stdout="")),
+                patch.object(LIVE_APT, "archive_key_fingerprint", return_value="A" * 40),
+                patch.object(LIVE_APT, "verify_release_metadata", return_value=("", {"signatureVerified": True})),
+                patch.object(LIVE_APT, "verify_signed_indexes", return_value=(indexes, [])),
+                patch.object(LIVE_APT, "verify_file") as verify_file,
+                self.assertRaisesRegex(ValueError, "does not contain exactly the configured package set"),
+            ):
+                LIVE_APT.main()
+            verify_file.assert_not_called()
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()
@@ -615,6 +618,10 @@ class LivePublicAptMetadata(unittest.TestCase):
         ))
         self.assertEqual(fields["package"], "libarchive")
         self.assertEqual(fields["checksums-sha256"], "" + "c" * 64 + " 4 libarchive.dsc")
+
+    def test_deb822_parser_accepts_crlf_stanza_separators(self):
+        stanzas = list(LIVE_APT.paragraphs("Package: first\r\n\r\nPackage: second\r\n"))
+        self.assertEqual(stanzas, [{"package": "first"}, {"package": "second"}])
 
     def test_deb822_parser_accepts_mixed_case_and_valid_extension_names(self):
         fields = next(LIVE_APT.paragraphs("package: libexample \nVeRsIoN: 1.0\nX-Build_Info: present\n"))
