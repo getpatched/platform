@@ -1,8 +1,11 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
+import textwrap
 import unittest
 import sys
 from unittest import mock
@@ -196,6 +199,27 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertIn("offline_resolver_config(temp)", source)
         self.assertIn("*offline_resolver_mount", source)
         self.assertIn('"--network", "none"', source)
+
+    def test_verification_dispatch_only_opts_in_on_main(self):
+        workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
+        build_step = workflow.split("      - name: Build and verify without publishing binaries\n", 1)[1]
+        build_step = build_step.split("\n      - name:", 1)[0]
+        self.assertIn("STAGE_ON_SUCCESS: ${{ inputs.stage_on_success }}", build_step)
+        shell = textwrap.dedent(build_step.split("        run: |\n", 1)[1])
+        capture_arguments = 'python3() { printf "%s\\n" "$@"; }\n'
+        for ref, requested, eligible in (
+            ("refs/heads/main", "true", True),
+            ("refs/heads/main", "false", False),
+            ("refs/heads/main", "", False),
+            ("refs/heads/verify/candidate", "true", False),
+            ("refs/tags/main", "true", False),
+        ):
+            with self.subTest(ref=ref, requested=requested):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", capture_arguments + shell], check=True, capture_output=True, text=True,
+                    env={**os.environ, "GITHUB_REF": ref, "STAGE_ON_SUCCESS": requested, "TARGET_ID": TARGET_ID},
+                )
+                self.assertEqual("--stage-on-success" in result.stdout.splitlines(), eligible)
 
     def test_private_staging_requires_explicit_release_eligibility(self):
         workflow = (SCRIPT.parents[1] / ".github/workflows/private-staging.yml").read_text()
