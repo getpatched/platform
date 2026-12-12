@@ -92,6 +92,8 @@ def validate_source_asset(asset, package, version, *, distribution, descriptor=F
         raise RuntimeError(f"Source asset must use an approved HTTPS {distribution} source host: {name}")
     if descriptor and not name.endswith(".dsc"):
         raise RuntimeError("The pinned source descriptor must be a .dsc file")
+    if not descriptor and name.endswith(".dsc"):
+        raise RuntimeError("Source archives must not declare another .dsc descriptor")
     if name.endswith(".dsc") and name != f"{package}_{version}.dsc":
         raise RuntimeError("Source descriptor filename does not match package and source version")
     return asset
