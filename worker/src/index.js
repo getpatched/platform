@@ -2556,8 +2556,7 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   if (!signerResponse.ok) throw await githubHttpError(signerResponse, `GitHub signer lookup returned ${signerResponse.status}`);
   const signerPayload = await githubJson(signerResponse);
   if (signerPayload.errors?.length) {
-    const throttled = signerResponse.headers.get("x-ratelimit-remaining") === "0" || signerPayload.errors.some(
-      (error) => error?.type === "RATE_LIMITED" || /(?:secondary|primary|API) rate limit/i.test(error?.message ?? ""));
+    const throttled = signerResponse.headers.get("x-ratelimit-remaining") === "0" || githubRateLimitErrors(signerPayload);
     throw await githubHttpError(signerResponse, "GitHub signer lookup failed", throttled);
   }
   const signedTag = signerPayload.data?.repository?.object;
@@ -2811,8 +2810,9 @@ async function githubHttpError(response, message, graphqlThrottled = false) {
   }
   if (graphqlThrottled || response.status === 403 || response.status === 429) {
     const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
-    if (graphqlThrottled || response.status === 429 || exhausted || retryAfter ||
-        /rate limit/i.test((await response.json().catch(() => null))?.message ?? "")) {
+    const obvious = graphqlThrottled || response.status === 429 || exhausted || retryAfter;
+    const payload = obvious ? null : await response.json().catch(() => null);
+    if (obvious || /rate limit/i.test(payload?.message ?? "") || githubRateLimitErrors(payload)) {
       const reset = exhausted ? Number(response.headers.get("x-ratelimit-reset")) : 0;
       const resetDelay = Number.isSafeInteger(reset) ? reset - Math.floor(Date.now() / 1000) : 0;
       error.githubRateLimited = true;
@@ -2820,6 +2820,11 @@ async function githubHttpError(response, message, graphqlThrottled = false) {
     }
   }
   return error;
+}
+
+function githubRateLimitErrors(payload) {
+  return Array.isArray(payload?.errors) && payload.errors.some(
+    (error) => error?.type === "RATE_LIMITED" || /(?:secondary|primary|API) rate limit/i.test(error?.message ?? ""));
 }
 
 async function githubGraphqlRequest(env, body, purpose = "release") {

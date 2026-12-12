@@ -2335,6 +2335,7 @@ test("release gate requires the named successful package job and exact tested so
   let releaseTagStatus = 200;
   let actionsStatus = 200;
   let signerErrors = null;
+  let signerStatus = 200;
   let malformedPolicyResponse = false;
   let immutableNetworkFailure = false;
   let immutableHeaders = {};
@@ -2387,7 +2388,9 @@ test("release gate requires the named successful package job and exact tested so
     if (String(url).endsWith("/git/ref/tags/getpatched/1.2.3")) {
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } }, { status: releaseTagStatus });
     }
-    if (String(url).endsWith("/graphql") && signerErrors) return Response.json({ errors: signerErrors }, { headers: { "retry-after": "75" } });
+    if (String(url).endsWith("/graphql") && signerErrors) {
+      return Response.json({ errors: signerErrors }, { status: signerStatus, headers: signerStatus === 200 ? { "retry-after": "75" } : {} });
+    }
     if (String(url).endsWith("/graphql")) return Response.json({ data: { repository: { object: {
       __typename: "Tag", oid: "d".repeat(40), name: "getpatched/1.2.3",
       tagger: { email: "releases@getpatched.dev", user: { login: signerLogin } },
@@ -2518,6 +2521,13 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(graphThrottle.status, 429);
     assert.equal(graphThrottle.headers.get("retry-after"), "75");
     assert.deepEqual(await graphThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    signerStatus = 403;
+    signerErrors = [{ message: "You have exceeded a secondary rate limit. private upstream details" }];
+    const secondaryThrottle = await register();
+    assert.equal(secondaryThrottle.status, 429);
+    assert.equal(secondaryThrottle.headers.get("retry-after"), "60");
+    assert.deepEqual(await secondaryThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    signerStatus = 200;
     signerErrors = [{ type: "FORBIDDEN", message: "private upstream details" }];
     const signerDenied = await register();
     assert.equal(signerDenied.status, 400);
