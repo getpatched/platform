@@ -1,0 +1,117 @@
+{
+  "method": "Strict apt-get update in clean policy-pinned amd64 images with default vendor archives and trust settings. apt-cache policy and madison identify candidate and highest available versions. dpkg compares each configured binary version.",
+  "observedAt": "2026-12-12T19:41:40Z",
+  "platformCommit": "82675dae14cb1a52943ffebbfb12b8dfdc9b9add",
+  "platformPolicySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+  "targets": {
+    "debian-bookworm-amd64": {
+      "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+      "architecture": "amd64",
+      "repositoryEnabled": false,
+      "vendorInRelease": [
+        {
+          "filename": "deb.debian.org_debian-security_dists_bookworm-security_InRelease",
+          "sha256": "7acce5f80911e8928cf3cd4d085993af59fbd58435b8ce5ab004ade2fb559bdb"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_bookworm-updates_InRelease",
+          "sha256": "e71c0d1dc5a3ae497701826d80387548c1f6eed23bbed47fda152d38bb817eac"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_bookworm_InRelease",
+          "sha256": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa"
+        }
+      ],
+      "packages": [
+        {
+          "source": "poppler",
+          "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+          "vendorCandidate": "22.12.0-2+deb12u3",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libpoppler126",
+            "libpoppler-dev",
+            "libpoppler-private-dev",
+            "libpoppler-glib8",
+            "libpoppler-glib-dev",
+            "libpoppler-glib-doc",
+            "gir1.2-poppler-0.18",
+            "libpoppler-qt5-1",
+            "libpoppler-qt5-dev",
+            "libpoppler-qt6-3",
+            "libpoppler-qt6-dev",
+            "libpoppler-cpp0v5",
+            "libpoppler-cpp-dev",
+            "poppler-utils"
+          ]
+        },
+        {
+          "source": "tiff",
+          "configuredVersion": "4.5.0-6+deb12u5+getpatched1",
+          "vendorCandidate": "4.5.0-6+deb12u5",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libtiff6",
+            "libtiff-tools"
+          ]
+        }
+      ]
+    },
+    "debian-trixie-amd64": {
+      "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+      "architecture": "amd64",
+      "repositoryEnabled": false,
+      "vendorInRelease": [
+        {
+          "filename": "deb.debian.org_debian-security_dists_trixie-security_InRelease",
+          "sha256": "897967626bb7c7c9c41f55e9a97a6d6e03541134b3d3527afb2ab28671a32392"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_trixie-updates_InRelease",
+          "sha256": "954949c3907879c90e3fc192027a9ea10b16e01adff4b0d79adea23b2da8d462"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_trixie_InRelease",
+          "sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870"
+        }
+      ],
+      "packages": [
+        {
+          "source": "poppler",
+          "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+          "vendorCandidate": "25.03.0-5+deb13u4",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libpoppler147",
+            "libpoppler-dev",
+            "libpoppler-private-dev",
+            "libpoppler-glib8t64",
+            "libpoppler-glib-dev",
+            "libpoppler-glib-doc",
+            "gir1.2-poppler-0.18",
+            "libpoppler-qt5-1t64",
+            "libpoppler-qt5-dev",
+            "libpoppler-qt6-3t64",
+            "libpoppler-qt6-dev",
+            "libpoppler-cpp2",
+            "libpoppler-cpp-dev",
+            "poppler-utils"
+          ]
+        },
+        {
+          "source": "tiff",
+          "configuredVersion": "4.7.0-3+deb13u3+getpatched3",
+          "vendorCandidate": "4.7.0-3+deb13u3",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libtiff6",
+            "libtiff-tools"
+          ]
+        }
+      ]
+    }
+  },
+  "summary": {
+    "newer": 32
+  }
+}

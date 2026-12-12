@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+Fresh stock Ubuntu amd64 clients installed and fetched source for all four public targets and matched the files to their immutable GitHub releases. Stock Debian clients confirmed that all 32 configured Poppler and TIFF binaries across Bookworm and Trixie sort above the current signed vendor versions. Debian publication remains disabled. [Public and Debian client checks](EVIDENCE.md#stock-apt-release-preflight--12-december-2026-utc)
+
 All 33 maintained package workflows across 17 public repositories now verify both APT signature formats and retrieve exact sources using the detached signature. All 62 automatic push target jobs passed. The clean production Ubuntu and isolated preview checks passed. Bookworm and Trixie production publication remains disabled. [Fleet and live APT evidence](EVIDENCE.md#fleet-wide-detached-apt-verification--12-december-2026-utc)
 
 Shared Package CI now checks both APT signature formats and retrieves source using the detached signature. The reviewed Curl and Python msgpack caller updates have merged after hosted checks. Five maintained Curl, Expat, and Python msgpack Debian candidates sort above their current signed vendor versions. They still need Platform release integration, qualification, and immutable GitHub releases. Bookworm and Trixie publication remain disabled. [Detached CI and Debian version evidence](EVIDENCE.md#detached-signatures-in-package-ci-and-debian-version-checks--12-december-2026-utc)
