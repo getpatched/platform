@@ -8,7 +8,10 @@ import subprocess
 from platform_policy import package_target_policy, target_source_branch
 
 ROOT = Path(__file__).resolve().parents[1]
-RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})")
+RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})"
+                     r"(?:/attempts/([1-9][0-9]{0,8}))?")
+PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
+TOOLING = "a777d68174a0c9ec801c2f59918121c17eb7c51b"
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -27,7 +30,7 @@ def resolve(policy, url, target, api=github):
     match = RUN_URL.fullmatch(url)
     if not match:
         raise ValueError("Expected a public GetPatched package run URL")
-    source, run_id = match.groups()
+    source, run_id, requested_attempt = match.groups()
     package_target_policy(policy, source, target)
     branch = target_source_branch(policy, target)
     repository = f"getpatched/packaging-{source}"
@@ -42,6 +45,11 @@ def resolve(policy, url, target, api=github):
             or any(run[key]["full_name"] != repository or run[key]["private"] is not False
                    for key in ("repository", "head_repository"))):
         raise ValueError("Expected successful public Package CI push on the configured source branch")
+    if requested_attempt and int(requested_attempt) != attempt:
+        raise ValueError("Requested CI attempt is no longer current")
+    if not any(w.get("path") == PACKAGE_CI + TOOLING and w.get("sha") == TOOLING
+               for w in run.get("referenced_workflows") or []):
+        raise ValueError("Expected reviewed shared Package CI workflow revision")
     jobs = api(f"{endpoint}/attempts/{attempt}/jobs?per_page=100")["jobs"]
     build = f"Build and test ({target})"
     for name in ("Recipe validation", "Package CI", build):

@@ -10,6 +10,8 @@ from recipe_handoff import resolve, dispatch_args
 URL = "https://github.com/getpatched/packaging-poppler/actions/runs/123"
 TARGET = "debian-bookworm-amd64"
 SHA = "a" * 40
+TOOLING = "a777d68174a0c9ec801c2f59918121c17eb7c51b"
+SHARED = "getpatched/actions/.github/workflows/package-ci.yml@"
 
 
 class Handoff(unittest.TestCase):
@@ -19,6 +21,7 @@ class Handoff(unittest.TestCase):
         self.run = dict(id=123, run_attempt=2, head_sha=SHA, event="push", status="completed",
                         conclusion="success", head_branch="getpatched/debian-bookworm",
                         path=".github/workflows/package-ci.yml", repository=repo, head_repository=repo)
+        self.run["referenced_workflows"] = [dict(path=SHARED + TOOLING, sha=TOOLING)]
         self.jobs = [dict(name="package / " + name, conclusion="success", run_id=123,
                           run_attempt=2, head_sha=SHA, steps=[]) for name in
                      ("Recipe validation", f"Build and test ({TARGET})", "Package CI")]
@@ -81,3 +84,15 @@ class Handoff(unittest.TestCase):
         self.assertNotIn("secrets.", workflow)
         self.assertNotIn("repository:", workflow)
         self.assertNotIn("id-token: write", workflow)
+
+    def test_requires_the_reviewed_package_ci_pin_and_current_attempt(self):
+        for references in ([], [dict(path="other/repo/ci.yml@" + TOOLING, sha=TOOLING)],
+                           [dict(path=SHARED + "main", sha=TOOLING)],
+                           [dict(path=SHARED + TOOLING, sha=SHA)], [dict(path=SHARED + SHA, sha=SHA)]):
+            with self.subTest(references=references), self.assertRaises(ValueError):
+                self.run["referenced_workflows"] = references
+                self.resolve()
+        self.setUp()
+        self.assertEqual(resolve(self.policy, URL + "/attempts/2", TARGET, self.api)["attempt"], 2)
+        with self.assertRaises(ValueError):
+            resolve(self.policy, URL + "/attempts/1", TARGET, self.api)
