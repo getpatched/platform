@@ -245,11 +245,20 @@ class LivePublicAptMetadata(unittest.TestCase):
         ):
             output = Path(temporary)
             checkpoint = output / "promotion-release-verification.json"
-            previous_report = output / "metadata-verification.json"
-            previous_report.write_text('{"immutableReleases":{"binary":{"immutable":true}}}')
+            previous_files = [output / filename for filename in (
+                "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
+                "client.log", "metadata-verification.json", "signed-index-verification.json",
+                "source-artifacts.tsv", "sources.list",
+            )]
+            for path in previous_files:
+                path.write_text("previous verification\n")
+            unrelated = output / "notes.txt"
+            unrelated.write_text("keep\n")
             with self.assertRaisesRegex(RuntimeError, "APT unavailable"):
                 LIVE_APT.main()
-            self.assertFalse(previous_report.exists())
+            for path in previous_files:
+                self.assertFalse(path.exists(), path.name)
+            self.assertEqual(unrelated.read_text(), "keep\n")
             result = json.loads(checkpoint.read_text())
             self.assertEqual(result["publicAfter"], evidence["publicAfter"])
             self.assertEqual(result["version"], evidence["sourceVersion"])

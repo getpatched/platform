@@ -370,9 +370,14 @@ def main():
     parser.add_argument("--live-ubuntu-sources", action="store_true", help="keep the Ubuntu client's default vendor sources")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    for report in ("metadata-verification.json", "promotion-release-verification.json",
-                   "signed-index-verification.json", "verification-failure.json"):
-        (args.output / report).unlink(missing_ok=True)
+    # A retry may fail before regenerating files the workflow retains as evidence.
+    for filename in (
+        "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
+        "client.log", "metadata-verification.json", "metadata-verification-state.json",
+        "promotion-release-verification.json", "signed-index-verification.json",
+        "source-artifacts.tsv", "sources.list", "verification-failure.json",
+    ):
+        (args.output / filename).unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
     state_path.write_text(json.dumps({
         "phase": "metadata-validation", "status": "running",
