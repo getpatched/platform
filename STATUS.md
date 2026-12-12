@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+28 of 33 maintained package workflows across 17 public repositories have merged the detached-signature upgrade. Exact automatic push evidence is verified for 18 workflows and 25 target jobs. The clean production Ubuntu and isolated preview checks passed. Bookworm and Trixie production publication remains disabled. [Fleet and live APT evidence](EVIDENCE.md#fleet-wide-detached-apt-verification--12-december-2026-utc)
+
 Shared Package CI now checks both APT signature formats and retrieves source using the detached signature. The reviewed Curl and Python msgpack caller updates have merged after hosted checks. Five maintained Curl, Expat, and Python msgpack Debian candidates sort above their current signed vendor versions. They still need Platform release integration, qualification, and immutable GitHub releases. Bookworm and Trixie publication remain disabled. [Detached CI and Debian version evidence](EVIDENCE.md#detached-signatures-in-package-ci-and-debian-version-checks--12-december-2026-utc)
 
 The Bookworm TIFF policy update is live. All four public Ubuntu clean clients passed after deployment. The 17:23 UTC protected inventory matched the exact Focal libxml2 release, confirmed it remains in the healthy early snapshot, and found it absent from public inventory. Debian publication is still disabled. [Rollout and inventory evidence](EVIDENCE.md#bookworm-tiff-policy-alignment--12-december-2026-utc)
