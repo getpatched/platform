@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## Snapshot asset download recovery — 12 December 2026 UTC
+
+An injected GitHub HTTP 503 aborted the original snapshot asset reader. The reviewed builder now retries eligible read failures up to three times, discards incomplete files, and admits files to the pool only after verifying the recorded SHA-256. Tests passed for truncated bodies, temporary DNS and TLS failures, bounded exhaustion, and an existing destination file. Authorization, certificate, checksum, and ambiguous Worker HTTP 500, 502, and 503 errors remain terminal. The hosted Platform quality checks passed on the exact merge commit. [Reviewed change](https://github.com/getpatched/platform/pull/308) · [Hosted verification](https://github.com/getpatched/platform/actions/runs/48975670115)
+
+A read-only run of the final downloader matched all 18 binaries and 13 source assets across the four published Ubuntu package targets against the hashes from the earlier signed-index verification. Public Focal and Jammy `InRelease` hashes matched their baseline, preview health returned HTTP 200, and all 11 anonymous sponsor-window probes returned their expected denial. No production binary, index, or release was published. [Signed-index evidence](https://github.com/getpatched/platform/actions/runs/48971578939)
+
+At 12:44 UTC, protected read-only inventory confirmed current snapshots for Focal (3 public and 4 early records) and Jammy (1 public and 1 early). The exact Focal libxml2 record was absent from public inventory, and one Focal release remained within its sponsor window. Bookworm and Trixie had no active snapshots. Assembly, signing, rollback, and pruning skipped. The latest native publisher event was still from 00:48:44 UTC. [Inventory](https://github.com/getpatched/platform/actions/runs/48975709522) · [Native publisher](https://github.com/getpatched/platform/actions/runs/48908470864)
+
 ## Signed APT preview on four suites — 12 December 2026 UTC
 
 The isolated preview workflow now builds the harmless `getpatched-preview-smoke` package once and publishes signed indexes for Focal, Jammy, Bookworm, and Trixie amd64 under its attempt-specific prefix. The workflow uploads all referenced files before either signature format. Retries take the build artifact, version, and URL from the successful upstream jobs. Both preview changes were independently reviewed. [Four-suite preview](https://github.com/getpatched/platform/pull/305) · [Client dependency fix](https://github.com/getpatched/platform/pull/306)
