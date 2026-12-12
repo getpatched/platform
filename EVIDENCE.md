@@ -559,9 +559,9 @@ The zero-input manual dispatch from merged commit `a5e6b3fce6feafe0d4fa3f8d3f8f8
 
 ## TIFF maintained targets and release gates — 12 December 2026 UTC
 
-GitHub reports all three maintained TIFF source branches as protected. Each branch tip has the same Git tree as the recipe commit recorded in the associated `build-inputs.json`. The table pairs each branch with the Package CI artifact for its configured Platform version. Its Platform run used an ancestor of that branch tip, and the only file changed between that ancestor and the current tip is `.github/workflows/package-ci.yml`.
+At this checkpoint, GitHub reported all three maintained TIFF source branches as protected. Each recorded branch tip matched the Git tree in the associated `build-inputs.json`. The table pairs each branch with the Package CI artifact for the then-configured version. The Platform runs used ancestors of those tips, with only `.github/workflows/package-ci.yml` changed between each ancestor and its recorded tip.
 
-| Target | Configured version | Protected branch tip | Matching Package CI | Platform verification |
+| Target | Version at checkpoint | Protected branch tip at checkpoint | Matching Package CI | Platform verification |
 | --- | --- | --- | --- | --- |
 | Focal amd64 | `4.1.0+git191117-2ubuntu0.20.04.14+getpatched2` | `10411ba2438aca86a69e456b35db161194ef1345` | [48886477937](https://github.com/getpatched/packaging-tiff/actions/runs/48886477937#artifacts) | [48791967846](https://github.com/getpatched/platform/actions/runs/48791967846#artifacts) |
 | Bookworm amd64 | `4.5.0-6+deb12u4+getpatched5` | `bf9ccf355f0c5c559af4a9ce2beb4ae934627230` | [48886479157](https://github.com/getpatched/packaging-tiff/actions/runs/48886479157#artifacts) | [48791968848](https://github.com/getpatched/platform/actions/runs/48791968848#artifacts) |
