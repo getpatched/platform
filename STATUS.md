@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Snapshot schedule outcome — 12 December 2026 UTC
+
+The read-only schedule diagnostic now checks successful publisher completion as well as native event delivery. Its 04:11 UTC manual run identified missing schedule delivery. The most recent native run was still the successful 00:48:44 UTC run, and the diagnostic itself had received no schedule-origin run. [Diagnostic PR](https://github.com/getpatched/platform/pull/271) · [Manual run](https://github.com/getpatched/platform/actions/runs/48929345773) · [Latest native snapshot](https://github.com/getpatched/platform/actions/runs/48908470864)
+
 ## Snapshot publication queue — 12 December 2026 UTC
 
 Eligible snapshot publications, rollbacks, and pruning runs now queue without replacing earlier pending work. The merged workflow passed a read-only run on `main`; Focal and Jammy reported current snapshots, and libxml2 remained absent from public inventory. GitHub’s latest native snapshot event was still 00:48:44 UTC. [Queue change](https://github.com/getpatched/platform/pull/269) · [Inventory run](https://github.com/getpatched/platform/actions/runs/48928478518) · [Latest native run](https://github.com/getpatched/platform/actions/runs/48908470864)
