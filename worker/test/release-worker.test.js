@@ -1975,7 +1975,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     }), env);
     assert.equal(afterRevocation.status, 200, await afterRevocation.clone().text());
     const pruned = await afterRevocation.json();
-    assert.equal(pruned.channels.public.swept_orphan_prefixes, 4);
+    assert.equal(pruned.channels.public.swept_orphan_prefixes, 3);
     assert.equal(pruned.channels.public.retained_snapshots, 6, "retention keeps five eligible history entries and the recoverable signing record");
     assert.equal(pruned.channels.public.deleted_snapshots, 1);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[7]}.json`), false);
@@ -1984,7 +1984,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.blobs.has(lateUnsigned), false, "a late unsigned upload must remain discoverable after manifest deletion");
     assert.equal(bucket.blobs.has(recentUntracked), true, "untracked data within the recovery window is preserved");
     assert.equal(bucket.blobs.has(invalidLegacyId), false, "legacy IDs with impossible timestamps cannot be registered again");
-    assert.equal(bucket.blobs.has(futureLegacyId), false, "legacy IDs far ahead of the registration window can be swept");
+    assert.equal(bucket.blobs.has(futureLegacyId), true, "future-dated legacy data can still enter the registration window");
     assert.equal(bucket.blobs.has(nearFutureId), true, "cleanup leaves IDs that could soon enter the registration window");
     assert.equal(bucket.blobs.has(unrelated), true, "cleanup remains scoped to canonical snapshot IDs");
     const lateHistorical = `repository-snapshots/public/${ids[7]}/${files[0].path}`;
@@ -1996,6 +1996,40 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(afterLateUpload.status, 200);
     assert.equal((await afterLateUpload.json()).channels.public.swept_orphan_prefixes, 1);
     assert.equal(bucket.blobs.has(lateHistorical), false, "expired data without a manifest can be swept even if history still names its ID");
+
+    const futureRegistrationId = buildIdAt(Date.now() + 10 * 60_000, 207);
+    const futureBuildKey = `repository-snapshot-builds/public/${futureRegistrationId}.json`;
+    const futureSnapshotKey = `repository-snapshots/public/${futureRegistrationId}.json`;
+    bucket.entries.set(futureBuildKey, { value: {
+      id: futureRegistrationId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files: buildFiles,
+    }, etag: "legacy-future-build" });
+    bucket.entries.set(futureSnapshotKey, { value: {
+      id: futureRegistrationId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files,
+    }, etag: "legacy-future-signed" });
+    const current = bucket.entries.get("repository-current/public.json");
+    bucket.entries.set("repository-current/public.json", { ...current, value: { ...current.value, retiring_id: futureRegistrationId } });
+    bucket.listPageSize = 1000;
+    for (let run = 300; run < 10_400; run++) {
+      const id = buildIdAt(staleBuildAt, run);
+      bucket.blobs.set(`repository-snapshot-builds/public/${id}/${buildFiles[0].path}`, { bytes: Buffer.from("x") });
+    }
+    const head = bucket.head.bind(bucket);
+    bucket.head = (key) => {
+      assert.equal(key.endsWith(".json"), false, "the grouped listing must not issue a request for each backlog entry");
+      return head(key);
+    };
+    const prune = () => gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    for (const remaining of [10_050, 10_000]) {
+      const completed = await prune();
+      assert.equal(completed.status, 200, await completed.clone().text());
+      const stats = (await completed.json()).channels.public;
+      assert.equal(stats.swept_orphan_prefixes, 50);
+      assert.equal(stats.pending_orphan_prefixes, remaining);
+    }
+    assert.equal(bucket.entries.has(futureBuildKey), true, "legacy unsigned IDs remain immutable through their admission window");
+    assert.equal(bucket.entries.get(futureSnapshotKey).value.retired, true, "pending retirement is completed without dropping the signed ID guard");
   } finally { globalThis.fetch = originalFetch; }
 });
 
