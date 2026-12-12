@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## Clean-client candidate APT signatures and exact sources — 12 December 2026 UTC
+
+The package verification client checks the inline and detached signatures against its temporary archive keyring and compares the signed Release text before installing the candidate. It requests the exact source version and reads the extracted Debian changelog to confirm the version. An independent review exercised different Release files signed by the same disposable key and confirmed the comparison rejects them. The hosted regression also confirmed a corrupt detached signature stops the client. [Reviewed change](https://github.com/getpatched/platform/pull/321) · [Hosted regression](https://github.com/getpatched/platform/actions/runs/48983252123)
+
+The verification-only builds exercised the configured amd64 targets on disposable signed APT repositories. Focal and Jammy each installed both configured libgit2 binaries. Bookworm and Trixie each installed all 14 configured Poppler binaries. The retained reports confirm both signature checks, exact source retrieval, and no release eligibility. [Focal](https://github.com/getpatched/platform/actions/runs/48982917061) · [Jammy](https://github.com/getpatched/platform/actions/runs/48982916611) · [Bookworm](https://github.com/getpatched/platform/actions/runs/48982914917) · [Trixie](https://github.com/getpatched/platform/actions/runs/48982916953) · [Main-branch quality](https://github.com/getpatched/platform/actions/runs/48985871272)
+
+The protected read-only inventory at 14:11 UTC found current Focal and Jammy snapshots. The exact Focal libxml2 record was absent from public inventory, and one release was within its sponsor window. Bookworm and Trixie had no active snapshots. Signing and publication skipped. [Protected inventory](https://github.com/getpatched/platform/actions/runs/48983897309)
+
 ## GitHub release lookup diagnostics — 12 December 2026 UTC
 
 The public APT verifier now identifies the exact release tag and distinguishes an anonymous HTTP 404 from GitHub API quota exhaustion and other request failures. It records GitHub's numeric retry delay or reset time when available, omits the response body, and leaves retrying a throttled request to the operator. Independent review and hosted checks preserved the deadline, signed index, and immutable digest requirements. The final anonymous reader matched all 18 binaries and 13 source files in the prior signed reports to their eight exact immutable release records. [Reviewed change](https://github.com/getpatched/platform/pull/319) · [Hosted PR checks](https://github.com/getpatched/platform/actions/runs/48982068090) · [Hosted main quality](https://github.com/getpatched/platform/actions/runs/48982272069)
