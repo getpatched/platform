@@ -1,5 +1,13 @@
 # GetPatched implementation status
 
+## PackageKit upstream and installed checks — 12 December 2026 UTC
+
+PackageKit's Debian Trixie amd64 CI now requires all 11 upstream GLib cases and seven APT backend cases. The offline client installed three exact binaries through a temporary signed APT repository, and the rebuilt PackageKit backend found the expected installed version in the local APT cache. This is a CI-only vendor baseline. [Merged PackageKit PR](https://github.com/getpatched/packaging-packagekit/pull/4) · [Hosted CI](https://github.com/getpatched/packaging-packagekit/actions/runs/48931736573)
+
+## GitHub immutable-release prerequisites — 12 December 2026 UTC
+
+A fresh read of the setting on all eight Platform package repositories found immutable releases enabled for libarchive, libgit2, libxml2, and Poppler. c-ares, Brotli, libpng1.6, and TIFF still require an administrator to enable the repository-level setting before authorized publication. Each candidate must separately meet its release gates. [GitHub release immutability](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes) · [Platform release policy](packages.json)
+
 ## Public APT with default Ubuntu archives — 12 December 2026 UTC
 
 Clean amd64 clients using stock Ubuntu archives and default APT priorities installed all 18 published binaries and retrieved their 13 matching source files across Focal libarchive, Focal libgit2, Focal Poppler, and Jammy libgit2. Both production `InRelease` hashes matched their previous values, the isolated preview remained healthy, and anonymous access to the early Focal index returned HTTP 401. No production artifacts were published. [Public APT guide and runs](docs/public-apt.md) · [Verification evidence](EVIDENCE.md#clean-clients-with-default-ubuntu-archives--12-december-2026-utc)
