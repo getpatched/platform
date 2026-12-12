@@ -56,6 +56,8 @@ For newly staged sponsor-first releases, the public deadline remains pending unt
 
 ## Recovery and key custody
 
+The private staging job rebuilds with the verified run’s platform revision and uses the staging run’s workflow revision for authenticated requests. A rerun of an existing staging job retains its original workflow revision. To use a staging security fix after an interrupted pre-fix run, start a new authorized package verification from `main` with the same exact package source commit and inspect the resulting new staging job before proceeding. [GitHub job reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+
 When rolling out signing recovery, confirm the protected Worker deployment has passed before dispatching snapshot publication. If a scheduled or staging-triggered signer starts before the Worker is ready, let the deployment finish before rerunning the failed signing job. The signer fails closed if the protected signing-state route stays unavailable.
 
 Before an authorized rollback, read the active snapshot ID and the unquoted ETag from the same private R2 pointer object response for the exact target and channel. The key is `repository-current/<channel>.json` for Focal amd64 and `repository-current/<channel>/<suite>/<arch>.json` for other targets. Supply `rollback_expected_active_id` and `rollback_expected_active_etag`, alongside `rollback_channel`, `rollback_target`, and the retained `rollback_snapshot_id`. If the pointer moved, the Worker rejects the queued request. For a history-write retry on an already active snapshot, use its confirmed ID in both ID fields and the observed ETag. The signing environment, snapshot eligibility, object integrity, and early-channel protection still apply.
