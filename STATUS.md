@@ -3,7 +3,7 @@
 ## Private staging transport and schedule health — 12 December 2026 UTC
 
 - New private staging runs use the protected workflow revision for authenticated uploads and reject redirects. They rebuild with the verification run's original tooling and check the original policy bytes against the candidate digest. Hosted quality passed, and no live staging or publication was run for this change. [Staging PR](https://github.com/getpatched/platform/pull/255) · [Verification evidence](EVIDENCE.md#private-staging-transport-and-schedule-health--12-december-2026-utc)
-- The 02:13 UTC manual schedule diagnostic found no scheduled publisher run in the preceding 75 minutes. The latest one was still 00:48:44 UTC. Focal and Jammy public indexes stayed byte-identical, and the isolated preview and anonymous sponsor denial checks passed. Campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Schedule diagnostic](https://github.com/getpatched/platform/actions/runs/48917806767) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+- The 02:13 UTC manual schedule diagnostic found no scheduled publisher run in the preceding 75 minutes. The latest one was still 00:48:44 UTC. The 02:01 UTC route checks found unchanged Focal and Jammy public indexes, a healthy preview route, and the expected anonymous sponsor denials. Campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Schedule diagnostic](https://github.com/getpatched/platform/actions/runs/48917806767) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
 
 ## Snapshot storage retention — 12 December 2026 UTC
 
