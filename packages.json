@@ -412,8 +412,19 @@
           "releaseAccess": {"policy": "public-after-checks", "sponsorDelayHours": 0, "sponsorEligibility": null, "earlyBinaryLicenseId": null, "publicContributionSpdx": "MIT", "earlyUse": ["private", "commercial"], "earlyRedistributionAllowed": false, "publicLicenseScope": "getpatched-authored-contributions-only"}
         },
         "debian-bookworm-amd64": {
-          "baselineVersion": "4.5.0-6+deb12u4", "sourcePocket": "release", "packageEcosystem": "Debian:12", "packageVersion": "4.5.0-6+deb12u4+getpatched5", "releaseSerial": 5,
-          "binaryPackages": ["libtiff6", "libtiff-tools"], "builderPackages": ["libtiff-dev"], "regressionPackages": ["libtiff-dev", "libtiffxx6"], "targetCve": "CVE-2025-61144", "targetCves": ["CVE-2025-61144", "CVE-2026-52490", "CVE-2026-12912", "CVE-2026-18495"], "advisoryPackagesByCve": {"CVE-2025-61144": ["libtiff-tools"], "CVE-2026-52490": ["libtiff-tools"], "CVE-2026-12912": ["libtiff6"], "CVE-2026-18495": ["libtiff-tools"]}, "advisory": "https://security-tracker.debian.org/tracker/CVE-2025-61144", "advisories": {"CVE-2025-61144": "https://security-tracker.debian.org/tracker/CVE-2025-61144", "CVE-2026-52490": "https://security-tracker.debian.org/tracker/CVE-2026-52490", "CVE-2026-12912": "https://security-tracker.debian.org/tracker/CVE-2026-12912", "CVE-2026-18495": "https://security-tracker.debian.org/tracker/CVE-2026-18495"}, "candidateStatus": "unverified-development-candidate",
+          "baselineVersion": "4.5.0-6+deb12u5", "sourcePocket": "security", "packageEcosystem": "Debian:12", "packageVersion": "4.5.0-6+deb12u5+getpatched1", "releaseSerial": 1,
+          "archiveSnapshots": {"debian": "20261203T204948Z", "debian-security": "20261203T232339Z"},
+          "archiveInReleaseSha256": {
+            "bookworm": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa",
+            "bookworm-updates": "0d0e636f393741e25442ed040ee6f79168bf68c21cfbfe8ba619058d898b3280",
+            "bookworm-security": "9717b180040c1819b5d0258fd81dab5a2a4c311052fbbc612394b86abeb57257"
+          },
+          "vendorSourceAssets": {
+            "tiff_4.5.0-6+deb12u5.dsc": {"sha256": "b51c0da55295ac77ff4200d52862200f82bbc24456649534ec14412198801920", "bytes": 2312},
+            "tiff_4.5.0.orig.tar.bz2": {"sha256": "638f43d7dea33948d5dee7f39572fc0194d9cc3c74195de9dd26a4388a1f880a", "bytes": 2050377},
+            "tiff_4.5.0-6+deb12u5.debian.tar.xz": {"sha256": "b67bc210c9eb001332c891f89468a6a9c0e89a62f7b2bf3b548ad8d1149884d0", "bytes": 35396}
+          },
+          "binaryPackages": ["libtiff6", "libtiff-tools"], "advisoryPackages": ["libtiff-tools"], "builderPackages": ["libtiff-dev"], "regressionPackages": ["libtiff-dev", "libtiffxx6"], "targetCve": "CVE-2025-61144", "targetCves": ["CVE-2025-61144"], "advisoryPackagesByCve": {"CVE-2025-61144": ["libtiff-tools"]}, "advisory": "https://security-tracker.debian.org/tracker/CVE-2025-61144", "advisories": {"CVE-2025-61144": "https://security-tracker.debian.org/tracker/CVE-2025-61144"}, "candidateStatus": "unverified-development-candidate",
           "releaseAccess": {"policy": "public-after-checks", "sponsorDelayHours": 0, "sponsorEligibility": null, "earlyBinaryLicenseId": null, "publicContributionSpdx": "MIT", "earlyUse": ["private", "commercial"], "earlyRedistributionAllowed": false, "publicLicenseScope": "getpatched-authored-contributions-only"}
         },
         "debian-trixie-amd64": {

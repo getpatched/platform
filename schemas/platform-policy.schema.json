@@ -102,8 +102,31 @@
     "packageTarget": {
       "type": "object", "additionalProperties": false,
       "required": ["baselineVersion", "sourcePocket", "packageVersion", "releaseSerial", "binaryPackages", "targetCve", "targetCves", "advisory", "candidateStatus", "releaseAccess"],
+      "dependentRequired": {
+        "archiveSnapshots": ["archiveInReleaseSha256", "vendorSourceAssets"],
+        "archiveInReleaseSha256": ["archiveSnapshots"],
+        "vendorSourceAssets": ["archiveSnapshots"]
+      },
       "properties": {
         "baselineVersion": {"type": "string", "minLength": 1}, "sourcePocket": {"type": "string"},
+        "archiveSnapshots": {
+          "type": "object", "additionalProperties": false, "required": ["debian", "debian-security"],
+          "properties": {
+            "debian": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z$"},
+            "debian-security": {"type": "string", "pattern": "^[0-9]{8}T[0-9]{6}Z$"}
+          }
+        },
+        "archiveInReleaseSha256": {
+          "type": "object", "minProperties": 1, "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$"},
+          "additionalProperties": {"$ref": "#/$defs/sha256"}
+        },
+        "vendorSourceAssets": {
+          "type": "object", "minProperties": 1, "propertyNames": {"pattern": "^[a-zA-Z0-9][a-zA-Z0-9.+_~-]*$"},
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["sha256", "bytes"],
+            "properties": {"sha256": {"$ref": "#/$defs/sha256"}, "bytes": {"type": "integer", "minimum": 1}}
+          }
+        },
         "packageEcosystem": {"type": "string", "pattern": "^(Debian(:[0-9]+)?|Ubuntu(:Pro)?:[0-9]+\\.[0-9]+:LTS)$"},
         "packageVersion": {"type": "string", "minLength": 1}, "releaseSerial": {"type": "integer", "minimum": 1},
         "futureEsmVersion": {"type": "string"}, "esmPockets": {"type": "array", "items": {"type": "string"}}, "vendorFixedVersions": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},

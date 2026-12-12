@@ -48,7 +48,7 @@ Clean candidate clients now verify both APT signatures and the exact source vers
 
 ### Platform publication readiness
 
-The eight unpublished target rows in the readiness table now have exact maintained-branch CI evidence for their current recipes. The checks installed 43 binaries and retrieved 25 source files through disposable signed APT repositories. Bookworm TIFF CI uses the refreshed recipe while Platform still pins the older version. [Per-target build and release evidence](EVIDENCE.md#maintained-builds-for-unpublished-targets--12-december-2026-utc)
+The eight unpublished target rows have exact maintained-branch CI evidence for their current recipes. The checks installed 43 binaries and retrieved 25 source files through disposable signed APT repositories. Platform now matches the refreshed Bookworm TIFF recipe and its two exact Debian snapshot imports. [Per-target build and release evidence](EVIDENCE.md#maintained-builds-for-unpublished-targets--12-december-2026-utc)
 
 | Configured targets | Current state |
 | --- | --- |
@@ -56,7 +56,7 @@ The eight unpublished target rows in the readiness table now have exact maintain
 | Focal libxml2 | Both staged binaries sort above the current stock Focal candidates. The sponsor window ends on 14 December at 07:11:05.031 UTC. The live public transition is pending. [Version preflight](EVIDENCE.md#libxml2-stock-focal-version-preflight--12-december-2026-utc) |
 | Focal c-ares and Brotli | Both retained verification reports passed and mark the candidates ineligible pending sponsor-first flow verification. The Worker credential also needs both repositories in scope and their immutable-release settings enabled. [Candidate evidence](EVIDENCE.md#focal-c-ares-and-brotli-release-eligibility--12-december-2026-utc) |
 | Focal libpng1.6 | Candidate remains unverified. The stored Focal baseline result did not establish the required reproduction. GitHub immutable releases are disabled. |
-| Focal, Bookworm, and Trixie TIFF | Candidate approval and immutable releases are pending. Debian channels are disabled. The Bookworm recipe now builds a newer version than the vendor security package. Platform still pins the older version. [Recipe refresh](https://github.com/getpatched/packaging-tiff/pull/39) |
+| Focal, Bookworm, and Trixie TIFF | Candidate approval and immutable releases are pending. Debian channels are disabled. Bookworm now pins `4.5.0-6+deb12u5+getpatched1`. Its exact release qualification is pending. [Recipe refresh](https://github.com/getpatched/packaging-tiff/pull/39) |
 | Bookworm and Trixie Poppler | Both candidates sort above the checked vendor binaries. Debian production publication remains disabled. |
 
 The five unpatched vendor rebuild repositories and four additional patched Debian repositories run package CI outside Platform release policy. Their build jobs exercise temporary signed installation. [Release policy](packages.json) · [Package coverage and evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)

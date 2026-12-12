@@ -14,7 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from build_environment import runner_ca_bundle
-from platform_policy import package_target_policy, target_profile
+from platform_policy import apt_inrelease_checksums, package_archive_profile, package_target_policy, target_profile
 
 
 def run(command, **kwargs):
@@ -48,6 +48,7 @@ def main():
     platform = json.loads((ROOT / "packages.json").read_text())
     profile = target_profile(platform, policy["targetId"])
     candidate = package_target_policy(platform, policy["source"], policy["targetId"])
+    archive_checksums = apt_inrelease_checksums(package_archive_profile(profile, candidate))
     binary_packages = policy["binaryPackages"]
     if (policy["version"] != candidate["packageVersion"]
             or policy["baseVersion"] != candidate["baselineVersion"]
@@ -121,6 +122,7 @@ python3 /generate-apt-index.py --repo /repo --suite {codename} --architecture {a
     client_context = args.work / "apt-client-context"
     shutil.copytree(repo, client_context / "repo")
     shutil.copyfile(public_key, client_context / "getpatched-test-archive.gpg")
+    (client_context / "apt-inrelease.sha256").write_text(archive_checksums)
     client_script = client_context / "apt-client.sh"
     client_script.write_text("""#!/bin/bash
 set -euo pipefail
@@ -132,6 +134,9 @@ printf '%s' "$APT_SOURCES_B64" | base64 -d > /etc/apt/sources.list
 printf 'deb [arch=%s signed-by=/usr/share/keyrings/getpatched-test-archive.gpg] file:/repo %s main\\n' "$ARCHITECTURE" "$SUITE" >> /etc/apt/sources.list
 printf 'deb-src [arch=%s signed-by=/usr/share/keyrings/getpatched-test-archive.gpg] file:/repo %s main\\n' "$ARCHITECTURE" "$SUITE" >> /etc/apt/sources.list
 apt-get update --error-on=any
+if [[ -s /apt-inrelease.sha256 ]]; then
+  sha256sum --check --strict /apt-inrelease.sha256
+fi
 apt-get install -y --no-install-recommends dpkg-dev gpgv
 dist="/repo/dists/$SUITE"
 keyring=/usr/share/keyrings/getpatched-test-archive.gpg
@@ -156,7 +161,7 @@ ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
 COPY repo /repo
 COPY getpatched-test-archive.gpg /usr/share/keyrings/getpatched-test-archive.gpg
-COPY apt-client.sh /apt-client.sh
+COPY apt-client.sh apt-inrelease.sha256 /
 ARG APT_SOURCES_B64
 ARG ARCHITECTURE
 ARG SUITE

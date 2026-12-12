@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 import importlib.util
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from platform_policy import apt_source_list, package_target_policy, target_profile, target_source_branch
+from platform_policy import apt_inrelease_checksums, apt_source_list, package_archive_profile, package_target_policy, target_profile, target_source_branch
 _SCAN_SPEC = importlib.util.spec_from_file_location("getpatched_scan", ROOT / "scripts/getpatched-scan.py")
 _SCAN = importlib.util.module_from_spec(_SCAN_SPEC)
 _SCAN_SPEC.loader.exec_module(_SCAN)
@@ -93,6 +93,51 @@ class PublicCatalogueContract(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             target_profile(platform, "debian-trixie-amd64")
+
+    def test_bookworm_tiff_uses_exact_package_archives_without_changing_poppler(self):
+        platform = json.loads((ROOT / "packages.json").read_text())
+        target_id = "debian-bookworm-amd64"
+        shared = target_profile(platform, target_id)
+        tiff_policy = package_target_policy(platform, "tiff", target_id)
+        tiff = package_archive_profile(shared, tiff_policy)
+        tiff_sources = apt_source_list(tiff)
+        self.assertIn("/archive/debian/20261203T204948Z/ bookworm main", tiff_sources)
+        self.assertIn("/archive/debian-security/20261203T232339Z/ bookworm-security main", tiff_sources)
+        checksums = apt_inrelease_checksums(tiff).splitlines()
+        self.assertEqual(len(checksums), 3)
+        self.assertIn(
+            tiff_policy["archiveInReleaseSha256"]["bookworm-security"]
+            + "  /var/lib/apt/lists/snapshot-fastly.debian.org_archive_debian-security_"
+              "20261203T232339Z_dists_bookworm-security_InRelease",
+            checksums,
+        )
+        self.assertFalse(tiff["repository"]["enabled"])
+        self.assertEqual(tiff_policy["candidateStatus"], "unverified-development-candidate")
+        poppler = package_archive_profile(shared, package_target_policy(platform, "poppler", target_id))
+        self.assertIn("/archive/debian/20261030T000000Z/ bookworm main", apt_source_list(poppler))
+        self.assertIn("/archive/debian-security/20261030T000000Z/ bookworm-security main", apt_source_list(poppler))
+        self.assertEqual(apt_inrelease_checksums(poppler), "")
+
+    def test_package_archive_overrides_require_both_canonical_debian_snapshots(self):
+        platform = json.loads((ROOT / "packages.json").read_text())
+        target_id = "debian-bookworm-amd64"
+        policy = platform["packages"]["tiff"]["targets"][target_id]
+        snapshots = policy["archiveSnapshots"]
+        for invalid in (None, {"debian": snapshots["debian"]}, dict(snapshots, debian="latest")):
+            with self.subTest(invalid=invalid):
+                policy["archiveSnapshots"] = invalid
+                with self.assertRaisesRegex(ValueError, "must pin both"):
+                    package_target_policy(platform, "tiff", target_id)
+        policy["archiveSnapshots"] = snapshots
+        digests = policy["archiveInReleaseSha256"]
+        policy["archiveInReleaseSha256"] = {"bookworm": digests["bookworm"]}
+        with self.assertRaisesRegex(ValueError, "must pin each selected APT suite"):
+            package_target_policy(platform, "tiff", target_id)
+        policy["archiveInReleaseSha256"] = digests
+        profile = platform["targets"][target_id]
+        profile["aptSources"][1]["uri"] += "?mirror=latest"
+        with self.assertRaisesRegex(ValueError, "canonical Debian"):
+            package_target_policy(platform, "tiff", target_id)
 
     def test_all_distribution_snapshot_sources_require_https(self):
         platform = json.loads((ROOT / "packages.json").read_text())

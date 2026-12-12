@@ -19,8 +19,8 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 import sys
 sys.path.insert(0, str(ROOT / "scripts"))
-from build_environment import runner_ca_bundle
-from platform_policy import apt_source_list_b64, package_target_policy, scanner_config, target_profile
+from build_environment import runner_ca_bundle, verify_exact_archive_imports
+from platform_policy import apt_inrelease_checksums_b64, apt_source_list_b64, package_archive_profile, package_target_policy, scanner_config, target_profile
 
 
 def run(arguments, **kwargs):
@@ -43,10 +43,11 @@ def main():
     parser.add_argument("--database-snapshot", type=Path, help="Reuse an earlier scanner-db directory without updating it")
     args = parser.parse_args()
     config = json.loads((ROOT / "packages.json").read_text())
-    profile = target_profile(config, args.target)
     package = package_target_policy(config, args.package, args.target)
+    profile = package_archive_profile(target_profile(config, args.target), package)
     scanner = scanner_config(config)
     ca_secret_args, ca_bundle_sha256, ca_bundle_source = runner_ca_bundle()
+    verify_exact_archive_imports(profile)
     args.output.mkdir(parents=True, exist_ok=True)
     output = args.output.resolve()
     if (output / "scanner-db").exists():
@@ -74,6 +75,7 @@ def main():
                 "--build-arg", "BINARY_PACKAGES=" + " ".join(package["binaryPackages"]),
                 "--build-arg", "REGRESSION_PACKAGES=" + " ".join(package["regressionPackages"]),
                 "--build-arg", "APT_SOURCES_B64=" + apt_source_list_b64(profile, include_sources=False),
+                "--build-arg", "APT_INRELEASE_CHECKSUMS_B64=" + apt_inrelease_checksums_b64(profile),
                 str(ROOT),
             ])
             built = True
@@ -116,6 +118,9 @@ def main():
                 "databaseFiles": {},
                 "reportSha256": digest(temp / "report.json"),
             }
+            if "archiveSnapshots" in profile:
+                metadata["archiveSnapshots"] = profile["archiveSnapshots"]
+                metadata["archiveInReleaseSha256"] = profile["archiveInReleaseSha256"]
             for path in sorted((temp / "cache/db").glob("*")):
                 if path.is_file():
                     metadata["databaseFiles"][path.name] = {"sha256": digest(path), "bytes": path.stat().st_size}

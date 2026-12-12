@@ -256,6 +256,13 @@ class PackageRecipeContract(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "full commit"):
             RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
 
+    def test_source_archive_cannot_shadow_the_pinned_descriptor(self):
+        source = self.target["source"]
+        source["files"].append(dict(source["descriptor"]))
+        self._write_json(self.root / "targets/ubuntu/focal-amd64.json", self.target)
+        with self.assertRaisesRegex(RuntimeError, r"must not declare another \.dsc"):
+            RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
+
     def test_source_archive_downloads_are_size_and_hash_pinned(self):
         recipe = RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
         with tempfile.TemporaryDirectory(prefix="getpatched-source-download-test-") as directory:

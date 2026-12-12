@@ -92,6 +92,8 @@ def validate_source_asset(asset, package, version, *, distribution, descriptor=F
         raise RuntimeError(f"Source asset must use an approved HTTPS {distribution} source host: {name}")
     if descriptor and not name.endswith(".dsc"):
         raise RuntimeError("The pinned source descriptor must be a .dsc file")
+    if not descriptor and name.endswith(".dsc"):
+        raise RuntimeError("Source archives must not declare another .dsc descriptor")
     if name.endswith(".dsc") and name != f"{package}_{version}.dsc":
         raise RuntimeError("Source descriptor filename does not match package and source version")
     return asset
@@ -177,6 +179,10 @@ def load_recipe(root, platform_config, target_id=None):
 
     profile = target_profile(platform_config, target["id"])
     central = package_target_policy(platform_config, package, target["id"])
+    if "archiveSnapshots" in central:
+        snapshot_file = recipe_path(root, f"ci/{target['id']}/archive-snapshots.json")
+        if load_json(snapshot_file) != central["archiveSnapshots"]:
+            raise RuntimeError("Recipe Debian archive snapshots differ from platform target policy")
     base = target.get("base", {})
     source = target.get("source", {})
     version = source.get("version")
@@ -369,6 +375,12 @@ def load_recipe(root, platform_config, target_id=None):
         raise RuntimeError("Every declared regression fixture must be inside the recipe fixture directory")
     copyright_path = manifest.get("package", {}).get("copyrightFile")
     recipe_path(root, copyright_path)
+
+    if "vendorSourceAssets" in central:
+        source_pins = {asset["name"]: {"sha256": asset["sha256"], "bytes": asset["bytes"]}
+                       for asset in [descriptor, *assets]}
+        if source_pins != central["vendorSourceAssets"]:
+            raise RuntimeError("Recipe source assets differ from the signed vendor source record")
 
     policy = {
         "schemaVersion": 1,
