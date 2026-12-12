@@ -6,6 +6,7 @@ ARG EXPECTED_VERSION
 ARG BINARY_PACKAGES
 ARG BUILDER_PACKAGES
 ARG APT_SOURCES_B64
+ARG APT_INRELEASE_CHECKSUMS_B64
 ENV DEBIAN_FRONTEND=noninteractive
 RUN --mount=type=secret,id=runner-ca,target=/tmp/getpatched-runner-ca.crt,required=true \
     set -eu; \
@@ -29,6 +30,11 @@ RUN --mount=type=secret,id=runner-ca,target=/tmp/getpatched-runner-ca.crt,requir
       rm -rf /var/lib/apt/lists/*; \
     done; \
     cat /tmp/apt-update.log; \
+    if [ -n "$APT_INRELEASE_CHECKSUMS_B64" ]; then \
+      printf "%s" "$APT_INRELEASE_CHECKSUMS_B64" | base64 -d > /tmp/apt-inrelease.sha256; \
+      sha256sum --check --strict /tmp/apt-inrelease.sha256; \
+      rm /tmp/apt-inrelease.sha256; \
+    fi; \
     apt_retry -y dist-upgrade; \
     for binary in $install_packages; do \
       candidate="$(apt-cache policy "$binary" | awk '/Candidate:/ {print $2}')"; \

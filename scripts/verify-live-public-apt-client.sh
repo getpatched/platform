@@ -18,6 +18,9 @@ else
   cp /tmp/getpatched-sources.list /etc/apt/sources.list
   required_priority=990
   apt-get update
+  if [[ -s /evidence/vendor-inrelease.sha256 ]]; then
+    sha256sum --check --strict /evidence/vendor-inrelease.sha256
+  fi
   apt-get install --yes --no-install-recommends dpkg-dev
 fi
 

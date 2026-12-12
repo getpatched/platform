@@ -4,6 +4,7 @@ FROM ${BASE_IMAGE}
 ARG BASELINE_VERSION
 ARG EXPECTED_VERSION
 ARG APT_SOURCES_B64
+ARG APT_INRELEASE_CHECKSUMS_B64
 ARG BINARY_PACKAGES
 ARG REGRESSION_PACKAGES
 ENV DEBIAN_FRONTEND=noninteractive
@@ -18,6 +19,11 @@ RUN --mount=type=secret,id=runner-ca,target=/tmp/getpatched-runner-ca.crt,requir
     rm -f /etc/apt/sources.list.d/*; \
     printf '%s' "$APT_SOURCES_B64" | base64 -d > /etc/apt/sources.list; \
     apt-get update; \
+    if [ -n "$APT_INRELEASE_CHECKSUMS_B64" ]; then \
+      printf "%s" "$APT_INRELEASE_CHECKSUMS_B64" | base64 -d > /tmp/apt-inrelease.sha256; \
+      sha256sum --check --strict /tmp/apt-inrelease.sha256; \
+      rm /tmp/apt-inrelease.sha256; \
+    fi; \
     apt-get install -y --no-install-recommends build-essential python3 valgrind pkg-config; \
     apt-get -y dist-upgrade; \
     for binary in $BINARY_PACKAGES; do \

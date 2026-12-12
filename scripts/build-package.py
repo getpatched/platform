@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_recipe import download_source_assets, load_recipe
 from build_environment import offline_resolver_config, runner_ca_bundle, verify_exact_archive_imports
-from platform_policy import apt_source_list_b64, package_archive_profile, package_target_policy, scanner_config, target_profile
+from platform_policy import apt_inrelease_checksums_b64, apt_source_list_b64, package_archive_profile, package_target_policy, scanner_config, target_profile
 
 
 def run(command, timeout=1200, **kwargs):
@@ -269,6 +269,7 @@ def main():
     container_platform = profile["build"]["containerPlatform"]
     build_sources = apt_source_list_b64(profile)
     binary_sources = apt_source_list_b64(profile, include_sources=False)
+    archive_checksums = apt_inrelease_checksums_b64(profile)
     if run(["git", "-C", str(source), "status", "--porcelain"], capture_output=True, text=True).stdout.strip():
         raise RuntimeError("Commit the reviewed packaging changes before recording build evidence")
     commit = run(["git", "-C", str(source), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
@@ -330,6 +331,7 @@ def main():
                 "--build-arg", "BASE_IMAGE=" + profile["baseImage"],
                 *ca_secret_args,
                 "--build-arg", "APT_SOURCES_B64=" + build_sources,
+                "--build-arg", "APT_INRELEASE_CHECKSUMS_B64=" + archive_checksums,
                 "--build-arg", "SOURCE_PACKAGE=" + package,
                 "--build-arg", "EXPECTED_VERSION=" + policy["baseVersion"],
                 "--build-arg", "BINARY_PACKAGES=" + " ".join(policy["binaryPackages"]),
@@ -357,6 +359,8 @@ def main():
             result = {"source": package, "version": policy["version"], "sourceCommit": commit, "targetId": policy["targetId"], "baseImage": profile["baseImage"], "scannerImage": scanner["image"], "runnerCaBundleSource": ca_bundle_source, "runnerCaBundleSha256": ca_bundle_sha256, "builderImageId": builder, "toolchainInventory": "build-toolchain.tsv", "publication": "none; binary outputs remained inside the disposable container"}
             snapshot_field = "archiveSnapshots" if "archiveSnapshots" in profile else "archiveSnapshot"
             result[snapshot_field] = profile[snapshot_field]
+            if "archiveInReleaseSha256" in profile:
+                result["archiveInReleaseSha256"] = profile["archiveInReleaseSha256"]
             result.update({
                 "targetId": recipe["target"]["id"],
                 "platformPolicySha256": source_provenance["platformPolicySha256"],
@@ -404,6 +408,7 @@ def main():
                 "--build-arg", "BASELINE_VERSION=" + policy["baseVersion"],
                 "--build-arg", "EXPECTED_VERSION=" + policy["version"],
                 "--build-arg", "APT_SOURCES_B64=" + binary_sources,
+                "--build-arg", "APT_INRELEASE_CHECKSUMS_B64=" + archive_checksums,
                 "--build-arg", "BINARY_PACKAGES=" + " ".join(expected["binaryPackages"]),
                 "--build-arg", "REGRESSION_PACKAGES=" + " ".join(expected["regressionPackages"]),
                 str(patched_context),
@@ -418,6 +423,7 @@ def main():
                 "--build-arg", "SOURCE_PACKAGE=" + package,
                 "--build-arg", "EXPECTED_VERSION=" + policy["baseVersion"],
                 "--build-arg", "APT_SOURCES_B64=" + binary_sources,
+                "--build-arg", "APT_INRELEASE_CHECKSUMS_B64=" + archive_checksums,
                 "--build-arg", "BINARY_PACKAGES=" + " ".join(expected["binaryPackages"]),
                 "--build-arg", "REGRESSION_PACKAGES=" + " ".join(expected["regressionPackages"]),
                 str(ROOT),

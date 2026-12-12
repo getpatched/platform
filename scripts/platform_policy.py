@@ -8,6 +8,7 @@ SUPPORTED_DISTRIBUTIONS = {"Ubuntu", "Debian"}
 SUPPORTED_ARCHITECTURES = {"amd64", "arm64"}
 TARGET_ID_RE = re.compile(r"^[a-z0-9]+-[a-z0-9][a-z0-9.-]*-(amd64|arm64)$")
 SOURCE_BRANCH_RE = re.compile(r"^getpatched/[a-z0-9][a-z0-9._/-]*$")
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
 SNAPSHOT_TIMESTAMP_RE = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 DEBIAN_ARCHIVES = {"debian", "debian-security"}
 
@@ -100,6 +101,8 @@ def target_source_branch(config, target_id):
 def package_archive_profile(profile, policy):
     """Apply package-specific Debian timestamps to the target's existing archives."""
     if "archiveSnapshots" not in policy:
+        if "archiveInReleaseSha256" in policy or "vendorSourceAssets" in policy:
+            raise ValueError("package archive metadata requires archiveSnapshots")
         return profile
     snapshots = policy["archiveSnapshots"]
     if (profile["distribution"] != "Debian" or not isinstance(snapshots, dict)
@@ -110,17 +113,34 @@ def package_archive_profile(profile, policy):
     sources = []
     seen = set()
     for source in profile["aptSources"]:
-        uri = urlsplit(source["uri"])
-        match = re.fullmatch(r"/archive/(debian|debian-security)/([0-9]{8}T[0-9]{6}Z)/", uri.path)
-        if not match or match[2] != profile["archiveSnapshot"] or uri.query or uri.fragment:
+        match = re.fullmatch(
+            r"(https://snapshot(?:-fastly)?\.debian\.org/archive/(debian|debian-security)/)"
+            + re.escape(profile["archiveSnapshot"]) + "/", source["uri"],
+        )
+        if not match:
             raise ValueError("package archiveSnapshots require canonical Debian target archive URLs")
-        archive = match[1]
+        archive = match[2]
         seen.add(archive)
-        path = f"/archive/{archive}/{snapshots[archive]}/"
-        sources.append(dict(source, uri=uri._replace(path=path).geturl()))
+        sources.append(dict(source, uri=f"{match[1]}{snapshots[archive]}/"))
     if seen != DEBIAN_ARCHIVES:
         raise ValueError("package archiveSnapshots require both Debian target archives")
-    resolved = dict(profile, aptSources=sources, archiveSnapshots=dict(snapshots))
+    suites = [suite for source in sources for suite in source["suites"]]
+    digests = policy.get("archiveInReleaseSha256")
+    if (any(not isinstance(suite, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", suite) for suite in suites)
+            or len(set(suites)) != len(suites) or not isinstance(digests, dict)
+            or digests.keys() != set(suites)
+            or any(not isinstance(value, str) or not SHA256_RE.fullmatch(value) for value in digests.values())):
+        raise ValueError("package archiveInReleaseSha256 must pin each selected APT suite")
+    assets = policy.get("vendorSourceAssets")
+    if (not isinstance(assets, dict) or not assets
+            or any(not isinstance(name, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+_~-]*", name)
+                   or not isinstance(asset, dict) or asset.keys() != {"sha256", "bytes"}
+                   or not isinstance(asset["sha256"], str) or not SHA256_RE.fullmatch(asset["sha256"])
+                   or type(asset["bytes"]) is not int or asset["bytes"] <= 0
+                   for name, asset in assets.items())):
+        raise ValueError("package vendorSourceAssets must pin signed source sizes and digests")
+    resolved = dict(profile, aptSources=sources, archiveSnapshots=dict(snapshots),
+                    archiveInReleaseSha256=dict(digests))
     del resolved["archiveSnapshot"]
     return resolved
 
@@ -223,8 +243,7 @@ def package_target_policy(config, package, target_id):
                 )):
             raise ValueError(f"package {package}/{target_id} has an invalid follow-up CVE assessment")
     profile = target_profile(config, target_id)
-    if "archiveSnapshots" in policy:
-        package_archive_profile(profile, policy)
+    package_archive_profile(profile, policy)
     ecosystem = policy.get("packageEcosystem", profile["packageEcosystem"])
     if not isinstance(ecosystem, str) or not package_ecosystem_matches_target(
         profile["distribution"], profile["releaseVersion"], ecosystem
@@ -270,3 +289,21 @@ def apt_source_list(profile, *, include_sources=True):
 
 def apt_source_list_b64(profile, *, include_sources=True):
     return base64.b64encode(apt_source_list(profile, include_sources=include_sources).encode()).decode()
+
+
+def apt_inrelease_checksums(profile):
+    """Return checksums for the exact InRelease files retained by APT."""
+    digests = profile.get("archiveInReleaseSha256", {})
+    if not digests:
+        return ""
+    checksums = []
+    for source in profile["aptSources"]:
+        uri = urlsplit(source["uri"])
+        prefix = uri.netloc + uri.path.replace("/", "_") + "dists_"
+        checksums.extend(f"{digests[suite]}  /var/lib/apt/lists/{prefix}{suite}_InRelease\n"
+                         for suite in source["suites"])
+    return "".join(checksums)
+
+
+def apt_inrelease_checksums_b64(profile):
+    return base64.b64encode(apt_inrelease_checksums(profile).encode()).decode()

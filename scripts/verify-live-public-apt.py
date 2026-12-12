@@ -16,7 +16,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_environment import verify_exact_archive_imports
-from platform_policy import apt_source_list, package_archive_profile, target_profile
+from platform_policy import apt_inrelease_checksums, apt_source_list, package_archive_profile, target_profile
 
 
 REPOSITORY = "https://repo.getpatched.dev"
@@ -569,6 +569,9 @@ def verify_live_source(args):
         if not args.live_vendor_sources:
             verify_exact_archive_imports(profile)
             source_lines = client_apt_source_list(profile)
+            archive_checksums = apt_inrelease_checksums(profile)
+            if archive_checksums:
+                (args.output / "vendor-inrelease.sha256").write_text(archive_checksums)
         source_lines.extend([
             f"deb [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
             f"deb-src [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",

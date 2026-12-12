@@ -374,6 +374,12 @@ def load_recipe(root, platform_config, target_id=None):
     copyright_path = manifest.get("package", {}).get("copyrightFile")
     recipe_path(root, copyright_path)
 
+    if "vendorSourceAssets" in central:
+        source_pins = {asset["name"]: {"sha256": asset["sha256"], "bytes": asset["bytes"]}
+                       for asset in [descriptor, *assets]}
+        if source_pins != central["vendorSourceAssets"]:
+            raise RuntimeError("Recipe source assets differ from the signed vendor source record")
+
     policy = {
         "schemaVersion": 1,
         "source": package,
