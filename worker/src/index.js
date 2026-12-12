@@ -1132,14 +1132,14 @@ async function serveRepositoryFile(request, env, channel, path) {
   if (!snapshot || (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) return json({ error: "repository snapshot is not available" }, 503);
   const ineligibility = await snapshotEligibilityError(env, selectedChannel, snapshot.release_ids, Date.now(), target.suite, target.architecture);
   if (ineligibility) return json({ error: "repository snapshot is unavailable pending release promotion" }, 503);
-  let sourceSnapshot = snapshot;
   let file = snapshot.files.find((candidate) => candidate.path === path);
+  let object;
   if (!file && path.includes("/by-hash/SHA256/")) {
     const hash = path.slice(path.lastIndexOf("/") + 1);
     const hashPattern = /^[a-f0-9]{64}$/;
     if (!hashPattern.test(hash)) return json({ error: "invalid repository metadata path" }, 400);
     let cursor;
-    let found = false;
+    let failedReadback = false;
     do {
       const pages = await env.RELEASES.list({ prefix: `repository-snapshots/${selectedChannel}/`, cursor, limit: 1000 });
       for (const item of pages.objects) {
@@ -1151,17 +1151,22 @@ async function serveRepositoryFile(request, env, channel, path) {
         if (!candidate || (candidate.suite || "focal") !== target.suite || (candidate.architecture || "amd64") !== target.architecture ||
             await snapshotEligibilityError(env, selectedChannel, candidate.release_ids, Date.now(), target.suite, target.architecture)) continue;
         const oldFile = candidate.files?.find((entry) => entry.path === path);
-        if (oldFile && oldFile.sha256 === hash) { sourceSnapshot = candidate; file = oldFile; found = true; break; }
+        if (!oldFile || oldFile.sha256 !== hash) continue;
+        object = await readSnapshotObject(request, env, selectedChannel, candidate.id, oldFile);
+        if (!object) {
+          failedReadback = true;
+          continue;
+        }
+        file = oldFile;
+        break;
       }
-      cursor = found || !pages.truncated ? undefined : pages.cursor;
+      cursor = file || !pages.truncated ? undefined : pages.cursor;
     } while (cursor);
+    if (!file && failedReadback) return json({ error: "repository file failed integrity verification" }, 502);
   }
   if (!file) return json({ error: "repository file not found" }, 404);
-  const objectKey = `repository-snapshots/${selectedChannel}/${sourceSnapshot.id}/${path}`;
-  const metadata = await env.RELEASES.head(objectKey);
-  if (!metadata || metadata.size !== file.size || checksumHex(metadata.checksums?.sha256) !== file.sha256) return json({ error: "repository file failed integrity verification" }, 502);
-  const object = request.method === "HEAD" ? metadata : await env.RELEASES.get(objectKey);
-  if (!object || object.size !== file.size || checksumHex(object.checksums?.sha256) !== file.sha256) return json({ error: "repository file failed integrity verification" }, 502);
+  object ??= await readSnapshotObject(request, env, selectedChannel, snapshot.id, file);
+  if (!object) return json({ error: "repository file failed integrity verification" }, 502);
   const headers = new Headers({
     "content-type": file.content_type,
     "content-length": String(file.size),
@@ -1170,6 +1175,12 @@ async function serveRepositoryFile(request, env, channel, path) {
   });
   if (channel === "early") headers.set("vary", "Authorization");
   return new Response(request.method === "HEAD" ? null : object.body, { headers });
+}
+
+async function readSnapshotObject(request, env, channel, id, file) {
+  const key = `repository-snapshots/${channel}/${id}/${file.path}`;
+  const object = request.method === "HEAD" ? await env.RELEASES.head(key) : await env.RELEASES.get(key);
+  return object?.size === file.size && checksumHex(object.checksums?.sha256) === file.sha256 ? object : null;
 }
 
 async function readRecord(bucket, key) {

@@ -1411,20 +1411,23 @@ test("identical original source tarballs shared by successive releases resolve u
 });
 
 test("old by-hash indexes remain served from a retained eligible snapshot after activation", async () => {
+  const incompleteId = "focal-20261025T170000-r3-public";
   const oldId = "focal-20261025T180000-r1-public";
   const newId = "focal-20261025T190000-r2-public";
-  const path = `dists/focal/main/binary-amd64/Packages/by-hash/SHA256/${"a".repeat(64)}`;
   const bytes = Buffer.from("old index bytes");
   const digest = createHash("sha256").update(bytes).digest("hex");
+  const path = `dists/focal/main/binary-amd64/Packages/by-hash/SHA256/${digest}`;
+  const files = [{ path, size: bytes.length, sha256: digest, content_type: "text/plain; charset=utf-8" }];
   const entries = {
     "repository-current/public.json": { id: newId },
     [`repository-snapshots/public/${newId}.json`]: { id: newId, channel: "public", release_ids: [], files: [] },
-    [`repository-snapshots/public/${oldId}.json`]: { id: oldId, channel: "public", release_ids: [], files: [{ path, size: bytes.length, sha256: "a".repeat(64), content_type: "text/plain; charset=utf-8" }] },
+    [`repository-snapshots/public/${incompleteId}.json`]: { id: incompleteId, channel: "public", release_ids: [], files },
+    [`repository-snapshots/public/${oldId}.json`]: { id: oldId, channel: "public", release_ids: [], files },
   };
   const bucket = new MemoryAssetBucket(null);
   bucket.entries = new Map(Object.entries(entries).map(([key, value]) => [key, { value, etag: `etag-${key}` }]));
   const objectKey = `repository-snapshots/public/${oldId}/${path}`;
-  bucket.assets.set(objectKey, { size: bytes.length, checksums: { sha256: Buffer.from("a".repeat(64), "hex") }, body: bytes });
+  bucket.assets.set(objectKey, { size: bytes.length, checksums: { sha256: Buffer.from(digest, "hex") }, body: bytes });
   const originalGet = bucket.get.bind(bucket);
   bucket.get = async (key) => {
     const asset = bucket.assets.get(key);
