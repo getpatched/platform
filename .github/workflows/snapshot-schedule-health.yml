@@ -72,8 +72,18 @@ jobs:
             echo '::error::A schedule event was delivered, but no successful completed scheduled run was created in the past 75 minutes.'
             exit 1
           fi
-          jobs=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$completed_id/attempts/$completed_attempt/jobs")
-          if ! jq -e '[.jobs[] | select(.name == "build-indexes")] | length == 1 and .[0].conclusion == "success"' <<< "$jobs" >/dev/null; then
-            echo '::error::The latest successful scheduled snapshot run did not complete its index build.'
-            exit 1
-          fi
+          # A failed-job rerun can reuse a successful build from a prior attempt.
+          for ((attempt=completed_attempt; attempt>=1; attempt--)); do
+            jobs=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$completed_id/attempts/$attempt/jobs")
+            count=$(jq -er '[.jobs[] | select(.name == "build-indexes")] | length' <<< "$jobs")
+            if ((count == 0)); then
+              continue
+            fi
+            if ((count == 1)) && jq -e '.jobs[] | select(.name == "build-indexes") | .conclusion == "success"' <<< "$jobs" >/dev/null; then
+              printf '\nIndex build succeeded in attempt `%s`.\n' "$attempt" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            break
+          done
+          echo '::error::The latest successful scheduled snapshot run did not complete its index build.'
+          exit 1
