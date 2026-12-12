@@ -1527,10 +1527,18 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
       assert.equal(uploaded.status, 201, path);
     }
+    const historyKey = "repository-history/public.json";
+    bucket.entries.delete(historyKey);
+    const put = bucket.put.bind(bucket);
+    bucket.put = async (key, ...args) => {
+      if (key === historyKey) throw new Error("transient history write failure");
+      return put(key, ...args);
+    };
     const secondActivation = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/activate`, "POST", "{}"), env);
-    assert.equal(secondActivation.status, 201);
+    bucket.put = put;
+    assert.equal(secondActivation.status, 503);
+    assert.equal((await secondActivation.json()).history_update_pending, true);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
-    assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [secondId, firstId]);
     const otherRun = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, run_id: "40210000001" }, privateKey, keyId)}`;
     const legacy = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, {
       method: "POST", headers: { authorization: otherRun }, body: "{}",
@@ -1547,7 +1555,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const staleEtag = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId, "older-pointer-version")), env);
     assert.equal(staleEtag.status, 409);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
-    assert.deepEqual(bucket.entries.get("repository-history/public.json").value.snapshot_ids, [secondId, firstId]);
+    assert.equal(bucket.entries.has(historyKey), false);
     const missing = await gateway.fetch(request(rollbackUrl, "POST", "{}"), env);
     assert.equal(missing.status, 400);
     const invalid = await gateway.fetch(request(rollbackUrl, "POST", guard("jammy-amd64-20261025T120100-r40210000000-public")), env);
@@ -1557,6 +1565,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const repair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
     assert.equal(repair.status, 200);
     assert.equal((await repair.json()).replay, true);
+    assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [secondId, firstId]);
     const rollback = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(rollback.status, 201);
     assert.equal((await rollback.json()).id, firstId);

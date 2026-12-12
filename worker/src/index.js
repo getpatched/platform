@@ -507,7 +507,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
     throw new Error("repository snapshot activation history is invalid; retention stopped");
   }
   if (activeId) {
-    try { await recordSnapshotActivation(env, channel, activeId, null, suite, architecture); }
+    try { await recordSnapshotActivation(env, channel, activeId, pointer.previous_id, suite, architecture); }
     catch { throw new Error("repository snapshot activation history could not be reconciled; retention stopped"); }
   }
   const updatedHistory = (await readRecord(env.RELEASES, historyKey))?.record;
@@ -788,6 +788,9 @@ function snapshotHistoryKey(channel, suite = "focal", architecture = "amd64") {
 }
 
 async function recordSnapshotActivation(env, channel, id, previousId = null, suite = "focal", architecture = "amd64") {
+  if (previousId !== null && !validSnapshotId(previousId, channel, suite, architecture)) {
+    throw new Error("previous snapshot ID is invalid");
+  }
   const key = snapshotHistoryKey(channel, suite, architecture);
   for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
     const loaded = await readRecord(env.RELEASES, key);
@@ -958,12 +961,12 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     }
   }
   if (active?.record.id === id) {
-    try { await recordSnapshotActivation(env, channel, id, null, suite, architecture); }
+    try { await recordSnapshotActivation(env, channel, id, active.record.previous_id, suite, architecture); }
     catch (error) { return json({ error: String(error.message || error) }, 503); }
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
-  const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID() };
+  const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
   const saved = await writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
   if (!saved) return json({ error: "repository pointer changed concurrently; retry activation" }, 409);
   try { await recordSnapshotActivation(env, channel, id, active?.record.id || null, suite, architecture); }
