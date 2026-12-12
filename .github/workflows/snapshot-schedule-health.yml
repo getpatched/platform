@@ -14,21 +14,22 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check age of the latest scheduled snapshot run
+      - name: Check scheduled snapshot delivery and completion
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          runs=$(gh api --method GET "/repos/$GITHUB_REPOSITORY/actions/workflows/repository-snapshot.yml/runs" \
-            -f event=schedule -f branch=main -f per_page=1)
-          if [[ $(jq '.workflow_runs | length' <<< "$runs") == 0 ]]; then
+          workflow="/repos/$GITHUB_REPOSITORY/actions/workflows/repository-snapshot.yml/runs"
+          latest=$(gh api --method GET "$workflow" -f event=schedule -f branch=main -f per_page=100)
+          if [[ $(jq '.workflow_runs | length' <<< "$latest") == 0 ]]; then
             echo '::error::No scheduled snapshot run exists on main.'
             exit 1
           fi
-          jq -e '.workflow_runs[0] | .event == "schedule" and .head_branch == "main"' <<< "$runs" >/dev/null
-          run_id=$(jq -er '.workflow_runs[0].id | numbers' <<< "$runs")
-          created=$(jq -er '.workflow_runs[0].created_at | strings' <<< "$runs")
+          run_filter='.workflow_runs[0] | select(.event == "schedule" and .head_branch == "main")'
+          run_id=$(jq -er "$run_filter | .id | numbers" <<< "$latest")
+          created=$(jq -er "$run_filter | .created_at | strings" <<< "$latest")
+          run_status=$(jq -er "$run_filter | .status | strings" <<< "$latest")
           now=$(date -u +%s)
           age=$((now - $(date -u -d "$created" +%s)))
           test "$age" -ge 0
@@ -37,8 +38,60 @@ jobs:
             printf 'Latest scheduled snapshot: [run %s](%s/%s/actions/runs/%s)\n\n' \
               "$run_id" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run_id"
             printf 'Created: `%s`. Age: `%sm %ss`.\n' "$created" "$((age / 60))" "$((age % 60))"
+            printf 'Run status: `%s`.\n' "$run_status"
           } >> "$GITHUB_STEP_SUMMARY"
           if ((age > 4500)); then
             echo '::error::No scheduled snapshot run was created in the past 75 minutes.'
             exit 1
           fi
+
+          # A run-level completed filter would drop a successful earlier attempt
+          # while the same scheduled event is being rerun.
+          completed_id=
+          while IFS=$'\t' read -r candidate_id candidate_created candidate_status candidate_attempt candidate_conclusion; do
+            completed_age=$((now - $(date -u -d "$candidate_created" +%s)))
+            test "$completed_age" -ge 0
+            if ((completed_age > 4500)); then
+              break
+            fi
+            if [[ "$candidate_status" != completed ]]; then
+              if ((candidate_attempt == 1)); then
+                continue
+              fi
+              candidate_attempt=$((candidate_attempt - 1))
+              previous=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$candidate_id/attempts/$candidate_attempt")
+              candidate_conclusion=$(jq -er --argjson attempt "$candidate_attempt" \
+                'select(.status == "completed" and .run_attempt == $attempt) | .conclusion | strings' <<< "$previous")
+            fi
+            completed_id="$candidate_id"
+            completed_attempt="$candidate_attempt"
+            conclusion="$candidate_conclusion"
+            break
+          done < <(jq -r '.workflow_runs[] | select(.event == "schedule" and .head_branch == "main")
+            | [.id, .created_at, .status, .run_attempt, .conclusion] | @tsv' <<< "$latest")
+          if [[ -z "$completed_id" ]]; then
+            echo '::error::A schedule event was delivered, but no completed scheduled attempt from the past 75 minutes was found on main.'
+            exit 1
+          fi
+          printf '\nLatest completed schedule run: [run %s, attempt %s](%s/%s/actions/runs/%s/attempts/%s), `%s`.\n' \
+            "$completed_id" "$completed_attempt" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" \
+            "$completed_id" "$completed_attempt" "$conclusion" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$conclusion" != success ]]; then
+            echo '::error::The latest completed scheduled snapshot run did not succeed.'
+            exit 1
+          fi
+          # A failed-job rerun can reuse a successful build from a prior attempt.
+          for ((attempt=completed_attempt; attempt>=1; attempt--)); do
+            jobs=$(gh api "/repos/$GITHUB_REPOSITORY/actions/runs/$completed_id/attempts/$attempt/jobs")
+            count=$(jq -er '[.jobs[] | select(.name == "build-indexes")] | length' <<< "$jobs")
+            if ((count == 0)); then
+              continue
+            fi
+            if ((count == 1)) && jq -e '.jobs[] | select(.name == "build-indexes") | .conclusion == "success"' <<< "$jobs" >/dev/null; then
+              printf '\nIndex build succeeded in attempt `%s`.\n' "$attempt" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            break
+          done
+          echo '::error::The latest successful scheduled snapshot run did not complete its index build.'
+          exit 1
