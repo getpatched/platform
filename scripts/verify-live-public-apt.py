@@ -336,6 +336,7 @@ def main():
     parser.add_argument("--target-id", required=True)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
+    parser.add_argument("--live-ubuntu-sources", action="store_true", help="keep the Ubuntu client's default vendor sources")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "promotion-release-verification.json").unlink(missing_ok=True)
@@ -454,7 +455,7 @@ def verify_live_source(args):
         if promotion:
             verify_promoted_apt_artifacts(evidence, artifact_records, source_assets)
 
-        source_lines = client_apt_source_list(profile)
+        source_lines = [] if args.live_ubuntu_sources else client_apt_source_list(profile)
         source_lines.extend([
             f"deb [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
             f"deb-src [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
@@ -476,6 +477,7 @@ def verify_live_source(args):
             "sourceIndexBinaries": sorted(source_binaries),
             "sourceDescriptorEncoding": descriptor_encoding,
             "accessPolicy": access["policy"],
+            "clientSourceMode": "live-ubuntu" if args.live_ubuntu_sources else "pinned-snapshot",
             "publication": "read-only verification of the currently served public snapshot",
         }
         if promotion_result:
