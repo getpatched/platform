@@ -2612,6 +2612,23 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal((await delayed).status, 200);
     assert.deepEqual((await (await env.RELEASES.get("release-state/libxml2-delayed.json")).json()).staging_run_ids, runIds);
 
+    let writeAttempts = 0;
+    env.RELEASES.put = async (storageKey, body, options) => {
+      if (storageKey === concurrentKey && options.onlyIf.etagMatches) {
+        writeAttempts += 1;
+        if (writeAttempts === 1) throw new Error("private upstream storage details (10058)");
+        return null;
+      }
+      return put(storageKey, body, options);
+    };
+    const storageThrottle = await register(concurrentId);
+    assert.equal(storageThrottle.status, 503);
+    assert.deepEqual(await storageThrottle.json(), { error: "release registration storage is temporarily unavailable" });
+    assert.equal((await register(concurrentId)).status, 503, "ETag contention exhaustion remains retryable");
+    assert.ok(writeAttempts > 2);
+    env.RELEASES.put = put;
+    assert.equal((await register(concurrentId)).status, 200);
+
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),
       /candidate platform policy digest does not match/,

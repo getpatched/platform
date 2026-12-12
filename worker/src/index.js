@@ -2445,7 +2445,9 @@ async function updateState(bucket, key, transform, assertLease) {
     const saved = await writeRecord(bucket, key, next, previous.etag);
     if (saved) return next;
   }
-  throw new Error("release state changed concurrently; retry later");
+  const error = new Error("release state changed concurrently; retry later");
+  error.releaseStateContention = true;
+  throw error;
 }
 
 function stateKey(id) {
@@ -3595,6 +3597,9 @@ export default {
     if (request.method === "POST" && url.pathname === "/internal/releases") {
       try { return await registerRelease(request, env); }
       catch (error) {
+        if (error.releaseStateContention || /\((?:10001|10043|10058)\)$/.test(error.message || "")) {
+          return json({ error: "release registration storage is temporarily unavailable" }, 503);
+        }
         return registrationGithubRetry(error, "release provenance check") || json({ error: String(error.message || error) }, error.status || 400);
       }
     }
