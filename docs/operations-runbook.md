@@ -56,7 +56,7 @@ For newly staged sponsor-first releases, the public deadline remains pending unt
 
 ## Recovery and key custody
 
-The private staging job rebuilds with the verified run’s platform revision and uses the staging run’s workflow revision for authenticated requests. A rerun of an existing staging job retains its original workflow revision. To use a staging security fix after an interrupted pre-fix run, start a new authorized package verification from `main` with the same exact package source commit and inspect the resulting new staging job before proceeding. [GitHub job reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+The private staging job rebuilds with the verified run’s platform revision and uses the staging run’s workflow revision for authenticated requests. A rerun of an existing staging job retains its original workflow revision. Before retrying an interrupted run, check whether it already registered a release. A fresh authorized verification from `main` can use updated staging code. If a release already exists, first confirm that the original source commit, policy digest, and all binary, source, and provenance digests still match. If registration returns HTTP 409, stop and preserve the existing assets while investigating the conflict. [GitHub job reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
 
 When rolling out signing recovery, confirm the protected Worker deployment has passed before dispatching snapshot publication. If a scheduled or staging-triggered signer starts before the Worker is ready, let the deployment finish before rerunning the failed signing job. The signer fails closed if the protected signing-state route stays unavailable.
 
