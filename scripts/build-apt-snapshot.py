@@ -28,6 +28,10 @@ PENDING_SPONSOR_DEADLINE = "9999-12-31T23:59:59.999Z"
 SUPPORTED_SNAPSHOT_TARGETS = {"focal": {"amd64"}, "jammy": {"amd64"}, "bookworm": {"amd64"}, "trixie": {"amd64"}}
 
 
+class PrematurePublicInventory(ValueError):
+    pass
+
+
 def snapshot_id_prefix(suite, architecture):
     # Keep the existing public Focal IDs stable for live-client and rollback compatibility.
     return "focal-" if (suite, architecture) == ("focal", "amd64") else f"{suite}-{architecture}-"
@@ -147,8 +151,6 @@ def libxml2_inventory_status(inventory, channel, now):
     if (deadline.utcoffset() != dt.timedelta(0) or start.utcoffset() != dt.timedelta(0)
             or deadline - start != dt.timedelta(hours=168)):
         raise ValueError("recorded libxml2 sponsor window is invalid")
-    if release["state"] == "public" and now < deadline:
-        raise ValueError("libxml2 inventory reports public state before the recorded sponsor deadline")
     if channel == "early":
         if release.get("public_after") != evidence["publicAfter"]:
             raise ValueError("early libxml2 inventory deadline differs from the recorded sponsor window")
@@ -160,10 +162,15 @@ def libxml2_inventory_status(inventory, channel, now):
             summary += " It is within its sponsor window."
     active_ids = healthy_snapshot_release_ids(inventory["active_snapshot"], channel, "focal", "amd64")
     if active_ids is None:
-        return f"{summary} No healthy {channel} snapshot was reported."
-    if release["id"] not in active_ids:
-        return f"{summary} The active {channel} snapshot omits it."
-    return f"{summary} It is in the active {channel} snapshot."
+        summary += f" No healthy {channel} snapshot was reported."
+    elif release["id"] not in active_ids:
+        summary += f" The active {channel} snapshot omits it."
+    else:
+        summary += f" It is in the active {channel} snapshot."
+    if release["state"] == "public" and now < deadline:
+        raise PrematurePublicInventory(
+            f"{summary} Libxml2 inventory reports public state before the recorded sponsor deadline.")
+    return summary
 
 
 def sponsor_promotion_status(releases, now, suite, architecture):
@@ -420,6 +427,9 @@ def main():
             if args.check_libxml2_public:
                 try:
                     print(libxml2_inventory_status(inventory, channel, dt.datetime.now(dt.timezone.utc)))
+                except PrematurePublicInventory as error:
+                    print(error)
+                    failures.append(channel)
                 except ValueError:
                     print(f"Exact {channel} Focal libxml2 inventory did not match the recorded release or deadline.")
                     failures.append(channel)

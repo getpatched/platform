@@ -223,13 +223,16 @@ class SnapshotAssemblyContract(unittest.TestCase):
     def test_exact_inventory_reports_early_when_public_check_fails(self):
         empty = {"releases": [], "active_snapshot": None}
         args = ["build-apt-snapshot.py", "--suite", "focal", "--channel", "both", "--inventory-only", "--check-libxml2-public"]
-        for read_fails in (False, True):
+        for scenario in ("mismatch", "truncated", "premature"):
+            read_fails = scenario == "truncated"
             output = io.StringIO()
             reads = [IncompleteRead(b"private upstream details") if read_fails else empty, empty]
             checks = (["Early observation"] if read_fails
                       else [ValueError("private candidate details"), "Early observation"])
+            if scenario == "premature":
+                checks[0] = BUILD.PrematurePublicInventory("It is in the active public snapshot. Public state before the recorded sponsor deadline.")
             with (
-                self.subTest(read_fails=read_fails), patch.object(sys, "argv", args),
+                self.subTest(scenario=scenario), patch.object(sys, "argv", args),
                 patch.object(BUILD.PUBLISH, "validate_identity"),
                 patch.object(BUILD, "fetch_inventory", side_effect=reads) as fetch,
                 patch.object(BUILD, "libxml2_inventory_status", side_effect=checks),
@@ -240,6 +243,9 @@ class SnapshotAssemblyContract(unittest.TestCase):
                 self.assertEqual([call.args[1] for call in fetch.call_args_list], ["public", "early"])
                 self.assertIn("Early observation", output.getvalue())
                 self.assertNotIn("private", output.getvalue())
+                if scenario == "premature":
+                    self.assertIn("active public snapshot", output.getvalue())
+                    self.assertIn("Public state before the recorded sponsor deadline", output.getvalue())
                 assemble.assert_not_called()
 
     def test_inventory_rejects_nonobject_gateway_payload(self):
