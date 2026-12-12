@@ -1575,6 +1575,18 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(repair.status, 200);
     assert.equal((await repair.json()).replay, true);
     assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [secondId, firstId]);
+    const neverActiveId = "focal-20261025T120200-r40210000000-public";
+    const registeredOnly = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST",
+      JSON.stringify({ id: neverActiveId, release_ids: ["pilot"], files })), env);
+    assert.equal(registeredOnly.status, 201);
+    for (const [path, content] of contents) {
+      const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${neverActiveId}/files/${path}`, "PUT", content), env);
+      assert.equal(uploaded.status, 201, path);
+    }
+    const notRetained = await gateway.fetch(request(rollbackUrl.replace(firstId, neverActiveId), "POST", guard(secondId)), env);
+    assert.equal(notRetained.status, 409);
+    assert.match((await notRetained.json()).error, /outside the rollback history/);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollback = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(rollback.status, 201);
     assert.equal((await rollback.json()).id, firstId);

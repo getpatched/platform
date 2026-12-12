@@ -968,8 +968,11 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
-  if (active?.record.previous_id) {
-    await recordSnapshotActivation(env, channel, active.record.id, active.record.previous_id, suite, architecture);
+  if (active?.record.previous_id || expectedActiveId !== undefined) {
+    const history = await recordSnapshotActivation(env, channel, active.record.id, active.record.previous_id, suite, architecture);
+    if (expectedActiveId !== undefined && !history.snapshot_ids.includes(id)) {
+      return json({ error: "requested snapshot is outside the rollback history" }, 409);
+    }
   }
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
   const saved = await writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
