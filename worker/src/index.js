@@ -2500,7 +2500,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   if (!Number.isSafeInteger(runId) || runId <= 0) throw new Error("verification_run_id must be a positive integer");
   if (typeof sourceCommit !== "string" || !/^[a-f0-9]{40}$/.test(sourceCommit)) throw new Error("source_commit must be a full Git commit SHA");
   const runResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}`, {}, "actions");
-  const run = await runResponse.json();
+  const run = await githubJson(runResponse);
   const expectedPath = ".github/workflows/package-verification.yml";
   const expectedTitle = `Verify ${packageName(repository)} on ${targetId} at ${sourceCommit}`;
   if (run.event !== "workflow_dispatch" || run.conclusion !== "success" || run.head_branch !== "main" || run.path !== expectedPath || run.display_title !== expectedTitle) {
@@ -2508,13 +2508,13 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   }
   if (typeof run.head_sha !== "string" || !/^[a-f0-9]{40}$/.test(run.head_sha)) throw new Error("verification run platform commit is invalid");
   const policyResponse = await githubRequest(env, `/repos/getpatched/platform/contents/packages.json?ref=${run.head_sha}`, {}, "actions");
-  const policyFile = await policyResponse.json();
+  const policyFile = await githubJson(policyResponse);
   if (policyFile.encoding !== "base64" || typeof policyFile.content !== "string") throw new Error("verified platform policy contents are unavailable");
   const policyBytes = Uint8Array.from(atob(policyFile.content.replace(/\s/g, "")), (character) => character.charCodeAt(0));
   const platformPolicySha256 = await sha256Hex(policyBytes);
   if (platformPolicySha256 !== expectedPolicySha256) throw new Error("candidate platform policy digest does not match the verified run commit");
   const jobsResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}/jobs?per_page=100`, {}, "actions");
-  const jobs = await jobsResponse.json();
+  const jobs = await githubJson(jobsResponse);
   const requiredJob = `package (${packageName(repository)})`;
   const job = jobs.jobs?.find((candidate) => candidate.name === requiredJob && candidate.run_attempt === run.run_attempt);
   if (!job || job.conclusion !== "success") throw new Error(`required verification job did not pass: ${requiredJob}`);
@@ -2538,12 +2538,12 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   if (!allowedSigner) throw new Error("allowed GitHub release-tag signer is not configured");
   const encodedTag = tag.split("/").map(encodeURIComponent).join("/");
   const refResponse = await githubRequest(env, `/repos/${repository}/git/ref/tags/${encodedTag}`);
-  const ref = await refResponse.json();
+  const ref = await githubJson(refResponse);
   if (ref.ref !== `refs/tags/${tag}`) throw new Error("package tag reference must resolve exactly");
   let object = ref.object;
   if (object?.type !== "tag" || typeof object.sha !== "string") throw new Error("package release tag must be an annotated signed tag");
   const tagResponse = await githubRequest(env, `/repos/${repository}/git/tags/${object.sha}`);
-  const annotated = await tagResponse.json();
+  const annotated = await githubJson(tagResponse);
   if (annotated.sha !== object.sha || annotated.verification?.verified !== true || annotated.verification?.reason !== "valid" || annotated.object?.type !== "commit" || annotated.object.sha !== sourceCommit) {
     throw new Error("signed package tag must verify and point to the tested source commit");
   }
@@ -2554,7 +2554,7 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   });
   const signerResponse = await githubGraphqlRequest(env, signerRequest);
   if (!signerResponse.ok) throw await githubHttpError(signerResponse, `GitHub signer lookup returned ${signerResponse.status}`);
-  const signerPayload = await signerResponse.json();
+  const signerPayload = await githubJson(signerResponse);
   if (signerPayload.errors?.length) {
     const throttled = signerResponse.headers.get("x-ratelimit-remaining") === "0" || signerPayload.errors.some(
       (error) => error?.type === "RATE_LIMITED" || /(?:secondary|primary|API) rate limit/i.test(error?.message ?? ""));
@@ -2567,7 +2567,7 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
     throw new Error("package release tag signer is not the configured GitHub account");
   }
   const ancestry = await githubRequest(env, `/repos/${repository}/compare/${encodeURIComponent(sourceBranch)}...${sourceCommit}`);
-  const comparison = await ancestry.json();
+  const comparison = await githubJson(ancestry);
   if (comparison.merge_base_commit?.sha !== sourceCommit) {
     throw new Error(`tested source commit must be reachable from ${sourceBranch}`);
   }
@@ -2790,6 +2790,15 @@ async function githubFetch(url, options) {
   }
 }
 
+async function githubJson(response) {
+  try { return await response.json(); }
+  catch {
+    const error = new Error("GitHub response body was unavailable or invalid");
+    error.githubStatus = 503;
+    throw error;
+  }
+}
+
 async function githubHttpError(response, message, graphqlThrottled = false) {
   const error = new Error(message);
   error.githubStatus = response.status;
@@ -2936,10 +2945,10 @@ async function requireSourceTagProtection(env, repository) {
   let rulesets;
   do {
     const response = await githubRequest(env, `/repos/${repository}/rulesets?targets=tag&per_page=100&page=${page}`);
-    rulesets = await response.json();
+    rulesets = await githubJson(response);
     const matching = rulesets.find((rule) => rule.name === "Protect GetPatched source release tags" && rule.enforcement === "active");
     if (matching) {
-      const rule = await (await githubRequest(env, `/repos/${repository}/rulesets/${matching.id}`)).json();
+      const rule = await githubJson(await githubRequest(env, `/repos/${repository}/rulesets/${matching.id}`));
       const names = new Set((rule.rules || []).map((item) => item.type));
       const includes = rule.conditions?.ref_name?.include || [];
       if (rule.target === "tag" && rule.enforcement === "active" &&
@@ -2963,10 +2972,10 @@ async function verifySourceReleaseTag(env, record, required) {
   });
   if (response.status === 404 && !required) return false;
   if (!response.ok) throw await githubHttpError(response, `source release tag lookup returned ${response.status}`);
-  const ref = await response.json();
+  const ref = await githubJson(response);
   let object = ref.object;
   for (let depth = 0; object?.type === "tag" && depth < 5; depth += 1) {
-    const tag = await (await githubRequest(env, `/repos/${record.repository}/git/tags/${object.sha}`)).json();
+    const tag = await githubJson(await githubRequest(env, `/repos/${record.repository}/git/tags/${object.sha}`));
     object = tag.object;
   }
   if (ref.ref !== `refs/tags/${tagName}` || object?.type !== "commit" || object.sha !== record.source_commit) {
@@ -3128,7 +3137,7 @@ async function assetReadback(env, release, name) {
 
 async function requireImmutableReleasesEnabled(env, repository) {
   const response = await githubRequest(env, `/repos/${repository}/immutable-releases`);
-  const policy = await response.json();
+  const policy = await githubJson(response);
   if (policy.enabled !== true) throw new Error("GitHub immutable releases must be enabled before publishing");
 }
 

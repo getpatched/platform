@@ -2335,6 +2335,7 @@ test("release gate requires the named successful package job and exact tested so
   let releaseTagStatus = 200;
   let actionsStatus = 200;
   let signerErrors = null;
+  let malformedPolicyResponse = false;
   let immutableNetworkFailure = false;
   let immutableHeaders = {};
   let immutableOverride;
@@ -2372,6 +2373,7 @@ test("release gate requires the named successful package job and exact tested so
       });
     }
     if (String(url).includes("/contents/packages.json?ref=")) {
+      if (malformedPolicyResponse) return new Response("private upstream details");
       return Response.json({ encoding: "base64", content: policyBytes.toString("base64") });
     }
     if (String(url).endsWith("/jobs?per_page=100")) {
@@ -2475,6 +2477,13 @@ test("release gate requires the named successful package job and exact tested so
     immutableNetworkFailure = true;
     assert.equal((await register()).status, 503);
     immutableNetworkFailure = false;
+    immutableOverride = () => new Response(new ReadableStream({
+      start(controller) { controller.error(new Error("private upstream stream details")); },
+    }));
+    const bodyFailure = await register();
+    assert.equal(bodyFailure.status, 503);
+    assert.deepEqual(await bodyFailure.json(), { error: "GitHub release repository protection check is temporarily unavailable" });
+    immutableOverride = undefined;
     immutableStatus = 503;
     immutableHeaders = { "retry-after": "75" };
     const outage = await register();
@@ -2515,6 +2524,12 @@ test("release gate requires the named successful package job and exact tested so
     assert.deepEqual(await signerDenied.json(), { error: "GitHub signer lookup failed" });
     assert.equal(env.RELEASES.entries.size, 0);
     signerErrors = null;
+    malformedPolicyResponse = true;
+    const malformedPolicy = await register();
+    assert.equal(malformedPolicy.status, 503);
+    assert.deepEqual(await malformedPolicy.json(), { error: "GitHub release provenance check is temporarily unavailable" });
+    assert.equal(env.RELEASES.entries.size, 0);
+    malformedPolicyResponse = false;
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
     sourceReleaseCommit = "f".repeat(40);
