@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Upload only a hash-matched post-run rebuild to the authenticated release Worker."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,10 @@ import sys
 sys.path.insert(0, str(ROOT / "scripts"))
 from platform_policy import package_target_policy, target_profile
 
+PUBLISH_SPEC = importlib.util.spec_from_file_location("getpatched_snapshot_publisher", ROOT / "scripts" / "publish-apt-snapshot.py")
+PUBLISH = importlib.util.module_from_spec(PUBLISH_SPEC)
+PUBLISH_SPEC.loader.exec_module(PUBLISH)
+
 
 def validate_endpoint(value):
     endpoint = value.rstrip("/")
@@ -23,18 +28,6 @@ def validate_endpoint(value):
             parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment):
         raise ValueError("release endpoint must be the configured HTTPS repo.getpatched.dev gateway")
     return endpoint
-
-
-def token():
-    request_url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
-    separator = "&" if "?" in request_url else "?"
-    url = request_url + separator + urllib.parse.urlencode({"audience": "getpatched-release-gateway"})
-    request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
-    with urllib.request.urlopen(request, timeout=20) as response:
-        value = json.load(response)["value"]
-    if not isinstance(value, str) or not value:
-        raise RuntimeError("GitHub did not issue an OIDC token")
-    return value
 
 
 def call(endpoint, method, body=None, path=None):
@@ -49,17 +42,20 @@ def call(endpoint, method, body=None, path=None):
 
     for attempt in range(5):
         try:
-            headers = {"Authorization": "Bearer " + token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
+            headers = {"Authorization": "Bearer " + PUBLISH.request_token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
             if content_type:
                 headers["Content-Type"] = content_type
             if path is not None:
                 headers["Content-Length"] = str(len(data))
             request = urllib.request.Request(endpoint, data=data, headers=headers, method=method)
-            with urllib.request.urlopen(request, timeout=300) as response:
+            with PUBLISH.open_without_redirect(request, timeout=300) as response:
                 return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
         except urllib.error.HTTPError as error:
-            if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
-                raise RuntimeError(f"release Worker returned HTTP {error.code}: {error.read(1024).decode(errors='replace')}") from None
+            with error:
+                if 300 <= error.code < 400:
+                    raise RuntimeError(f"private staging refused an HTTP {error.code} redirect") from None
+                if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                    raise RuntimeError(f"private staging request returned HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError) as error:
             if attempt == 4:
                 raise RuntimeError(f"release Worker request failed after retries: {error.reason if isinstance(error, urllib.error.URLError) else error}") from None

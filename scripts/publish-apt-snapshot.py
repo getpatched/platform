@@ -59,9 +59,16 @@ def validate_identity():
     }
     if workflow != allowed_workflows[event]:
         raise RuntimeError("snapshot publication is restricted to a protected GetPatched workflow")
-    token_host = urllib.parse.urlsplit(os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"])
-    if token_host.scheme != "https" or not token_host.hostname or not token_host.hostname.endswith(".actions.githubusercontent.com"):
+    github_oidc_url()
+
+
+def github_oidc_url():
+    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    token_host = urllib.parse.urlsplit(url)
+    if (token_host.scheme != "https" or not token_host.hostname or not token_host.hostname.endswith(".actions.githubusercontent.com")
+            or token_host.port not in (None, 443) or token_host.username or token_host.password or token_host.fragment):
         raise RuntimeError("GitHub OIDC request URL is not on the GitHub Actions token service")
+    return url
 
 
 def snapshot_files(repository, suite="focal", architecture="amd64"):
@@ -174,7 +181,7 @@ def verify_release(repository, expected_fingerprint, suite="focal"):
 
 
 def request_token():
-    url = os.environ["ACTIONS_ID_TOKEN_REQUEST_URL"]
+    url = github_oidc_url()
     separator = "&" if "?" in url else "?"
     url += separator + urllib.parse.urlencode({"audience": "getpatched-release-gateway"})
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
