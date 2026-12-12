@@ -28,8 +28,6 @@ def retain(endpoint, channels):
                        "deleted_builds", "pending_builds", "deleted_objects")
         if (not isinstance(counts, dict) or any(type(counts.get(name)) is not int or counts[name] < 0 for name in count_names)):
             raise RuntimeError(f"Worker returned invalid retention counts for {channel}")
-        if counts["retained_snapshots"] > 6 or counts["retained_builds"] > 1:
-            raise RuntimeError(f"Worker returned counts beyond the bounded retention policy for {channel}")
     if result.get("rollback_snapshots_kept_per_channel") != 5:
         raise RuntimeError("Worker returned an unexpected rollback retention policy")
     return result
@@ -45,7 +43,7 @@ def main():
     result = retain(args.endpoint, channels)
     for channel in channels:
         counts = result["channels"][channel]
-        print(f"{channel}: kept {counts['retained_snapshots']} snapshots and {counts['retained_builds']} recent build; removed {counts['deleted_snapshots']} snapshots and {counts['deleted_builds']} stale builds; pending {counts['pending_snapshots']} snapshots and {counts['pending_builds']} builds")
+        print(f"{channel}: kept {counts['retained_snapshots']} snapshots and {counts['retained_builds']} recent builds; removed {counts['deleted_snapshots']} snapshots and {counts['deleted_builds']} stale builds; pending {counts['pending_snapshots']} snapshots and {counts['pending_builds']} builds")
 
 
 if __name__ == "__main__":

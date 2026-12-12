@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Verify unsigned index snapshots, sign metadata, and activate the APT channels."""
 import argparse
+import base64
 import hashlib
+import http.client
 import importlib.util
 import json
 import os
@@ -9,6 +11,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -26,6 +30,19 @@ def request_json(url):
     request = urllib.request.Request(url, headers={"Authorization": "Bearer " + PUBLISH.request_token()})
     with PUBLISH.open_without_redirect(request, timeout=60) as response:
         return json.load(response)
+
+
+def read_signing_state(url):
+    # Main can start a signer before the independent Worker deployment finishes.
+    for delay in (5, 10, 20, 40, 60):
+        try:
+            return request_json(url)
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            error.close()
+            time.sleep(delay)
+    return request_json(url)
 
 
 def read_build(endpoint, channel, snapshot_id, repository, suite="focal", architecture="amd64"):
@@ -71,15 +88,85 @@ def read_build(endpoint, channel, snapshot_id, repository, suite="focal", archit
 
 
 def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root):
+    try:
+        return publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root)
+    except PUBLISH.SnapshotRegistrationConflict:
+        # A previous request may have committed between our state read and registration.
+        with tempfile.TemporaryDirectory(dir=root) as retry_root:
+            return publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint,
+                                           Path(retry_root), require_registered=True)
+
+
+def completed_signing_target(base, result, status, state_url):
+    snapshot_id = result["snapshot"]
+    if not isinstance(status, dict) or status.get("id") != snapshot_id:
+        raise RuntimeError("repository Worker returned the wrong signing state")
+    state = status.get("state")
+    if state == "superseded":
+        return {**result, "already_activated": True, "superseded": True}
+    if state != "active":
+        return None
+    for attempt in range(3):
+        etag = status.get("active_pointer_etag")
+        if not isinstance(etag, str) or not re.fullmatch(r"[!-~]{1,256}", etag):
+            raise RuntimeError("repository Worker returned an invalid active pointer ETag")
+        try:
+            PUBLISH.activate(base, result["channel"], snapshot_id, active_etag=etag)
+            return {**result, "already_activated": True}
+        except PUBLISH.SnapshotActivationConflict:
+            status = read_signing_state(state_url)
+            if not isinstance(status, dict) or status.get("id") != snapshot_id:
+                raise
+            if status.get("state") == "superseded":
+                return {**result, "already_activated": True, "superseded": True}
+            if status.get("state") != "active" or status.get("active_pointer_etag") == etag or attempt == 2:
+                raise
+
+
+def publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root, *, require_registered=False):
+    base = f"{endpoint}/internal/repository-snapshots/{channel}"
+    state_url = f"{base}/{snapshot_id}/signing-state"
+    status = read_signing_state(state_url)
+    result = {"snapshot": snapshot_id, "channel": channel, "suite": suite, "architecture": architecture}
+    completed = completed_signing_target(base, result, status, state_url)
+    if completed:
+        return completed
+    state = status.get("state")
+    if state not in {"unregistered", "registered"}:
+        raise RuntimeError("repository Worker returned an unknown signing state")
+    if require_registered and state == "unregistered":
+        raise PUBLISH.SnapshotRegistrationConflict("snapshot registration conflicted without a recoverable record; check inventory before retrying")
+
     repository = root / f"{suite}-{architecture}-{channel}"
     repository.mkdir(mode=0o700)
-    manifest = read_build(endpoint, channel, snapshot_id, repository, suite, architecture)
+    try:
+        manifest = read_build(endpoint, channel, snapshot_id, repository, suite, architecture)
+    except urllib.error.HTTPError as error:
+        if error.code not in (404, 502):
+            raise
+        error.close()
+        completed = completed_signing_target(base, result, read_signing_state(state_url), state_url)
+        if completed:
+            return completed
+        raise
+    if "active_pointer_etag" not in manifest:
+        raise RuntimeError("staged build predates inventory binding; start a fresh snapshot publication")
     PUBLISH.verify_release_indexes(repository, suite)
-    GENERATOR.sign_release(repository / "dists" / suite, key_home, fingerprint)
-    PUBLISH.verify_release(repository, fingerprint, suite)
+    paths = (f"dists/{suite}/InRelease", f"dists/{suite}/Release.gpg", "getpatched-archive-keyring.gpg")
+    if state == "registered":
+        signature_files = status.get("signature_files")
+        if not isinstance(signature_files, dict) or signature_files.keys() != set(paths):
+            raise RuntimeError("signed manifest has no complete recovery files; start a fresh snapshot publication")
+        for path in paths:
+            data = base64.b64decode(signature_files[path], validate=True)
+            with (repository / path).open("xb") as output:
+                output.write(data)
+    else:
+        GENERATOR.sign_release(repository / "dists" / suite, key_home, fingerprint)
+        signature_files = {path: base64.b64encode((repository / path).read_bytes()).decode("ascii") for path in paths}
     count = PUBLISH.publish(endpoint, channel, snapshot_id, manifest["release_ids"], repository, fingerprint, suite, architecture,
-                            build_manifest=manifest)
-    return {"snapshot": snapshot_id, "channel": channel, "suite": suite, "architecture": architecture,
+                            build_manifest=manifest, signature_files=signature_files)
+    return {**result,
             "release_count": len(manifest["release_ids"]), "published_file_count": count}
 
 
@@ -101,6 +188,29 @@ def validate_snapshot_ids(value):
             raise ValueError("snapshot ID does not match its target and channel")
         seen.add(identity)
     return value
+
+
+def publish_selected_channels(endpoint, channel, snapshot_ids, key_home, fingerprint, root):
+    failed = []
+    for item in snapshot_ids:
+        if channel != "both" and item["channel"] != channel:
+            continue
+        snapshot_id = item["snapshot_build"]
+        try:
+            result = sign_and_publish_channel(endpoint, item["channel"], snapshot_id, item["suite"],
+                                              item["architecture"], key_home, fingerprint, root)
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError, http.client.HTTPException) as error:
+            failed.append(snapshot_id)
+            failure = {"snapshot": snapshot_id, "status": "failed", "error_type": type(error).__name__}
+            if isinstance(error, RuntimeError):
+                failure["reason"] = str(error)
+            elif isinstance(error, urllib.error.HTTPError):
+                failure["http_status"] = error.code
+            print(json.dumps(failure), flush=True)
+            continue
+        print(json.dumps(result, sort_keys=True), flush=True)
+    if failed:
+        raise SystemExit("signing or publication failed for: " + ", ".join(failed))
 
 
 def main():
@@ -133,14 +243,7 @@ def main():
         key_home.mkdir(mode=0o700)
         subprocess.run(["gpg", "--batch", "--homedir", str(key_home), "--import"], input=key_data.encode(), check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        results = []
-        for item in snapshot_ids:
-            if args.channel != "both" and item["channel"] != args.channel:
-                continue
-            results.append(sign_and_publish_channel(endpoint, item["channel"], item["snapshot_build"], item["suite"],
-                                                    item["architecture"], key_home, args.signing_fingerprint, root))
-        for result in results:
-            print(json.dumps(result, sort_keys=True))
+        publish_selected_channels(endpoint, args.channel, snapshot_ids, key_home, args.signing_fingerprint, root)
 
 
 if __name__ == "__main__":

@@ -552,9 +552,7 @@ class MemoryAssetBucket extends MemoryBucket {
     this.assets = new Map();
   }
   async put(key, body, options) {
-    if (key.startsWith("release-state/") || key.startsWith("release-reconciliation-lock/") ||
-        key.startsWith("release-reconciliation/") || key.startsWith("release-publication-progress/") ||
-        key.startsWith("release-draft-search/")) return super.put(key, body, options);
+    if (!options.sha256) return super.put(key, body, options);
     if (options.onlyIf.etagDoesNotMatch === "*" && this.assets.has(key)) return null;
     const bytes = Buffer.from(await new Response(body).arrayBuffer());
     const digest = createHash("sha256").update(bytes).digest();
@@ -1411,20 +1409,23 @@ test("identical original source tarballs shared by successive releases resolve u
 });
 
 test("old by-hash indexes remain served from a retained eligible snapshot after activation", async () => {
+  const incompleteId = "focal-20261025T170000-r3-public";
   const oldId = "focal-20261025T180000-r1-public";
   const newId = "focal-20261025T190000-r2-public";
-  const path = `dists/focal/main/binary-amd64/Packages/by-hash/SHA256/${"a".repeat(64)}`;
   const bytes = Buffer.from("old index bytes");
   const digest = createHash("sha256").update(bytes).digest("hex");
+  const path = `dists/focal/main/binary-amd64/Packages/by-hash/SHA256/${digest}`;
+  const files = [{ path, size: bytes.length, sha256: digest, content_type: "text/plain; charset=utf-8" }];
   const entries = {
     "repository-current/public.json": { id: newId },
     [`repository-snapshots/public/${newId}.json`]: { id: newId, channel: "public", release_ids: [], files: [] },
-    [`repository-snapshots/public/${oldId}.json`]: { id: oldId, channel: "public", release_ids: [], files: [{ path, size: bytes.length, sha256: "a".repeat(64), content_type: "text/plain; charset=utf-8" }] },
+    [`repository-snapshots/public/${incompleteId}.json`]: { id: incompleteId, channel: "public", release_ids: [], files },
+    [`repository-snapshots/public/${oldId}.json`]: { id: oldId, channel: "public", release_ids: [], files },
   };
   const bucket = new MemoryAssetBucket(null);
   bucket.entries = new Map(Object.entries(entries).map(([key, value]) => [key, { value, etag: `etag-${key}` }]));
   const objectKey = `repository-snapshots/public/${oldId}/${path}`;
-  bucket.assets.set(objectKey, { size: bytes.length, checksums: { sha256: Buffer.from("a".repeat(64), "hex") }, body: bytes });
+  bucket.assets.set(objectKey, { size: bytes.length, checksums: { sha256: Buffer.from(digest, "hex") }, body: bytes });
   const originalGet = bucket.get.bind(bucket);
   bucket.get = async (key) => {
     const asset = bucket.assets.get(key);
@@ -1457,7 +1458,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
   const builderAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
   const stagingAuthorization = `Bearer ${signedOidcToken(privateKey, {}, privateKey, keyId)}`;
     const builderReleaseAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
-  const firstId = "focal-20261025T120000-r40210000000-public";
+  const buildStamp = new Date(Date.now() - 3_600_000).toISOString().slice(0, 19).replace(/[-:]/g, "");
+  const firstId = `focal-${buildStamp}-r40210000000-public`;
   const contents = new Map([
     ["dists/focal/Release", "Origin: GetPatched\nSuite: focal\n"],
     ["dists/focal/InRelease", "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nOrigin: GetPatched\n"],
@@ -1526,20 +1528,50 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const secondId = "focal-20261025T120100-r40210000000-public";
     const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
     const registrationUrl = "https://repo.getpatched.dev/internal/repository-snapshots/public";
-    const signedManifest = { id: secondId, release_ids: ["pilot"], files, active_pointer_etag: observed.active_pointer_etag };
+    const signatureFiles = Object.fromEntries(
+      ["dists/focal/InRelease", "dists/focal/Release.gpg", "getpatched-archive-keyring.gpg"]
+        .map((path) => [path, Buffer.from(contents.get(path)).toString("base64")]),
+    );
+    const signedManifest = { id: secondId, release_ids: ["pilot"], files, active_pointer_etag: observed.active_pointer_etag,
+      signature_files: signatureFiles };
+    const signingStateUrl = `${registrationUrl}/${secondId}/signing-state`;
+    const unauthorizedState = await gateway.fetch(stagingRequest(signingStateUrl, "GET"), env);
+    assert.equal(unauthorizedState.status, 401);
+    const initialSigningState = await gateway.fetch(request(signingStateUrl, "GET"), env);
+    assert.deepEqual(await initialSigningState.json(), { id: secondId, state: "unregistered" });
     const missingBuild = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(missingBuild.status, 409, "pruning before signed registration must not drop the inventory binding");
     bucket.entries.set(buildKey, { value: { active_pointer_etag: observed.active_pointer_etag, files: [] }, etag: "build" });
     const wrongBinding = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, active_pointer_etag: null })), env);
     assert.equal(wrongBinding.status, 409);
+    const wrongSignature = { ...signatureFiles, "getpatched-archive-keyring.gpg": Buffer.from("x".repeat(contents.get("getpatched-archive-keyring.gpg").length)).toString("base64") };
+    const corruptRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, signature_files: wrongSignature })), env);
+    assert.equal(corruptRegistration.status, 400);
     const secondRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(secondRegistration.status, 201);
+    const resumedState = await gateway.fetch(request(signingStateUrl, "GET"), env);
+    assert.deepEqual(await resumedState.json(), { id: secondId, state: "registered", signature_files: signatureFiles });
+    const leaseKey = "release-reconciliation-lock/public-focal-amd64.json";
+    const releasePath = `${registrationUrl}/${secondId}/files/dists/focal/Release`;
+    bucket.entries.set(leaseKey, { value: { owner: "retention", expires_at: Date.now() + 60_000 }, etag: "retention" });
+    const blockedUpload = await gateway.fetch(request(releasePath, "PUT", contents.get("dists/focal/Release")), env);
+    assert.equal(blockedUpload.status, 409);
+    assert.equal(blockedUpload.headers.get("retry-after"), "5");
+    assert.equal(bucket.blobs.has(`repository-snapshots/public/${secondId}/dists/focal/Release`), false);
+    bucket.entries.delete(leaseKey);
+    const deferred = [];
+    const resumedUpload = await gateway.fetch(request(releasePath, "PUT", contents.get("dists/focal/Release")), env,
+      { waitUntil: (promise) => deferred.push(promise) });
+    assert.equal(resumedUpload.status, 201);
+    assert.equal(deferred.length, 1, "the Worker keeps the upload and its lease cleanup alive after disconnect");
+    await Promise.all(deferred);
+    assert.equal(bucket.entries.get(leaseKey).value.expires_at, 0);
     bucket.entries.delete(buildKey);
     const signedReplay = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(signedReplay.status, 200, "an exact signed replay uses the immutable binding after staging is gone");
     for (const [path, content] of contents) {
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
-      assert.equal(uploaded.status, 201, path);
+      assert.equal(uploaded.status, path === "dists/focal/Release" ? 200 : 201, path);
     }
     const pointer = bucket.entries.get("repository-current/public.json");
     bucket.entries.set("repository-current/public.json", { ...pointer, etag: "changed-after-build" });
@@ -1549,6 +1581,48 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.match((await staleInventory.json()).error, /changed since build inventory/);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     bucket.entries.set("repository-current/public.json", pointer);
+    bucket.entries.set("release-state/another-release.json", {
+      value: { ...release, id: "another-release" }, etag: "another-release",
+    });
+    const changedReleaseSet = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(changedReleaseSet.status, 409);
+    assert.match((await changedReleaseSet.json()).error, /eligible releases changed/);
+    assert.equal(bucket.entries.get("repository-current/public.json").etag, pointer.etag);
+    bucket.entries.delete("release-state/another-release.json");
+    const inventoryLock = "release-reconciliation-lock/inventory/ubuntu-focal-amd64.json";
+    const inventoryList = bucket.list.bind(bucket);
+    bucket.list = async (options) => {
+      if (options.prefix === "release-state/") {
+        bucket.entries.set(inventoryLock, { value: { owner: "replacement", expires_at: Date.now() + 60_000 }, etag: "replacement" });
+      }
+      return inventoryList(options);
+    };
+    const leaseLostActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    bucket.list = inventoryList;
+    bucket.entries.delete(inventoryLock);
+    assert.equal(leaseLostActivation.status, 409);
+    assert.match((await leaseLostActivation.json()).error, /lost its reconciliation lease/);
+    assert.equal(bucket.entries.get("repository-current/public.json").etag, pointer.etag);
+    const pointerKey = "repository-current/public.json";
+    const originalPut = bucket.put.bind(bucket);
+    bucket.put = async (key, body, options) => {
+      if (key === pointerKey && JSON.parse(body).id === secondId) {
+        await originalPut(pointerKey, JSON.stringify({
+          ...pointer.value, revision: "inventory-transition", inventory_etag: pointer.etag,
+          inventory_pending: { key: "release-state/new-release.json", state: "public" },
+        }), { onlyIf: { etagMatches: pointer.etag } });
+      }
+      return originalPut(key, body, options);
+    };
+    const fencedActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    bucket.put = originalPut;
+    assert.equal(fencedActivation.status, 409);
+    assert.equal(bucket.entries.get(pointerKey).value.id, firstId,
+      "an inventory fence must invalidate a delayed activation even after its lease check");
+    const pendingInventory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(pendingInventory.status, 409);
+    assert.match((await pendingInventory.json()).error, /unfinished release transition/);
+    bucket.entries.set(pointerKey, pointer);
     const historyKey = "repository-history/public.json";
     const firstHistory = bucket.entries.get(historyKey);
     bucket.entries.delete(historyKey);
@@ -1568,6 +1642,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal((await secondActivation.json()).history_update_pending, true);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const otherRun = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, run_id: "40210000001" }, privateKey, keyId)}`;
+    const otherRunState = await gateway.fetch(new Request(signingStateUrl, { headers: { authorization: otherRun } }), env);
+    assert.equal(otherRunState.status, 409);
     const legacy = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/activate`, {
       method: "POST", headers: { authorization: otherRun }, body: "{}",
     }), env);
@@ -1577,6 +1653,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollbackUrl = `https://repo.getpatched.dev/internal/repository-snapshots/public/${firstId}/rollback`;
     const activeEtag = bucket.entries.get("repository-current/public.json").etag;
+    const committedState = await gateway.fetch(request(signingStateUrl, "GET"), env);
+    assert.deepEqual(await committedState.json(), { id: secondId, state: "active", active_pointer_etag: activeEtag });
     const guard = (id, etag = activeEtag) => JSON.stringify({ expected_active_id: id, expected_active_etag: etag });
     bucket.put = async (key, ...args) => {
       if (key === historyKey) throw new Error("transient history write failure");
@@ -1590,6 +1668,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(stale.status, 409);
     const staleEtag = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId, "older-pointer-version")), env);
     assert.equal(staleEtag.status, 409);
+    assert.equal(staleEtag.headers.get("retry-after"), null);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId],
       "stale recovery requests must not rewrite pending history");
@@ -1599,10 +1678,42 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(invalid.status, 400);
     const denied = await gateway.fetch(stagingRequest(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(denied.status, 401);
+    const previousGet = bucket.get.bind(bucket);
+    const priorPointer = bucket.entries.get(pointerKey);
+    const priorHistory = bucket.entries.get(historyKey);
+    bucket.get = async (key) => {
+      if (key === historyKey) {
+        bucket.entries.set(pointerKey, { value: { ...priorPointer.value, id: firstId, previous_id: secondId }, etag: "newer-pointer" });
+        bucket.entries.set(historyKey, { value: { ...priorHistory.value, snapshot_ids: [firstId, secondId] }, etag: "newer-history" });
+      }
+      return previousGet(key);
+    };
+    const delayedRepair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
+    bucket.get = previousGet;
+    assert.equal(delayedRepair.status, 409);
+    assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId, secondId],
+      "a late repair cannot prepend its snapshot to newer rollback history");
+    bucket.entries.set(pointerKey, priorPointer);
+    bucket.entries.set(historyKey, priorHistory);
     const repair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
     assert.equal(repair.status, 200);
     assert.equal((await repair.json()).replay, true);
     assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [secondId, firstId]);
+    const firstRecordKey = `repository-snapshots/public/${firstId}.json`;
+    const firstRecord = bucket.entries.get(firstRecordKey);
+    bucket.entries.delete(firstRecordKey);
+    const prunedSigningState = await gateway.fetch(request(signingStateUrl.replace(secondId, firstId), "GET"), env);
+    assert.deepEqual(await prunedSigningState.json(), { id: firstId, state: "superseded" });
+    const historyRecord = bucket.entries.get(historyKey);
+    bucket.entries.set(historyKey, { ...historyRecord, value: {
+      ...historyRecord.value,
+      snapshot_ids: [secondId, ...Array.from({ length: 5 }, (_, number) => `focal-${buildStamp}-r${number}-public`)],
+    } });
+    const evictedSigningState = await gateway.fetch(request(signingStateUrl.replace(secondId, firstId), "GET"), env);
+    assert.deepEqual(await evictedSigningState.json(), { id: firstId, state: "superseded" },
+      "a completed target remains recognizable beyond the rollback history");
+    bucket.entries.set(historyKey, historyRecord);
+    bucket.entries.set(firstRecordKey, firstRecord);
     const neverActiveId = "focal-20261025T120200-r40210000000-public";
     const registeredOnly = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST",
       JSON.stringify({ id: neverActiveId, release_ids: ["pilot"], files })), env);
@@ -1614,6 +1725,12 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const notRetained = await gateway.fetch(request(rollbackUrl.replace(firstId, neverActiveId), "POST", guard(secondId)), env);
     assert.equal(notRetained.status, 409);
     assert.match((await notRetained.json()).error, /outside the rollback history/);
+    const retiredKey = `repository-snapshots/public/${neverActiveId}.json`;
+    const retiredSnapshot = bucket.entries.get(retiredKey);
+    bucket.entries.set(retiredKey, { ...retiredSnapshot, value: { ...retiredSnapshot.value, retired: true } });
+    const retired = await gateway.fetch(request(`${registrationUrl}/${neverActiveId}/activate`, "POST", "{}"), env);
+    assert.equal(retired.status, 409);
+    assert.match((await retired.json()).error, /retired/);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
     const rollback = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(rollback.status, 201);
@@ -1635,7 +1752,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal((await gateway.fetch(new Request("https://repo.getpatched.dev/dists/focal/unknown"), env)).status, 404);
 
     const expiredEarlyId = "focal-20261025T120200-r40210000000-early";
-    const earlyRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/early", "POST", JSON.stringify({ id: expiredEarlyId, release_ids: ["gated"], files })), env);
+    const earlyRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/early", "POST", JSON.stringify({ id: expiredEarlyId, release_ids: ["gated", "pilot"], files })), env);
     assert.equal(earlyRegistration.status, 201);
     for (const [path, content] of contents) {
       const result = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/early/${expiredEarlyId}/files/${path}`, "PUT", content), env);
@@ -1704,13 +1821,34 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
   const freshBuildAt = Date.now() - 12 * 60 * 60 * 1000;
   const staleBuildId = buildIdAt(staleBuildAt, 200);
   const freshBuildId = buildIdAt(freshBuildAt, 201);
+  const pendingUnsignedId = buildIdAt(Date.now() - 9 * 60 * 60 * 1000, 203);
+  const newestBuildAt = Date.now() - 6 * 60 * 60 * 1000;
+  const newestBuildId = buildIdAt(newestBuildAt, 202);
   for (const [id, createdAt] of [[staleBuildId, new Date(staleBuildAt).toISOString()], [freshBuildId, new Date(freshBuildAt).toISOString()]]) {
     bucket.entries.set(`repository-snapshot-builds/public/${id}.json`, {
-      value: { id, channel: "public", release_ids: ["pilot"], files: buildFiles, created_at: createdAt },
+      value: { id, channel: "public", release_ids: ["pilot"], files: buildFiles, created_at: createdAt, active_pointer_etag: "active" },
       etag: `build-${id}`,
     });
     for (const file of buildFiles) bucket.blobs.set(`repository-snapshot-builds/public/${id}/${file.path}`, { bytes: Buffer.from("x") });
   }
+  bucket.entries.set(`repository-snapshot-builds/public/${newestBuildId}.json`, {
+    value: { id: newestBuildId, channel: "public", release_ids: ["pilot"], files: buildFiles }, etag: "unsigned-only",
+  });
+  bucket.entries.set(`repository-snapshot-builds/public/${pendingUnsignedId}.json`, {
+    value: { id: pendingUnsignedId, channel: "public", release_ids: ["pilot"], files: buildFiles, active_pointer_etag: "active" },
+    etag: "pending-unsigned-target",
+  });
+  const pendingSignedKey = `repository-snapshots/public/${freshBuildId}.json`;
+  bucket.entries.set(pendingSignedKey, { value: {
+    id: freshBuildId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files,
+    signature_files: {
+      "dists/focal/InRelease": "eA==", "dists/focal/Release.gpg": "eA==", "getpatched-archive-keyring.gpg": "eA==",
+    },
+  }, etag: "pending-signed" });
+  const staleSignedKey = `repository-snapshots/public/${staleBuildId}.json`;
+  bucket.entries.set(staleSignedKey, { value: {
+    id: staleBuildId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files,
+  }, etag: "stale-signed" });
   bucket.entries.set("repository-current/public.json", { value: { id: ids[0], channel: "public" }, etag: "active" });
   const debianOrphanId = "bookworm-amd64-20261001T000000-r88-public";
   const debianStaleBuildId = "bookworm-amd64-20261001T000000-r89-public";
@@ -1734,7 +1872,25 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
       method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
     }), env);
     assert.equal(locked.status, 409);
+    assert.equal(locked.headers.get("retry-after"), null, "a prune response must not trigger a repeat of earlier target deletions");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
+    bucket.entries.delete(lease);
+    const list = bucket.list.bind(bucket);
+    bucket.list = async (options) => {
+      if (options.prefix === `repository-snapshot-builds/public/${staleBuildId}/`) {
+        const held = bucket.entries.get(lease);
+        bucket.entries.set(lease, { ...held, value: { owner: "replacement", expires_at: Date.now() + 60_000 } });
+      }
+      return list(options);
+    };
+    const lostLease = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    bucket.list = list;
+    assert.equal(lostLease.status, 409);
+    assert.equal(bucket.entries.has(staleSignedKey), true);
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${staleBuildId}.json`), true);
+    assert.equal(bucket.blobs.has(`repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`), true);
     bucket.entries.delete(lease);
     const activeObject = bucket.blobs.get(`repository-snapshots/public/${ids[0]}/${files[0].path}`);
     activeObject.customMetadata.path = "tampered";
@@ -1744,19 +1900,35 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(refused.status, 503, "a damaged active snapshot stops all retention deletes");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
     activeObject.customMetadata.path = files[0].path;
+    const remove = bucket.delete.bind(bucket);
+    bucket.delete = async (keys) => {
+      if (keys === `repository-snapshot-builds/public/${staleBuildId}.json`) throw new Error("interrupted unsigned manifest deletion");
+      return remove(keys);
+    };
+    const interrupted = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    bucket.delete = remove;
+    assert.equal(interrupted.status, 503);
+    assert.equal(bucket.entries.has(staleSignedKey), true, "prune cannot lose the signed record before its unsigned staging");
     const retained = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
       method: "POST", headers: { authorization: signerAuthorization, "content-type": "application/json" }, body: JSON.stringify({ channels: ["public"] }),
     }), env);
     assert.equal(retained.status, 200, await retained.clone().text());
     const result = await retained.json();
-    assert.equal(result.channels.public.deleted_snapshots, 3);
+    assert.equal(result.channels.public.deleted_snapshots, 4);
     assert.equal(result.channels.public.deleted_builds, 2);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${debianOrphanId}.json`), false, "Debian orphan snapshots are included in target-specific retention");
     assert.equal(bucket.blobs.has(`repository-snapshots/public/${debianOrphanId}/orphan`), false);
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${debianStaleBuildId}.json`), false, "Debian stale builds are included in target-specific retention");
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${staleBuildId}.json`), false, "stale unsigned build manifests are pruned");
+    assert.equal(bucket.entries.has(staleSignedKey), false, "expired signed records can be pruned once their unsigned staging is gone");
     assert.equal(bucket.blobs.has(`repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`), false);
-    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "the newest build is retained during its recovery window");
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${newestBuildId}.json`), true, "the newest unsigned build is retained");
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "a newer unsigned-only build does not displace a recoverable pair");
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${pendingUnsignedId}.json`), true,
+      "a still-current target that the interrupted signer did not reach remains recoverable");
+    assert.equal(bucket.entries.has(pendingSignedKey), true, "the signed record for the recoverable build is also retained");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[0]}.json`), true, "the active snapshot remains even when old");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), false);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[2]}.json`), false);
@@ -1771,7 +1943,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     }), env);
     assert.equal(afterRevocation.status, 200, await afterRevocation.clone().text());
     const pruned = await afterRevocation.json();
-    assert.equal(pruned.channels.public.retained_snapshots, 5, "a history entry whose referenced release is missing is removed from the rollback set");
+    assert.equal(pruned.channels.public.retained_snapshots, 6, "retention keeps five eligible history entries and the recoverable signing record");
     assert.equal(pruned.channels.public.deleted_snapshots, 1);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[7]}.json`), false);
     assert.equal(bucket.blobs.has(`repository-snapshots/public/${ids[7]}/${files[0].path}`), false, "payload is removed before its manifest");

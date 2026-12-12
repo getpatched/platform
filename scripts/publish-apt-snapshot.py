@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -184,6 +185,13 @@ def request_token():
     return token
 
 
+class SnapshotRegistrationConflict(RuntimeError):
+    """A signed registration must be checked before attempting publication again."""
+
+class SnapshotActivationConflict(RuntimeError):
+    """A guarded activation must be checked against the current pointer."""
+
+
 def call(endpoint, method, *, body=None, content_type="application/json"):
     headers = {"Authorization": "Bearer " + request_token()}
     data = body
@@ -193,17 +201,37 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
         headers["Content-Type"] = content_type
         headers["Content-Length"] = str(len(data))
     request = urllib.request.Request(endpoint, data=data, headers=headers, method=method)
-    try:
-        with open_without_redirect(request, timeout=300) as response:
-            return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
-    except urllib.error.HTTPError as error:
-        if error.code == 503 and method == "POST" and endpoint.endswith(("/activate", "/rollback")):
-            raise RuntimeError("repository Worker returned HTTP 503; read the active pointer before retrying because activation may have committed") from None
-        raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
+    for attempt in range(4):
+        try:
+            with open_without_redirect(request, timeout=300) as response:
+                return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
+        except urllib.error.HTTPError as error:
+            error.close()
+            if error.code == 409 and error.headers.get("retry-after") == "5" and not endpoint.endswith("/retention"):
+                if attempt == 3:
+                    raise RuntimeError("snapshot storage lease remained busy after bounded retries") from None
+                time.sleep(5)
+                continue
+            if error.code == 409 and method == "POST" and endpoint.endswith(("/repository-snapshots/public", "/repository-snapshots/early")):
+                raise SnapshotRegistrationConflict("repository Worker rejected snapshot registration with HTTP 409") from None
+            if error.code in (404, 409) and method == "POST" and endpoint.endswith("/rollback"):
+                raise SnapshotActivationConflict(f"repository Worker rejected guarded activation with HTTP {error.code}") from None
+            if error.code == 503 and method == "POST" and endpoint.endswith(("/activate", "/rollback")):
+                raise RuntimeError("repository Worker returned HTTP 503; read the active pointer before retrying because activation may have committed") from None
+            raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
+
+
+def activate(base, channel, snapshot_id, *, active_etag=None):
+    operation = "activate" if active_etag is None else "rollback"
+    body = {} if active_etag is None else {"expected_active_id": snapshot_id, "expected_active_etag": active_etag}
+    status, result = call(f"{base}/{snapshot_id}/{operation}", "POST", body=body)
+    if (status not in (200, 201) or not isinstance(result, dict) or result.get("id") != snapshot_id or
+            result.get("channel") != channel or result.get("active") is not True):
+        raise RuntimeError("Worker did not confirm activation of the requested snapshot")
 
 
 def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fingerprint, suite="focal", architecture="amd64",
-            *, build_manifest=None):
+            *, build_manifest=None, signature_files=None):
     if channel not in {"public", "early"} or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{2,79}", snapshot_id):
         raise ValueError("invalid repository channel or snapshot id")
     if architecture not in SUPPORTED_TARGETS.get(suite, set()):
@@ -222,6 +250,8 @@ def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fi
     manifest = {"id": snapshot_id, "suite": suite, "architecture": architecture, "release_ids": release_ids, "files": files}
     if build_manifest is not None and "active_pointer_etag" in build_manifest:
         manifest["active_pointer_etag"] = build_manifest["active_pointer_etag"]
+    if signature_files is not None:
+        manifest["signature_files"] = signature_files
     status, _ = call(base, "POST", body=manifest)
     if status not in (200, 201):
         raise RuntimeError(f"snapshot registration returned unexpected HTTP {status}")
@@ -230,9 +260,7 @@ def publish(endpoint, channel, snapshot_id, release_ids, repository, expected_fi
         status, _ = call(f"{base}/{snapshot_id}/files/{encoded}", "PUT", body=(repository / item["path"]).read_bytes(), content_type="application/octet-stream")
         if status not in (200, 201):
             raise RuntimeError(f"snapshot upload returned unexpected HTTP {status}: {item['path']}")
-    status, _ = call(f"{base}/{snapshot_id}/activate", "POST", body={})
-    if status not in (200, 201):
-        raise RuntimeError(f"snapshot activation returned unexpected HTTP {status}")
+    activate(base, channel, snapshot_id)
     return len(files)
 
 
