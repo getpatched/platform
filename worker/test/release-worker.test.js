@@ -2649,6 +2649,9 @@ test("release gate requires the named successful package job and exact tested so
         assert.equal(interruptedUpload.status, 503);
         assert.deepEqual(await interruptedUpload.json(), { error: "release asset upload storage is temporarily unavailable" });
       }
+      env.RELEASES.put = async () => { throw new Error("synthetic-sensitive-marker"); };
+      const unknownFailure = await upload(runIds[1]);
+      assert.deepEqual(await unknownFailure.json(), { error: "release asset upload failed" });
       env.RELEASES.put = async () => { throw new Error("private upstream storage details (10037)"); };
       const badDigest = await upload(runIds[1]);
       assert.equal(badDigest.status, 422);

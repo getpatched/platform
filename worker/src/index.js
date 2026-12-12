@@ -2559,7 +2559,8 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
   const signerPayload = await githubJson(signerResponse);
   if (signerPayload.errors?.length) {
     const throttled = signerResponse.headers.get("x-ratelimit-remaining") === "0" || githubRateLimitErrors(signerPayload);
-    throw await githubHttpError(signerResponse, "GitHub signer lookup failed", throttled);
+    if (throttled) throw await githubHttpError(signerResponse, "GitHub signer lookup failed", true);
+    throw requestError("GitHub signer lookup failed", 400);
   }
   const signedTag = signerPayload.data?.repository?.object;
   if (signedTag?.__typename !== "Tag" || signedTag.oid !== object.sha || signedTag.name !== tag ||
@@ -2707,8 +2708,8 @@ function releaseStorageError(error, operation, fallbackStatus) {
     return json({ error: `release ${operation} storage is temporarily unavailable` }, 503);
   }
   if (code === "10037") return json({ error: "staged asset checksum did not match the verified manifest" }, 422);
-  if (code) return json({ error: `release ${operation} storage operation failed` }, fallbackStatus);
-  return json({ error: String(error.message || error) }, error.status || fallbackStatus);
+  if (error.status) return json({ error: String(error.message || error) }, error.status);
+  return json({ error: `release ${operation} failed` }, fallbackStatus);
 }
 
 async function uploadReleaseAsset(request, env, id, name, kind = "binary") {
