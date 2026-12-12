@@ -132,6 +132,8 @@ class LivePublicAptMetadata(unittest.TestCase):
 
     def test_stock_client_installs_from_the_verified_transaction_cache(self):
         script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
+        ca_option = 'Acquire::https::CAInfo "/etc/ssl/certs/ca-certificates.crt"'
+        self.assertLess(script.index(ca_option), script.index('apt-get update'))
         download = script.index('apt-get --download-only install "${archive_cache[@]}"')
         checksum = script.index('test "$actual_sha256" = "$expected_sha256"', download)
         install = script.index('apt-get --no-download install "${archive_cache[@]}"', checksum)

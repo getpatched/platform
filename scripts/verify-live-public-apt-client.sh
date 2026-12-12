@@ -7,6 +7,7 @@ export LC_ALL=C
 mkdir -p /etc/ssl/certs
 cp /tmp/getpatched-runner-ca.crt /etc/ssl/certs/ca-certificates.crt
 chmod 0644 /etc/ssl/certs/ca-certificates.crt
+printf 'Acquire::https::CAInfo "/etc/ssl/certs/ca-certificates.crt";\n' > /etc/apt/apt.conf.d/99getpatched-ca
 live_vendor_sources="${GETPATCHED_LIVE_VENDOR_SOURCES:-${GETPATCHED_LIVE_UBUNTU_SOURCES:-false}}"
 if [[ "$live_vendor_sources" == true ]]; then
   cp /tmp/getpatched-sources.list /etc/apt/sources.list.d/getpatched.list
