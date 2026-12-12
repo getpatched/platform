@@ -281,7 +281,10 @@ def source_descriptor_payload(descriptor):
 
 def validate_source_descriptor(source_record, descriptor, source, version, expected_binaries):
     payload, encoding = source_descriptor_payload(descriptor)
-    dsc = next(paragraphs(payload))
+    stanzas = list(paragraphs(payload))
+    if len(stanzas) != 1:
+        raise ValueError("source descriptor must contain exactly one Debian control paragraph")
+    dsc = stanzas[0]
     if dsc.get("source") != source or dsc.get("version") != version:
         raise ValueError("retrieved source descriptor identity differs from the signed source index")
     descriptor_binaries = set(dsc.get("binary", "").replace(",", " ").split())

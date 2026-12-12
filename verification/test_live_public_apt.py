@@ -593,6 +593,11 @@ class LivePublicAptMetadata(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differ from the signed source index"):
             LIVE_APT.validate_source_descriptor(source, dsc, "example", "1.0+getpatched1", {"example-bin"})
 
+    def test_source_descriptor_rejects_multiple_stanzas(self):
+        descriptor = "Source: example\nVersion: 1.0\n\nSource: other\nVersion: 2.0\n"
+        with self.assertRaisesRegex(ValueError, "exactly one Debian control paragraph"):
+            LIVE_APT.validate_source_descriptor({}, descriptor, "example", "1.0", set())
+
     def test_clear_signed_source_descriptor_payload_is_unwrapped(self):
         payload = (
             "Format: 3.0 (quilt)\nSource: example\nVersion: 1.0+getpatched1\n"
