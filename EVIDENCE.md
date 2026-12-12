@@ -1,5 +1,21 @@
 # GetPatched evidence index
 
+## Detached signatures in Package CI and Debian version checks — 12 December 2026 UTC
+
+The shared Package CI now verifies inline and armored detached signatures with the verifier already present in the clean client. It compares the authenticated Release contents and then retrieves the matched source through APT from an isolated view with `Release.gpg` and no `InRelease`. Disposable Focal, Jammy, Bookworm, and Trixie amd64 clients exercised detached retrieval with the harmless preview package. The pinned Trixie client also passed with native Sequoia and rejected two different Release files signed by the same key. The shared PR and merged tooling tests passed. [Shared tooling change](https://github.com/getpatched/actions/pull/15) · [Main checks](https://github.com/getpatched/actions/actions/runs/49005504847)
+
+Fresh stock Debian amd64 clients authenticated the six Bookworm and Trixie main, updates, and security indexes. Debian `dpkg` reported that all five additional maintained candidate versions sort above the matching vendor binaries. These are version-ordering checks and package CI candidates. The central release workflow, staging policy, and Worker do not accept these targets yet. Debian production publication remains disabled.
+
+| Recipe target | Maintained recipe | Candidate | Signed vendor version | Binary names compared |
+| --- | --- | --- | --- | --- |
+| curl Trixie amd64 | [`1d70192b4bdd`](https://github.com/getpatched/packaging-curl/tree/1d70192b4bdd9d35da46dbbde14336d3894555a0) | `8.14.1-2+deb13u7+getpatched1` | `8.14.1-2+deb13u7` | `curl`, `libcurl4t64`, `libcurl4-openssl-dev` |
+| Expat Bookworm amd64 | [`57049ba7bc2c`](https://github.com/getpatched/packaging-expat/tree/57049ba7bc2c5cd3cf16dd51b2927652caaf15da) | `2.5.0-1+deb12u5+getpatched2` | `2.5.0-1+deb12u5` | `libexpat1`, `libexpat1-dev`, `expat` |
+| Expat Trixie amd64 | [`b8be091e99c4`](https://github.com/getpatched/packaging-expat/tree/b8be091e99c44e3ddf6b771ab248d89c8e5a705e) | `2.9.0-1~deb13u1+getpatched2` | `2.9.0-1~deb13u1` | `libexpat1`, `libexpat1-dev`, `expat` |
+| Python msgpack Bookworm amd64 | [`37332f758630`](https://github.com/getpatched/packaging-python-msgpack/tree/37332f7586308c6b6829933f2c9b652e2f0e4ba5) | `1.0.3-2+getpatched1` | `1.0.3-2+b1` | `python3-msgpack` |
+| Python msgpack Trixie amd64 | [`31ba3702f414`](https://github.com/getpatched/packaging-python-msgpack/tree/31ba3702f414de098cc146b857c02917bcff96cd) | `1.0.3-3+getpatched1` | `1.0.3-3+b4` | `python3-msgpack` |
+
+Read-only GitHub checks reported immutable releases disabled on curl, Expat, Python msgpack, and ImageMagick. Curl currently builds from `main` and has no `getpatched/debian-trixie` branch, which the existing Platform release workflow requires for Trixie. Expat and Python msgpack already have the required maintained branches. No production setting, staged release, package, or index changed.
+
 ## Bookworm TIFF policy alignment — 12 December 2026 UTC
 
 Platform now accepts the maintained Bookworm TIFF recipe at `87625722733a652b98e73bd5c340ffd610218e83`. It pins the security baseline `4.5.0-6+deb12u5` and candidate `4.5.0-6+deb12u5+getpatched1`. The loader requires the recipe's exact Debian main and security import timestamps to match policy. The build, baseline scan and pinned APT client require direct HTTP 200 on each selected archive root before APT authenticates the indexes. Bookworm Poppler keeps its existing archives. [Exact recipe CI](https://github.com/getpatched/packaging-tiff/actions/runs/48990249589)
