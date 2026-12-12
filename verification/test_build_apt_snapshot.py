@@ -4,10 +4,12 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import socket
+import ssl
 import subprocess
 import sys
 import tempfile
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 import unittest
 
@@ -393,6 +395,8 @@ class SnapshotAssemblyContract(unittest.TestCase):
             (HTTPError("https://example.test/asset", 401, "denied", {}, None), RuntimeError, "HTTP 401", 1),
             (asset_response(b"bad bytes"), ValueError, "SHA-256", 1),
             (TimeoutError(), RuntimeError, "transfer interrupted", 3),
+            (URLError(socket.gaierror(socket.EAI_NONAME, "unknown host")), RuntimeError, "connection failed", 1),
+            (URLError(ssl.SSLCertVerificationError("certificate could not be verified")), RuntimeError, "connection failed", 1),
         ]
         asset = {"name": "libarchive.dsc", "sha256": "a" * 64}
         for failure, error_type, message, attempts in failures:
@@ -405,6 +409,19 @@ class SnapshotAssemblyContract(unittest.TestCase):
                     BUILD.download_asset("https://repo.getpatched.dev", "public", release_record(), asset, target)
                 self.assertEqual(open_asset.call_count, attempts)
                 self.assertEqual(list(target.parent.iterdir()), [])
+
+    def test_temporary_dns_and_tls_interruptions_retry(self):
+        content = b"verified asset"
+        asset = {"name": "libarchive.dsc", "sha256": hashlib.sha256(content).hexdigest()}
+        reasons = [socket.gaierror(socket.EAI_AGAIN, "temporary DNS failure"), ssl.SSLEOFError("TLS connection interrupted")]
+        for reason in reasons:
+            with self.subTest(reason=reason), \
+                 patch.object(BUILD, "open_release_asset", side_effect=[URLError(reason), asset_response(content)]) as open_asset, \
+                 patch.object(BUILD.time, "sleep"), tempfile.TemporaryDirectory() as temporary:
+                target = Path(temporary) / asset["name"]
+                BUILD.download_asset("https://repo.getpatched.dev", "public", release_record(), asset, target)
+                self.assertEqual(open_asset.call_count, 2)
+                self.assertEqual(target.read_bytes(), content)
 
     def test_verified_download_does_not_replace_an_existing_pool_file(self):
         content = b"verified asset"

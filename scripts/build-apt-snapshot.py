@@ -9,6 +9,8 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
+import ssl
 import tempfile
 import time
 import urllib.error
@@ -19,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_ASSET_BYTES = 64 * 1024 * 1024
 ASSET_DOWNLOAD_ATTEMPTS = 3
 TRANSIENT_ASSET_STATUSES = {408, 429, 500, 502, 503, 504}
+INTERRUPTED_ASSET_READ = (TimeoutError, ConnectionError, http.client.IncompleteRead, ssl.SSLEOFError)
 MAX_SNAPSHOT_RELEASES = 32
 PENDING_SPONSOR_DEADLINE = "9999-12-31T23:59:59.999Z"
 SUPPORTED_SNAPSHOT_TARGETS = {"focal": {"amd64"}, "jammy": {"amd64"}, "bookworm": {"amd64"}, "trixie": {"amd64"}}
@@ -251,7 +254,6 @@ def write_verified_asset(response, asset, target):
 def download_asset(endpoint, channel, release, asset, target, *, private_binary=False):
     # Use a fresh temporary file for each read. A failed transfer must never
     # become a pool file or overwrite an existing verified file.
-    transient_errors = (TimeoutError, ConnectionError, http.client.IncompleteRead)
     for attempt in range(ASSET_DOWNLOAD_ATTEMPTS):
         with tempfile.TemporaryDirectory(prefix=".snapshot-asset-", dir=target.parent) as temporary:
             candidate = Path(temporary) / "asset"
@@ -264,8 +266,10 @@ def download_asset(endpoint, channel, release, asset, target, *, private_binary=
                 retryable = error.code in TRANSIENT_ASSET_STATUSES
             except urllib.error.URLError as error:
                 reason = "connection failed"
-                retryable = isinstance(error.reason, transient_errors)
-            except transient_errors:
+                cause = error.reason
+                retryable = (isinstance(cause, INTERRUPTED_ASSET_READ) or
+                             isinstance(cause, socket.gaierror) and cause.errno == socket.EAI_AGAIN)
+            except INTERRUPTED_ASSET_READ:
                 reason = "transfer interrupted"
                 retryable = True
             else:
