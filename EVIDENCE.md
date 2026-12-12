@@ -26,13 +26,13 @@ At 09:08 UTC, 14 of 15 README pull requests had merged. 14 exact automatic push 
 
 ## Installed package checks for Debian vendor rebuilds — 12 December 2026 UTC
 
-The installed tests exercise the exact Trixie amd64 rebuilds after a temporary signed installation, with external network access disabled. The checks use locally generated media, messages, or DNS data. The build jobs keep their paired scans and required source and toolchain provenance. This checkpoint reflects GitHub Actions at 08:27 UTC.
+The installed tests exercise the exact Trixie amd64 rebuilds after a temporary signed installation, with external network access disabled. The checks use locally generated media, messages, or DNS data. The build jobs keep their paired scans and required source and toolchain provenance. This checkpoint reflects GitHub Actions at 09:14 UTC.
 
 | Package | Installed test | PR and hosted check | Verified merge commit and push run |
 | --- | --- | --- | --- |
 | openssh | Sign and verify an ordinary message with Ed25519; reject the modified message | [#5](https://github.com/getpatched/packaging-openssh/pull/5) · [48949630847](https://github.com/getpatched/packaging-openssh/actions/runs/48949630847) | [`b35e666cc988` · 48950172493](https://github.com/getpatched/packaging-openssh/actions/runs/48950172493) |
 | bind9 | Resolve the expected A record with both `dig` and `host` on loopback | [#5](https://github.com/getpatched/packaging-bind9/pull/5) · [48950148767](https://github.com/getpatched/packaging-bind9/actions/runs/48950148767) | [`f5a41f7daacd` · 48950961664](https://github.com/getpatched/packaging-bind9/actions/runs/48950961664) |
-| ffmpeg | Generate, encode, and probe a FLAC stream; compare decoded PCM byte for byte | [#5](https://github.com/getpatched/packaging-ffmpeg/pull/5) · [48949359615](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48949359615) | [Push 48952257748](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48952257748) running |
+| ffmpeg | Generate, encode, and probe a FLAC stream; compare decoded PCM byte for byte | [#5](https://github.com/getpatched/packaging-ffmpeg/pull/5) · [48949359615](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48949359615) | [`e35acba6381b` · 48952257748](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48952257748) |
 
 The previous exact FFmpeg build also invoked 1,631 distinct upstream FATE test names through Debian's build rules. The OpenSSH build invoked `unit` and `compat-tests`. These build-time tests are separate from the installed checks in the table. [FFmpeg build job](https://github.com/getpatched/packaging-ffmpeg/actions/runs/48944793389/job/150537994219) · [OpenSSH build job](https://github.com/getpatched/packaging-openssh/actions/runs/48942119274/job/150529398688)
 
