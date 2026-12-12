@@ -108,19 +108,19 @@ def paragraphs(text):
             yield fields
 
 
-def signed_sha256_entries(fields):
-    if "sha256" not in fields:
-        raise ValueError("signed Release metadata has no SHA256 section")
+def signed_checksum_entries(fields, name, digest_length):
+    if name not in fields:
+        raise ValueError(f"signed Release metadata has no {name.upper()} section")
     entries = {}
-    for line in fields["sha256"].strip().splitlines():
+    for line in fields[name].strip().splitlines():
         parts = line.split()
         if len(parts) != 3:
-            raise ValueError("signed Release has a malformed SHA256 entry")
+            raise ValueError(f"signed Release has a malformed {name.upper()} entry")
         digest, size, path = parts
-        if not re.fullmatch(r"[0-9a-f]{64}", digest) or not size.isdecimal():
-            raise ValueError("signed Release has a malformed SHA256 entry")
+        if len(digest) != digest_length or not re.fullmatch(r"[0-9a-f]+", digest) or not re.fullmatch(r"[0-9]+", size):
+            raise ValueError(f"signed Release has a malformed {name.upper()} entry")
         if path in entries:
-            raise ValueError(f"signed Release repeats SHA256 entry: {path}")
+            raise ValueError(f"signed Release repeats {name.upper()} entry: {path}")
         entries[path] = (digest, int(size))
     return entries
 
@@ -143,7 +143,10 @@ def verify_signed_indexes(suite, architecture, release, directory):
             raise ValueError(f"signed Release must declare {name}: {value}")
     if fields.get("acquire-by-hash") != "yes":
         raise ValueError("signed Release does not enable by-hash indexes")
-    signed = signed_sha256_entries(fields)
+    signed = signed_checksum_entries(fields, "sha256", 64)
+    for name, length in (("sha512", 128), ("sha1", 40), ("md5sum", 32)):
+        if name in fields:
+            signed_checksum_entries(fields, name, length)
     indexes = {}
     artifacts = []
     for base in (f"main/binary-{architecture}/Packages", "main/source/Sources"):

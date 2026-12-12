@@ -107,6 +107,9 @@ class LivePublicAptMetadata(unittest.TestCase):
                 with self.subTest(duplicate=duplicate), \
                      self.assertRaisesRegex(ValueError, "duplicate field"):
                     LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate + "\n", Path(temporary))
+            with self.assertRaisesRegex(ValueError, "repeats SHA512 entry"):
+                duplicate_sha512 = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.xz\n" + f" {'b' * 128} 12 main/source/Sources.xz\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate_sha512, Path(temporary))
             with self.assertRaisesRegex(ValueError, "repeats SHA256 entry"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release + release_lines[-1] + "\n", Path(temporary))
             with self.assertRaisesRegex(ValueError, "signed Release must declare"):
@@ -570,12 +573,12 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Origin: GetPatched\nSHA256:\n " + "a" * 64 + " 12 main/source/Sources.xz\n"
             "MD5Sum:\n " + "b" * 32 + " 12 ignored"
         )
-        entries = LIVE_APT.signed_sha256_entries(fields)
+        entries = LIVE_APT.signed_checksum_entries(fields, "sha256", 64)
         self.assertEqual(entries, {"main/source/Sources.xz": ("a" * 64, 12)})
 
     def test_malformed_signed_sha256_entry_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "malformed SHA256"):
-            LIVE_APT.signed_sha256_entries({"sha256": "invalid 12 main/source/Sources.xz"})
+            LIVE_APT.signed_checksum_entries({"sha256": "invalid 12 main/source/Sources.xz"}, "sha256", 64)
 
     def test_binary_version_must_match_exact_configured_target(self):
         packages = [{"version": "1.2.3+getpatched1"}, {"version": "1.2.3+getpatched1"}]
