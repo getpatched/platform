@@ -8,7 +8,8 @@ const MAX_SNAPSHOT_SIGNING_REGISTRATION_BYTES = 160 * 1024;
 const MAX_SNAPSHOT_SIGNATURE_FILE_BYTES = 32 * 1024;
 const MAX_SNAPSHOT_FILES = 256;
 const SNAPSHOT_ROLLBACK_RETENTION = 5;
-const MAX_RETENTION_ENTRIES = 10000;
+const MAX_RETENTION_MANIFESTS = 10000;
+const MAX_RETENTION_LIST_PAGES = 100;
 const SNAPSHOT_BUILD_RECOVERY_MS = 24 * 60 * 60 * 1000;
 const MAX_RETENTION_DELETIONS_PER_CHANNEL = 50;
 const PUBLIC_RELEASE_STAGING_RECOVERY_MS = 30 * 24 * 60 * 60 * 1000;
@@ -429,7 +430,8 @@ async function activeSnapshotHealth(env, channel, activeId, suite = "focal", arc
 async function listRetentionEntries(bucket, prefix, channel, suite, architecture) {
   const manifests = new Set();
   const payloads = new Set();
-  let count = 0;
+  let manifestCount = 0;
+  let pages = 0;
   let cursor;
   do {
     const page = await bucket.list({ prefix, delimiter: "/", cursor, limit: 1000 });
@@ -438,6 +440,7 @@ async function listRetentionEntries(bucket, prefix, channel, suite, architecture
     for (const object of page.objects) {
       if (typeof object.key !== "string" || !object.key.startsWith(prefix)) throw new Error("R2 retention listing escaped its prefix");
       if (!object.key.endsWith(".json")) continue;
+      manifestCount++;
       const id = object.key.slice(prefix.length, -5);
       if (!/^[A-Za-z0-9][A-Za-z0-9-]{2,79}$/.test(id)) throw new Error("snapshot retention found an invalid manifest key");
       if (validSnapshotId(id, channel, suite, architecture)) manifests.add(id);
@@ -449,9 +452,9 @@ async function listRetentionEntries(bucket, prefix, channel, suite, architecture
       const id = group.slice(prefix.length, -1);
       if (validSnapshotId(id, channel, suite, architecture)) payloads.add(id);
     }
-    count += page.objects.length + page.delimitedPrefixes.length;
-    if (count > MAX_RETENTION_ENTRIES) throw new Error("retention storage inventory exceeds its safety limit");
+    if (manifestCount > MAX_RETENTION_MANIFESTS) throw new Error("retention manifest inventory exceeds its safety limit");
     if (!page.truncated) break;
+    if (++pages >= MAX_RETENTION_LIST_PAGES) throw new Error("retention listing exceeded its page limit");
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 retention listing returned an invalid cursor");
     cursor = page.cursor;
   } while (cursor);
@@ -640,7 +643,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   const cutoff = now - SNAPSHOT_BUILD_RECOVERY_MS;
   const orphanedIds = ({ payloads, manifests }) => [...payloads].filter((id) => {
     const timestamp = snapshotTimestampFromId(id, suite, architecture);
-    return !manifests.has(id) && timestamp !== null && timestamp <= cutoff;
+    return !manifests.has(id) && (timestamp === null || timestamp <= cutoff);
   }).sort();
   const orphanedBuilds = orphanedIds(unsigned);
   const sweepOrphans = async (ids, keyForId, assertCurrent) => {

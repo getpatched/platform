@@ -1947,8 +1947,9 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     const lateSigned = `repository-snapshots/public/${staleBuildId}/${files[0].path}`;
     const lateUnsigned = `repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`;
     const recentUntracked = `repository-snapshot-builds/public/${newestBuildId.replace(/-r202-/, "-r204-")}/${buildFiles[0].path}`;
+    const invalidLegacyId = `repository-snapshot-builds/public/focal-20261099T120000-r204-public/${buildFiles[0].path}`;
     const unrelated = "repository-snapshots/public/unrecognized-data/keep";
-    for (const key of [lateSigned, lateUnsigned, recentUntracked, unrelated]) {
+    for (const key of [lateSigned, lateUnsigned, recentUntracked, invalidLegacyId, unrelated]) {
       bucket.blobs.set(key, { bytes: Buffer.from("x") });
     }
     for (const [prefix, paths] of [["repository-snapshots", files], ["repository-snapshot-builds", buildFiles]]) {
@@ -1971,7 +1972,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     }), env);
     assert.equal(afterRevocation.status, 200, await afterRevocation.clone().text());
     const pruned = await afterRevocation.json();
-    assert.equal(pruned.channels.public.swept_orphan_prefixes, 2);
+    assert.equal(pruned.channels.public.swept_orphan_prefixes, 3);
     assert.equal(pruned.channels.public.retained_snapshots, 6, "retention keeps five eligible history entries and the recoverable signing record");
     assert.equal(pruned.channels.public.deleted_snapshots, 1);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[7]}.json`), false);
@@ -1979,6 +1980,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.blobs.has(lateSigned), false, "a late signed upload must remain discoverable after manifest deletion");
     assert.equal(bucket.blobs.has(lateUnsigned), false, "a late unsigned upload must remain discoverable after manifest deletion");
     assert.equal(bucket.blobs.has(recentUntracked), true, "untracked data within the recovery window is preserved");
+    assert.equal(bucket.blobs.has(invalidLegacyId), false, "legacy IDs with impossible timestamps cannot be registered again");
     assert.equal(bucket.blobs.has(unrelated), true, "cleanup remains scoped to canonical snapshot IDs");
     const lateHistorical = `repository-snapshots/public/${ids[7]}/${files[0].path}`;
     bucket.blobs.set(lateHistorical, { bytes: Buffer.from("x") });
