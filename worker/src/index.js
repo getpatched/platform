@@ -1057,11 +1057,11 @@ async function activateRepositorySnapshot(request, env, channel, id, guarded = f
   catch (error) { return json({ error: String(error.message || error) }, 400); }
   try {
     return await withReleaseLease(env, snapshotLeaseKey(channel, target.suite, target.architecture),
-      () => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag));
+      (assertLease) => activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag, assertLease));
   } catch (error) { return snapshotJsonError(error, 503); }
 }
 
-async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag) {
+async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActiveId, expectedActiveEtag, assertLease) {
   let key;
   try { key = snapshotKey(channel, id); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
@@ -1137,13 +1137,17 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     }
   }
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
-  const writePointer = () => writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
+  const writePointer = async () => {
+    await assertLease();
+    return writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
+  };
   const saved = expectedActiveId === undefined
-    ? await withReleaseLease(env, snapshotInventoryLeaseKey(target.targetId), async () => {
+    ? await withReleaseLease(env, snapshotInventoryLeaseKey(target.targetId), async (assertInventoryLease) => {
       const eligible = await snapshotInventoryRecords(env, channel, target);
       if (eligible.length !== snapshot.release_ids.length || eligible.some(({ id: releaseId }) => !snapshot.release_ids.includes(releaseId))) {
         throw requestError("eligible releases changed since build inventory; rebuild before publishing", 409);
       }
+      await assertInventoryLease();
       return writePointer();
     })
     : await writePointer();

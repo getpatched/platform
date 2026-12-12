@@ -1591,6 +1591,20 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.match((await changedReleaseSet.json()).error, /eligible releases changed/);
     assert.equal(bucket.entries.get("repository-current/public.json").etag, pointer.etag);
     bucket.entries.delete("release-state/another-release.json");
+    const inventoryLock = "release-reconciliation-lock/inventory/ubuntu-focal-amd64.json";
+    const inventoryList = bucket.list.bind(bucket);
+    bucket.list = async (options) => {
+      if (options.prefix === "release-state/") {
+        bucket.entries.set(inventoryLock, { value: { owner: "replacement", expires_at: Date.now() + 60_000 }, etag: "replacement" });
+      }
+      return inventoryList(options);
+    };
+    const leaseLostActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    bucket.list = inventoryList;
+    bucket.entries.delete(inventoryLock);
+    assert.equal(leaseLostActivation.status, 409);
+    assert.match((await leaseLostActivation.json()).error, /lost its reconciliation lease/);
+    assert.equal(bucket.entries.get("repository-current/public.json").etag, pointer.etag);
     const historyKey = "repository-history/public.json";
     const firstHistory = bucket.entries.get(historyKey);
     bucket.entries.delete(historyKey);
