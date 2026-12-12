@@ -2335,7 +2335,9 @@ test("release gate requires the named successful package job and exact tested so
   const originalFetch = globalThis.fetch;
   const calls = [];
   const authorizations = new Map();
-  const policyBytes = Buffer.from('{"policy":true}');
+  const verifiedPolicy = JSON.parse(readFileSync(new URL("../../packages.json", import.meta.url), "utf8"));
+  verifiedPolicy.packages.libxml2.targets["ubuntu-focal-amd64"].packageVersion = "1.2.3";
+  const policyBytes = Buffer.from(JSON.stringify(verifiedPolicy));
   const policyDigest = createHash("sha256").update(policyBytes).digest("hex");
   let displayTitle = `Verify libxml2 on ubuntu-focal-amd64 at ${"b".repeat(40)}`;
   let signerLogin = TEST_RELEASE_TAG_SIGNER;
@@ -2427,13 +2429,27 @@ test("release gate requires the named successful package job and exact tested so
 
     const config = JSON.parse(readFileSync(new URL("../../packages.json", import.meta.url), "utf8"));
     const target = config.targets["ubuntu-focal-amd64"];
+    // A later builder pin can differ from the pin used by the recorded verification.
+    target.baseImage = "ubuntu:focal@sha256:" + "f".repeat(64);
+    const configuredBinaries = config.packages.libxml2.targets["ubuntu-focal-amd64"].binaryPackages;
+    const requiredAssets = configuredBinaries.map((name) => ({ name: `${name}_1.2.3_amd64.deb`, sha256: "a".repeat(64) }));
+    const sourceAssets = [{ name: "libxml2.dsc", sha256: "b".repeat(64) }];
     const registration = {
       id: "libxml2-registration", repository: "getpatched/packaging-libxml2",
       target_id: "ubuntu-focal-amd64", tag: "getpatched/1.2.3", source_commit: "b".repeat(40),
       platform_policy_sha256: policyDigest, verification_run_id: 456, sponsor_delay_hours: 168,
       early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2", public_contribution_spdx: "MIT",
-      required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64) }],
-      source_assets: [{ name: "libxml2.dsc", sha256: "b".repeat(64) }],
+      required_assets: requiredAssets,
+      source_assets: sourceAssets,
+      vendor_apt: {
+        observedAt: new Date().toISOString(), targetId: "ubuntu-focal-amd64", baseImage: verifiedPolicy.targets["ubuntu-focal-amd64"].baseImage,
+        platformPolicySha256: policyDigest, vendorInReleaseSha256: { archive_focal_InRelease: "a".repeat(64) },
+        candidate: { source: "libxml2", version: "1.2.3", sourceCommit: "b".repeat(40), manifestSha256: "c".repeat(64),
+          binaryAssets: requiredAssets, sourceAssets },
+        comparisons: configuredBinaries.map((binary) => ({
+          source: "libxml2", binary, configuredVersion: "1.2.3", vendorCandidate: "1.2.2", highestVendorVersion: "1.2.2", ordering: "newer",
+        })),
+      },
     };
     const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const keyId = "release-preflight-concurrency-oidc";
@@ -2447,8 +2463,8 @@ test("release gate requires the named successful package job and exact tested so
       RELEASE_ADMIN_TOKEN: "secret-test",
       GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
     };
-    const register = (id = registration.id, { authorization = "Bearer secret-test", ...changes } = {}) =>
-      gateway.fetch(new Request("https://worker.test/internal/releases", {
+    const register = (id = registration.id, { authorization = "Bearer secret-test", replayOnly = false, ...changes } = {}) =>
+      gateway.fetch(new Request(`https://worker.test/internal/releases${replayOnly ? "/replay" : ""}`, {
         method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
       }), env);
     releaseTagStatus = 403;
@@ -2550,6 +2566,35 @@ test("release gate requires the named successful package job and exact tested so
     assert.deepEqual(await malformedPolicy.json(), { error: "GitHub release provenance check is temporarily unavailable" });
     assert.equal(env.RELEASES.entries.size, 0);
     malformedPolicyResponse = false;
+    const vendor = registration.vendor_apt;
+    assert.equal((await register(registration.id, { replayOnly: true })).status, 404);
+    assert.equal(env.RELEASES.entries.size, 0);
+    for (const invalid of [undefined, null, { ...vendor, platformPolicySha256: "f".repeat(64) },
+      { ...vendor, targetId: "ubuntu-jammy-amd64" }, { ...vendor, vendorInReleaseSha256: {} },
+      { ...vendor, observedAt: "2026-01-01T10:00:00Z" },
+      { ...vendor, observedAt: new Date(Date.now() + 120_000).toISOString() },
+      { ...vendor, candidate: { ...vendor.candidate, sourceCommit: "c".repeat(40) } },
+      { ...vendor, candidate: { ...vendor.candidate, version: "1.2.4" } },
+      { ...vendor, candidate: { ...vendor.candidate, binaryAssets: [{ ...requiredAssets[0], sha256: "d".repeat(64) }, requiredAssets[1]] } },
+      { ...vendor, candidate: { ...vendor.candidate, sourceAssets: [{ ...sourceAssets[0], sha256: "d".repeat(64) }] } },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, highestVendorVersion: "1:1.0" })) },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, highestVendorVersion: "1.2.3-0" })) },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, vendorCandidate: undefined })) },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, vendorCandidate: "1:1.0" })) },
+      { ...vendor, comparisons: [] }, { ...vendor, comparisons: [vendor.comparisons[0], vendor.comparisons[0]] },
+      ...["older", "equal", "missing"].map((ordering) => ({
+        ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, ordering })),
+      })),
+    ]) {
+      const denied = await register(registration.id, { vendor_apt: invalid });
+      assert.equal(denied.status, 428);
+      assert.deepEqual(await denied.json(), { error: "new releases require a recent stock vendor APT report for the exact candidate" });
+      assert.equal(env.RELEASES.entries.size, 0);
+    }
+    const fewerBinaries = requiredAssets.slice(0, 1);
+    assert.equal((await register(registration.id, { required_assets: fewerBinaries,
+      vendor_apt: { ...vendor, candidate: { ...vendor.candidate, binaryAssets: fewerBinaries } },
+    })).status, 428, "a passing policy comparison must cover the exact registered binaries");
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
     sourceReleaseCommit = "f".repeat(40);
@@ -2560,6 +2605,7 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/rulesets/17"), "Bearer release-only");
     const key = `release-state/${registration.id}.json`;
     const originalRecord = await (await env.RELEASES.get(key)).json();
+    assert.deepEqual(originalRecord.vendor_apt, registration.vendor_apt);
     const preflightCalls = calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length;
     immutableStatus = 503;
     for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
@@ -2569,9 +2615,15 @@ test("release gate requires the named successful package job and exact tested so
       assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
       assert.equal(env.RELEASES.entries.size, 1);
     }
-    const replay = await register();
-    assert.equal(replay.status, 200);
+    const replay = await register(registration.id, { vendor_apt: undefined });
+    assert.equal(replay.status, 200, "a preflight-era run can replay the same immutable record");
     assert.equal((await replay.json()).replay, true);
+    assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    const preparedReplay = await register(registration.id, { replayOnly: true, vendor_apt: undefined });
+    assert.equal(preparedReplay.status, 200);
+    assert.deepEqual(await preparedReplay.json(), { id: registration.id, state: "prepared", replay: true });
+    const conflictReplay = await register(registration.id, { replayOnly: true, vendor_apt: undefined, required_assets: fewerBinaries });
+    assert.equal(conflictReplay.status, 409);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
     actionsStatus = 503;
     const replayOutage = await register();
@@ -2639,7 +2691,7 @@ test("release gate requires the named successful package job and exact tested so
     env.RELEASES.put = put;
     assert.equal((await register(concurrentId)).status, 200);
 
-    for (const [route, name] of [["assets", "libxml2.deb"], ["source-assets", "libxml2.dsc"]]) {
+    for (const [route, name] of [["assets", requiredAssets[0].name], ["source-assets", sourceAssets[0].name]]) {
       const upload = (run) => gateway.fetch(new Request(`https://worker.test/internal/releases/${concurrentId}/${route}/${name}`, {
         method: "PUT", headers: { authorization: signedAuthorization(run), "content-length": "1" }, body: "x",
       }), env);

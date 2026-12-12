@@ -36,6 +36,28 @@ class VendorAptVersionsTest(unittest.TestCase):
         self.assertEqual(rows[0]["highestVendorVersion"], "1.0-2")
         self.assertEqual(rows[0]["ordering"], "older")
 
+    def test_staging_checks_only_the_exact_manifest_package(self):
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = "debian-bookworm-amd64"
+        rows = [row for row in audit.configured_rows(policy, target) if row[0] == "poppler"]
+        manifest = {"targetId": target, "source": "poppler", "sourceCommit": "a" * 40,
+                    "sourceVersion": rows[0][2], "platformPolicySha256": "policy-digest",
+                    "distribution": "bookworm", "architecture": "amd64",
+                    "packages": [{"package": binary, "version": version} for _, binary, version in reversed(rows)]}
+        self.assertEqual(audit.candidate_rows(policy, manifest, "policy-digest"), rows)
+        for overrides in (
+            {"platformPolicySha256": "other-policy"},
+            {"architecture": "arm64"},
+            {"sourceCommit": "main"},
+            {"sourceVersion": "1.0"},
+            {"packages": manifest["packages"][1:]},
+            {"packages": manifest["packages"] + manifest["packages"][:1]},
+            {"packages": [{"package": "libtiff6", "version": rows[0][2]}]},
+            {"packages": [{**manifest["packages"][0], "version": "1.0"}] + manifest["packages"][1:]},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                audit.candidate_rows(policy, {**manifest, **overrides}, "policy-digest")
+
     def test_partial_reports_fail(self):
         with self.assertRaisesRegex(ValueError, "every configured binary"):
             audit.parse_client_output(f"INDEX\tdebian_dists_trixie_InRelease\t{'a' * 64}\n",

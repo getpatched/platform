@@ -135,8 +135,16 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('ref: ${{ github.event.workflow_run.head_sha }}', staging)
         self.assertIn('ref: ${{ github.sha }}\n          path: staging-tooling\n          persist-credentials: false', staging)
         self.assertIn('VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json', staging)
-        self.assertIn('run: python3 staging-tooling/scripts/stage-release.py', staging)
-        self.assertEqual(staging.count('unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN'), 2)
+        self.assertIn('success) python3 staging-tooling/scripts/stage-release.py ;;', staging)
+        stock_check = staging.index("- name: Compare exact release binaries against signed vendor versions")
+        registration = staging.index("- name: Register verified release and upload privately to R2")
+        self.assertLess(staging.index("scripts/compare-release-candidates.py"), stock_check)
+        self.assertLess(stock_check, registration)
+        self.assertIn('staging-tooling/scripts/check-vendor-apt-versions.py', staging[stock_check:registration])
+        self.assertIn('--candidate-manifest "$RUNNER_TEMP/candidate/release-candidates.json"', staging[stock_check:registration])
+        self.assertIn('VENDOR_APT_OUTCOME: ${{ steps.vendor-versions.outcome }}', staging[registration:])
+        self.assertIn('failure) python3 staging-tooling/scripts/stage-release.py --replay-only ;;', staging[registration:])
+        self.assertEqual(staging.count('unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN'), 3)
         self.assertIn("inputs.stage_on_success && 'Verify' || 'Verification only'", producer)
         self.assertRegex(producer, r"stage_on_success:\n\s+description: .*\n\s+type: boolean\n\s+default: false")
         self.assertIn("startsWith(github.event.workflow_run.display_title, 'Verify ')", staging)
@@ -147,6 +155,19 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn("libpng1\\.6|libgit2|tiff|poppler", staging)
         self.assertIn('eligibility.get("targetId") != target', staging)
         self.assertNotIn('target_id != "ubuntu-focal-amd64"', (ROOT / "scripts/stage-release.py").read_text())
+
+    def test_vendor_report_matches_the_original_candidate_manifest_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = {"targetId": "debian-bookworm-amd64", "source": "poppler", "sourceVersion": "1.2.3",
+                        "sourceCommit": "b" * 40, "platformPolicySha256": "a" * 64}
+            data = json.dumps(manifest).encode()
+            report = {"targetId": manifest["targetId"], "platformPolicySha256": manifest["platformPolicySha256"],
+                      "candidate": {"source": "poppler", "sourceCommit": manifest["sourceCommit"], "version": "1.2.3",
+                                    "manifestSha256": hashlib.sha256(data).hexdigest()}}
+            (Path(directory) / "debian-bookworm-amd64.json").write_text(json.dumps(report))
+            self.assertEqual(STAGE.load_vendor_apt_report(directory, manifest, data), report)
+            with self.assertRaisesRegex(RuntimeError, "does not match"):
+                STAGE.load_vendor_apt_report(directory, manifest, data + b"\n")
 
     def test_staging_accepts_architecture_independent_binaries_and_rejects_mismatches(self):
         item = {"name": "libpoppler-glib-doc_1.0_all.deb", "architecture": "all", "version": "1.0"}

@@ -19,10 +19,10 @@ IMAGE = re.compile(r"(?:ubuntu|debian):[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}")
 RUNNERS = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
 
 
-def configured_rows(config, target_id):
+def configured_rows(config, target_id, package_filter=None):
     rows = []
     for source, package in config["packages"].items():
-        if target_id not in package["targets"]:
+        if (package_filter is not None and source != package_filter) or target_id not in package["targets"]:
             continue
         candidate = package_target_policy(config, source, target_id)
         version = candidate["packageVersion"]
@@ -33,6 +33,27 @@ def configured_rows(config, target_id):
     if not rows:
         raise ValueError(f"no packages in {target_id} policy")
     return rows
+
+
+def candidate_assets(manifest, *groups):
+    return [{"name": item["name"], "sha256": item["sha256"]}
+            for group in groups for item in manifest[group]]
+
+
+def candidate_rows(config, manifest, policy_hash):
+    target_id = manifest["targetId"]
+    package = manifest["source"]
+    profile = target_profile(config, target_id)
+    if (manifest["platformPolicySha256"] != policy_hash
+            or manifest["distribution"] != profile["codename"]
+            or manifest["architecture"] != profile["architecture"]
+            or not re.fullmatch(r"[a-f0-9]{40}", manifest["sourceCommit"])):
+        raise ValueError("candidate identity does not match the verified Platform policy")
+    expected = configured_rows(config, target_id, package)
+    actual = [(package, item["package"], item["version"]) for item in manifest["packages"]]
+    if sorted(actual) != sorted(expected) or manifest["sourceVersion"] != expected[0][2]:
+        raise ValueError("candidate binaries or version do not match the verified Platform policy")
+    return expected
 
 
 def parse_client_output(output, expected_rows):
@@ -61,12 +82,11 @@ def parse_client_output(output, expected_rows):
     return indexes, comparisons
 
 
-def audit_target(config, target_id, output_dir, policy_hash):
+def audit_target(config, target_id, output_dir, policy_hash, rows, release_identity=None):
     profile = target_profile(config, target_id)
     image = profile["baseImage"]
     if not IMAGE.fullmatch(image) or not image.startswith(profile["distribution"].lower() + ":"):
         raise ValueError(f"invalid vendor image for {target_id}")
-    rows = configured_rows(config, target_id)
     with tempfile.TemporaryDirectory(prefix="getpatched-vendor-apt-") as temp_dir:
         inputs = Path(temp_dir, "inputs.tsv")
         inputs.write_text("".join("\t".join(row) + "\n" for row in rows))
@@ -83,6 +103,8 @@ def audit_target(config, target_id, output_dir, policy_hash):
     report = {"observedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "targetId": target_id, "baseImage": image, "platformPolicySha256": policy_hash,
               "vendorInReleaseSha256": indexes, "comparisons": comparisons, "summary": summary}
+    if release_identity is not None:
+        report["candidate"] = release_identity
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / f"{target_id}.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"{target_id}: {json.dumps(summary, sort_keys=True)}")
@@ -97,9 +119,11 @@ def main():
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--list-targets", action="store_true", help="print the configured CI matrix")
     modes.add_argument("--target", help="configured target to check")
+    modes.add_argument("--candidate-manifest", type=Path, help="check only the exact staging candidate")
+    parser.add_argument("--policy", type=Path, default=ROOT / "packages.json")
     parser.add_argument("--output", type=Path, default=Path("vendor-apt-evidence"))
     args = parser.parse_args()
-    policy = (ROOT / "packages.json").read_bytes()
+    policy = args.policy.read_bytes()
     config = json.loads(policy)
     if args.list_targets:
         target_ids = sorted({target for package in config["packages"].values() for target in package["targets"]})
@@ -114,7 +138,18 @@ def main():
             matrix.append({"target": target, "runner": runner})
         print(json.dumps({"include": matrix}))
         return 0
-    return 0 if audit_target(config, args.target, args.output, sha256(policy).hexdigest()) else 1
+    policy_hash = sha256(policy).hexdigest()
+    if args.candidate_manifest:
+        candidate_bytes = args.candidate_manifest.read_bytes()
+        manifest = json.loads(candidate_bytes)
+        rows = candidate_rows(config, manifest, policy_hash)
+        identity = {"source": manifest["source"], "version": manifest["sourceVersion"],
+                    "sourceCommit": manifest["sourceCommit"], "manifestSha256": sha256(candidate_bytes).hexdigest(),
+                    "binaryAssets": candidate_assets(manifest, "packages"),
+                    "sourceAssets": candidate_assets(manifest, "sourceFiles", "provenanceFiles")}
+        return 0 if audit_target(config, manifest["targetId"], args.output, policy_hash, rows, identity) else 1
+    rows = configured_rows(config, args.target)
+    return 0 if audit_target(config, args.target, args.output, policy_hash, rows) else 1
 
 
 if __name__ == "__main__":

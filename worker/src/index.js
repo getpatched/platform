@@ -1,3 +1,4 @@
+import { compareDebianVersions } from "./debian-versions.js";
 import { handleSecurityPage, notFoundJson } from "./security-pages.js";
 
 const STATE_PREFIX = "release-state/";
@@ -2514,6 +2515,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   if (policyFile.encoding !== "base64" || typeof policyFile.content !== "string") throw new Error("verified platform policy contents are unavailable");
   const policyBytes = Uint8Array.from(atob(policyFile.content.replace(/\s/g, "")), (character) => character.charCodeAt(0));
   const platformPolicySha256 = await sha256Hex(policyBytes);
+  const policy = JSON.parse(new TextDecoder().decode(policyBytes));
   if (platformPolicySha256 !== expectedPolicySha256) throw new Error("candidate platform policy digest does not match the verified run commit");
   const jobsResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}/jobs?per_page=100`, {}, "actions");
   const jobs = await githubJson(jobsResponse);
@@ -2529,6 +2531,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
     job_name: job.name,
     job_id: job.id,
     platform_policy_sha256: platformPolicySha256,
+    policy,
   };
 }
 
@@ -2594,7 +2597,51 @@ async function verifyRecordedSourceTag(env, record) {
   return verifySignedSourceTag(env, record.repository, record.tag, record.source_commit, branch);
 }
 
-async function registerRelease(request, env) {
+function vendorAssetListsMatch(reported, registered) {
+  if (!Array.isArray(reported) || reported.length !== registered.length) return false;
+  const assets = new Map(reported.map((asset) => [asset?.name, asset?.sha256]));
+  return registered.every((asset) => assets.get(asset.name) === asset.sha256);
+}
+
+function passingVendorVersions(version, row) {
+  try {
+    return compareDebianVersions(version, row.highestVendorVersion) > 0 &&
+      compareDebianVersions(row.highestVendorVersion, row.vendorCandidate) >= 0;
+  }
+  catch { return false; }
+}
+
+function requireVendorAptReport(report, record, packageTarget, targetProfile, now = Date.now()) {
+  const candidate = report?.candidate;
+  const packageKey = packageName(record.repository);
+  const version = record.tag.split("/").at(-1);
+  const observed = typeof report?.observedAt === "string" && /(?:Z|\+00:00)$/.test(report.observedAt)
+    ? Date.parse(report.observedAt) : NaN;
+  const indexes = Object.entries(report?.vendorInReleaseSha256 || {});
+  const binaries = packageTarget?.binaryPackages;
+  const rows = report?.comparisons;
+  const binaryNames = record.required_assets.map((asset) => asset.name.split("_", 1)[0]);
+  const filenameVersion = version.split(":").at(-1);
+  if (packageTarget?.packageVersion !== version || candidate?.source !== packageKey || candidate.version !== version || candidate.sourceCommit !== record.source_commit ||
+      !/^[a-f0-9]{64}$/.test(candidate.manifestSha256 || "") || report.targetId !== record.target_id ||
+      report.platformPolicySha256 !== record.platform_policy_sha256 || report.baseImage !== targetProfile?.baseImage ||
+      !Number.isFinite(observed) || observed > now + 60_000 || observed < now - 7_200_000 || !indexes.length ||
+      indexes.some(([name, digest]) => !/^[A-Za-z0-9._%+-]+_InRelease$/.test(name) || !/^[a-f0-9]{64}$/.test(digest)) ||
+      !vendorAssetListsMatch(candidate.binaryAssets, record.required_assets) ||
+      !vendorAssetListsMatch(candidate.sourceAssets, record.source_assets) ||
+      !Array.isArray(binaries) || binaryNames.length !== binaries.length || new Set(binaryNames).size !== binaries.length ||
+      record.required_assets.some((asset, index) => !binaries.includes(binaryNames[index]) ||
+        ![targetProfile.architecture, "all"].some((arch) => asset.name === `${binaryNames[index]}_${filenameVersion}_${arch}.deb`)) ||
+      !Array.isArray(rows) || rows.length !== binaries.length ||
+      new Set(rows.map((row) => row?.binary)).size !== binaries.length ||
+      rows.some((row) => row?.source !== packageKey || row.configuredVersion !== version || row.ordering !== "newer" ||
+        !binaries.includes(row.binary) || !passingVendorVersions(version, row))) {
+    throw requestError("new releases require a recent stock vendor APT report for the exact candidate", 428);
+  }
+  return report;
+}
+
+async function registerRelease(request, env, { replayOnly = false } = {}) {
   const identity = await githubActionsIdentity(request, env);
   if (!identity || (identity.type !== "admin" && identity.workflow !== "private-staging")) {
     return json({ error: "unauthorized" }, 401);
@@ -2651,6 +2698,9 @@ async function registerRelease(request, env) {
   assertRelease(record);
   const key = stateKey(record.id);
   let existing = await readRecord(env.RELEASES, key);
+  if (!existing && replayOnly) {
+    throw requestError("no existing release can be replayed", 404);
+  }
   if (!existing) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);
@@ -2671,7 +2721,11 @@ async function registerRelease(request, env) {
       }
     }
   }
-  const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
+  const { policy: verifiedPolicy, ...verifiedRun } = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
+  if (!existing) {
+    record.vendor_apt = requireVendorAptReport(body.vendor_apt, record,
+      verifiedPolicy.packages?.[packageKey]?.targets?.[record.target_id], verifiedPolicy.targets?.[record.target_id]);
+  }
   record.release_checks_passed = true;
   record.verification = verifiedRun;
   if (!existing && await writeRecord(env.RELEASES, key, record, null)) {
@@ -3612,8 +3666,8 @@ export default {
       try { return await uploadReleaseAsset(request, env, id, name); }
       catch (error) { return releaseStorageError(error, "asset upload", 422); }
     }
-    if (request.method === "POST" && url.pathname === "/internal/releases") {
-      try { return await registerRelease(request, env); }
+    if (request.method === "POST" && ["/internal/releases", "/internal/releases/replay"].includes(url.pathname)) {
+      try { return await registerRelease(request, env, { replayOnly: url.pathname.endsWith("/replay") }); }
       catch (error) {
         return releaseGithubRetry(error, "release provenance check") || releaseStorageError(error, "registration", 400);
       }
