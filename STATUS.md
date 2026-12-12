@@ -33,7 +33,7 @@ Shared Package CI now supports exact source retrieval from its disposable signed
 | Configured targets | Current state |
 | --- | --- |
 | Focal libarchive, Focal libgit2, Focal Poppler, Jammy libgit2 | Four public versions passed fresh anonymous clean-client installation and source retrieval. |
-| Focal libxml2 | Sponsor window runs until 14 December at 07:11:05.031 UTC. The live public transition is pending. |
+| Focal libxml2 | Both staged binaries sort above the current stock Focal candidates. The sponsor window ends on 14 December at 07:11:05.031 UTC. The live public transition is pending. [Version preflight](EVIDENCE.md#libxml2-stock-focal-version-preflight--12-december-2026-utc) |
 | Focal c-ares and Brotli | Both retained verification reports passed and mark the candidates ineligible pending sponsor-first flow verification. The Worker credential also needs both repositories in scope and their immutable-release settings enabled. [Candidate evidence](EVIDENCE.md#focal-c-ares-and-brotli-release-eligibility--12-december-2026-utc) |
 | Focal libpng1.6 | Candidate remains unverified. The stored Focal baseline result did not establish the required reproduction. GitHub immutable releases are disabled. |
 | Focal, Bookworm, and Trixie TIFF | Candidate approval and immutable releases are pending. Debian channels are disabled. The maintained Bookworm build sorts below the vendor security version. |

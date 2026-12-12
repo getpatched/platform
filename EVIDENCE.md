@@ -1,5 +1,11 @@
 # GetPatched evidence index
 
+## Libxml2 stock Focal version preflight — 12 December 2026 UTC
+
+A clean Focal amd64 container at the configured base image digest refreshed its default signed Ubuntu archives and queried both staged package names. At 13:01 UTC, the stock candidates for `libxml2` and `libxml2-utils` were both `2.9.10+dfsg-5ubuntu0.20.04.10` at priority 500 from `focal-updates` and `focal-security`. `dpkg --compare-versions` confirmed that the staged `2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1` sorts above both. This preflight used the public Ubuntu archives and tested version ordering only. The live client must still confirm candidate selection, exact install, and source retrieval after public promotion. [Configured Focal target](packages.json) · [Stock Ubuntu verifier](docs/operations-runbook.md#current-verified-state)
+
+A separate anonymous check matched all three immutable source asset hashes and received HTTP 404 for the exact binary tag. The recorded window ends on 14 December at 07:11:05.031 UTC. GitHub's last native snapshot run was still at 00:48:44 UTC. No production artifacts were published. [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Native publisher](https://github.com/getpatched/platform/actions/runs/48908470864)
+
 ## Stock Ubuntu installs from verified APT archives — 12 December 2026 UTC
 
 The reviewed public client now downloads the planned installation to a fresh APT cache, checks the GetPatched archives against the signed indexes, and installs the same transaction with downloads disabled. It retains the default Ubuntu archives and priorities, checks the exact candidate and origin, and rejects package downgrades and removals. All four disposable Focal and Jammy clients passed locally before merge. Platform quality passed on the exact merge commit. [Reviewed change](https://github.com/getpatched/platform/pull/310) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48976714762)
