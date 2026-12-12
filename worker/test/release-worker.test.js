@@ -3595,6 +3595,34 @@ test("scheduled release failures reject the invocation and release the scheduler
   assert.equal(lease.expires_at, 0);
 });
 
+test("scheduled publication waits for the GitHub retry window", async () => {
+  const key = "release-state/pilot.json";
+  const now = new Date();
+  const bucket = new MemoryBucket({ [key]: {
+    id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
+    source_release_id: 902, public_after: new Date(now.getTime() - 1000).toISOString(),
+    required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot" }],
+  } });
+  const originalFetch = globalThis.fetch;
+  const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return Response.json({}, { status: 429, headers: { "retry-after": "600" } });
+  };
+  try {
+    await assert.rejects(reconcileScheduledRelease(env, now), /GitHub API returned 429/);
+    const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+    assert.equal(cursor.retries[0].key, key);
+    assert.ok(cursor.retries[0].after >= now.getTime() + 600_000);
+    await reconcileScheduledRelease(env, new Date(now.getTime() + 120_000));
+    await reconcileScheduledRelease(env, new Date(now.getTime() + 240_000));
+    assert.equal(calls, 1);
+    assert.equal((await (await bucket.get(key)).json()).state, "sponsor-period");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("scheduled scan bounds R2 reads for a large release history", async () => {
   const entries = {};
   for (let index = 0; index < 1200; index += 1) {

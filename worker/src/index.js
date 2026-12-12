@@ -3410,14 +3410,18 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
     if (!selected && readyRetry >= 0) selected = retries.splice(readyRetry, 1)[0].key;
   }
   let incomplete = false;
+  let retryAt = now.getTime() + 60_000;
   try {
     if (selected) incomplete = (await publishOne(env, selected, now)) === false;
   } catch (error) {
     incomplete = true;
+    if (Number.isSafeInteger(error.githubRetryAfter) && error.githubRetryAfter > 0) {
+      retryAt = Math.max(retryAt, Date.now() + error.githubRetryAfter * 1000);
+    }
     throw error;
   } finally {
     if (selected && incomplete && !retries.some((entry) => entry.key === selected && entry.kind === kind)) {
-      retries.push({ key: selected, kind, after: now.getTime() + 60_000 });
+      retries.push({ key: selected, kind, after: retryAt });
     }
     await writeRecord(env.RELEASES, cursorKey, {
       ...state, kind, [kind]: nextPosition, retries, [retryTurnKey]: !state[retryTurnKey],
