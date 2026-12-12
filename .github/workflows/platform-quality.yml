@@ -108,9 +108,7 @@ jobs:
           path: packaging-poppler
           persist-credentials: false
       - name: Install APT source-index generator for repository metadata checks
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends apt-utils
+        run: bash scripts/install-runner-apt-tools.sh apt-utils
       - name: Check package policies and release verification contracts
         run: python3 -B -m unittest discover -s verification -p 'test_*.py' -v
       - name: Check catalogue JavaScript syntax

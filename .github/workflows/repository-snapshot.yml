@@ -88,9 +88,7 @@ jobs:
           done
       - name: Install Ubuntu and Debian repository metadata tools
         if: github.event_name != 'workflow_dispatch' || inputs.operation == 'publish'
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends apt-utils dpkg-dev xz-utils
+        run: bash scripts/install-runner-apt-tools.sh apt-utils dpkg-dev xz-utils
       - name: Assemble and privately stage unsigned indexes
         if: github.event_name != 'workflow_dispatch' || inputs.operation == 'publish'
         id: build
@@ -139,9 +137,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Install signing tool
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends gnupg
+        run: bash scripts/install-runner-apt-tools.sh gnupg
       - name: Verify, sign and atomically publish snapshots
         env:
           GETPATCHED_RELEASE_ENDPOINT: https://repo.getpatched.dev
