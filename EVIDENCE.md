@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Automatic public APT checks after Worker deployment — 12 December 2026 UTC
+
+The protected Worker deployment on commit `96620b3f43ab03e315dbc2a2eb3db8816f695ab7` ran all four new clean-client checks after the deploy and website checks succeeded. Focal libarchive, Focal libgit2, Focal Poppler, and Jammy libgit2 each retained their own evidence artifact. The artifacts verify the pinned archive key, both signature formats, by-hash binary and source indexes, and the exact installed versions. The four clients installed 18 binaries and retrieved their 13 matching source files with the default Ubuntu archives and APT priorities. Both public `InRelease` hashes matched the prior baseline, preview health passed, and all 11 anonymous sponsor denial responses matched their expected status. No packages, indexes, or releases were published. [Workflow change](https://github.com/getpatched/platform/pull/301) · [Protected deployment and clean clients](https://github.com/getpatched/platform/actions/runs/48970548888)
+
 ## Public APT pool dependency failure — 12 December 2026 UTC
 
 At 11:10 UTC both public Ubuntu `InRelease` hashes still matched the verified baseline. Separate verification authenticated `InRelease` and `Release.gpg` and both signed indexes on Focal and Jammy. At 11:13 UTC, a sample binary from each of the four published package and suite combinations returned HTTP 500 from the pool route. The response identified a GitHub HTTP 403 while the Worker listed assets on an existing public release. The diagnostic confirmed the Worker failed before redirecting the client. A separate GitHub CLI read at 11:09 UTC reported exhausted REST quota for its authenticated identity. The Worker's response did not include GitHub rate-limit headers, so its exact reason for the 403 is unconfirmed.
