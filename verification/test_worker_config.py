@@ -51,6 +51,11 @@ class WorkerRouteConfig(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
         self.assertRegex(workflow, r"operation:\n\s+description:.*\n\s+type: choice\n\s+required: true\n\s+default: inventory\n\s+options: \[inventory, publish, rollback, prune\]")
         self.assertIn(
+            "group: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory' && "
+            "'getpatched-repository-snapshot-inventory' || 'getpatched-repository-snapshots' }}",
+            workflow,
+        )
+        self.assertIn(
             "if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory'\n"
             "        run: |\n"
             "          set -euo pipefail\n"

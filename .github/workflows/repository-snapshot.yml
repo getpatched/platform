@@ -51,7 +51,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: getpatched-repository-snapshots
+  group: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory' && 'getpatched-repository-snapshot-inventory' || 'getpatched-repository-snapshots' }}
   cancel-in-progress: false
 
 jobs:
