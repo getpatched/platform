@@ -11,6 +11,14 @@ import tempfile
 from pathlib import Path
 
 
+def preview_releases(repository: Path) -> list[Path]:
+    releases = [repository / "dists" / suite / "Release" for suite in ("focal", "jammy", "bookworm", "trixie")]
+    for release in releases:
+        if not release.is_file() or release.stat().st_size == 0:
+            raise ValueError(f"unsigned preview Release metadata is missing for {release.parent.name}")
+    return releases
+
+
 def run(command: list[str], *, capture_output: bool = True) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(command, check=True, stdout=subprocess.PIPE if capture_output else None, stderr=subprocess.PIPE)
 
@@ -32,9 +40,7 @@ def sign_repository(repository: Path, armored_key: str, expected_fingerprint: st
     expected = expected_fingerprint.strip().upper()
     if not re.fullmatch(r"[A-F0-9]{40,64}", expected):
         raise ValueError("preview signing fingerprint must be a full hexadecimal fingerprint")
-    release = repository / "dists" / "focal" / "Release"
-    if not release.is_file() or release.stat().st_size == 0:
-        raise ValueError("unsigned preview Release metadata is missing")
+    releases = preview_releases(repository)
     keyring = repository / "getpatched-preview-archive-keyring.asc"
     with tempfile.TemporaryDirectory(prefix="getpatched-preview-gnupg-") as temporary:
         home = Path(temporary)
@@ -50,18 +56,19 @@ def sign_repository(repository: Path, armored_key: str, expected_fingerprint: st
         if not exported:
             raise ValueError("preview signing key has no exportable public key")
         keyring.write_bytes(exported)
-        run([
-            "gpg", "--homedir", str(home), "--batch", "--yes", "--digest-algo", "SHA256",
-            "--local-user", expected, "--armor", "--detach-sign", "--output",
-            str(release.with_name("Release.gpg")), str(release),
-        ])
-        run([
-            "gpg", "--homedir", str(home), "--batch", "--yes", "--digest-algo", "SHA256",
-            "--local-user", expected, "--output", str(release.with_name("InRelease")),
-            "--clearsign", str(release),
-        ])
-        run(["gpg", "--homedir", str(home), "--batch", "--verify", str(release.with_name("InRelease"))])
-        run(["gpg", "--homedir", str(home), "--batch", "--verify", str(release.with_name("Release.gpg")), str(release)])
+        for release in releases:
+            run([
+                "gpg", "--homedir", str(home), "--batch", "--yes", "--digest-algo", "SHA256",
+                "--local-user", expected, "--armor", "--detach-sign", "--output",
+                str(release.with_name("Release.gpg")), str(release),
+            ])
+            run([
+                "gpg", "--homedir", str(home), "--batch", "--yes", "--digest-algo", "SHA256",
+                "--local-user", expected, "--output", str(release.with_name("InRelease")),
+                "--clearsign", str(release),
+            ])
+            run(["gpg", "--homedir", str(home), "--batch", "--verify", str(release.with_name("InRelease"))])
+            run(["gpg", "--homedir", str(home), "--batch", "--verify", str(release.with_name("Release.gpg")), str(release)])
 
 
 def main() -> None:

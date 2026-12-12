@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a harmless native smoke package and unsigned Focal preview repository."""
+"""Build a harmless native smoke package and unsigned preview indexes."""
 
 from __future__ import annotations
 
@@ -19,6 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_SOURCE = ROOT / "preview" / "getpatched-preview-smoke"
 PACKAGE_NAME = "getpatched-preview-smoke"
 PACKAGE_PATH = Path("pool/main/g/getpatched-preview-smoke")
+SUITES = ("focal", "jammy", "bookworm", "trixie")
+
+
 def package_version() -> str:
     changelog = (PACKAGE_SOURCE / "debian" / "changelog").read_text()
     match = re.match(r"^getpatched-preview-smoke \(([^)]+)\) focal;", changelog)
@@ -102,30 +105,24 @@ def compressed_index(data: bytes, destination: Path) -> None:
         destination.write_bytes(lzma.compress(data, preset=9))
 
 
-def build_indexes(repository: Path) -> list[Path]:
-    focal = repository / "dists" / "focal"
-    binary_dir = focal / "main" / "binary-amd64"
-    source_dir = focal / "main" / "source"
-    binary_dir.mkdir(parents=True)
-    source_dir.mkdir(parents=True)
+def build_indexes(repository: Path) -> None:
     package_index = run(["dpkg-scanpackages", "--arch", "amd64", "pool", "/dev/null"], cwd=repository).stdout
     source_index = run(["dpkg-scansources", "pool", "/dev/null"], cwd=repository).stdout
-    (binary_dir / "Packages").write_bytes(package_index)
-    (source_dir / "Sources").write_bytes(source_index)
-    indexes: list[Path] = []
-    for directory, stem, data in (
-        (binary_dir, "Packages", package_index),
-        (source_dir, "Sources", source_index),
-    ):
-        for suffix in (".gz", ".xz"):
-            destination = directory / f"{stem}{suffix}"
-            compressed_index(data, destination)
-            indexes.append(destination)
-        indexes.append(directory / stem)
-    return indexes
+    indexed = {
+        "main/binary-amd64/Packages": package_index,
+        "main/source/Sources": source_index,
+    }
+    for suite in SUITES:
+        dist = repository / "dists" / suite
+        for relative, data in indexed.items():
+            path = dist / relative
+            path.parent.mkdir(parents=True)
+            path.write_bytes(data)
+            for suffix in (".gz", ".xz"):
+                compressed_index(data, path.with_suffix(suffix))
 
 
-def write_release(repository: Path, indexes: list[Path], *, now: datetime | None = None) -> Path:
+def write_release(dist: Path, *, now: datetime | None = None) -> Path:
     instant = now or datetime.now(timezone.utc)
     if instant.tzinfo is None:
         raise ValueError("release timestamp must be timezone aware")
@@ -135,8 +132,8 @@ def write_release(repository: Path, indexes: list[Path], *, now: datetime | None
     fields = [
         "Origin: GetPatched",
         "Label: GetPatched Public Preview",
-        "Suite: focal",
-        "Codename: focal",
+        f"Suite: {dist.name}",
+        f"Codename: {dist.name}",
         f"Date: {instant.strftime(date_format).replace(' UTC', ' +0000')}",
         f"Valid-Until: {expiry.strftime(date_format).replace(' UTC', ' +0000')}",
         "Architectures: amd64",
@@ -144,11 +141,11 @@ def write_release(repository: Path, indexes: list[Path], *, now: datetime | None
         "Description: Isolated test-only public preview APT channel",
         "SHA256:",
     ]
-    for index in sorted(indexes, key=lambda path: path.relative_to(repository / "dists" / "focal").as_posix()):
-        relative = index.relative_to(repository / "dists" / "focal").as_posix()
+    for index in sorted(path for path in (dist / "main").rglob("*") if path.is_file()):
+        relative = index.relative_to(dist).as_posix()
         digest = hashlib.sha256(index.read_bytes()).hexdigest()
         fields.append(f" {digest} {index.stat().st_size} {relative}")
-    release = repository / "dists" / "focal" / "Release"
+    release = dist / "Release"
     release.write_text("\n".join(fields) + "\n")
     return release
 
@@ -160,8 +157,10 @@ def build_repository(output: Path, *, version: str | None = None, now: datetime 
         raise ValueError("preview repository output must be empty; choose a fresh build directory")
     output.mkdir(parents=True, exist_ok=True)
     build_package(output, version or package_version())
-    indexes = build_indexes(output)
-    write_release(output, indexes, now=now)
+    build_indexes(output)
+    instant = now if now is not None else datetime.now(timezone.utc)
+    for suite in SUITES:
+        write_release(output / "dists" / suite, now=instant)
 
 
 def main() -> None:
