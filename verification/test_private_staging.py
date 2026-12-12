@@ -1,10 +1,16 @@
 import hashlib
 import importlib.util
+import io
 import json
+import os
 from pathlib import Path
 import re
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
+from email.message import Message
+from urllib.response import addinfourl
 from unittest.mock import patch
 
 
@@ -81,6 +87,12 @@ class PrivateStagingManifest(unittest.TestCase):
     def test_platform_policy_digest_mismatch_is_rejected(self):
         self.rebuilt_path.write_text(json.dumps({**self.expected, "platformPolicySha256": "e" * 64}))
         self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
+        policy = self.root / "packages.json"
+        policy.write_bytes(b'{"targets": {}}\n')
+        with self.assertRaisesRegex(RuntimeError, "verified candidate digest"):
+            STAGE.load_verified_policy(policy, self.expected)
+        matching = {**self.expected, "platformPolicySha256": hashlib.sha256(policy.read_bytes()).hexdigest()}
+        self.assertEqual(STAGE.load_verified_policy(policy, matching), {"targets": {}})
 
     def test_provenance_candidates_are_hash_checked_and_bound_to_candidate_identity(self):
         candidates, paths = STAGE.validate_provenance_candidates(self.expected, self.root)
@@ -120,6 +132,11 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('gh run download "$RUN_ID" --repo getpatched/platform --name "source-${package}-${target_id}-${RUN_ID}-${RUN_ATTEMPT}" --dir "$RUNNER_TEMP/candidate/source"', staging)
         self.assertIn('SOURCE_DIRECTORY: ${{ runner.temp }}/candidate/source', staging)
         self.assertIn('GETPATCHED_RELEASE_ENDPOINT: https://repo.getpatched.dev', staging)
+        self.assertIn('ref: ${{ github.event.workflow_run.head_sha }}', staging)
+        self.assertIn('ref: ${{ github.sha }}\n          path: staging-tooling\n          persist-credentials: false', staging)
+        self.assertIn('VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json', staging)
+        self.assertIn('run: python3 staging-tooling/scripts/stage-release.py', staging)
+        self.assertEqual(staging.count('unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN'), 2)
         self.assertRegex(
             staging,
             r"rebuild-and-stage:\n\s+if: >-\n\s+vars\.GETPATCHED_REPOSITORY_ENABLED == 'true' &&",
@@ -154,10 +171,6 @@ class PrivateStagingManifest(unittest.TestCase):
                 STAGE.publish_with_progress("https://repo.getpatched.dev", "pilot", "publish-now", 1)
 
     def test_worker_requests_retry_transient_errors_but_not_conflicts(self):
-        import io
-        import urllib.error
-        from email.message import Message
-
         headers = Message()
         headers["content-type"] = "application/json"
         class JsonResponse(io.BytesIO):
@@ -171,17 +184,53 @@ class PrivateStagingManifest(unittest.TestCase):
                 return False
 
         transient = urllib.error.HTTPError("https://repo.getpatched.dev", 503, "unavailable", headers, io.BytesIO(b"retry"))
-        with patch.object(STAGE, "token", return_value="test"), patch.object(STAGE.time, "sleep") as sleep, patch.object(
-            STAGE.urllib.request, "urlopen", side_effect=[transient, JsonResponse()]
+        with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(STAGE.time, "sleep") as sleep, patch.object(
+            STAGE.PUBLISH, "open_without_redirect", side_effect=[transient, JsonResponse()]
         ) as request:
             self.assertEqual(STAGE.call("https://repo.getpatched.dev/test", "POST", body={}), (200, {"state": "public"}))
             self.assertEqual(request.call_count, 2)
             sleep.assert_called_once_with(1)
         conflict = urllib.error.HTTPError("https://repo.getpatched.dev", 409, "conflict", headers, io.BytesIO(b"mismatch"))
-        with patch.object(STAGE, "token", return_value="test"), patch.object(STAGE.urllib.request, "urlopen", side_effect=conflict) as request:
+        with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(STAGE.PUBLISH, "open_without_redirect", side_effect=conflict) as request:
             with self.assertRaisesRegex(RuntimeError, "HTTP 409"):
                 STAGE.call("https://repo.getpatched.dev/test", "POST", body={})
             self.assertEqual(request.call_count, 1)
+
+    def test_authenticated_staging_does_not_follow_redirects(self):
+        calls = []
+
+        class FakeHTTPS(urllib.request.HTTPSHandler):
+            location = "https://unexpected.invalid/"
+
+            def https_open(self, request):
+                calls.append(request.full_url)
+                headers = Message()
+                headers["location"] = self.location
+                response = addinfourl(io.BytesIO(b""), headers, request.full_url, 302)
+                response.msg = "redirect"
+                return response
+
+        build_opener = urllib.request.build_opener
+        env = {"ACTIONS_ID_TOKEN_REQUEST_URL": "https://token.actions.githubusercontent.com/request",
+               "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "fixture"}
+        with patch.dict(os.environ, env), patch.object(urllib.request, "build_opener", side_effect=lambda *handlers: build_opener(*handlers, FakeHTTPS())):
+            with self.assertRaisesRegex(RuntimeError, "refused an HTTP 302 redirect"):
+                STAGE.call("https://repo.getpatched.dev/internal/releases", "POST", body={})
+            self.assertEqual(calls, [env["ACTIONS_ID_TOKEN_REQUEST_URL"] + "?audience=getpatched-release-gateway"])
+            calls.clear()
+            FakeHTTPS.location = "https://[malformed-header"
+            with patch.object(STAGE.PUBLISH, "request_token", return_value="fixture"):
+                with self.assertRaisesRegex(RuntimeError, "refused an HTTP 302 redirect"):
+                    STAGE.call("https://repo.getpatched.dev/internal/releases", "POST", body={})
+            self.assertEqual(calls, ["https://repo.getpatched.dev/internal/releases"])
+
+    def test_oidc_url_is_checked_before_requesting_a_token(self):
+        for url in ("http://token.actions.githubusercontent.com/request", "https://other.invalid/request",
+                    "https://token.actions.githubusercontent.com:8443/request"):
+            with self.subTest(url=url), patch.dict(os.environ, {"ACTIONS_ID_TOKEN_REQUEST_URL": url}), patch.object(STAGE.PUBLISH, "open_without_redirect") as request:
+                with self.assertRaisesRegex(RuntimeError, "GitHub Actions token service"):
+                    STAGE.PUBLISH.request_token()
+                request.assert_not_called()
 
     def test_release_endpoint_is_pinned_to_repository_hostname(self):
         self.assertEqual(STAGE.validate_endpoint("https://repo.getpatched.dev/"), "https://repo.getpatched.dev")
