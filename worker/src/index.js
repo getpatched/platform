@@ -433,7 +433,7 @@ async function listRetentionManifests(bucket, prefix) {
   return keys;
 }
 
-async function deleteR2Prefix(bucket, prefix) {
+async function listR2CleanupKeys(bucket, prefix) {
   const keys = [];
   let cursor;
   do {
@@ -448,22 +448,18 @@ async function deleteR2Prefix(bucket, prefix) {
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 cleanup listing returned an invalid cursor");
     cursor = page.cursor;
   } while (cursor);
-  if (keys.length) await bucket.delete(keys);
-  return keys.length;
+  return keys;
 }
 
-async function deleteRepositorySnapshot(env, channel, id) {
-  const prefix = `repository-snapshots/${channel}/${id}/`;
-  const deletedFiles = await deleteR2Prefix(env.RELEASES, prefix);
-  await env.RELEASES.delete(snapshotKey(channel, id));
-  return deletedFiles + 1;
-}
-
-async function deleteRepositorySnapshotBuild(env, channel, id) {
-  const prefix = `repository-snapshot-builds/${channel}/${id}/`;
-  const deletedFiles = await deleteR2Prefix(env.RELEASES, prefix);
-  await env.RELEASES.delete(snapshotBuildKey(channel, id));
-  return deletedFiles + 1;
+async function deleteSnapshotRecord(bucket, key, assertSafe) {
+  const keys = await listR2CleanupKeys(bucket, `${key.slice(0, -5)}/`);
+  if (keys.length) {
+    await assertSafe();
+    await bucket.delete(keys);
+  }
+  await assertSafe();
+  await bucket.delete(key);
+  return keys.length + 1;
 }
 
 function snapshotTimestampFromId(id, suite, architecture) {
@@ -571,15 +567,16 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   let deletedObjects = 0;
   // A retry must never see an unsigned manifest survive its signed record.
   for (const build of buildBatch) {
-    await assertLease();
-    deletedObjects += await deleteRepositorySnapshotBuild(env, channel, build.id);
+    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotBuildKey(channel, build.id), assertLease);
   }
-  for (const id of snapshotBatch) {
+  const assertSnapshotSafe = async () => {
     if ((await readRecord(env.RELEASES, currentKey))?.etag !== active?.etag) {
       throw requestError("repository pointer moved during retention", 409);
     }
     await assertLease();
-    deletedObjects += await deleteRepositorySnapshot(env, channel, id);
+  };
+  for (const id of snapshotBatch) {
+    deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe);
   }
 
   return {
@@ -2915,13 +2912,18 @@ async function withReleaseLease(env, lockKey, operation) {
   const started = Date.now();
   if (previous && previous.record.expires_at > started) throw leaseBusyError();
   const owner = crypto.randomUUID();
-  const lease = { owner, expires_at: started + 16 * 60 * 1000 };
+  const duration = 16 * 60 * 1000;
+  const lease = { owner, expires_at: started + duration };
   const acquired = await writeRecord(env.RELEASES, lockKey, lease, previous?.etag);
   if (!acquired) throw leaseBusyError();
   try {
     return await operation(async () => {
       const current = await readRecord(env.RELEASES, lockKey);
       if (current?.record.owner !== owner || current.record.expires_at <= Date.now()) {
+        throw requestError("storage operation lost its reconciliation lease", 409);
+      }
+      if (current.record.expires_at - Date.now() < duration / 2 &&
+          !await writeRecord(env.RELEASES, lockKey, { owner, expires_at: Date.now() + duration }, current.etag)) {
         throw requestError("storage operation lost its reconciliation lease", 409);
       }
     });
