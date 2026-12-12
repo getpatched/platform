@@ -1,5 +1,19 @@
 # GetPatched evidence index
 
+## TIFF maintained targets and release gates — 12 December 2026 UTC
+
+GitHub reports all three maintained TIFF source branches as protected. Each branch tip has the same Git tree as the recipe commit recorded in the associated `build-inputs.json`. The table pairs each branch with the Package CI artifact for its configured Platform version. Its Platform run used an ancestor of that branch tip, and the only file changed between that ancestor and the current tip is `.github/workflows/package-ci.yml`.
+
+| Target | Configured version | Protected branch tip | Matching Package CI | Platform verification |
+| --- | --- | --- | --- | --- |
+| Focal amd64 | `4.1.0+git191117-2ubuntu0.20.04.14+getpatched2` | `10411ba2438aca86a69e456b35db161194ef1345` | [48886477937](https://github.com/getpatched/packaging-tiff/actions/runs/48886477937#artifacts) | [48791967846](https://github.com/getpatched/platform/actions/runs/48791967846#artifacts) |
+| Bookworm amd64 | `4.5.0-6+deb12u4+getpatched5` | `bf9ccf355f0c5c559af4a9ce2beb4ae934627230` | [48886479157](https://github.com/getpatched/packaging-tiff/actions/runs/48886479157#artifacts) | [48791968848](https://github.com/getpatched/platform/actions/runs/48791968848#artifacts) |
+| Trixie amd64 | `4.7.0-3+deb13u3+getpatched3` | `de7a9ce43c8a4ce0e62b7d5ef367d26eae07f9b3` | [48886478894](https://github.com/getpatched/packaging-tiff/actions/runs/48886478894#artifacts) | [48797447588](https://github.com/getpatched/platform/actions/runs/48797447588#artifacts) |
+
+- The previously cited Focal SHA `da8955ebbd8c73e0aabb49bc6b9e7c5e8c56dcdc` returns HTTP 422. The actual Focal Platform run pinned `da8955ebbd8c73a0eabb49bc6b9e7c5e8c56dcdc`, which GitHub confirms is an ancestor of the protected branch tip. A branch repair is no longer an outstanding prerequisite. [Focal source comparison](https://github.com/getpatched/packaging-tiff/compare/da8955ebbd8c73a0eabb49bc6b9e7c5e8c56dcdc...10411ba2438aca86a69e456b35db161194ef1345)
+- All three Platform `release-eligibility.json` reports have `verificationChecksPassed: true` and `releaseEligible: false` because each candidate remains `unverified-development-candidate`. Raw Trivy reported zero target findings before and after on Focal, and the candidate reports retained four on Bookworm and two on Trixie. Both Debian publication profiles remain disabled. The Bookworm `+deb12u5` vendor refresh has its own verification-branch CI and has not replaced the configured baseline. [Platform release policy](packages.json) · [Bookworm refresh](https://github.com/getpatched/packaging-tiff/actions/runs/48844086262)
+- The repository API still reports TIFF release immutability disabled. The repository returned an empty releases list. No staging, publication, or release settings changed in this audit. [Release immutability audit](evidence/github-release-protection-20261211.json) · [TIFF releases](https://github.com/getpatched/packaging-tiff/releases)
+
 ## Public APT signature verification — 12 December 2026 UTC
 
 - The verifier checks the clear-signed `InRelease` and detached `Release.gpg` with archive key fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`. It requires the authenticated Release bytes to match before reading signed index digests. A failed detached signature or a mismatch between the authenticated payloads triggers a retry with fresh URLs for all three files, up to three attempts total. Independent review of the revised head found no actionable issues. Hosted quality and the preview build passed. [Verifier PR](https://github.com/getpatched/platform/pull/259) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48921417068) · [Preview build](https://github.com/getpatched/platform/actions/runs/48921417177)

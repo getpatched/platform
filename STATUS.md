@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## TIFF maintained targets and release gates — 12 December 2026 UTC
+
+- The protected Focal, Bookworm, and Trixie TIFF branches resolve and each matches the tested Git tree for its exact configured amd64 version. The earlier unresolvable Focal SHA differs from the commit used by the passing Platform verification. [Branch and hosted verification evidence](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
+- Platform’s verification reports passed their required checks for all three TIFF targets and recorded `releaseEligible: false`. All three still require candidate approval and repository-level GitHub release immutability. Raw Trivy still reports configured TIFF findings on the Debian candidates, and Debian publication is disabled. [Platform release policy](packages.json) · [Verification reports](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
+
 ## Public APT signature verification — 12 December 2026 UTC
 
 - The read-only public verifier now authenticates both `InRelease` and `Release.gpg` with the pinned archive key and requires both to cover identical Release metadata. The Focal and Jammy public `InRelease` hashes still match the pre-change baseline. [Verifier PR](https://github.com/getpatched/platform/pull/259) · [Verification evidence](EVIDENCE.md#public-apt-signature-verification--12-december-2026-utc)
