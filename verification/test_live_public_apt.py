@@ -236,27 +236,42 @@ class LivePublicAptMetadata(unittest.TestCase):
         url = "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe="")
         with tempfile.TemporaryDirectory() as temporary:
             destination = Path(temporary) / "release.json"
-            for status, headers, expected in (
-                ("404", "", "is not available.*HTTP 404"),
-                ("403", "X-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: 1797083420", "rate limit.*1797083420"),
-                ("429", "Retry-After: 30", "rate limit.*Retry-After 30 seconds"),
-                ("403", "Retry-After: 10", "rate limit.*Retry-After 10 seconds"),
-                ("403", "X-RateLimit-Remaining: 5", "lookup failed \\(HTTP 403\\)"),
-                ("503", "", "lookup failed \\(HTTP 503\\)"),
+            for status, headers, message, expected in (
+                ("404", "", "Not Found", "is not available.*HTTP 404"),
+                ("403", "X-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: 1797083420", "", "rate limit.*1797083420"),
+                ("429", "Retry-After: 30", "", "rate limit.*Retry-After 30 seconds"),
+                ("403", "Retry-After: 10", "", "rate limit.*Retry-After 10 seconds"),
+                ("403", "X-RateLimit-Remaining: 5", "You have exceeded a secondary rate limit", "rate limit.*HTTP 403"),
+                ("403", "X-RateLimit-Remaining: 5", "Forbidden", "lookup failed \\(HTTP 403\\)"),
+                ("503", "", "", "lookup failed \\(HTTP 503\\)"),
             ):
-                def fake_fetch(_url, _path, *, response_headers):
+                def fake_fetch(_url, path, *, response_headers):
                     response_headers.write_bytes(
                         ("HTTP/2 302\r\nX-RateLimit-Remaining: 0\r\n\r\n"
                          f"HTTP/2 {status}\r\n{headers}\r\n\r\n").encode("ascii")
                     )
+                    path.write_text(json.dumps({"message": message + " BODY_SENTINEL"}))
                     return status
 
                 with self.subTest(status=status, headers=headers), patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
-                    with self.assertRaisesRegex(RuntimeError, re.escape(tag) + ".*" + expected):
+                    with self.assertRaisesRegex(RuntimeError, re.escape(tag) + ".*" + expected) as caught:
                         LIVE_APT.fetch_github_release(url, destination, "binary", tag)
+                    self.assertNotIn("BODY_SENTINEL", str(caught.exception))
             with patch.object(LIVE_APT, "fetch", side_effect=RuntimeError("network unavailable")):
                 with self.assertRaisesRegex(RuntimeError, "source release.*lookup failed: network unavailable"):
                     LIVE_APT.fetch_github_release(url, destination, "source", tag)
+
+    def test_only_apt_fetches_retry_and_fail_directly_on_http_errors(self):
+        with patch.object(LIVE_APT, "run") as run:
+            LIVE_APT.fetch("https://repo.getpatched.dev/dists/focal/InRelease", Path("InRelease"))
+            apt_command = run.call_args.args[0]
+            self.assertIn("--fail", apt_command)
+            self.assertIn("--retry", apt_command)
+            LIVE_APT.fetch("https://api.github.com/", Path("release.json"), response_headers=Path("release.headers"))
+            release_command = run.call_args.args[0]
+            self.assertEqual(release_command[:2], ["curl", "--disable"])
+            self.assertNotIn("--fail", release_command)
+            self.assertNotIn("--retry", release_command)
 
     def test_promotion_checkpoint_survives_apt_failure_and_is_cleared_on_retry(self):
         source, target_id = "libxml2", "ubuntu-focal-amd64"

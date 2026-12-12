@@ -33,12 +33,12 @@ def run(command):
 
 
 def fetch(url, destination, *, response_headers=None):
-    status_options = ["--fail"] if response_headers is None else [
-        "--dump-header", str(response_headers), "--write-out", "%{http_code}",
+    status_options = ["--fail", "--retry", "5", "--retry-delay", "2"] if response_headers is None else [
+        "--disable", "--dump-header", str(response_headers), "--write-out", "%{http_code}",
     ]
     return run(["curl", *status_options, "--silent", "--show-error", "--location", "--max-redirs", "3",
                 "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
-                "--max-time", "180", "--retry", "5", "--retry-delay", "2",
+                "--max-time", "180",
                 "--output", str(destination), url]).stdout
 
 
@@ -52,13 +52,19 @@ def fetch_github_release(api_url, destination, kind, tag):
     if status == "404":
         raise RuntimeError(f"{context} is not available from the anonymous release API (HTTP 404)")
     if status in {"403", "429"}:
-        # curl includes the headers of redirects and retried requests in the file.
+        # curl includes the headers of redirects in the file.
         final_headers = headers.read_text(encoding="iso-8859-1").strip().rsplit("\n\n", 1)[-1]
         fields = {name.lower(): value.strip() for line in final_headers.splitlines()[1:]
                   for name, separator, value in [line.partition(":")] if separator}
         remaining = fields.get("x-ratelimit-remaining")
         retry_after = fields.get("retry-after", "")
-        if status == "429" or remaining == "0" or retry_after:
+        try:
+            document = json.loads(destination.read_text())
+            message = document.get("message", "") if isinstance(document, dict) else ""
+        except ValueError:
+            message = ""
+        limited = isinstance(message, str) and "rate limit" in message.lower()
+        if status == "429" or remaining == "0" or retry_after or limited:
             retry = ""
             reset = fields.get("x-ratelimit-reset", "")
             if retry_after.isascii() and retry_after.isdecimal():
