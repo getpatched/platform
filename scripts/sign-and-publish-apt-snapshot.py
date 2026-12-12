@@ -158,6 +158,24 @@ def validate_snapshot_ids(value):
     return value
 
 
+def publish_selected_channels(endpoint, channel, snapshot_ids, key_home, fingerprint, root):
+    failed = []
+    for item in snapshot_ids:
+        if channel != "both" and item["channel"] != channel:
+            continue
+        snapshot_id = item["snapshot_build"]
+        try:
+            result = sign_and_publish_channel(endpoint, item["channel"], snapshot_id, item["suite"],
+                                              item["architecture"], key_home, fingerprint, root)
+        except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+            failed.append(snapshot_id)
+            print(json.dumps({"snapshot": snapshot_id, "status": "failed", "error_type": type(error).__name__}), flush=True)
+            continue
+        print(json.dumps(result, sort_keys=True), flush=True)
+    if failed:
+        raise SystemExit("signing or publication failed for: " + ", ".join(failed))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--endpoint", default=os.environ.get("GETPATCHED_RELEASE_ENDPOINT", "https://repo.getpatched.dev"))
@@ -188,14 +206,7 @@ def main():
         key_home.mkdir(mode=0o700)
         subprocess.run(["gpg", "--batch", "--homedir", str(key_home), "--import"], input=key_data.encode(), check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-        results = []
-        for item in snapshot_ids:
-            if args.channel != "both" and item["channel"] != args.channel:
-                continue
-            results.append(sign_and_publish_channel(endpoint, item["channel"], item["snapshot_build"], item["suite"],
-                                                    item["architecture"], key_home, args.signing_fingerprint, root))
-        for result in results:
-            print(json.dumps(result, sort_keys=True))
+        publish_selected_channels(endpoint, args.channel, snapshot_ids, key_home, args.signing_fingerprint, root)
 
 
 if __name__ == "__main__":

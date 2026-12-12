@@ -1,11 +1,13 @@
 import base64
 import hashlib
 import importlib.util
+import io
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
 
@@ -117,6 +119,23 @@ class AptSnapshotPublisher(unittest.TestCase):
         self.assertEqual(resumed, result)
         self.assertTrue(attempt.call_args.kwargs["require_registered"])
         self.assertEqual(attempt.call_args.args[2], snapshot_id)
+
+    def test_signer_continues_other_targets_and_still_fails_the_job(self):
+        focal = "focal-20261025T120000-r123-public"
+        jammy = "jammy-amd64-20261025T120000-r123-public"
+        targets = [
+            {"channel": "public", "snapshot_build": focal, "suite": "focal", "architecture": "amd64"},
+            {"channel": "public", "snapshot_build": jammy, "suite": "jammy", "architecture": "amd64"},
+        ]
+        output = io.StringIO()
+        with (
+            patch.object(SIGNER, "sign_and_publish_channel", side_effect=[RuntimeError("stale snapshot"), {"snapshot": jammy}]) as sign,
+            redirect_stdout(output),
+            self.assertRaisesRegex(SystemExit, focal),
+        ):
+            SIGNER.publish_selected_channels("https://repo.getpatched.dev", "both", targets, self.repository, "0" * 40, self.repository)
+        self.assertEqual([attempt.args[2] for attempt in sign.call_args_list], [focal, jammy])
+        self.assertIn(jammy, output.getvalue())
 
     def test_publisher_retries_only_the_explicit_storage_lease_conflict(self):
         url = "https://repo.getpatched.dev/internal/repository-snapshots/public/focal-20261025T120000-r123-public/files/dists/focal/Release"
