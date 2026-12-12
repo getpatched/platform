@@ -1,0 +1,132 @@
+{
+  "platformCommit": "82675dae14cb1a52943ffebbfb12b8dfdc9b9add",
+  "fileDigestInventory": "public-apt-verification-only-rollout-20261212.json",
+  "packageAudits": [
+    {
+      "runId": 49017808220,
+      "source": "libgit2",
+      "targetId": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "clientSourceMode": "live-ubuntu",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "detachedSignatureVerified": true,
+      "inReleaseSha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e",
+      "releaseGpgSha256": "6abad6099703bde4f243f149105757ce9af15209214d2980038a853ccfe5c747",
+      "installedBinaries": [
+        "libgit2-1.1",
+        "libgit2-dev"
+      ],
+      "sourceRetrieval": "passed",
+      "immutableReleases": {
+        "binary": {
+          "tag": "getpatched/ubuntu-jammy-amd64/1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 2
+        },
+        "source": {
+          "tag": "getpatched-source/ubuntu-jammy-amd64/1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 3
+        }
+      }
+    },
+    {
+      "runId": 49017817672,
+      "source": "poppler",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "clientSourceMode": "live-ubuntu",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "detachedSignatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseGpgSha256": "f5dda1a7d2b6a498cf76ff6a1ec2e7a3d422e4645ed466be2feb80e10da9e8be",
+      "installedBinaries": [
+        "gir1.2-poppler-0.18",
+        "libpoppler-cpp-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-dev",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "libpoppler-glib8",
+        "libpoppler-private-dev",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler97",
+        "poppler-utils"
+      ],
+      "sourceRetrieval": "passed",
+      "immutableReleases": {
+        "binary": {
+          "tag": "getpatched/ubuntu-focal-amd64/0.86.1-0ubuntu1.7+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 12
+        },
+        "source": {
+          "tag": "getpatched-source/ubuntu-focal-amd64/0.86.1-0ubuntu1.7+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 3
+        }
+      }
+    },
+    {
+      "runId": 49017817980,
+      "source": "libarchive",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "clientSourceMode": "live-ubuntu",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "detachedSignatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseGpgSha256": "f5dda1a7d2b6a498cf76ff6a1ec2e7a3d422e4645ed466be2feb80e10da9e8be",
+      "installedBinaries": [
+        "libarchive-tools",
+        "libarchive13"
+      ],
+      "sourceRetrieval": "passed",
+      "immutableReleases": {
+        "binary": {
+          "tag": "getpatched/ubuntu-focal-amd64/3.4.0-2ubuntu1.5+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 2
+        },
+        "source": {
+          "tag": "getpatched-source/ubuntu-focal-amd64/3.4.0-2ubuntu1.5+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 4
+        }
+      }
+    },
+    {
+      "runId": 49017818112,
+      "source": "libgit2",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "clientSourceMode": "live-ubuntu",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "detachedSignatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseGpgSha256": "f5dda1a7d2b6a498cf76ff6a1ec2e7a3d422e4645ed466be2feb80e10da9e8be",
+      "installedBinaries": [
+        "libgit2-28",
+        "libgit2-dev"
+      ],
+      "sourceRetrieval": "passed",
+      "immutableReleases": {
+        "binary": {
+          "tag": "getpatched/ubuntu-focal-amd64/0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 2
+        },
+        "source": {
+          "tag": "getpatched-source/ubuntu-focal-amd64/0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "immutable": true,
+          "indexedAssetCount": 3
+        }
+      }
+    }
+  ]
+}
