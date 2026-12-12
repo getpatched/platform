@@ -90,7 +90,13 @@ jobs:
       - name: Build and verify without publishing binaries
         env:
           TARGET_ID: ${{ inputs.target_id }}
-        run: python3 scripts/build-package.py --source packaging --target "$TARGET_ID" --output build/output
+          STAGE_ON_SUCCESS: ${{ inputs.stage_on_success }}
+        run: |
+          args=(--source packaging --target "$TARGET_ID" --output build/output)
+          if [[ "$GITHUB_REF" == refs/heads/main && "$STAGE_ON_SUCCESS" == true ]]; then
+            args+=(--stage-on-success)
+          fi
+          python3 scripts/build-package.py "${args[@]}"
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

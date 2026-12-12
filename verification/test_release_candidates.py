@@ -143,12 +143,22 @@ class ReleaseCandidateOutput(unittest.TestCase):
                 self.assertFalse(eligibility["verificationChecksPassed"])
                 self.assertFalse(eligibility["releaseEligible"])
                 self.assertEqual(eligibility["reason"], "target verification checks have not passed")
-                eligibility = BUILD_PACKAGE.release_eligibility(policy, "a" * 40, verification_checks_passed=True, publication_enabled=False)
+                eligibility = BUILD_PACKAGE.release_eligibility(
+                    policy, "a" * 40, verification_checks_passed=True, publication_enabled=False, stage_on_success=True,
+                )
                 self.assertFalse(eligibility["releaseEligible"])
                 self.assertEqual(eligibility["candidateStatus"], package["candidateStatus"])
                 self.assertEqual(eligibility["candidateVerified"],
                                  package["candidateStatus"].startswith("development-verified"))
+                if package["candidateStatus"] == "development-verified-production-release-pending":
+                    self.assertEqual(eligibility["reason"], "repository publication is disabled for this target")
                 eligibility = BUILD_PACKAGE.release_eligibility(policy, "a" * 40, verification_checks_passed=True, publication_enabled=True)
+                self.assertFalse(eligibility["releaseEligible"])
+                if package["candidateStatus"] == "development-verified-production-release-pending":
+                    self.assertEqual(eligibility["reason"], "staging was not requested for this verification run")
+                eligibility = BUILD_PACKAGE.release_eligibility(
+                    policy, "a" * 40, verification_checks_passed=True, publication_enabled=True, stage_on_success=True,
+                )
                 verified = package["candidateStatus"] == "development-verified-production-release-pending"
                 self.assertEqual(eligibility["releaseEligible"], verified)
                 self.assertTrue(eligibility["verificationChecksPassed"])
@@ -179,7 +189,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertLess(verify_at, eligibility_at)
         self.assertLess(eligibility_at, persist_at)
         self.assertNotIn("require_release_compatibility", source)
-        self.assertIn('verification_checks_passed=True, publication_enabled=profile["repository"]["enabled"]', source)
+        self.assertIn('publication_enabled=profile["repository"]["enabled"], stage_on_success=args.stage_on_success', source)
 
     def test_package_build_uses_local_resolver_mount_without_network_access(self):
         source = SCRIPT.read_text()
