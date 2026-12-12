@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## Stock Ubuntu installs from verified APT archives — 12 December 2026 UTC
+
+The reviewed public client now downloads the planned installation to a fresh APT cache, checks the GetPatched archives against the signed indexes, and installs the same transaction with downloads disabled. It retains the default Ubuntu archives and priorities, checks the exact candidate and origin, and rejects package downgrades and removals. All four disposable Focal and Jammy clients passed locally before merge. Platform quality passed on the exact merge commit. [Reviewed change](https://github.com/getpatched/platform/pull/310) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48976714762)
+
+All four hosted clean clients passed on `b777998c27aed6e1d85b8c649aa7af54a6f1b42e`. The retained reports confirm both signature formats, unchanged Focal and Jammy `InRelease` hashes, installation from the verified cache for 18 binaries, and retrieval and hash checks for 13 matching source files. Preview health and all 11 anonymous sponsor-window probes matched their expected status. No production artifacts were published. [Focal libarchive](https://github.com/getpatched/platform/actions/runs/48976759490) · [Focal libgit2](https://github.com/getpatched/platform/actions/runs/48976761842) · [Jammy libgit2](https://github.com/getpatched/platform/actions/runs/48976764194) · [Focal Poppler](https://github.com/getpatched/platform/actions/runs/48976766670)
+
+The explicit stock Ubuntu libxml2 invocation stopped at the recorded deadline `2026-12-14T07:11:05.031Z` with the install and source step skipped. Its retained failure report identifies the open sponsor window. This verifies the pre-deadline guard. The live public promotion still needs the exact immutable release, signed index, installed binary, and source checks after the deadline. [Pre-deadline guard](https://github.com/getpatched/platform/actions/runs/48976768981)
+
 ## Snapshot asset download recovery — 12 December 2026 UTC
 
 An injected GitHub HTTP 503 aborted the original snapshot asset reader. The reviewed builder now retries eligible read failures up to three times, discards incomplete files, and admits files to the pool only after verifying the recorded SHA-256. Tests passed for truncated bodies, temporary DNS and TLS failures, bounded exhaustion, and an existing destination file. Authorization, certificate, checksum, and ambiguous Worker HTTP 500, 502, and 503 errors remain terminal. The hosted Platform quality checks passed on the exact merge commit. [Reviewed change](https://github.com/getpatched/platform/pull/308) · [Hosted verification](https://github.com/getpatched/platform/actions/runs/48975670115)
