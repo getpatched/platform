@@ -136,6 +136,7 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('ref: ${{ github.sha }}\n          path: staging-tooling\n          persist-credentials: false', staging)
         self.assertIn('VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json', staging)
         self.assertIn('run: python3 staging-tooling/scripts/stage-release.py', staging)
+        self.assertEqual(staging.count('unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN'), 2)
         self.assertRegex(
             staging,
             r"rebuild-and-stage:\n\s+if: >-\n\s+vars\.GETPATCHED_REPOSITORY_ENABLED == 'true' &&",

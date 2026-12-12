@@ -88,9 +88,8 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
       - name: Check out the exact packaging source
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           package="$(cat "$RUNNER_TEMP/candidate/package-name")"
           target_id="$(cat "$RUNNER_TEMP/candidate/target-id")"
           source_commit="$(cat "$RUNNER_TEMP/candidate/source-commit")"
@@ -104,6 +103,7 @@ jobs:
           echo "SOURCE_COMMIT=$source_commit" >> "$GITHUB_ENV"
       - name: Rebuild in the isolated target builder and compare binary hashes
         run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           python3 scripts/build-package.py --source packaging --target "$(cat "$RUNNER_TEMP/candidate/target-id")" --output build/recheck
           python3 scripts/compare-release-candidates.py \
             "$RUNNER_TEMP/candidate/release-candidates.json" \
