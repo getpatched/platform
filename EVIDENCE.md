@@ -1,5 +1,20 @@
 # GetPatched evidence index
 
+## Clean clients with default Ubuntu archives — 12 December 2026 UTC
+
+The read-only public verifier now has a mode that keeps the stock Ubuntu archives and default APT priorities. It requires a complete index refresh, checks that the exact GetPatched build is the APT candidate, simulates each binary install, and installs the exact versions from the archive without removals or downgrades. The pinned Ubuntu snapshot remains the default. Independent review passed on the final head and independently installed Focal libgit2 and retrieved its source. Hosted catalogue and preview build checks passed, and the merged tree matches the reviewed tree. [Verifier PR](https://github.com/getpatched/platform/pull/273) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48930633898)
+
+All four hosted runs on `71f29b1` recorded `clientSourceMode: live-ubuntu`. Each validated `InRelease` and `Release.gpg` with fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`, matched the signed binary and source indexes and file hashes, installed the exact versions, and unpacked their matching sources.
+
+| Target | Source | Exact version | Binaries | Source files | Clean-client run |
+| --- | --- | --- | ---: | ---: | --- |
+| Focal amd64 | libarchive | `3.4.0-2ubuntu1.5+getpatched1` | 2 | 4 | [48930654190](https://github.com/getpatched/platform/actions/runs/48930654190) |
+| Focal amd64 | libgit2 | `0.28.4+dfsg.1-2ubuntu0.1+getpatched1` | 2 | 3 | [48930656681](https://github.com/getpatched/platform/actions/runs/48930656681) |
+| Focal amd64 | Poppler | `0.86.1-0ubuntu1.7+getpatched1` | 12 | 3 | [48930659199](https://github.com/getpatched/platform/actions/runs/48930659199) |
+| Jammy amd64 | libgit2 | `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1` | 2 | 3 | [48930661779](https://github.com/getpatched/platform/actions/runs/48930661779) |
+
+Focal and Jammy `InRelease` SHA-256 remained `9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0` and `60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e`, respectively. The isolated preview health check succeeded, and the early Focal index returned HTTP 401 without credentials. No production publication or deployment was needed. [Previous signed public-download baseline](evidence/public-apt-verification-only-rollout-20261212.json)
+
 ## Snapshot schedule outcome — 12 December 2026 UTC
 
 The read-only schedule diagnostic checks event age, the newest scheduled event with a completed attempt, and its effective index-build result. A partial rerun can reuse a previous build result. Hosted quality, preview build, and independent review passed. Local mocked cases covered stale and missing delivery, active runs, reruns, build skips, failure, and a successful no-op. The 04:11 UTC live dispatch reported that no native snapshot run had been created in the previous 75 minutes. The exact-attempt jobs endpoint confirmed that the last scheduled run at 00:48:44 UTC completed its index build and skipped publication because its inventory was current. This evidence does not establish why GitHub missed the later events. [Diagnostic PR](https://github.com/getpatched/platform/pull/271) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48929140129) · [Manual run](https://github.com/getpatched/platform/actions/runs/48929345773) · [Latest native snapshot](https://github.com/getpatched/platform/actions/runs/48908470864)
