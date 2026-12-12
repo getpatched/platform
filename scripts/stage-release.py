@@ -40,6 +40,7 @@ def call(endpoint, method, body=None, path=None):
         data = json.dumps(body, separators=(",", ":")).encode()
         content_type = "application/json"
 
+    rate_limit_delay = 0
     for attempt in range(5):
         delay = 2 ** attempt
         try:
@@ -59,12 +60,14 @@ def call(endpoint, method, body=None, path=None):
                     raise RuntimeError(
                         "release repository preflight failed: check immutable releases and the Worker release credential's "
                         "repository scope and Administration read permission. Confirm the source-tag ruleset exposes an "
-                        "empty bypass_actors list to that credential. See docs/operations-runbook.md"
+                        "empty bypass_actors list to that credential and any existing source-release tag points to "
+                        "the verified commit. See docs/operations-runbook.md"
                     ) from None
                 if error.code == 503 and method == "POST" and endpoint.endswith("/internal/releases"):
                     retry_after = error.headers.get("retry-after", "") if error.headers else ""
                     if re.fullmatch(r"[0-9]{1,16}", retry_after):
-                        delay = max(delay, int(retry_after))
+                        rate_limit_delay = max(60, rate_limit_delay * 2, int(retry_after))
+                        delay = max(delay, rate_limit_delay)
                         if delay > 120 or attempt == 4:
                             raise RuntimeError(f"GitHub rate limited release registration. Retry in at least {delay} seconds") from None
                 if error.code not in (429, 500, 502, 503, 504) or attempt == 4:

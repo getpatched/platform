@@ -211,19 +211,26 @@ class PrivateStagingManifest(unittest.TestCase):
 
     def test_registration_honors_bounded_github_rate_limit_delay(self):
         endpoint = "https://repo.getpatched.dev/internal/releases"
-        for wait in (75, 3600):
+        for wait in (60, 75, 3600):
             with self.subTest(wait=wait):
                 headers = Message()
                 headers["Retry-After"] = str(wait)
-                limited = urllib.error.HTTPError(endpoint, 503, "rate limited", headers, io.BytesIO(b"upstream details"))
-                conflict = urllib.error.HTTPError(endpoint, 409, "conflict", Message(), io.BytesIO())
+                responses = [
+                    urllib.error.HTTPError(endpoint, 503, "rate limited", headers, io.BytesIO(b"upstream details"))
+                    for _ in range(3 if wait == 60 else 1)
+                ]
+                if wait == 75:
+                    responses.append(urllib.error.HTTPError(endpoint, 409, "conflict", Message(), io.BytesIO()))
                 with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
-                    STAGE.PUBLISH, "open_without_redirect", side_effect=[limited, conflict]
+                    STAGE.PUBLISH, "open_without_redirect", side_effect=responses
                 ) as request, patch.object(STAGE.time, "sleep") as sleep:
-                    message = "HTTP 409" if wait == 75 else "Retry in at least 3600 seconds"
+                    message = {60: "Retry in at least 240 seconds", 75: "HTTP 409", 3600: "Retry in at least 3600 seconds"}[wait]
                     with self.assertRaisesRegex(RuntimeError, message):
                         STAGE.call(endpoint, "POST", body={})
-                    if wait == 75:
+                    if wait == 60:
+                        self.assertEqual([call.args for call in sleep.call_args_list], [(60,), (120,)])
+                        self.assertEqual(request.call_count, 3)
+                    elif wait == 75:
                         sleep.assert_called_once_with(75)
                         self.assertEqual(request.call_count, 2)
                     else:
