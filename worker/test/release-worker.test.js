@@ -1117,6 +1117,16 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
   const sponsorRequest = () => new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
   });
+  const put = bucket.put.bind(bucket);
+  bucket.put = async (storageKey, ...args) => {
+    if (storageKey === "release-reconciliation-lock/pilot.json") throw new Error("private upstream storage details (10058)");
+    return put(storageKey, ...args);
+  };
+  const throttle = await gateway.fetch(sponsorRequest(), env);
+  assert.equal(throttle.status, 503);
+  assert.deepEqual(await throttle.json(), { error: "release sponsor publication storage is temporarily unavailable" });
+  assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
+  bucket.put = put;
   assert.equal((await beginSponsorPublication(sponsorRequest(), env, "pilot")).status, 200);
   const currentId = installHealthyEarlySnapshot(bucket);
   const nextId = "focal-20261025T130000-r40210000000-early";
@@ -2330,6 +2340,23 @@ test("release gate requires the named successful package job and exact tested so
   let displayTitle = `Verify libxml2 on ubuntu-focal-amd64 at ${"b".repeat(40)}`;
   let signerLogin = TEST_RELEASE_TAG_SIGNER;
   let annotatedSha = "d".repeat(40);
+  let immutablePolicy = { enabled: false };
+  let immutableStatus = 403;
+  let releaseTagStatus = 200;
+  let actionsStatus = 200;
+  let signerErrors = null;
+  let signerStatus = 200;
+  let malformedPolicyResponse = false;
+  let immutableNetworkFailure = false;
+  let immutableHeaders = {};
+  let immutableOverride;
+  let sourceReleaseTagStatus = 404;
+  let sourceReleaseCommit = "b".repeat(40);
+  const tagRuleset = {
+    target: "tag", enforcement: "active", bypass_actors: [{ actor_id: 1 }],
+    conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
+    rules: [{ type: "update" }, { type: "deletion" }],
+  };
   globalThis.fetch = async (url, options = {}) => {
     assert.equal(options.headers?.["user-agent"], "getpatched-release-gateway");
     if (String(url).endsWith("/graphql")) {
@@ -2339,7 +2366,17 @@ test("release gate requires the named successful package job and exact tested so
     }
     calls.push(String(url));
     authorizations.set(String(url), options.headers?.authorization);
+    if (String(url).endsWith("/immutable-releases")) {
+      if (immutableOverride) return immutableOverride();
+      if (immutableNetworkFailure) throw new TypeError("private upstream network details");
+      return Response.json(immutablePolicy, { status: immutableStatus, headers: immutableHeaders });
+    }
+    if (String(url).includes("/rulesets?")) {
+      return Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
+    }
+    if (String(url).endsWith("/rulesets/17")) return Response.json(tagRuleset);
     if (String(url).endsWith("/actions/runs/456")) {
+      if (actionsStatus !== 200) return Response.json({ message: "private upstream details" }, { status: actionsStatus, headers: { "retry-after": "75" } });
       return Response.json({
         id: 456, event: "workflow_dispatch", conclusion: "success", head_branch: "main",
         path: ".github/workflows/package-verification.yml",
@@ -2347,13 +2384,22 @@ test("release gate requires the named successful package job and exact tested so
       });
     }
     if (String(url).includes("/contents/packages.json?ref=")) {
+      if (malformedPolicyResponse) return new Response("private upstream details");
       return Response.json({ encoding: "base64", content: policyBytes.toString("base64") });
     }
     if (String(url).endsWith("/jobs?per_page=100")) {
       return Response.json({ jobs: [{ id: 9, name: "package (libxml2)", run_attempt: 2, conclusion: "success" }] });
     }
+    if (String(url).endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
+      return sourceReleaseTagStatus === 200
+        ? Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: sourceReleaseCommit } })
+        : Response.json({}, { status: sourceReleaseTagStatus });
+    }
     if (String(url).endsWith("/git/ref/tags/getpatched/1.2.3")) {
-      return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
+      return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } }, { status: releaseTagStatus });
+    }
+    if (String(url).endsWith("/graphql") && signerErrors) {
+      return Response.json({ errors: signerErrors }, { status: signerStatus, headers: signerStatus === 200 ? { "retry-after": "75" } : {} });
     }
     if (String(url).endsWith("/graphql")) return Response.json({ data: { repository: { object: {
       __typename: "Tag", oid: "d".repeat(40), name: "getpatched/1.2.3",
@@ -2389,17 +2435,133 @@ test("release gate requires the named successful package job and exact tested so
       required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64) }],
       source_assets: [{ name: "libxml2.dsc", sha256: "b".repeat(64) }],
     };
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const keyId = "release-preflight-concurrency-oidc";
+    const jwk = { ...publicKey.export({ format: "jwk" }), kid: keyId, use: "sig", alg: "RS256" };
+    const githubFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => String(url).endsWith("/.well-known/jwks")
+      ? Response.json({ keys: [jwk] }) : githubFetch(url, options);
     const env = {
       RELEASES: new MemoryBucket(), ASSETS: { fetch: async () => Response.json(config) },
-      GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", RELEASE_ADMIN_TOKEN: "secret-test",
+      GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only",
+      RELEASE_ADMIN_TOKEN: "secret-test",
       GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
     };
-    const register = (id = registration.id) => gateway.fetch(new Request("https://worker.test/internal/releases", {
-      method: "POST", headers: { authorization: "Bearer secret-test" }, body: JSON.stringify({ ...registration, id }),
-    }), env);
+    const register = (id = registration.id, { authorization = "Bearer secret-test", ...changes } = {}) =>
+      gateway.fetch(new Request("https://worker.test/internal/releases", {
+        method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
+      }), env);
+    releaseTagStatus = 403;
+    const callsBeforePreflight = calls.length;
+    for (const [status, policy] of [[403, { message: "private upstream details" }], [404, {}], [200, { enabled: false }], [200, { enabled: true }]]) {
+      immutableStatus = status;
+      immutablePolicy = policy;
+      const blocked = await register();
+      assert.equal(blocked.status, 412);
+      assert.deepEqual(await blocked.json(), { error: "GitHub release repository protections could not be verified with the Worker release credential" });
+      assert.equal(env.RELEASES.entries.size, 0);
+    }
+    delete tagRuleset.bypass_actors;
+    assert.equal((await register()).status, 412, "GitHub must expose the bypass list to the release credential");
+    assert.equal(env.RELEASES.entries.size, 0);
+    assert.ok(calls.slice(callsBeforePreflight).every((path) => !path.includes("/git/ref/tags/")));
+    tagRuleset.bypass_actors = [];
+    for (const status of [408, 503]) {
+      immutableStatus = status;
+      const unavailable = await register();
+      assert.equal(unavailable.status, 503);
+      assert.deepEqual(await unavailable.json(), { error: "GitHub release repository protection check is temporarily unavailable" });
+    }
+    for (const [status, headers, policy, wait] of [
+      [429, { "retry-after": "75" }, {}, 75],
+      [403, { "x-ratelimit-remaining": "0" }, {}, 60],
+      [403, {}, { message: "You have exceeded a secondary rate limit. private upstream details" }, 60],
+    ]) {
+      immutableStatus = status;
+      immutableHeaders = headers;
+      immutablePolicy = policy;
+      const throttled = await register();
+      assert.equal(throttled.status, 429);
+      assert.equal(throttled.headers.get("retry-after"), String(wait));
+      assert.deepEqual(await throttled.json(), { error: "GitHub rate limited the release repository protection check" });
+    }
+    immutableHeaders = {};
+    immutablePolicy = { enabled: true };
+    immutableNetworkFailure = true;
+    assert.equal((await register()).status, 503);
+    immutableNetworkFailure = false;
+    immutableOverride = () => new Response(new ReadableStream({
+      start(controller) { controller.error(new Error("private upstream stream details")); },
+    }));
+    const bodyFailure = await register();
+    assert.equal(bodyFailure.status, 503);
+    assert.deepEqual(await bodyFailure.json(), { error: "GitHub release repository protection check is temporarily unavailable" });
+    immutableOverride = undefined;
+    immutableStatus = 503;
+    immutableHeaders = { "retry-after": "75" };
+    const outage = await register();
+    assert.equal(outage.status, 503);
+    assert.equal(outage.headers.get("retry-after"), "75");
+    assert.deepEqual(await outage.json(), { error: "GitHub release repository protection check is temporarily unavailable" });
+    immutableHeaders = {};
+    immutableStatus = 200;
+    assert.notEqual((await register()).status, 201, "repository protection checks do not replace provenance checks");
+    assert.equal(env.RELEASES.entries.size, 0);
+    releaseTagStatus = 200;
+    tagRuleset.rules.push({ type: "creation" });
+    assert.equal((await register()).status, 412, "a required source tag that cannot be created blocks registration");
+    assert.equal(env.RELEASES.entries.size, 0);
+    sourceReleaseTagStatus = 503;
+    assert.equal((await register()).status, 503);
+    sourceReleaseTagStatus = 429;
+    const sourceTagThrottled = await register();
+    assert.equal(sourceTagThrottled.status, 429);
+    assert.equal(sourceTagThrottled.headers.get("retry-after"), "60");
+    assert.equal(env.RELEASES.entries.size, 0);
+    sourceReleaseTagStatus = 200;
+    releaseTagStatus = 429;
+    const provenanceThrottle = await register();
+    assert.equal(provenanceThrottle.status, 429);
+    assert.equal(provenanceThrottle.headers.get("retry-after"), "60");
+    assert.deepEqual(await provenanceThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    assert.equal(env.RELEASES.entries.size, 0);
+    releaseTagStatus = 200;
+    signerErrors = [{ type: "RATE_LIMITED", message: "private upstream details" }];
+    const graphThrottle = await register();
+    assert.equal(graphThrottle.status, 429);
+    assert.equal(graphThrottle.headers.get("retry-after"), "75");
+    assert.deepEqual(await graphThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    signerStatus = 403;
+    signerErrors = [{ message: "You have exceeded a secondary rate limit. private upstream details" }];
+    const secondaryThrottle = await register();
+    assert.equal(secondaryThrottle.status, 429);
+    assert.equal(secondaryThrottle.headers.get("retry-after"), "60");
+    assert.deepEqual(await secondaryThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    signerStatus = 200;
+    signerErrors = [{ type: "FORBIDDEN", message: "private upstream details" }];
+    const signerDenied = await register();
+    assert.equal(signerDenied.status, 400);
+    assert.deepEqual(await signerDenied.json(), { error: "GitHub signer lookup failed" });
+    assert.equal(env.RELEASES.entries.size, 0);
+    signerErrors = null;
+    malformedPolicyResponse = true;
+    const malformedPolicy = await register();
+    assert.equal(malformedPolicy.status, 503);
+    assert.deepEqual(await malformedPolicy.json(), { error: "GitHub release provenance check is temporarily unavailable" });
+    assert.equal(env.RELEASES.entries.size, 0);
+    malformedPolicyResponse = false;
     assert.equal((await register()).status, 201);
+    tagRuleset.rules.pop();
+    sourceReleaseCommit = "f".repeat(40);
+    assert.equal((await register("libxml2-wrong-source-tag")).status, 412, "an existing source tag must point to the verified commit");
+    assert.equal(env.RELEASES.entries.size, 1);
+    sourceReleaseCommit = "b".repeat(40);
+    assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/immutable-releases"), "Bearer release-only");
+    assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/rulesets/17"), "Bearer release-only");
     const key = `release-state/${registration.id}.json`;
     const originalRecord = await (await env.RELEASES.get(key)).json();
+    const preflightCalls = calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length;
+    immutableStatus = 503;
     for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
       target.repository = repository;
       const disabled = await register("libxml2-disabled");
@@ -2411,6 +2573,95 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(replay.status, 200);
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    actionsStatus = 503;
+    const replayOutage = await register();
+    assert.equal(replayOutage.status, 503);
+    assert.equal(replayOutage.headers.get("retry-after"), "75");
+    assert.deepEqual(await replayOutage.json(), { error: "GitHub release provenance check is temporarily unavailable" });
+    assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    actionsStatus = 200;
+    assert.equal(calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length, preflightCalls);
+
+    target.repository = { enabled: true };
+    immutableStatus = 200;
+    const concurrentId = "libxml2-concurrent";
+    const concurrentKey = `release-state/${concurrentId}.json`;
+    const runIds = [40210000001, 40210000002];
+    const signedAuthorization = (run_id) => `Bearer ${signedOidcToken(privateKey, { run_id: String(run_id) }, privateKey, keyId)}`;
+    const createGate = Promise.withResolvers();
+    const put = env.RELEASES.put.bind(env.RELEASES);
+    let creates = 0;
+    env.RELEASES.put = async (storageKey, body, options) => {
+      if (storageKey === concurrentKey && options.onlyIf.etagDoesNotMatch === "*") {
+        creates += 1;
+        if (creates === 2) createGate.resolve();
+        await createGate.promise;
+      }
+      return put(storageKey, body, options);
+    };
+    const concurrent = await Promise.all(runIds.map((id) => register(concurrentId, { authorization: signedAuthorization(id) })));
+    assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 201]);
+    assert.equal((await concurrent.find((response) => response.status === 200).json()).replay, true);
+    const concurrentRecord = await (await env.RELEASES.get(concurrentKey)).json();
+    assert.deepEqual([...concurrentRecord.staging_run_ids].sort(), runIds);
+    const conflict = await register(concurrentId, { required_assets: [{ name: "libxml2.deb", sha256: "c".repeat(64) }] });
+    assert.equal(conflict.status, 409);
+    assert.deepEqual(await (await env.RELEASES.get(concurrentKey)).json(), concurrentRecord);
+
+    const preflightStarted = Promise.withResolvers();
+    const delayedPreflight = Promise.withResolvers();
+    immutableOverride = () => {
+      immutableOverride = undefined;
+      preflightStarted.resolve();
+      return delayedPreflight.promise;
+    };
+    const delayed = register("libxml2-delayed", { authorization: signedAuthorization(runIds[1]) });
+    await preflightStarted.promise;
+    assert.equal((await register("libxml2-delayed", { authorization: signedAuthorization(runIds[0]) })).status, 201);
+    delayedPreflight.resolve(Response.json({ enabled: false }));
+    assert.equal((await delayed).status, 200);
+    assert.deepEqual((await (await env.RELEASES.get("release-state/libxml2-delayed.json")).json()).staging_run_ids, runIds);
+
+    let writeAttempts = 0;
+    env.RELEASES.put = async (storageKey, body, options) => {
+      if (storageKey === concurrentKey && options.onlyIf.etagMatches) {
+        writeAttempts += 1;
+        if (writeAttempts === 1) throw new Error("private upstream storage details (10058)");
+        return null;
+      }
+      return put(storageKey, body, options);
+    };
+    const storageThrottle = await register(concurrentId);
+    assert.equal(storageThrottle.status, 503);
+    assert.deepEqual(await storageThrottle.json(), { error: "release registration storage is temporarily unavailable" });
+    assert.equal((await register(concurrentId)).status, 503, "ETag contention exhaustion remains retryable");
+    assert.ok(writeAttempts > 2);
+    env.RELEASES.put = put;
+    assert.equal((await register(concurrentId)).status, 200);
+
+    for (const [route, name] of [["assets", "libxml2.deb"], ["source-assets", "libxml2.dsc"]]) {
+      const upload = (run) => gateway.fetch(new Request(`https://worker.test/internal/releases/${concurrentId}/${route}/${name}`, {
+        method: "PUT", headers: { authorization: signedAuthorization(run), "content-length": "1" }, body: "x",
+      }), env);
+      for (const code of [10054, 10058]) {
+        env.RELEASES.put = async () => { throw new Error(`private upstream storage details (${code})`); };
+        const interruptedUpload = await upload(runIds[1]);
+        assert.equal(interruptedUpload.status, 503);
+        assert.deepEqual(await interruptedUpload.json(), { error: "release asset upload storage is temporarily unavailable" });
+      }
+      env.RELEASES.put = async () => { throw new Error("synthetic-sensitive-marker"); };
+      const unknownFailure = await upload(runIds[1]);
+      assert.deepEqual(await unknownFailure.json(), { error: "release asset upload failed" });
+      env.RELEASES.put = async () => { throw new Error("private upstream storage details (10037)"); };
+      const badDigest = await upload(runIds[1]);
+      assert.equal(badDigest.status, 422);
+      assert.deepEqual(await badDigest.json(), { error: "staged asset checksum did not match the verified manifest" });
+      env.RELEASES.put = async (_key, _body, options) => ({ size: 1, checksums: { sha256: options.sha256 } });
+      assert.equal((await upload(runIds[1])).status, 201);
+      env.RELEASES.put = async () => ({ size: 1, checksums: { sha256: new ArrayBuffer(32) } });
+      assert.equal((await upload(runIds[1])).status, 422, "a real checksum mismatch must still fail closed");
+    }
+    env.RELEASES.put = put;
 
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),
@@ -2851,6 +3102,13 @@ test("zero-hour package publication is authenticated and completes synchronously
   bucket.assets.set(release.source_assets[0].r2_key, { size: 1, checksums: { sha256: sourceDigest.buffer.slice(sourceDigest.byteOffset, sourceDigest.byteOffset + sourceDigest.byteLength) }, customMetadata: { releaseId: "pilot", assetName: "libgit2_1.2.3.dsc", assetKind: "source" }, bytes: Buffer.from("source") });
   const publishedAssets = new Map();
   let jammyComparisons = 0;
+  let publicationThrottle = false;
+  let releaseLookupThrottle = false;
+  let malformedDraftList = false;
+  let binaryUploadThrottle = false;
+  let brokenReadback = false;
+  let sourceFinalized = false;
+  let immutablePublications = true;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -2865,6 +3123,7 @@ test("zero-hour package publication is authenticated and completes synchronously
       return Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } });
     }
     if (target.pathname.endsWith("/git/ref/tags/getpatched/1.2.3")) {
+      if (publicationThrottle) return Response.json({}, { status: 429, headers: { "retry-after": "75" } });
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } });
     }
     if (target.pathname === "/graphql") return Response.json({ data: { repository: { object: {
@@ -2880,9 +3139,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     }
     if (target.pathname.endsWith("/releases/tags/getpatched%2F1.2.3")) return new Response("not found", { status: 404 });
     if (target.pathname.endsWith("/releases/tags/getpatched-source%2F1.2.3")) return new Response("not found", { status: 404 });
+    if (releaseLookupThrottle && target.pathname.includes("/releases/tags/")) return Response.json({}, { status: 429, headers: { "retry-after": "60" } });
     if (target.pathname.includes("/releases/tags/")) return new Response("not found", { status: 404 });
     if (target.hostname === "uploads.github.com") {
       const name = target.searchParams.get("name");
+      if (binaryUploadThrottle && name.endsWith(".deb")) return Response.json({}, { status: 429, headers: { "retry-after": "75" } });
       publishedAssets.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
       return Response.json({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }, { status: 201 });
     }
@@ -2893,15 +3154,22 @@ test("zero-hour package publication is authenticated and completes synchronously
       const assets = [...publishedAssets.keys()].filter(name => name.endsWith(source ? ".dsc" : ".deb"))
         .map(name => ({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }));
       if (storedRelease[2]) return Response.json(assets);
+      if (source && options.method === "PATCH") sourceFinalized = true;
+      const draft = assets.length === 0 || (source && !sourceFinalized);
       return Response.json({ id, tag_name: source ? "getpatched-source/1.2.3" : "getpatched/1.2.3",
-        draft: false, immutable: true, assets });
+        draft, immutable: !draft, assets, upload_url: `https://uploads.github.com/repos/getpatched/packaging-libgit2/releases/${id}/assets{?name,label}` });
     }
     if (target.pathname.startsWith("/assets/")) {
       const asset = publishedAssets.get(decodeURIComponent(target.pathname.slice("/assets/".length)));
+      if (brokenReadback && target.pathname.endsWith(".dsc")) {
+        return new Response(new ReadableStream({ start(controller) { controller.error(new Error("synthetic-sensitive-marker")); } }));
+      }
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
-    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
-    if (target.pathname.endsWith("/releases") && (!options.method || options.method === "GET")) return Response.json([]);
+    if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: immutablePublications });
+    if (target.pathname.endsWith("/releases") && (!options.method || options.method === "GET")) {
+      return malformedDraftList ? new Response("synthetic-sensitive-marker") : Response.json([]);
+    }
     if (target.pathname.endsWith("/releases") && options.method === "POST") {
       const tag = JSON.parse(options.body).tag_name;
       const id = tag.startsWith("getpatched-source/") ? 902 : 901;
@@ -2920,10 +3188,46 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal((await gateway.fetch(new Request(url, { method: "POST" }), { RELEASES: bucket })).status, 401);
     const token = signedOidcToken(privateKey, {}, privateKey, "immediate-release-test");
     const replayToken = signedOidcToken(privateKey, { run_id: "40210000001" }, privateKey, "immediate-release-test");
+    const requestPublication = (action, auth) => gateway.fetch(new Request(`https://getpatched.dev/internal/releases/pilot/${action}`, {
+      method: "POST", headers: { authorization: `Bearer ${auth}` },
+    }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
+    publicationThrottle = true;
+    const sourceThrottled = await requestPublication("publish-sources", replayToken);
+    assert.equal(sourceThrottled.status, 429);
+    assert.equal(sourceThrottled.headers.get("retry-after"), "75");
+    assert.equal(publishedAssets.size, 0);
+    publicationThrottle = false;
+    releaseLookupThrottle = true;
+    const lookupThrottle = await requestPublication("publish-sources", replayToken);
+    assert.equal(lookupThrottle.status, 429);
+    assert.equal(lookupThrottle.headers.get("retry-after"), "60");
+    releaseLookupThrottle = false;
+    malformedDraftList = true;
+    const brokenDraftList = await requestPublication("publish-sources", replayToken);
+    assert.equal(brokenDraftList.status, 503);
+    assert.deepEqual(await brokenDraftList.json(), { error: "GitHub source publication check is temporarily unavailable" });
+    malformedDraftList = false;
+    brokenReadback = true;
+    const readbackError = await requestPublication("publish-sources", replayToken);
+    assert.equal(readbackError.status, 503);
+    assert.deepEqual(await readbackError.json(), { error: "GitHub source publication check is temporarily unavailable" });
+    brokenReadback = false;
+    immutablePublications = false;
+    const sourceBlocked = await requestPublication("publish-sources", replayToken);
+    assert.equal(sourceBlocked.status, 412);
+    assert.deepEqual(await sourceBlocked.json(), { error: "GitHub immutable releases must be enabled before publishing" });
+    assert.equal(sourceFinalized, false);
+    immutablePublications = true;
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
       method: "POST", headers: { authorization: `Bearer ${replayToken}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
     assert.equal(sourceResponse.status, 200, await sourceResponse.clone().text());
+    publicationThrottle = true;
+    const binaryThrottled = await requestPublication("publish-now", token);
+    assert.equal(binaryThrottled.status, 429);
+    assert.equal(binaryThrottled.headers.get("retry-after"), "75");
+    assert.equal(publishedAssets.has("libgit2.deb"), false);
+    publicationThrottle = false;
     const lockKey = "release-reconciliation-lock/pilot.json";
     bucket.entries.set(lockKey, { value: { owner: "scheduled", expires_at: Date.now() + 60_000 }, etag: "busy" });
     const busy = await gateway.fetch(new Request(url, {
@@ -2932,6 +3236,12 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal(busy.status, 202);
     assert.equal((await busy.json()).publication_in_progress, true);
     bucket.entries.delete(lockKey);
+    binaryUploadThrottle = true;
+    const uploadThrottle = await requestPublication("publish-now", token);
+    assert.equal(uploadThrottle.status, 429);
+    assert.equal(uploadThrottle.headers.get("retry-after"), "75");
+    assert.equal(publishedAssets.has("libgit2.deb"), false);
+    binaryUploadThrottle = false;
     const response = await gateway.fetch(new Request(url, {
       method: "POST", headers: { authorization: `Bearer ${token}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
@@ -2940,11 +3250,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
-    assert.equal(jammyComparisons, 2);
+    assert.equal(jammyComparisons, 7);
     await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
       GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
       "release-state/pilot.json", new Date(saved.public_published_at));
-    assert.equal(jammyComparisons, 3);
+    assert.equal(jammyComparisons, 8);
 
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
@@ -3293,6 +3603,34 @@ test("scheduled release failures reject the invocation and release the scheduler
   await assert.rejects(scheduled, (error) => error === failure);
   const lease = await (await bucket.get("release-reconciliation-lock/scheduler.json")).json();
   assert.equal(lease.expires_at, 0);
+});
+
+test("scheduled publication waits for the GitHub retry window", async () => {
+  const key = "release-state/pilot.json";
+  const now = new Date();
+  const bucket = new MemoryBucket({ [key]: {
+    id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
+    source_release_id: 902, public_after: new Date(now.getTime() - 1000).toISOString(),
+    required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot" }],
+  } });
+  const originalFetch = globalThis.fetch;
+  const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER };
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return Response.json({}, { status: 429, headers: { "retry-after": "600" } });
+  };
+  try {
+    await assert.rejects(reconcileScheduledRelease(env, now), /GitHub API returned 429/);
+    const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
+    assert.equal(cursor.retries[0].key, key);
+    assert.ok(cursor.retries[0].after >= now.getTime() + 600_000);
+    await reconcileScheduledRelease(env, new Date(now.getTime() + 120_000));
+    await reconcileScheduledRelease(env, new Date(now.getTime() + 240_000));
+    assert.equal(calls, 1);
+    assert.equal((await (await bucket.get(key)).json()).state, "sponsor-period");
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test("scheduled scan bounds R2 reads for a large release history", async () => {

@@ -199,6 +199,60 @@ class PrivateStagingManifest(unittest.TestCase):
                 STAGE.call("https://repo.getpatched.dev/test", "POST", body={})
             self.assertEqual(request.call_count, 1)
 
+    def test_registration_reports_repository_preflight_failure_without_retry(self):
+        endpoint = "https://repo.getpatched.dev/internal/releases"
+        error = urllib.error.HTTPError(endpoint, 412, "precondition failed", Message(), io.BytesIO(b"upstream details"))
+        with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
+            STAGE.PUBLISH, "open_without_redirect", side_effect=error
+        ) as request:
+            with self.assertRaisesRegex(RuntimeError, "release repository protection check failed.*Administration read.*bypass_actors"):
+                STAGE.call(endpoint, "POST", body={})
+            self.assertEqual(request.call_count, 1)
+
+    def test_registration_honors_bounded_github_rate_limit_delay(self):
+        endpoint = "https://repo.getpatched.dev/internal/releases"
+        for wait in (60, 75, 3600):
+            with self.subTest(wait=wait):
+                if wait == 75:
+                    endpoint += "/candidate/publish-sources"
+                headers = Message()
+                headers["Retry-After"] = str(wait)
+                responses = [
+                    urllib.error.HTTPError(endpoint, 429, "rate limited", headers, io.BytesIO(b"upstream details"))
+                    for _ in range(3 if wait == 60 else 1)
+                ]
+                if wait == 75:
+                    responses.append(urllib.error.HTTPError(endpoint, 409, "conflict", Message(), io.BytesIO()))
+                with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
+                    STAGE.PUBLISH, "open_without_redirect", side_effect=responses
+                ) as request, patch.object(STAGE.time, "sleep") as sleep:
+                    message = {60: "Retry in at least 240 seconds", 75: "HTTP 409", 3600: "Retry in at least 3600 seconds"}[wait]
+                    with self.assertRaisesRegex(RuntimeError, message):
+                        STAGE.call(endpoint, "POST", body={})
+                    if wait == 60:
+                        self.assertEqual([call.args for call in sleep.call_args_list], [(60,), (120,)])
+                        self.assertEqual(request.call_count, 3)
+                    elif wait == 75:
+                        sleep.assert_called_once_with(75)
+                        self.assertEqual(request.call_count, 2)
+                    else:
+                        sleep.assert_not_called()
+                        self.assertEqual(request.call_count, 1)
+
+    def test_registration_honors_service_retry_after_without_rate_limit_backoff(self):
+        endpoint = "https://repo.getpatched.dev/internal/releases"
+        headers = Message()
+        headers["Retry-After"] = "1"
+        responses = [urllib.error.HTTPError(endpoint, 503, "unavailable", headers, io.BytesIO()) for _ in range(3)]
+        responses.append(urllib.error.HTTPError(endpoint, 409, "conflict", Message(), io.BytesIO()))
+        with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
+            STAGE.PUBLISH, "open_without_redirect", side_effect=responses
+        ) as request, patch.object(STAGE.time, "sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "HTTP 409"):
+                STAGE.call(endpoint, "POST", body={})
+            self.assertEqual(request.call_count, 4)
+            self.assertEqual([call.args for call in sleep.call_args_list], [(1,), (2,), (4,)])
+
     def test_authenticated_staging_does_not_follow_redirects(self):
         calls = []
 

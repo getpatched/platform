@@ -40,7 +40,9 @@ def call(endpoint, method, body=None, path=None):
         data = json.dumps(body, separators=(",", ":")).encode()
         content_type = "application/json"
 
+    rate_limit_delay = 0
     for attempt in range(5):
+        delay = 2 ** attempt
         try:
             headers = {"Authorization": "Bearer " + PUBLISH.request_token(), "User-Agent": "GetPatched-Private-Staging/1.0"}
             if content_type:
@@ -54,12 +56,29 @@ def call(endpoint, method, body=None, path=None):
             with error:
                 if 300 <= error.code < 400:
                     raise RuntimeError(f"private staging refused an HTTP {error.code} redirect") from None
+                if error.code == 412 and method == "POST":
+                    raise RuntimeError(
+                        "release repository protection check failed: check immutable releases and the Worker release credential's "
+                        "repository scope and Administration read permission. Confirm the source-tag ruleset exposes an "
+                        "empty bypass_actors list to that credential and any existing source-release tag points to "
+                        "the verified commit. If the named ruleset restricts tag creation, the exact source tag must "
+                        "already exist. See docs/operations-runbook.md"
+                    ) from None
+                if error.code in (429, 503) and method == "POST":
+                    retry_after = error.headers.get("retry-after", "") if error.headers else ""
+                    if re.fullmatch(r"[0-9]{1,16}", retry_after):
+                        delay = max(delay, int(retry_after))
+                        if error.code == 429:
+                            rate_limit_delay = max(60, rate_limit_delay * 2, delay)
+                            delay = rate_limit_delay
+                        if delay > 120 or attempt == 4:
+                            raise RuntimeError(f"GitHub asked to pause the release operation. Retry in at least {delay} seconds") from None
                 if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
                     raise RuntimeError(f"private staging request returned HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError) as error:
             if attempt == 4:
                 raise RuntimeError(f"release Worker request failed after retries: {error.reason if isinstance(error, urllib.error.URLError) else error}") from None
-        time.sleep(2 ** attempt)
+        time.sleep(delay)
 
 
 
