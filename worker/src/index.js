@@ -892,9 +892,10 @@ async function activateRepositorySnapshot(request, env, channel, id, guarded = f
       return json({ error: "expected active pointer ETag is required" }, 400);
     }
   }
-  let snapshot;
-  try { snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record; }
+  let key;
+  try { key = snapshotKey(channel, id); }
   catch { return json({ error: "invalid snapshot id" }, 400); }
+  const snapshot = (await readRecord(env.RELEASES, key))?.record;
   if (!snapshot) return json({ error: "repository snapshot is not registered" }, 404);
   let target;
   try { target = repositoryTarget(snapshot.suite || "focal", snapshot.architecture || "amd64"); }
