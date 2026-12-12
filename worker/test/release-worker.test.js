@@ -1525,10 +1525,18 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
 
     const secondId = "focal-20261025T120100-r40210000000-public";
     const buildKey = `repository-snapshot-builds/public/${secondId}.json`;
+    const registrationUrl = "https://repo.getpatched.dev/internal/repository-snapshots/public";
+    const signedManifest = { id: secondId, release_ids: ["pilot"], files, active_pointer_etag: observed.active_pointer_etag };
+    const missingBuild = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
+    assert.equal(missingBuild.status, 409, "pruning before signed registration must not drop the inventory binding");
     bucket.entries.set(buildKey, { value: { active_pointer_etag: observed.active_pointer_etag, files: [] }, etag: "build" });
-    const secondRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: secondId, release_ids: ["pilot"], files })), env);
+    const wrongBinding = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify({ ...signedManifest, active_pointer_etag: null })), env);
+    assert.equal(wrongBinding.status, 409);
+    const secondRegistration = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(secondRegistration.status, 201);
     bucket.entries.delete(buildKey);
+    const signedReplay = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
+    assert.equal(signedReplay.status, 200, "an exact signed replay uses the immutable binding after staging is gone");
     for (const [path, content] of contents) {
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
       assert.equal(uploaded.status, 201, path);
@@ -1542,12 +1550,18 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId);
     bucket.entries.set("repository-current/public.json", pointer);
     const historyKey = "repository-history/public.json";
+    const firstHistory = bucket.entries.get(historyKey);
     bucket.entries.delete(historyKey);
     const put = bucket.put.bind(bucket);
     bucket.put = async (key, ...args) => {
       if (key === historyKey) throw new Error("transient history write failure");
       return put(key, ...args);
     };
+    const withoutHistory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(withoutHistory.status, 503);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.id, firstId,
+      "reconcile history before replacing even a first-generation pointer without a predecessor");
+    bucket.entries.set(historyKey, firstHistory);
     const secondActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
     bucket.put = put;
     assert.equal(secondActivation.status, 503);
@@ -1577,7 +1591,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const staleEtag = await gateway.fetch(request(rollbackUrl, "POST", guard(secondId, "older-pointer-version")), env);
     assert.equal(staleEtag.status, 409);
     assert.equal(bucket.entries.get("repository-current/public.json").value.id, secondId);
-    assert.equal(bucket.entries.has(historyKey), false);
+    assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId],
+      "stale recovery requests must not rewrite pending history");
     const missing = await gateway.fetch(request(rollbackUrl, "POST", "{}"), env);
     assert.equal(missing.status, 400);
     const invalid = await gateway.fetch(request(rollbackUrl, "POST", guard("jammy-amd64-20261025T120100-r40210000000-public")), env);

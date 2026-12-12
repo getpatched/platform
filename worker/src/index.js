@@ -811,6 +811,8 @@ async function recordSnapshotActivation(env, channel, id, previousId = null, sui
     const ordered = [id, previousId, ...(previous?.snapshot_ids || [])]
       .filter(Boolean).filter((value, index, values) => values.indexOf(value) === index)
       .slice(0, SNAPSHOT_ROLLBACK_RETENTION + 1);
+    if (previous?.snapshot_ids.length === ordered.length &&
+        previous.snapshot_ids.every((value, index) => value === ordered[index])) return previous;
     const next = { channel, suite, architecture, snapshot_ids: ordered, updated_at: new Date().toISOString() };
     const saved = await writeRecord(env.RELEASES, key, next, loaded?.etag || null);
     if (saved) return next;
@@ -840,14 +842,12 @@ async function registerRepositorySnapshot(request, env, channel) {
   const snapshot = { id: body.id, channel, suite: target.suite, architecture: target.architecture,
     release_ids: [...body.release_ids].sort(), files, created_at: new Date().toISOString() };
   const prior = await readRecord(env.RELEASES, key);
-  if (prior && Object.hasOwn(prior.record, "active_pointer_etag")) {
-    snapshot.active_pointer_etag = prior.record.active_pointer_etag;
-  } else if (!prior) {
-    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
-    if (build && Object.hasOwn(build, "active_pointer_etag")) {
-      snapshot.active_pointer_etag = build.active_pointer_etag;
-    }
+  const binding = prior?.record ?? (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
+  const hasBinding = Boolean(binding && Object.hasOwn(binding, "active_pointer_etag"));
+  if (Object.hasOwn(body, "active_pointer_etag") && (!hasBinding || body.active_pointer_etag !== binding.active_pointer_etag)) {
+    return json({ error: "signed snapshot must match its registered build inventory binding" }, 409);
   }
+  if (hasBinding) snapshot.active_pointer_etag = binding.active_pointer_etag;
   if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...snapshot, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
   if (prior) return json({ error: "snapshot id is immutable and already registered" }, 409);
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
@@ -989,11 +989,11 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   }
   if (active?.record.id === id) {
     try { await recordSnapshotActivation(env, channel, id, active.record.previous_id, suite, architecture); }
-    catch (error) { return json({ error: String(error.message || error) }, 503); }
+    catch (error) { return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503); }
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
-  if (active?.record.previous_id || expectedActiveId !== undefined) {
+  if (active) {
     const history = await recordSnapshotActivation(env, channel, active.record.id, active.record.previous_id, suite, architecture);
     if (expectedActiveId !== undefined && !history.snapshot_ids.includes(id)) {
       return json({ error: "requested snapshot is outside the rollback history" }, 409);

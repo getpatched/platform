@@ -80,11 +80,13 @@ class AptSnapshotPublisher(unittest.TestCase):
         snapshot_id = "bookworm-amd64-20261025T120000-r123-public"
         with patch.object(PUBLISH, "verify_release"), patch.object(PUBLISH, "call", return_value=(201, {})) as call:
             PUBLISH.publish("https://repo.getpatched.dev", "public", snapshot_id, ["tiff-bookworm"], root, "0" * 40,
-                            "bookworm", "amd64")
+                            "bookworm", "amd64", build_manifest={"active_pointer_etag": None})
         registration = call.call_args_list[0]
         self.assertEqual(registration.args[:2], ("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST"))
         self.assertEqual(registration.kwargs["body"]["suite"], "bookworm")
         self.assertEqual(registration.kwargs["body"]["architecture"], "amd64")
+        self.assertIn("active_pointer_etag", registration.kwargs["body"])
+        self.assertIsNone(registration.kwargs["body"]["active_pointer_etag"])
         self.assertTrue(all(item["path"].startswith("dists/bookworm/") or item["path"] == "getpatched-archive-keyring.gpg"
                             for item in registration.kwargs["body"]["files"]))
 
