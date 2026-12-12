@@ -2897,7 +2897,7 @@ async function findDraftRelease(env, record, tag, kind) {
   if (!state.complete) {
     for (let scanned = 0; scanned < 5; scanned += 1) {
       const response = await githubRequest(env, `/repos/${record.repository}/releases?per_page=100&page=${state.next_page}`);
-      const releases = await response.json();
+      const releases = await githubJson(response);
       if (!Array.isArray(releases)) throw new Error("GitHub draft search returned invalid results");
       const ids = releases.filter((release) => release.draft === true && release.tag_name === tag).map((release) => release.id);
       if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) throw new Error("GitHub draft search returned an invalid release id");
@@ -2913,7 +2913,7 @@ async function findDraftRelease(env, record, tag, kind) {
     if (!finished) return undefined;
   }
   if (state.candidate_id === null) return null;
-  const draft = await (await githubRequest(env, `/repos/${record.repository}/releases/${state.candidate_id}`)).json();
+  const draft = await githubJson(await githubRequest(env, `/repos/${record.repository}/releases/${state.candidate_id}`));
   if (draft.id !== state.candidate_id || draft.draft !== true || draft.tag_name !== tag) {
     throw new Error("remembered release draft no longer matches the verified tag");
   }
@@ -2952,7 +2952,7 @@ async function ensureGithubRelease(env, record) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ tag_name: record.tag, name: record.tag, draft: true, prerelease: false, generate_release_notes: false }),
   });
-  const release = await created.json();
+  const release = await githubJson(created);
   await rememberDraftRelease(env, record, record.tag, "binary", release);
   return release;
 }
@@ -3024,10 +3024,10 @@ async function publishSourceAssets(env, record) {
     release = await findDraftRelease(env, record, tagName, "source");
     if (release === undefined) return null;
     if (!release) {
-      release = await (await githubRequest(env, `/repos/${record.repository}/releases`, {
+      release = await githubJson(await githubRequest(env, `/repos/${record.repository}/releases`, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ tag_name: tagName, target_commitish: record.source_commit, name: `Debian source ${record.tag.slice("getpatched/".length)}`, draft: true, prerelease: false, generate_release_notes: false }),
-      })).json();
+      }));
       await rememberDraftRelease(env, record, tagName, "source", release);
     }
   } else throw await githubHttpError(lookup, `GitHub source release lookup returned ${lookup.status}`);
@@ -3035,9 +3035,9 @@ async function publishSourceAssets(env, record) {
   if (!await syncReleaseAssets(env, record, release, assets, "source")) return null;
   if (release.draft) {
     await requireImmutableReleasesEnabled(env, record.repository);
-    const finalized = await (await githubRequest(env, `/repos/${record.repository}/releases/${release.id}`, {
+    const finalized = await githubJson(await githubRequest(env, `/repos/${record.repository}/releases/${release.id}`, {
       method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ draft: false }),
-    })).json();
+    }));
     if (finalized.immutable !== true) throw new Error("GitHub did not mark the source release immutable");
     await verifySourceReleaseTag(env, record, true);
     return finalized;
@@ -3069,7 +3069,7 @@ async function syncReleaseAssets(env, record, release, expectedAssets, kind) {
   let batch;
   do {
     const response = await githubRequest(env, `/repos/${owner}/${repo}/releases/${release.id}/assets?per_page=100&page=${page}`);
-    batch = await response.json();
+    batch = await githubJson(response);
     if (!Array.isArray(batch) || batch.some((asset) => !names.has(asset.name))) {
       throw new Error("GitHub release contains assets outside the verified manifest");
     }
@@ -3094,7 +3094,7 @@ async function syncReleaseAssets(env, record, release, expectedAssets, kind) {
         throw new Error(`starter asset metadata is invalid for ${asset.name}`);
       }
       if (Date.now() - created < 16 * 60 * 1000) return false;
-      const current = await (await githubRequest(env, `/repos/${owner}/${repo}/releases/assets/${remote.id}`)).json();
+      const current = await githubJson(await githubRequest(env, `/repos/${owner}/${repo}/releases/assets/${remote.id}`));
       if (current.id !== remote.id || current.name !== asset.name || current.state !== "starter" || current.size !== 0 || current.created_at !== remote.created_at) {
         throw new Error(`starter asset changed before recovery: ${asset.name}`);
       }
@@ -3109,11 +3109,11 @@ async function syncReleaseAssets(env, record, release, expectedAssets, kind) {
       if (await sha256Hex(bytes) !== asset.sha256) throw new Error(`staged asset ${asset.name} failed SHA-256 verification`);
       const uploadUrl = new URL(release.upload_url.replace("{?name,label}", ""));
       uploadUrl.searchParams.set("name", asset.name);
-      remote = await (await githubUpload(uploadUrl, env, {
+      remote = await githubJson(await githubUpload(uploadUrl, env, {
         method: "POST",
         headers: { "content-type": staged.httpMetadata?.contentType || "application/octet-stream", "content-length": String(bytes.byteLength) },
         body: bytes,
-      })).json();
+      }));
       if (remote.name !== asset.name || !remote.url) throw new Error(`GitHub upload response is invalid for ${asset.name}`);
       remoteAssets.push(remote);
     }
@@ -3138,7 +3138,7 @@ async function assetReadback(env, release, name) {
     let assets;
     do {
       const response = await githubRequest(env, `/repos/${release.owner?.login || release.owner}/${release.name}/releases/${release.id}/assets?per_page=100&page=${page}`);
-      assets = await response.json();
+      assets = await githubJson(response);
       asset = assets.find((candidate) => candidate.name === name);
       page += 1;
     } while (!asset && assets.length === 100);
@@ -3163,7 +3163,7 @@ async function auditPublicRelease(env, record) {
     throw new Error("public release is missing its immutable release id or verified asset manifest");
   }
   const response = await githubRequest(env, `/repos/${record.repository}/releases/${record.public_release_id}`);
-  const release = await response.json();
+  const release = await githubJson(response);
   if (release.draft || release.immutable !== true || release.tag_name !== record.tag) {
     throw new Error("public GitHub release is not immutable or no longer matches its release tag");
   }
@@ -3177,7 +3177,7 @@ async function auditPublicSourceRelease(env, record) {
     throw new Error("public source release is missing its immutable release id or verified source manifest");
   }
   const response = await githubRequest(env, `/repos/${record.repository}/releases/${record.source_release_id}`);
-  const release = await response.json();
+  const release = await githubJson(response);
   if (release.draft || release.immutable !== true || release.tag_name !== sourceReleaseTag(record) || release.tag_name !== record.source_release_tag) {
     throw new Error("public source release is not immutable or no longer matches its source tag");
   }
@@ -3225,7 +3225,7 @@ async function publishAssets(env, record) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ draft: false }),
   });
-  const finalized = await published.json();
+  const finalized = await githubJson(published);
   if (finalized.immutable !== true) throw new Error("GitHub did not mark the published release immutable");
   return finalized;
 }
