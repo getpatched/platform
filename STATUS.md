@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Libxml2 builds on maintained branches — 12 December 2026 UTC
+
+Package CI now starts on pushes to `getpatched/focal`, `getpatched/debian-bookworm`, and `getpatched/debian-trixie`. All nine automatic target jobs passed on the actual merge commits. The maintained Trixie branch built its Trixie `+getpatched4` recipe. Each run verified the pinned inputs, upstream cases, and temporary signed binary installation. The existing libxml2 sponsor window still ends on 14 December at 07:11:05.031 UTC. [Focal push](https://github.com/getpatched/packaging-libxml2/actions/runs/48934645556) · [Bookworm push](https://github.com/getpatched/packaging-libxml2/actions/runs/48934551457) · [Trixie push](https://github.com/getpatched/packaging-libxml2/actions/runs/48934570532)
+
 ## Libarchive builds on maintained branches — 12 December 2026 UTC
 
 Package CI now starts on pushes to `getpatched/focal` and `getpatched/debian-trixie`. The automatic runs on both merge commits passed the Ubuntu Focal and Debian Trixie amd64 builds, tests, and temporary signed installs. The weekly schedule still checks source and dependency drift. [Focal push run](https://github.com/getpatched/packaging-libarchive/actions/runs/48933169440) · [Trixie push run](https://github.com/getpatched/packaging-libarchive/actions/runs/48933168491)
