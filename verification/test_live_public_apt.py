@@ -107,8 +107,23 @@ class LivePublicAptMetadata(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "immediate public"):
             LIVE_APT.live_target_policy(policy, "libxml2", "ubuntu-focal-amd64")
-        with self.assertRaisesRegex(ValueError, "immediate public"):
-            LIVE_APT.live_target_policy(policy, "poppler", "debian-bookworm-amd64")
+        for suite in ("bookworm", "trixie"):
+            target_id = f"debian-{suite}-amd64"
+            with self.subTest(target=target_id):
+                with self.assertRaisesRegex(ValueError, "immediate public"):
+                    LIVE_APT.live_target_policy(policy, "poppler", target_id)
+                policy["targets"][target_id]["repository"]["enabled"] = True
+                target = LIVE_APT.live_target_policy(policy, "poppler", target_id)
+                self.assertEqual((target["suite"], target["architecture"]), (suite, "amd64"))
+
+    def test_live_vendor_cli_keeps_the_ubuntu_alias(self):
+        for flag in ("--live-vendor-sources", "--live-ubuntu-sources"):
+            with self.subTest(flag=flag), tempfile.TemporaryDirectory() as output, (
+                patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", "libgit2",
+                             "--target-id", "ubuntu-jammy-amd64", "--output", output, flag])
+            ), patch.object(LIVE_APT, "verify_live_source") as verify:
+                LIVE_APT.main()
+                self.assertTrue(verify.call_args.args[0].live_vendor_sources)
 
     def test_clean_client_script_passes_bash_parser(self):
         script = ROOT / "scripts" / "verify-live-public-apt-client.sh"
