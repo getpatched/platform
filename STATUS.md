@@ -363,7 +363,7 @@
 
 ### Next actions
 
-1. Wait for Canonical's Ubuntu Snapshot object URLs to recover or establish an officially supported alternate fetch path that preserves the signed snapshot indexes and package-hash verification. Then retry the four failed Focal targets sequentially; do not merge their PRs until the required checks pass.
+1. Wait for Canonical's Ubuntu Snapshot object URLs to recover or establish an officially supported alternate fetch path that preserves the signed snapshot indexes and package-hash verification. That checkpoint called for rerunning the failed Focal jobs. The [maintained-target verification](#tiff-maintained-targets-and-release-gates--12-december-2026-utc) records the passing TIFF Focal replacement.
 2. Keep the production release workflow unchanged while the scheduler gap is unresolved and no production publication is authorized. Recheck scheduled delivery independently; do not infer a 168-hour promotion before 14 December.
 3. Resolve the remaining scanner, baseline, and sponsor gates before release. The TIFF Focal source check was resolved in the [maintained-target verification](#tiff-maintained-targets-and-release-gates--12-december-2026-utc).
 
