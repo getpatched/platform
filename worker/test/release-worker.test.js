@@ -1460,7 +1460,8 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
   const builderAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
   const stagingAuthorization = `Bearer ${signedOidcToken(privateKey, {}, privateKey, keyId)}`;
     const builderReleaseAuthorization = `Bearer ${signedOidcToken(privateKey, { ...snapshotClaims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
-  const firstId = "focal-20261025T120000-r40210000000-public";
+  const buildStamp = new Date(Date.now() - 3_600_000).toISOString().slice(0, 19).replace(/[-:]/g, "");
+  const firstId = `focal-${buildStamp}-r40210000000-public`;
   const contents = new Map([
     ["dists/focal/Release", "Origin: GetPatched\nSuite: focal\n"],
     ["dists/focal/InRelease", "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA256\n\nOrigin: GetPatched\n"],
@@ -1646,6 +1647,15 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     bucket.entries.delete(firstRecordKey);
     const prunedSigningState = await gateway.fetch(request(signingStateUrl.replace(secondId, firstId), "GET"), env);
     assert.deepEqual(await prunedSigningState.json(), { id: firstId, state: "superseded" });
+    const historyRecord = bucket.entries.get(historyKey);
+    bucket.entries.set(historyKey, { ...historyRecord, value: {
+      ...historyRecord.value,
+      snapshot_ids: [secondId, ...Array.from({ length: 5 }, (_, number) => `focal-${buildStamp}-r${number}-public`)],
+    } });
+    const evictedSigningState = await gateway.fetch(request(signingStateUrl.replace(secondId, firstId), "GET"), env);
+    assert.deepEqual(await evictedSigningState.json(), { id: firstId, state: "superseded" },
+      "a completed target remains recognizable beyond the rollback history");
+    bucket.entries.set(historyKey, historyRecord);
     bucket.entries.set(firstRecordKey, firstRecord);
     const neverActiveId = "focal-20261025T120200-r40210000000-public";
     const registeredOnly = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST",

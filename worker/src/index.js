@@ -847,9 +847,21 @@ async function recordSnapshotActivation(env, channel, id, previousId = null, sui
     const ordered = [id, previousId, ...(previous?.snapshot_ids || [])]
       .filter(Boolean).filter((value, index, values) => values.indexOf(value) === index)
       .slice(0, SNAPSHOT_ROLLBACK_RETENTION + 1);
+    // Keep retry receipts for the staging window independently of rollback retention.
+    const now = Date.now();
+    const priorCompleted = previous?.completed_build_ids || [];
+    if (!Array.isArray(priorCompleted) || priorCompleted.some((value) => !validSnapshotId(value, channel, suite, architecture))) {
+      throw new Error("repository snapshot completion history is invalid");
+    }
+    const completedBuildIds = [...new Set([id, previousId, ...priorCompleted].filter((value) => {
+      const stamp = snapshotTimestampFromId(value, suite, architecture);
+      return stamp !== null && stamp > now - SNAPSHOT_BUILD_RECOVERY_MS && stamp <= now + 5 * 60 * 1000;
+    }))];
     if (previous?.snapshot_ids.length === ordered.length &&
-        previous.snapshot_ids.every((value, index) => value === ordered[index])) return previous;
-    const next = { channel, suite, architecture, snapshot_ids: ordered, updated_at: new Date().toISOString() };
+        previous.snapshot_ids.every((value, index) => value === ordered[index]) &&
+        JSON.stringify(priorCompleted) === JSON.stringify(completedBuildIds)) return previous;
+    const next = { channel, suite, architecture, snapshot_ids: ordered,
+      completed_build_ids: completedBuildIds, updated_at: new Date(now).toISOString() };
     const saved = await writeRecord(env.RELEASES, key, next, loaded?.etag || null);
     if (saved) return next;
   }
@@ -943,7 +955,9 @@ async function readSnapshotSigningState(request, env, channel, id) {
   }
   if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
   const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
-  if (Array.isArray(history?.snapshot_ids) && history.snapshot_ids.includes(id)) return json({ id, state: "superseded" });
+  if ([history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id))) {
+    return json({ id, state: "superseded" });
+  }
   if (!snapshot) return json({ id, state: "unregistered" });
   return json({ id, state: "registered", signature_files: snapshot.signature_files ?? null });
 }
