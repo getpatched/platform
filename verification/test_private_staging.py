@@ -216,7 +216,7 @@ class PrivateStagingManifest(unittest.TestCase):
                 headers = Message()
                 headers["Retry-After"] = str(wait)
                 responses = [
-                    urllib.error.HTTPError(endpoint, 503, "rate limited", headers, io.BytesIO(b"upstream details"))
+                    urllib.error.HTTPError(endpoint, 429, "rate limited", headers, io.BytesIO(b"upstream details"))
                     for _ in range(3 if wait == 60 else 1)
                 ]
                 if wait == 75:
@@ -236,6 +236,20 @@ class PrivateStagingManifest(unittest.TestCase):
                     else:
                         sleep.assert_not_called()
                         self.assertEqual(request.call_count, 1)
+
+    def test_registration_honors_service_retry_after_without_rate_limit_backoff(self):
+        endpoint = "https://repo.getpatched.dev/internal/releases"
+        headers = Message()
+        headers["Retry-After"] = "1"
+        responses = [urllib.error.HTTPError(endpoint, 503, "unavailable", headers, io.BytesIO()) for _ in range(3)]
+        responses.append(urllib.error.HTTPError(endpoint, 409, "conflict", Message(), io.BytesIO()))
+        with patch.object(STAGE.PUBLISH, "request_token", return_value="test"), patch.object(
+            STAGE.PUBLISH, "open_without_redirect", side_effect=responses
+        ) as request, patch.object(STAGE.time, "sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "HTTP 409"):
+                STAGE.call(endpoint, "POST", body={})
+            self.assertEqual(request.call_count, 4)
+            self.assertEqual([call.args for call in sleep.call_args_list], [(1,), (2,), (4,)])
 
     def test_authenticated_staging_does_not_follow_redirects(self):
         calls = []

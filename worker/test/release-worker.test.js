@@ -2468,7 +2468,7 @@ test("release gate requires the named successful package job and exact tested so
       immutableHeaders = headers;
       immutablePolicy = policy;
       const throttled = await register();
-      assert.equal(throttled.status, 503);
+      assert.equal(throttled.status, 429);
       assert.equal(throttled.headers.get("retry-after"), String(wait));
       assert.deepEqual(await throttled.json(), { error: "GitHub rate limited the release repository protection check" });
     }
@@ -2502,20 +2502,20 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal((await register()).status, 503);
     sourceReleaseTagStatus = 429;
     const sourceTagThrottled = await register();
-    assert.equal(sourceTagThrottled.status, 503);
+    assert.equal(sourceTagThrottled.status, 429);
     assert.equal(sourceTagThrottled.headers.get("retry-after"), "60");
     assert.equal(env.RELEASES.entries.size, 0);
     sourceReleaseTagStatus = 200;
     releaseTagStatus = 429;
     const provenanceThrottle = await register();
-    assert.equal(provenanceThrottle.status, 503);
+    assert.equal(provenanceThrottle.status, 429);
     assert.equal(provenanceThrottle.headers.get("retry-after"), "60");
     assert.deepEqual(await provenanceThrottle.json(), { error: "GitHub rate limited the release provenance check" });
     assert.equal(env.RELEASES.entries.size, 0);
     releaseTagStatus = 200;
     signerErrors = [{ type: "RATE_LIMITED", message: "private upstream details" }];
     const graphThrottle = await register();
-    assert.equal(graphThrottle.status, 503);
+    assert.equal(graphThrottle.status, 429);
     assert.equal(graphThrottle.headers.get("retry-after"), "75");
     assert.deepEqual(await graphThrottle.json(), { error: "GitHub rate limited the release provenance check" });
     signerErrors = [{ type: "FORBIDDEN", message: "private upstream details" }];

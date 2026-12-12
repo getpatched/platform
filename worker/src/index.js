@@ -2690,7 +2690,7 @@ async function registerRelease(request, env) {
 function registrationGithubRetry(error, operation) {
   if (error.githubRetryAfter !== undefined) {
     const message = error.githubRateLimited ? `GitHub rate limited the ${operation}` : `GitHub ${operation} is temporarily unavailable`;
-    const response = json({ error: message }, 503);
+    const response = json({ error: message }, error.githubRateLimited ? 429 : 503);
     response.headers.set("retry-after", String(error.githubRetryAfter));
     return response;
   }
