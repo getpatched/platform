@@ -168,6 +168,8 @@ def verify_signed_indexes(suite, architecture, release, directory):
             raise ValueError(f"signed Release does not list required index {base}")
         for variant, decompress in ((path, lzma.decompress), (base + ".gz", gzip.decompress)):
             if variant not in signed:
+                if any(variant in entries for entries in other_checksums.values()):
+                    raise ValueError(f"signed Release has no SHA256 entry for advertised index {variant}")
                 continue
             digest, size = signed[variant]
             relative = Path(variant)
