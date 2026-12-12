@@ -552,9 +552,7 @@ class MemoryAssetBucket extends MemoryBucket {
     this.assets = new Map();
   }
   async put(key, body, options) {
-    if (key.startsWith("release-state/") || key.startsWith("release-reconciliation-lock/") ||
-        key.startsWith("release-reconciliation/") || key.startsWith("release-publication-progress/") ||
-        key.startsWith("release-draft-search/")) return super.put(key, body, options);
+    if (!options.sha256) return super.put(key, body, options);
     if (options.onlyIf.etagDoesNotMatch === "*" && this.assets.has(key)) return null;
     const bytes = Buffer.from(await new Response(body).arrayBuffer());
     const digest = createHash("sha256").update(bytes).digest();
@@ -1605,6 +1603,26 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(leaseLostActivation.status, 409);
     assert.match((await leaseLostActivation.json()).error, /lost its reconciliation lease/);
     assert.equal(bucket.entries.get("repository-current/public.json").etag, pointer.etag);
+    const pointerKey = "repository-current/public.json";
+    const originalPut = bucket.put.bind(bucket);
+    bucket.put = async (key, body, options) => {
+      if (key === pointerKey && JSON.parse(body).id === secondId) {
+        await originalPut(pointerKey, JSON.stringify({
+          ...pointer.value, revision: "inventory-transition", inventory_etag: pointer.etag,
+          inventory_pending: { key: "release-state/new-release.json", state: "public" },
+        }), { onlyIf: { etagMatches: pointer.etag } });
+      }
+      return originalPut(key, body, options);
+    };
+    const fencedActivation = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    bucket.put = originalPut;
+    assert.equal(fencedActivation.status, 409);
+    assert.equal(bucket.entries.get(pointerKey).value.id, firstId,
+      "an inventory fence must invalidate a delayed activation even after its lease check");
+    const pendingInventory = await gateway.fetch(request(activateSecond, "POST", "{}"), env);
+    assert.equal(pendingInventory.status, 409);
+    assert.match((await pendingInventory.json()).error, /unfinished release transition/);
+    bucket.entries.set(pointerKey, pointer);
     const historyKey = "repository-history/public.json";
     const firstHistory = bucket.entries.get(historyKey);
     bucket.entries.delete(historyKey);
@@ -1660,6 +1678,23 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(invalid.status, 400);
     const denied = await gateway.fetch(stagingRequest(rollbackUrl, "POST", guard(secondId)), env);
     assert.equal(denied.status, 401);
+    const previousGet = bucket.get.bind(bucket);
+    const priorPointer = bucket.entries.get(pointerKey);
+    const priorHistory = bucket.entries.get(historyKey);
+    bucket.get = async (key) => {
+      if (key === historyKey) {
+        bucket.entries.set(pointerKey, { value: { ...priorPointer.value, id: firstId, previous_id: secondId }, etag: "newer-pointer" });
+        bucket.entries.set(historyKey, { value: { ...priorHistory.value, snapshot_ids: [firstId, secondId] }, etag: "newer-history" });
+      }
+      return previousGet(key);
+    };
+    const delayedRepair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
+    bucket.get = previousGet;
+    assert.equal(delayedRepair.status, 503);
+    assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId, secondId],
+      "a late repair cannot prepend its snapshot to newer rollback history");
+    bucket.entries.set(pointerKey, priorPointer);
+    bucket.entries.set(historyKey, priorHistory);
     const repair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
     assert.equal(repair.status, 200);
     assert.equal((await repair.json()).replay, true);

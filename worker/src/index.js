@@ -271,6 +271,16 @@ function snapshotInventoryLeaseKey(targetId) {
   return `release-reconciliation-lock/inventory/${targetId}.json`;
 }
 
+function targetFromRelease(record) {
+  const id = record.target_id || "ubuntu-focal-amd64";
+  for (const [suite, architectures] of Object.entries(REPOSITORY_TARGETS)) {
+    for (const [architecture, target] of Object.entries(architectures)) {
+      if (target === id) return repositoryTarget(suite, architecture);
+    }
+  }
+  throw requestError("release repository target is unsupported", 409);
+}
+
 function validSnapshotId(id, channel, suite, architecture) {
   const channelPattern = channel === "public" || channel === "early" ? channel : "(?!)";
   const prefix = suite === "focal" && architecture === "amd64" ? "focal-" : `${suite}-${architecture}-`;
@@ -529,7 +539,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     throw new Error("repository snapshot activation history is invalid; retention stopped");
   }
   if (activeId) {
-    try { await recordSnapshotActivation(env, channel, activeId, pointer.previous_id, suite, architecture); }
+    try { await reconcileSnapshotHistory(env, channel, target, active); }
     catch { throw new Error("repository snapshot activation history could not be reconciled; retention stopped"); }
   }
   const updatedHistory = (await readRecord(env.RELEASES, historyKey))?.record;
@@ -567,7 +577,13 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
   const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
   const remainingBuilds = new Set([...retainedBuilds, ...expiredBuilds.slice(buildBatch.length).map(({ id }) => id)]);
-  const snapshotBatch = candidates.filter((id) => !remainingBuilds.has(id)).slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
+  const retiring = active?.record.retiring_id;
+  const snapshotBatch = candidates.filter((id) => !remainingBuilds.has(id));
+  if (retiring && snapshotBatch.includes(retiring)) {
+    snapshotBatch.splice(snapshotBatch.indexOf(retiring), 1);
+    snapshotBatch.unshift(retiring);
+  }
+  snapshotBatch.splice(MAX_RETENTION_DELETIONS_PER_CHANNEL);
   let deletedObjects = 0;
   // A retry must never see an unsigned manifest survive its signed record.
   for (const build of buildBatch) {
@@ -584,14 +600,21 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     const stored = await readRecord(env.RELEASES, key);
     if (!stored || stored.record.retired === true) return;
     await assertSnapshotSafe();
-    const fenced = { ...(active?.record || { id: null, channel }), revision: crypto.randomUUID(),
-      inventory_etag: snapshotInventoryBinding(active), retiring_id: id };
-    if (!await writeRecord(env.RELEASES, currentKey, fenced, active?.etag ?? null)) {
-      throw requestError("repository pointer moved before retention could fence activation", 409);
-    }
-    active = await readRecord(env.RELEASES, currentKey);
-    if (active?.record.revision !== fenced.revision) {
-      throw requestError("repository pointer moved during retention", 409);
+    const pendingId = active?.record.retiring_id;
+    if (pendingId !== id) {
+      if (pendingId) {
+        const pending = (await readRecord(env.RELEASES, snapshotKey(channel, pendingId)))?.record;
+        if (pending && pending.retired !== true) throw requestError("another snapshot retirement is unfinished", 409);
+      }
+      const fenced = { ...(active?.record || { id: null, channel }), revision: crypto.randomUUID(),
+        inventory_etag: snapshotInventoryBinding(active), retiring_id: id };
+      if (!await writeRecord(env.RELEASES, currentKey, fenced, active?.etag ?? null)) {
+        throw requestError("repository pointer moved before retention could fence activation", 409);
+      }
+      active = await readRecord(env.RELEASES, currentKey);
+      if (active?.record.revision !== fenced.revision) {
+        throw requestError("repository pointer moved during retention", 409);
+      }
     }
     await assertSnapshotSafe();
     if (!await writeRecord(env.RELEASES, key, { ...stored.record, retired: true }, stored.etag)) {
@@ -720,6 +743,50 @@ function snapshotInventoryBinding(active) {
 
 function snapshotBindingMatches(expected, active) {
   return expected === snapshotInventoryBinding(active);
+}
+
+// Fence pending release-state changes on the same objects that activation updates.
+// A stale activation either commits before this fence or loses its pointer CAS.
+async function updateSnapshotInventory(env, target, channels, releaseKey, state, transform) {
+  return withReleaseLease(env, snapshotInventoryLeaseKey(target.targetId), async (assertLease) => {
+    const pending = { key: releaseKey, state };
+    const fenced = [];
+    for (const channel of channels) {
+      const key = repositoryCurrentKey(channel, target);
+      for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+        const pointer = await readRecord(env.RELEASES, key);
+        const previous = pointer?.record.inventory_pending;
+        if (previous && (previous.key !== releaseKey || previous.state !== state) &&
+            !await releaseTransitionFinished(env, previous)) {
+          throw requestError("repository inventory has an unfinished release transition", 409);
+        }
+        const next = { ...(pointer?.record || { id: null, channel }), revision: crypto.randomUUID(),
+          inventory_pending: pending, inventory_etag: snapshotInventoryBinding(pointer) };
+        await assertLease();
+        const saved = await writeRecord(env.RELEASES, key, next, pointer?.etag ?? null);
+        if (saved) {
+          fenced.push({ key, record: next, etag: saved.etag });
+          break;
+        }
+        if (attempt === MAX_RETRIES - 1) throw requestError("repository pointer moved while fencing release inventory", 409);
+      }
+    }
+    const next = await updateState(env.RELEASES, releaseKey, transform, assertLease);
+    for (const pointer of fenced) {
+      const { inventory_pending, inventory_etag, ...record } = pointer.record;
+      await assertLease();
+      // Rollback or retention may have moved the pointer while retaining the fence.
+      // A forward activation can clear it after confirming the release state.
+      await writeRecord(env.RELEASES, pointer.key, { ...record, revision: crypto.randomUUID() }, pointer.etag);
+    }
+    return next;
+  });
+}
+
+async function releaseTransitionFinished(env, pending) {
+  if (typeof pending.key !== "string" || !/^release-state\/[a-z0-9][a-z0-9-]*\.json$/.test(pending.key)) return false;
+  const record = (await readRecord(env.RELEASES, pending.key))?.record;
+  return record?.state === pending.state || record?.state === "public";
 }
 
 async function readSnapshotReleaseAsset(request, env, channel, id, name) {
@@ -877,10 +944,13 @@ function snapshotHistoryKey(channel, suite = "focal", architecture = "amd64") {
     : `repository-history/${channel}/${suite}/${architecture}.json`;
 }
 
-async function recordSnapshotActivation(env, channel, id, previousId = null, suite = "focal", architecture = "amd64") {
+async function reconcileSnapshotHistory(env, channel, target, active) {
+  const { suite, architecture } = target;
+  const { id, previous_id: previousId = null } = active.record;
   if (previousId !== null && !validSnapshotId(previousId, channel, suite, architecture)) {
     throw new Error("previous snapshot ID is invalid");
   }
+  const pointerKey = repositoryCurrentKey(channel, target);
   const key = snapshotHistoryKey(channel, suite, architecture);
   for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
     const loaded = await readRecord(env.RELEASES, key);
@@ -904,6 +974,10 @@ async function recordSnapshotActivation(env, channel, id, previousId = null, sui
       const stamp = snapshotTimestampFromId(value, suite, architecture);
       return stamp !== null && stamp > now - SNAPSHOT_BUILD_RECOVERY_MS && stamp <= now + 5 * 60 * 1000;
     }))];
+    // Load history first so a newer history write always invalidates this CAS.
+    if ((await readRecord(env.RELEASES, pointerKey))?.etag !== active.etag) {
+      throw requestError("repository pointer moved before history reconciliation", 409);
+    }
     if (previous?.snapshot_ids.length === ordered.length &&
         previous.snapshot_ids.every((value, index) => value === ordered[index]) &&
         JSON.stringify(priorCompleted) === JSON.stringify(completedBuildIds)) return previous;
@@ -1130,6 +1204,9 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
   }
   if (expectedActiveId === undefined && active?.record.id !== id) {
+    if (active?.record.inventory_pending && !await releaseTransitionFinished(env, active.record.inventory_pending)) {
+      return json({ error: "repository inventory has an unfinished release transition" }, 409);
+    }
     const pointerBound = Object.hasOwn(snapshot, "active_pointer_etag");
     if (pointerBound && !snapshotBindingMatches(snapshot.active_pointer_etag, active)) {
       return json({ error: "active snapshot changed since build inventory; rebuild before publishing" }, 409);
@@ -1162,19 +1239,22 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     }
   }
   if (active?.record.id === id) {
-    try { await recordSnapshotActivation(env, channel, id, active.record.previous_id, suite, architecture); }
+    try { await reconcileSnapshotHistory(env, channel, target, active); }
     catch (error) { return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503); }
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
-  if (active) {
-    const history = await recordSnapshotActivation(env, channel, active.record.id, active.record.previous_id, suite, architecture);
+  if (active?.record.id) {
+    const history = await reconcileSnapshotHistory(env, channel, target, active);
     if (expectedActiveId !== undefined && !history.snapshot_ids.includes(id)) {
       return json({ error: "requested snapshot is outside the rollback history" }, 409);
     }
   }
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
   if (active?.record.retiring_id) next.retiring_id = active.record.retiring_id;
+  if (expectedActiveId !== undefined && active?.record.inventory_pending) {
+    next.inventory_pending = active.record.inventory_pending;
+  }
   const writePointer = async () => {
     await assertLease();
     const confirmedSnapshot = await readRecord(env.RELEASES, key);
@@ -1194,7 +1274,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     })
     : await writePointer();
   if (!saved) return json({ error: "repository pointer changed concurrently; retry activation" }, 409);
-  try { await recordSnapshotActivation(env, channel, id, active?.record.id || null, suite, architecture); }
+  try { await reconcileSnapshotHistory(env, channel, target, { record: next, etag: saved.etag }); }
   catch (error) { return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503); }
   const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
   return json({ id, channel, active: true, cleanup_pending: cleanupPending }, 201);
@@ -2078,6 +2158,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
   if (record.state === "sponsor-period" && record.sponsor_publication_complete === true && !record.sponsor_clock_pending) {
     return { record, status: 200 };
   }
+  const target = targetFromRelease(record);
   let pending = record;
   if (record.state === "prepared") {
     if (!Number.isSafeInteger(record.source_release_id)) throw requestError("release and public source must be prepared", 409);
@@ -2088,7 +2169,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
         throw requestError(`private sponsor publication is incomplete or failed integrity check: ${asset.name}`, 409);
       }
     }
-    pending = await withReleaseLease(env, snapshotInventoryLeaseKey(record.target_id || "ubuntu-focal-amd64"), () => updateState(env.RELEASES, key, (current) => {
+    pending = await updateSnapshotInventory(env, target, ["early"], key, "sponsor-period", (current) => {
       if (current.state === "sponsor-period" && current.sponsor_publication_complete === true) return current;
       if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || current.release_checks_passed !== true ||
           !Number.isSafeInteger(current.source_release_id)) {
@@ -2096,18 +2177,12 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
       }
       return { ...current, state: "sponsor-period", sponsor_publication_complete: true,
         sponsor_clock_pending: true, public_after: "9999-12-31T23:59:59.999Z" };
-    }));
+    });
   }
   if (pending.state !== "sponsor-period" || pending.sponsor_publication_complete !== true) {
     throw requestError("release and public source must be prepared", 409);
   }
   if (!pending.sponsor_clock_pending) return { record: pending, status: 200 };
-  const targetId = pending.target_id || "ubuntu-focal-amd64";
-  const targetEntry = Object.entries(REPOSITORY_TARGETS).flatMap(([suite, architectures]) =>
-    Object.entries(architectures).map(([architecture, target]) => ({ suite, architecture, target })))
-    .find((entry) => entry.target === targetId);
-  if (!targetEntry) throw requestError("release repository target is unsupported", 409);
-  const target = repositoryTarget(targetEntry.suite, targetEntry.architecture);
   return withReleaseLease(env, snapshotLeaseKey("early", target.suite, target.architecture), async () => {
   const pointer = await readRecord(env.RELEASES, repositoryCurrentKey("early", target));
   const health = await activeSnapshotHealth(env, "early", pointer?.record.id, target.suite, target.architecture);
@@ -2249,11 +2324,12 @@ async function writeRecord(bucket, key, record, etag) {
   return bucket.put(key, JSON.stringify(record), options);
 }
 
-async function updateState(bucket, key, transform) {
+async function updateState(bucket, key, transform, assertLease) {
   for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
     const previous = await readRecord(bucket, key);
     if (!previous) throw new Error("release state does not exist");
     const next = transform(previous.record);
+    await assertLease?.();
     const saved = await writeRecord(bucket, key, next, previous.etag);
     if (saved) return next;
   }
@@ -3035,7 +3111,8 @@ async function publishOneUnlocked(env, key, now) {
   if (sponsorDeadline && now < sponsorDeadline) return;
   const release = await publishAssets(env, record);
   if (!release) return false;
-  await withReleaseLease(env, snapshotInventoryLeaseKey(record.target_id || "ubuntu-focal-amd64"), () => updateState(env.RELEASES, key, (current) => {
+  const channels = record.state === "sponsor-period" ? ["public"] : ["public", "early"];
+  await updateSnapshotInventory(env, targetFromRelease(record), channels, key, "public", (current) => {
     if (current.state === "public") return current;
     if (current.state === "sponsor-period" && now < parseSponsorDeadline(current.public_after)) throw new Error("promotion deadline has not arrived");
     if (current.state === "sponsor-period" && JSON.stringify(verifiedReleaseAssets(current)) !== JSON.stringify(verifiedReleaseAssets(record))) {
@@ -3049,7 +3126,7 @@ async function publishOneUnlocked(env, key, now) {
       staging_cleanup_after: new Date(now.getTime() + PUBLIC_RELEASE_STAGING_RECOVERY_MS).toISOString(),
       verified_assets: verifiedReleaseAssets(current),
     };
-  }));
+  });
 }
 
 async function reconcile(env, now = new Date()) {
