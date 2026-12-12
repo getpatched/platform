@@ -384,11 +384,14 @@ class LivePublicAptMetadata(unittest.TestCase):
             ):
                 binaries = target["binaryPackages"] if scenario == "present" else []
                 source_index = f"Package: {source}\nVersion: {version}\n" if binaries else ""
+                if binaries:
+                    source_index += f"\nPackage: {source}\nVersion: 1.0+getpatched1\n"
                 if scenario == "malformed-index":
                     source_index = "invalid control paragraph"
                 indexes.return_value = ({
                     "main/binary-amd64/Packages.xz": "\n".join(
-                        f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n" for name in binaries),
+                        f"Package: {name}\nSource: {source}\nVersion: {indexed_version}\nArchitecture: amd64\n"
+                        for indexed_version in (version, "1.0+getpatched1") for name in binaries),
                     "main/source/Sources.xz": source_index,
                 }, [])
                 message = ("malformed Debian control paragraph" if scenario == "malformed-index"
@@ -419,12 +422,13 @@ class LivePublicAptMetadata(unittest.TestCase):
         version = target["packageVersion"]
         index = "\n".join(f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n"
                           for name in target["binaryPackages"])
-        for duplicate_source in (source, "different-source"):
+        for duplicate_source, duplicate_version in ((source, version), ("different-source", version),
+                                                     (source, f"0:{version}")):
             duplicate = (f"Package: {target['binaryPackages'][0]}\nSource: {duplicate_source}\n"
-                         f"Version: {version}\nArchitecture: all\n")
+                         f"Version: {duplicate_version}\nArchitecture: all\n")
             indexes = {"main/binary-amd64/Packages.xz": f"{index}\n{duplicate}", "main/source/Sources.xz": ""}
             with (
-                self.subTest(source=duplicate_source),
+                self.subTest(source=duplicate_source, version=duplicate_version),
                 tempfile.TemporaryDirectory() as output,
                 patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
                              "--target-id", target_id, "--output", output]),
@@ -438,6 +442,13 @@ class LivePublicAptMetadata(unittest.TestCase):
             ):
                 LIVE_APT.main()
             verify_file.assert_not_called()
+
+    def test_client_checks_the_authenticated_inrelease_before_package_operations(self):
+        script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
+        checksum = script.index("sha256sum --check --strict /evidence/public-inrelease.sha256")
+        self.assertLess(script.index("  apt-get update\n"), checksum)
+        self.assertLess(script.index("  apt-get update --error-on=any\n"), checksum)
+        self.assertLess(checksum, script.index("apt-get install"))
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()

@@ -16,6 +16,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_environment import verify_exact_archive_imports
+from debian_versions import debian_version_compare
 from platform_policy import apt_inrelease_checksums, apt_source_list, package_archive_profile, target_profile
 
 
@@ -451,7 +452,8 @@ def main():
         "archive-keyring.gpg", "binary-artifacts.tsv", "client-input.tsv", "client-result.txt",
         "client.log", "metadata-verification.json", "metadata-verification-state.json",
         "promotion-release-verification.json", "promotion-release-failure.json", "signed-index-verification.json",
-        "source-artifacts.tsv", "sources.list", "vendor-inrelease.sha256", "verification-failure.json",
+        "source-artifacts.tsv", "sources.list", "public-inrelease.sha256", "vendor-inrelease.sha256",
+        "verification-failure.json",
     ):
         (args.output / filename).unlink(missing_ok=True)
     state_path = args.output / "metadata-verification-state.json"
@@ -525,13 +527,15 @@ def verify_live_source(args):
         index_checkpoint = args.output / "signed-index-verification.json"
         index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         expected_binaries = set(target["binaryPackages"])
+        expected_version = target["packageVersion"]
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
                            if fields.get("architecture") in {architecture, "all"}
-                           and fields.get("version") == target.get("packageVersion")
-                           and (fields.get("package") in expected_binaries or source_name(fields) == args.source)]
+                           and (fields.get("package") in expected_binaries or source_name(fields) == args.source)
+                           and debian_version_compare(fields.get("version"), expected_version) == 0]
         observed_binaries = {fields["package"] for fields in package_records if "package" in fields}
         source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
-                          if fields.get("package") == args.source and fields.get("version") == target.get("packageVersion")]
+                          if fields.get("package") == args.source
+                          and debian_version_compare(fields.get("version"), expected_version) == 0]
         signed_index_result["configuredPackage"] = {
             "source": args.source, "version": target["packageVersion"],
             "expectedBinaries": sorted(expected_binaries), "indexedBinaries": sorted(observed_binaries),
@@ -543,7 +547,7 @@ def verify_live_source(args):
         if (observed_binaries != expected_binaries or len(package_records) != len(expected_binaries)
                 or any(source_name(fields) != args.source for fields in package_records)):
             raise ValueError("live public binary index does not contain exactly the configured package set")
-        version = configured_binary_version(package_records, target.get("packageVersion"))
+        version = configured_binary_version(package_records, expected_version)
         artifact_records = []
         for fields in package_records:
             path = safe_pool_path(fields["filename"])
@@ -555,7 +559,7 @@ def verify_live_source(args):
                 fields["sha256"], int(fields["size"]),
             ) | {"package": fields["package"], "version": fields["version"], "filename": filename})
 
-        if len(source_records) != 1:
+        if len(source_records) != 1 or source_records[0]["version"] != expected_version:
             raise ValueError("live public source index does not contain the exact binary source version")
         source_record = source_records[0]
         source_binaries = validate_source_binaries(source_record, expected_binaries)
@@ -602,6 +606,8 @@ def verify_live_source(args):
             f"deb-src [arch={architecture} signed-by=/usr/share/keyrings/getpatched-archive.gpg] {REPOSITORY} {suite} main",
         ])
         (args.output / "sources.list").write_text("\n".join(source_lines) + "\n")
+        (args.output / "public-inrelease.sha256").write_text(
+            f"{signatures['inReleaseSha256']}  /var/lib/apt/lists/repo.getpatched.dev_dists_{suite}_InRelease\n")
         (args.output / "client-input.tsv").write_text(
             f"{args.source}\n{version}\n{' '.join(sorted(expected_binaries))}\n{suite}\n{architecture}\n")
         (args.output / "binary-artifacts.tsv").write_text("".join(

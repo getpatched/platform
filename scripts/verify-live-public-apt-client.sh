@@ -21,6 +21,9 @@ else
   if [[ -s /evidence/vendor-inrelease.sha256 ]]; then
     sha256sum --check --strict /evidence/vendor-inrelease.sha256
   fi
+fi
+sha256sum --check --strict /evidence/public-inrelease.sha256
+if [[ "$live_vendor_sources" != true ]]; then
   apt-get install --yes --no-install-recommends dpkg-dev
 fi
 
