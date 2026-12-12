@@ -114,6 +114,15 @@ class LivePublicAptMetadata(unittest.TestCase):
         result = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_stock_client_installs_from_the_verified_transaction_cache(self):
+        script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()
+        download = script.index('apt-get --download-only install "${archive_cache[@]}"')
+        checksum = script.index('test "$actual_sha256" = "$expected_sha256"', download)
+        install = script.index('apt-get --no-download install "${archive_cache[@]}"', checksum)
+        self.assertIn('archive_cache=(-o "Dir::Cache::archives=$PWD")', script[:download])
+        self.assertNotIn('apt-get install "${install_options[@]}" "${package_versions[@]}"', script)
+        self.assertLess(checksum, install)
+
     def test_archive_keyring_allows_subkeys_but_rejects_extra_primary_keys(self):
         pinned = "A" * 40
         other = "B" * 40
