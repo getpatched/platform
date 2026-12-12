@@ -3529,12 +3529,13 @@ export default {
     if (url.pathname.endsWith(".json")) return notFoundJson(request);
     return json({ error: "not found" }, 404);
   },
-  async scheduled(event, env, context) {
+  async scheduled(event, env) {
     const now = new Date();
-    const task = event.cron === "*/15 * * * *"
-      ? reconcileSponsors(env, now)
-      : reconcileScheduledRelease(env, now);
-    context.waitUntil(task.catch((error) => console.error("scheduled reconciliation failed", String(error?.message || error))));
+    if (event.cron === "*/15 * * * *") {
+      await reconcileSponsors(env, now);
+    } else {
+      await reconcileScheduledRelease(env, now);
+    }
   },
 };
 

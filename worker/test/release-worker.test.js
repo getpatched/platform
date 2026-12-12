@@ -3157,24 +3157,20 @@ test("scheduled release reconciliation rotates records and separates sponsor req
     GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER, SPONSOR_GRAPHQL_TOKEN: "test-only",
   };
   try {
-    let task;
-    await gateway.scheduled({ cron: "* * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
-    await task;
+    await gateway.scheduled({ cron: "* * * * *" }, env);
     assert.equal((await (await bucket.get("release-state/z.json")).json()).state, "public");
     assert.equal(sponsorRequests, 0);
     const audited = new Set();
     for (let index = 0; index < 10; index += 1) {
       externalRequests = 0;
-      await gateway.scheduled({ cron: "* * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
-      await task;
+      await gateway.scheduled({ cron: "* * * * *" }, env);
       const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
       if (cursor.kind === "audit" && cursor.audit?.last) audited.add(cursor.audit.last);
       assert.ok(externalRequests <= 50);
     }
     assert.deepEqual(audited, new Set(["release-state/a.json", "release-state/b.json", "release-state/c.json", "release-state/z.json"]));
     externalRequests = 0;
-    await gateway.scheduled({ cron: "*/15 * * * *" }, env, { waitUntil: (promise) => { task = promise; } });
-    await task;
+    await gateway.scheduled({ cron: "*/15 * * * *" }, env);
     assert.equal(sponsorRequests, 1);
     assert.deepEqual(errors, []);
   } finally {
@@ -3292,6 +3288,16 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
   });
 }
 
+test("scheduled release failures reject the invocation and release the scheduler lease", async () => {
+  const bucket = new MemoryBucket();
+  const failure = new Error("release inventory temporarily unavailable");
+  bucket.list = async () => { throw failure; };
+  const scheduled = gateway.scheduled({ cron: "* * * * *" }, { RELEASES: bucket });
+  await assert.rejects(scheduled, (error) => error === failure);
+  const lease = await (await bucket.get("release-reconciliation-lock/scheduler.json")).json();
+  assert.equal(lease.expires_at, 0);
+});
+
 test("scheduled scan bounds R2 reads for a large release history", async () => {
   const entries = {};
   for (let index = 0; index < 1200; index += 1) {
@@ -3304,9 +3310,7 @@ test("scheduled scan bounds R2 reads for a large release history", async () => {
   let reads = 0;
   const get = bucket.get.bind(bucket);
   bucket.get = async (key) => { reads += 1; return get(key); };
-  let task;
-  await gateway.scheduled({ cron: "* * * * *" }, { RELEASES: bucket }, { waitUntil: (promise) => { task = promise; } });
-  await task;
+  await gateway.scheduled({ cron: "* * * * *" }, { RELEASES: bucket });
   assert.ok(reads <= 30, `scheduled scan performed ${reads} reads`);
   const cursor = await (await bucket.get("release-reconciliation/cursor.json")).json();
   assert.equal(cursor.due.cursor, "25");
