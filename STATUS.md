@@ -69,13 +69,13 @@ The eight unpublished target rows have exact maintained-branch CI evidence for t
 
 The five unpatched vendor rebuild repositories and four additional patched Debian repositories run package CI outside Platform release policy. Their build jobs exercise temporary signed installation. [Release policy](packages.json) · [Package coverage and evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
 
-Clean stock Ubuntu and Debian clients compared all 63 configured Platform binaries with their signed vendor archives. The only older versions were both Bookworm TIFF binaries. The merged recipe refresh clears version ordering for its CI builds. The central release policy still needs qualification for that version. [Full binary version matrix](EVIDENCE.md#stock-apt-version-ordering-for-every-platform-binary--12-december-2026-utc)
+The stock APT preflight on current Platform policy verified that all 63 configured binary versions sort above the highest available signed vendor version. Both refreshed Bookworm TIFF binaries now pass the version check. TIFF release qualification remains pending. [Hosted version comparison](EVIDENCE.md#hosted-stock-vendor-apt-preflight--12-december-2026-utc)
 
 The public verifier supports stock Debian clients. Bookworm and Trixie passed isolated preview tests, and hosted checks confirmed production policy still disables both. The existing Ubuntu input passed a live Jammy install and source retrieval. [Stock public client evidence](EVIDENCE.md#stock-public-apt-client-coverage-for-debian--12-december-2026-utc)
 
 ## Debian vendor version comparison — 12 December 2026 UTC
 
-The signed Debian indexes confirm that the Platform-pinned Bookworm TIFF and historical Trixie ImageMagick candidates sort below the newest Debian versions. Both Debian Poppler candidates sort above the checked vendor versions. Bookworm and Trixie publication remain disabled. The merged TIFF refresh still requires separate release verification. [Signed-index comparisons](EVIDENCE.md#debian-vendor-version-comparison--12-december-2026-utc)
+The earlier signed Debian audit found that the former Bookworm TIFF pin `4.5.0-6+deb12u4+getpatched5` and the historical Trixie ImageMagick candidate sorted below vendor versions. Both Debian Poppler candidates passed the comparison. The current Bookworm TIFF pin passes the hosted version check and still requires separate release qualification. Bookworm and Trixie publication remain disabled. [Earlier comparisons](EVIDENCE.md#debian-vendor-version-comparison--12-december-2026-utc) · [Current preflight](EVIDENCE.md#hosted-stock-vendor-apt-preflight--12-december-2026-utc)
 
 ## Poppler, TIFF, and libpng builds on maintained branches — 12 December 2026 UTC
 
@@ -140,8 +140,8 @@ Manual snapshot dispatch now defaults to read-only inventory in a queue separate
 
 ## TIFF maintained targets and release gates — 12 December 2026 UTC
 
-- The protected Focal, Bookworm, and Trixie TIFF branches resolve and each matches the tested Git tree for its exact configured amd64 version. The earlier unresolvable Focal SHA differs from the commit used by the passing Platform verification. [Branch and hosted verification evidence](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
-- Platform’s verification reports passed their required checks for all three TIFF targets and recorded `releaseEligible: false`. All three still require candidate approval, fresh verification under the release policy, and repository-level GitHub release immutability. Raw Trivy still reports configured TIFF findings on the Debian candidates, and Debian publication is disabled. The configured Bookworm candidate sorts below Debian’s signed `+deb12u5` version. [Platform release policy](packages.json) · [Verification reports](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
+- At this checkpoint, the protected Focal, Bookworm, and Trixie TIFF branch tips matched the tested Git trees for the then-configured amd64 versions. The earlier unresolvable Focal SHA differs from the commit used by the passing Platform verification. [Branch and hosted verification evidence](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
+- Platform’s verification reports passed their required checks for all three TIFF targets and recorded `releaseEligible: false`. All three still require candidate approval, fresh verification under the release policy, and repository-level GitHub release immutability. Raw Trivy still reports configured TIFF findings on the Debian candidates, and Debian publication is disabled. The Bookworm pin at that checkpoint sorted below Debian’s signed `+deb12u5` version. The current pin passes the [hosted version check](EVIDENCE.md#hosted-stock-vendor-apt-preflight--12-december-2026-utc). [Platform release policy](packages.json) · [Verification reports](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
 
 ## Public APT signature verification — 12 December 2026 UTC
 
