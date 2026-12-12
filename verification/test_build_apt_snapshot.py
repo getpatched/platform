@@ -1,4 +1,4 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta
 import hashlib
 from http.client import IncompleteRead
@@ -405,6 +405,38 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertIn("libarchive_3.4.0.dsc", downloaded_assets)
         self.assertIn("libarchive_3.4.0+getpatched2.dsc", downloaded_assets)
         self.assertTrue(set(BUILD.GENERATOR.PROVENANCE_SIDECAR_NAMES).isdisjoint(downloaded_assets))
+
+    def test_workflow_build_withholds_failed_suite_and_continues_other_suites(self):
+        def assemble(_endpoint, channel, _root, *, suite, force_refresh):
+            self.assertTrue(force_refresh)
+            if suite == "focal" and channel == "early":
+                raise RuntimeError("early download failed")
+            snapshot_id = None if suite in ("bookworm", "trixie") else f"{suite}-{channel}"
+            return {"suite": suite, "channel": channel, "architecture": "amd64", "snapshot_build": snapshot_id}
+
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.object(BUILD.PUBLISH, "validate_identity"), \
+             patch.object(BUILD, "assemble_channel", side_effect=assemble) as builder, \
+             redirect_stdout(io.StringIO()) as log, redirect_stderr(io.StringIO()) as diagnostics:
+            output = Path(temporary) / "outputs"
+            with patch.object(sys, "argv", ["builder", "--force-refresh", "--workflow-output", str(output)]):
+                BUILD.main()
+            results = dict(line.split("=", 1) for line in output.read_text().splitlines())
+
+        self.assertEqual(json.loads(results["failed_suites"]), ["focal"])
+        self.assertEqual([row["snapshot_build"] for row in json.loads(results["snapshot_ids"])],
+                         ["jammy-public", "jammy-early"])
+        self.assertEqual(builder.call_count, 8)
+        self.assertNotIn("focal-public", log.getvalue())
+        self.assertIn("Snapshot assembly failed for focal: early download failed", diagnostics.getvalue())
+
+    def test_workflow_build_with_no_changes_returns_no_signing_work(self):
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch.object(BUILD, "fetch_inventory", return_value={"releases": [], "active_snapshot": None}), \
+             patch.object(BUILD, "register_unsigned_build") as register, redirect_stdout(io.StringIO()):
+            result = BUILD.assemble_targets("https://repo.getpatched.dev", Path(temporary))
+        self.assertEqual(result, ([], []))
+        register.assert_not_called()
 
     def test_public_download_follows_github_release_redirects_but_private_download_does_not(self):
         class Response:

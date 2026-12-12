@@ -84,6 +84,7 @@ jobs:
       id-token: write
     outputs:
       snapshot_ids: ${{ steps.build.outputs.snapshot_ids }}
+      failed_suites: ${{ steps.build.outputs.failed_suites }}
     steps:
       - name: Check out trusted snapshot publisher
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,28 +118,28 @@ jobs:
           set -euo pipefail
           build_args=()
           if [[ "$GETPATCHED_FORCE_SNAPSHOT_REFRESH" == "true" ]]; then build_args+=(--force-refresh); fi
-          : > snapshot-builds.jsonl
-          for suite in focal jammy bookworm trixie; do
-            python3 scripts/build-apt-snapshot.py --suite "$suite" --channel both "${build_args[@]}" | tee -a snapshot-builds.jsonl
-          done
-          python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import json
-          from pathlib import Path
-          rows = [json.loads(line) for line in Path("snapshot-builds.jsonl").read_text().splitlines()]
-          expected = {(suite, channel) for suite in ("focal", "jammy", "bookworm", "trixie") for channel in ("public", "early")}
-          if ({(row.get("suite"), row.get("channel")) for row in rows} != expected or
-              any(row.get("architecture") != "amd64" for row in rows) or
-              any(not isinstance(row.get("unchanged"), bool) for row in rows) or
-              any(row["unchanged"] == bool(row.get("snapshot_build")) for row in rows)):
-              raise SystemExit("builder returned incomplete target coverage or inconsistent unchanged flags/snapshot IDs")
-          snapshot_ids = [{"suite": row["suite"], "architecture": row["architecture"], "channel": row["channel"], "snapshot_build": row["snapshot_build"]}
-                          for row in rows if row.get("snapshot_build")]
-          print("snapshot_ids=" + json.dumps(snapshot_ids, separators=(",", ":")))
-          PY
+          python3 scripts/build-apt-snapshot.py --workflow-output "$GITHUB_OUTPUT" "${build_args[@]}"
+
+  report-build-failures:
+    needs: build-indexes
+    if: >-
+      needs.build-indexes.outputs.failed_suites != '' &&
+      needs.build-indexes.outputs.failed_suites != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Report failed snapshot suites
+        env:
+          FAILED_SUITES: ${{ needs.build-indexes.outputs.failed_suites }}
+        run: |
+          printf '::error::Snapshot assembly failed for suites %s. See build-indexes for details.\n' "$FAILED_SUITES"
+          exit 1
 
   sign-and-publish:
     if: >-
       (github.event_name != 'workflow_dispatch' || inputs.operation == 'publish') &&
+      needs.build-indexes.outputs.snapshot_ids != '' &&
       needs.build-indexes.outputs.snapshot_ids != '[]'
     needs: build-indexes
     runs-on: ubuntu-24.04

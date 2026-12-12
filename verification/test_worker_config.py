@@ -44,8 +44,9 @@ class WorkerRouteConfig(unittest.TestCase):
     def test_snapshot_workflow_skips_signing_when_both_channels_are_unchanged(self):
         workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
         self.assertIn('for suite in focal jammy bookworm trixie', workflow)
-        self.assertIn('expected = {(suite, channel) for suite in ("focal", "jammy", "bookworm", "trixie")', workflow)
-        self.assertIn('"suite": row["suite"], "architecture": row["architecture"]', workflow)
+        self.assertIn('scripts/build-apt-snapshot.py --workflow-output "$GITHUB_OUTPUT"', workflow)
+        self.assertIn("needs.build-indexes.outputs.failed_suites != '[]'", workflow)
+        self.assertIn("needs.build-indexes.outputs.snapshot_ids != ''", workflow)
         self.assertIn("needs.build-indexes.outputs.snapshot_ids != '[]'", workflow)
 
     def test_manual_inventory_checks_every_suite_and_channel_without_assembly(self):
