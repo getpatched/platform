@@ -97,28 +97,37 @@ def sign_and_publish_channel(endpoint, channel, snapshot_id, suite, architecture
                                            Path(retry_root), require_registered=True)
 
 
+def completed_signing_target(base, result, status, state_url):
+    snapshot_id = result["snapshot"]
+    if not isinstance(status, dict) or status.get("id") != snapshot_id:
+        raise RuntimeError("repository Worker returned the wrong signing state")
+    state = status.get("state")
+    if state == "superseded":
+        return {**result, "already_activated": True, "superseded": True}
+    if state != "active":
+        return None
+    etag = status.get("active_pointer_etag")
+    if not isinstance(etag, str) or not re.fullmatch(r"[!-~]{1,256}", etag):
+        raise RuntimeError("repository Worker returned an invalid active pointer ETag")
+    try:
+        PUBLISH.activate(base, result["channel"], snapshot_id, active_etag=etag)
+    except PUBLISH.SnapshotActivationConflict:
+        updated = read_signing_state(state_url)
+        if not isinstance(updated, dict) or updated.get("id") != snapshot_id or updated.get("state") != "superseded":
+            raise
+        return {**result, "already_activated": True, "superseded": True}
+    return {**result, "already_activated": True}
+
+
 def publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root, *, require_registered=False):
     base = f"{endpoint}/internal/repository-snapshots/{channel}"
     state_url = f"{base}/{snapshot_id}/signing-state"
     status = read_signing_state(state_url)
-    if not isinstance(status, dict) or status.get("id") != snapshot_id:
-        raise RuntimeError("repository Worker returned the wrong signing state")
-    state = status.get("state")
     result = {"snapshot": snapshot_id, "channel": channel, "suite": suite, "architecture": architecture}
-    if state == "active":
-        etag = status.get("active_pointer_etag")
-        if not isinstance(etag, str) or not re.fullmatch(r"[!-~]{1,256}", etag):
-            raise RuntimeError("repository Worker returned an invalid active pointer ETag")
-        try:
-            PUBLISH.activate(base, channel, snapshot_id, active_etag=etag)
-        except PUBLISH.SnapshotActivationConflict:
-            updated = read_signing_state(state_url)
-            if not isinstance(updated, dict) or updated.get("id") != snapshot_id or updated.get("state") != "superseded":
-                raise
-            return {**result, "already_activated": True, "superseded": True}
-        return {**result, "already_activated": True}
-    if state == "superseded":
-        return {**result, "already_activated": True, "superseded": True}
+    completed = completed_signing_target(base, result, status, state_url)
+    if completed:
+        return completed
+    state = status.get("state")
     if state not in {"unregistered", "registered"}:
         raise RuntimeError("repository Worker returned an unknown signing state")
     if require_registered and state == "unregistered":
@@ -126,7 +135,16 @@ def publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture,
 
     repository = root / f"{suite}-{architecture}-{channel}"
     repository.mkdir(mode=0o700)
-    manifest = read_build(endpoint, channel, snapshot_id, repository, suite, architecture)
+    try:
+        manifest = read_build(endpoint, channel, snapshot_id, repository, suite, architecture)
+    except urllib.error.HTTPError as error:
+        if error.code not in (404, 502):
+            raise
+        error.close()
+        completed = completed_signing_target(base, result, read_signing_state(state_url), state_url)
+        if completed:
+            return completed
+        raise
     PUBLISH.verify_release_indexes(repository, suite)
     paths = (f"dists/{suite}/InRelease", f"dists/{suite}/Release.gpg", "getpatched-archive-keyring.gpg")
     if state == "registered":

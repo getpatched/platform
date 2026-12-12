@@ -133,6 +133,21 @@ class AptSnapshotPublisher(unittest.TestCase):
                                                      "focal", "amd64", self.repository, "0" * 40, self.repository)
         self.assertTrue(result["superseded"])
 
+    def test_signing_target_can_confirm_activation_after_staging_disappears(self):
+        snapshot_id = "focal-20261025T120000-r123-public"
+        registered = {"id": snapshot_id, "state": "registered"}
+        active = {"id": snapshot_id, "state": "active", "active_pointer_etag": "pointer-etag"}
+        with (
+            patch.object(SIGNER, "read_signing_state", side_effect=[registered, active]),
+            patch.object(SIGNER, "read_build", side_effect=HTTPError("https://repo.getpatched.dev", 404, "not found", {}, None)),
+            patch.object(SIGNER.PUBLISH, "activate") as activate,
+        ):
+            result = SIGNER.sign_and_publish_channel("https://repo.getpatched.dev", "public", snapshot_id,
+                                                     "focal", "amd64", self.repository, "0" * 40, self.repository)
+        self.assertTrue(result["already_activated"])
+        activate.assert_called_once_with("https://repo.getpatched.dev/internal/repository-snapshots/public", "public", snapshot_id,
+                                         active_etag="pointer-etag")
+
     def test_signer_continues_other_targets_and_still_fails_the_job(self):
         focal = "focal-20261025T120000-r123-public"
         jammy = "jammy-amd64-20261025T120000-r123-public"
