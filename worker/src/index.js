@@ -606,7 +606,8 @@ async function pruneRepositorySnapshots(request, env) {
   try {
     for (const channel of body.channels) results[channel] = await pruneRepositorySnapshotChannel(env, channel);
   } catch (error) {
-    return snapshotJsonError(error, 503);
+    // A previous target may already have been pruned. Do not retry the whole batch automatically.
+    return json({ error: String(error.message || error) }, error.status || 503);
   }
   return json({ channels: results, rollback_snapshots_kept_per_channel: SNAPSHOT_ROLLBACK_RETENTION });
 }

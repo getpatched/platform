@@ -207,7 +207,7 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
                 return response.status, json.load(response) if "json" in response.headers.get("content-type", "") else None
         except urllib.error.HTTPError as error:
             error.close()
-            if error.code == 409 and error.headers.get("retry-after") == "5":
+            if error.code == 409 and error.headers.get("retry-after") == "5" and not endpoint.endswith("/retention"):
                 if attempt == 3:
                     raise RuntimeError("snapshot storage lease remained busy after bounded retries") from None
                 time.sleep(5)

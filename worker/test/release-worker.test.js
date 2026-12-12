@@ -1809,6 +1809,7 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
       method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
     }), env);
     assert.equal(locked.status, 409);
+    assert.equal(locked.headers.get("retry-after"), null, "a prune response must not trigger a repeat of earlier target deletions");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
     bucket.entries.delete(lease);
     const activeObject = bucket.blobs.get(`repository-snapshots/public/${ids[0]}/${files[0].path}`);
