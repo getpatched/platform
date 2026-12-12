@@ -2,7 +2,7 @@
 
 Run `python3 -B scripts/recipe_directory.py` from Platform with Git and an authenticated GitHub CLI. Review the diff of `site/recipes.json` in a pull request. Run with `--check` to detect drift without writing. Refresh after adding a repository, updating a recipe or changing a maintained branch. This is a reviewed snapshot. There is no browser dependency on GitHub API access.
 
-The generator enumerates public `getpatched/packaging-*` repositories, reads only the default branch and the distribution branches named in `packages.json`, and never executes package code. Branch-specific targets win over copies on other branches. Each selected file must match its SHA-256 and apply to the pinned source. A failed refresh leaves the previous snapshot in place. Review retirements in `RETIRED` before refreshing. The Trixie c-ares target remains historical because Debian already superseded it.
+The generator enumerates public `getpatched/packaging-*` repositories, reads only the default branch and the distribution branches named in `packages.json`, and never executes package code. Branch-specific targets win over copies on other branches. The generator checks each selected file’s SHA-256 and its declared target and source-version constraints. Package CI tests actual patch application during the build. A failed refresh leaves the previous snapshot in place. Review retirements in `RETIRED` before refreshing. The Trixie c-ares target remains historical because Debian already superseded it.
 
 ## Reading the site
 
