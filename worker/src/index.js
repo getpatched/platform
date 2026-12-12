@@ -9,7 +9,6 @@ const MAX_SNAPSHOT_SIGNATURE_FILE_BYTES = 32 * 1024;
 const MAX_SNAPSHOT_FILES = 256;
 const SNAPSHOT_ROLLBACK_RETENTION = 5;
 const MAX_RETENTION_MANIFESTS = 10000;
-const MAX_RETENTION_LIST_PAGES = 100;
 const SNAPSHOT_BUILD_RECOVERY_MS = 24 * 60 * 60 * 1000;
 const MAX_RETENTION_DELETIONS_PER_CHANNEL = 50;
 const PUBLIC_RELEASE_STAGING_RECOVERY_MS = 30 * 24 * 60 * 60 * 1000;
@@ -431,7 +430,6 @@ async function listRetentionEntries(bucket, prefix, channel, suite, architecture
   const manifests = new Set();
   const payloads = new Set();
   let manifestCount = 0;
-  let pages = 0;
   let cursor;
   do {
     const page = await bucket.list({ prefix, delimiter: "/", cursor, limit: 1000 });
@@ -454,7 +452,6 @@ async function listRetentionEntries(bucket, prefix, channel, suite, architecture
     }
     if (manifestCount > MAX_RETENTION_MANIFESTS) throw new Error("retention manifest inventory exceeds its safety limit");
     if (!page.truncated) break;
-    if (++pages >= MAX_RETENTION_LIST_PAGES) throw new Error("retention listing exceeded its page limit");
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 retention listing returned an invalid cursor");
     cursor = page.cursor;
   } while (cursor);
