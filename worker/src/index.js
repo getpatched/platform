@@ -640,10 +640,11 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     deletedObjects += await deleteSnapshotRecord(env.RELEASES, snapshotKey(channel, id), assertSnapshotSafe,
       { retireSigned: () => retireSnapshot(id) });
   }
-  const cutoff = now - SNAPSHOT_BUILD_RECOVERY_MS;
   const orphanedIds = ({ payloads, manifests }) => [...payloads].filter((id) => {
     const timestamp = snapshotTimestampFromId(id, suite, architecture);
-    return !manifests.has(id) && (timestamp === null || timestamp <= cutoff);
+    // Keep a full recovery window between cleanup and any possible future registration.
+    return !manifests.has(id) && (timestamp === null ||
+      timestamp <= now - SNAPSHOT_BUILD_RECOVERY_MS || timestamp > now + SNAPSHOT_BUILD_RECOVERY_MS);
   }).sort();
   const orphanedBuilds = orphanedIds(unsigned);
   const sweepOrphans = async (ids, keyForId, assertCurrent) => {
