@@ -543,7 +543,7 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Origin: GetPatched\nSHA256:\n " + "a" * 64 + " 12 main/source/Sources.xz\n"
             "MD5Sum:\n " + "b" * 32 + " 12 ignored"
         )
-        entries = LIVE_APT.signed_sha256_entries({k.lower(): v for k, v in fields.items()})
+        entries = LIVE_APT.signed_sha256_entries(fields)
         self.assertEqual(entries, {"main/source/Sources.xz": ("a" * 64, 12)})
 
     def test_malformed_signed_sha256_entry_is_rejected(self):
@@ -551,19 +551,27 @@ class LivePublicAptMetadata(unittest.TestCase):
             LIVE_APT.signed_sha256_entries({"sha256": "invalid 12 main/source/Sources.xz"})
 
     def test_binary_version_must_match_exact_configured_target(self):
-        packages = [{"Version": "1.2.3+getpatched1"}, {"Version": "1.2.3+getpatched1"}]
+        packages = [{"version": "1.2.3+getpatched1"}, {"version": "1.2.3+getpatched1"}]
         self.assertEqual(LIVE_APT.configured_binary_version(packages, "1.2.3+getpatched1"),
                          "1.2.3+getpatched1")
         with self.assertRaisesRegex(ValueError, "configured target version"):
             LIVE_APT.configured_binary_version(packages, "1.2.3+getpatched2")
 
+    def test_explicit_binary_source_version_must_match_the_retrieved_source(self):
+        version = "1.2.3+getpatched1"
+        matching = {"version": version, "source": f"libexample ({version})"}
+        self.assertEqual(LIVE_APT.configured_binary_version([matching], version), version)
+        mismatched = {**matching, "source": "libexample (1.2.3)"}
+        with self.assertRaisesRegex(ValueError, "different source version"):
+            LIVE_APT.configured_binary_version([mismatched], version)
+
     def test_source_record_must_cover_every_configured_binary(self):
         expected = {"libarchive13", "libarchive-tools"}
         self.assertEqual(LIVE_APT.validate_source_binaries(
-            {"Binary": "libarchive13, libarchive-tools, libarchive-dev"}, expected
+            {"binary": "libarchive13, libarchive-tools, libarchive-dev"}, expected
         ), {"libarchive13", "libarchive-tools", "libarchive-dev"})
         with self.assertRaisesRegex(ValueError, "every configured binary"):
-            LIVE_APT.validate_source_binaries({"Binary": "libarchive13, libarchive-dev"}, expected)
+            LIVE_APT.validate_source_binaries({"binary": "libarchive13, libarchive-dev"}, expected)
 
     def test_source_descriptor_archives_match_the_complete_signed_source_inventory(self):
         dsc = (
@@ -572,13 +580,13 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Files:\n " + "b" * 32 + " 20 example.orig.tar.gz\n"
         )
         source = {
-            "Checksums-Sha256": "\n" + "c" * 64 + " 100 example_1.0+getpatched1.dsc\n"
+            "checksums-sha256": "\n" + "c" * 64 + " 100 example_1.0+getpatched1.dsc\n"
             + "a" * 64 + " 20 example.orig.tar.gz",
-            "Files": "\n" + "d" * 32 + " 100 example_1.0+getpatched1.dsc\n"
+            "files": "\n" + "d" * 32 + " 100 example_1.0+getpatched1.dsc\n"
             + "b" * 32 + " 20 example.orig.tar.gz",
         }
         LIVE_APT.validate_source_descriptor(source, dsc, "example", "1.0+getpatched1", {"example-bin"})
-        source["Checksums-Sha256"] = source["Checksums-Sha256"].replace("a" * 64, "e" * 64)
+        source["checksums-sha256"] = source["checksums-sha256"].replace("a" * 64, "e" * 64)
         with self.assertRaisesRegex(ValueError, "differ from the signed source index"):
             LIVE_APT.validate_source_descriptor(source, dsc, "example", "1.0+getpatched1", {"example-bin"})
 
@@ -605,16 +613,20 @@ class LivePublicAptMetadata(unittest.TestCase):
             "Package: libarchive\nVersion: 3.4.0+getpatched1\n"
             "Checksums-Sha256:\n " + "c" * 64 + " 4 libarchive.dsc\n\n"
         ))
-        self.assertEqual(fields["Package"], "libarchive")
-        self.assertEqual(fields["Checksums-Sha256"], "" + "c" * 64 + " 4 libarchive.dsc")
+        self.assertEqual(fields["package"], "libarchive")
+        self.assertEqual(fields["checksums-sha256"], "" + "c" * 64 + " 4 libarchive.dsc")
+
+    def test_deb822_parser_accepts_mixed_case_and_valid_extension_names(self):
+        fields = next(LIVE_APT.paragraphs("package: libexample \nVeRsIoN: 1.0\nX-Build_Info: present\n"))
+        self.assertEqual(fields, {"package": "libexample", "version": "1.0", "x-build_info": "present"})
 
     def test_deb822_parser_rejects_case_insensitive_duplicate_fields(self):
         with self.assertRaisesRegex(ValueError, "duplicate field"):
             list(LIVE_APT.paragraphs("Package: libexample\nArchitecture: arm64\narchitecture: amd64\n"))
 
     def test_source_field_selects_source_name_not_binary_name(self):
-        self.assertEqual(LIVE_APT.source_name({"Package": "libgit2-28", "Source": "libgit2 (0.28.4)"}), "libgit2")
-        self.assertEqual(LIVE_APT.source_name({"Package": "poppler"}), "poppler")
+        self.assertEqual(LIVE_APT.source_name({"package": "libgit2-28", "source": "libgit2 (0.28.4)"}), "libgit2")
+        self.assertEqual(LIVE_APT.source_name({"package": "poppler"}), "poppler")
 
     def test_pool_paths_reject_traversal_and_preserve_debian_plus_signs(self):
         with self.assertRaisesRegex(ValueError, "unsafe artifact path"):

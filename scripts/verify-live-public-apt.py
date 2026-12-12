@@ -83,21 +83,19 @@ def fetch_github_release(api_url, destination, kind, tag):
 
 def control_fields(block):
     fields = {}
-    seen = set()
     name = None
     for line in block.splitlines():
         if line.startswith((" ", "\t")) and name:
             if line.strip():
                 fields[name] = (fields[name] + "\n" + line[1:]).lstrip("\n")
             continue
-        name, separator, value = line.partition(":")
-        lower_name = name.lower()
-        if not separator or not re.fullmatch(r"[a-z0-9-]+", lower_name):
+        label, separator, value = line.partition(":")
+        if not separator or label.startswith(("#", "-")) or not re.fullmatch(r"[!-9;-~]+", label):
             raise ValueError("malformed Debian control paragraph")
-        if lower_name in seen:
-            raise ValueError(f"Debian control paragraph contains a duplicate field: {name}")
-        seen.add(lower_name)
-        fields[name] = value.lstrip()
+        name = label.lower()
+        if name in fields:
+            raise ValueError(f"Debian control paragraph contains a duplicate field: {label}")
+        fields[name] = value.strip(" \t")
     return fields
 
 
@@ -220,22 +218,29 @@ def safe_pool_path(path):
 
 
 def source_name(fields):
-    value = fields.get("Source", fields.get("Package", ""))
-    return value.split(" ", 1)[0]
+    value = fields.get("source", fields.get("package", ""))
+    return value.split(maxsplit=1)[0] if value else ""
 
 
 def configured_binary_version(package_records, expected_version):
-    versions = {fields.get("Version") for fields in package_records}
+    versions = {fields.get("version") for fields in package_records}
     if len(versions) != 1 or None in versions or "+getpatched" not in next(iter(versions)):
         raise ValueError("live public binary records do not share one GetPatched version")
     version = next(iter(versions))
     if version != expected_version:
         raise ValueError("live public binary version does not match the configured target version")
+    for fields in package_records:
+        declared_source = fields.get("source")
+        if declared_source is None:
+            continue
+        parts = declared_source.split(maxsplit=1)
+        if not parts or (len(parts) == 2 and parts[1] != f"({version})"):
+            raise ValueError("live public binary refers to a different source version")
     return version
 
 
 def validate_source_binaries(source_record, expected_binaries):
-    source_binaries = set(source_record.get("Binary", "").replace(",", " ").split())
+    source_binaries = set(source_record.get("binary", "").replace(",", " ").split())
     if not expected_binaries.issubset(source_binaries):
         raise ValueError("live source record does not declare every configured binary package")
     return source_binaries
@@ -277,15 +282,15 @@ def source_descriptor_payload(descriptor):
 def validate_source_descriptor(source_record, descriptor, source, version, expected_binaries):
     payload, encoding = source_descriptor_payload(descriptor)
     dsc = next(paragraphs(payload))
-    if dsc.get("Source") != source or dsc.get("Version") != version:
+    if dsc.get("source") != source or dsc.get("version") != version:
         raise ValueError("retrieved source descriptor identity differs from the signed source index")
-    descriptor_binaries = set(dsc.get("Binary", "").replace(",", " ").split())
+    descriptor_binaries = set(dsc.get("binary", "").replace(",", " ").split())
     if not expected_binaries.issubset(descriptor_binaries):
         raise ValueError("retrieved source descriptor does not declare every configured binary")
-    dsc_sha = checksum_entries(dsc, "Checksums-Sha256", 64)
-    dsc_md5 = checksum_entries(dsc, "Files", 32)
-    index_sha = checksum_entries(source_record, "Checksums-Sha256", 64)
-    index_md5 = checksum_entries(source_record, "Files", 32)
+    dsc_sha = checksum_entries(dsc, "checksums-sha256", 64)
+    dsc_md5 = checksum_entries(dsc, "files", 32)
+    index_sha = checksum_entries(source_record, "checksums-sha256", 64)
+    index_md5 = checksum_entries(source_record, "files", 32)
     dsc_files = [name for name in index_sha if name.endswith(".dsc")]
     if len(dsc_files) != 1:
         raise ValueError("signed source index must contain exactly one source descriptor")
@@ -519,11 +524,11 @@ def verify_live_source(args):
         expected_binaries = set(target["binaryPackages"])
         package_records = [fields for fields in paragraphs(indexes[f"main/binary-{architecture}/Packages.xz"])
                            if source_name(fields) == args.source
-                           and fields.get("Architecture") in {architecture, "all"}
-                           and fields.get("Version") == target.get("packageVersion")]
-        observed_binaries = {fields["Package"] for fields in package_records if "Package" in fields}
+                           and fields.get("architecture") in {architecture, "all"}
+                           and fields.get("version") == target.get("packageVersion")]
+        observed_binaries = {fields["package"] for fields in package_records if "package" in fields}
         source_records = [fields for fields in paragraphs(indexes["main/source/Sources.xz"])
-                          if fields.get("Package") == args.source and fields.get("Version") == target.get("packageVersion")]
+                          if fields.get("package") == args.source and fields.get("version") == target.get("packageVersion")]
         signed_index_result["configuredPackage"] = {
             "source": args.source, "version": target["packageVersion"],
             "expectedBinaries": sorted(expected_binaries), "indexedBinaries": sorted(observed_binaries),
@@ -537,24 +542,24 @@ def verify_live_source(args):
         version = configured_binary_version(package_records, target.get("packageVersion"))
         artifact_records = []
         for fields in package_records:
-            path = safe_pool_path(fields["Filename"])
-            filename = Path(fields["Filename"]).name
+            path = safe_pool_path(fields["filename"])
+            filename = Path(fields["filename"]).name
             if not re.fullmatch(r"[A-Za-z0-9.+_~-]+\.deb", filename):
                 raise ValueError("binary index contains an unsafe package filename")
             artifact_records.append(verify_file(
                 f"{REPOSITORY}/{path}", download_dir / Path(path).name,
-                fields["SHA256"], int(fields["Size"]),
-            ) | {"package": fields["Package"], "version": fields["Version"], "filename": filename})
+                fields["sha256"], int(fields["size"]),
+            ) | {"package": fields["package"], "version": fields["version"], "filename": filename})
 
         if len(source_records) != 1:
             raise ValueError("live public source index does not contain the exact binary source version")
         source_record = source_records[0]
         source_binaries = validate_source_binaries(source_record, expected_binaries)
-        directory = source_record.get("Directory", "")
+        directory = source_record.get("directory", "")
         if not directory or ".." in Path(directory).parts or directory.startswith("/"):
             raise ValueError("source index contains an unsafe source directory")
         source_assets = []
-        checksums = source_record.get("Checksums-Sha256", "")
+        checksums = source_record.get("checksums-sha256", "")
         for line in checksums.splitlines():
             if not line.strip():
                 continue
