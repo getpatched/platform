@@ -2139,6 +2139,16 @@ function ifRangeMatches(value, object, etag) {
   return Number.isFinite(requestedDate) && Number.isFinite(uploadedDate) && uploadedDate <= requestedDate;
 }
 
+function redirectPublicReleaseAsset(record, tag, asset) {
+  // Publication has already validated the immutable release and stored its manifest.
+  // The download route must remain available when the GitHub API quota is exhausted.
+  const encodedTag = tag.split("/").map(encodeURIComponent).join("/");
+  const location = `https://github.com/${record.repository}/releases/download/${encodedTag}/${encodeURIComponent(asset.name)}`;
+  return new Response(null, { status: 302, headers: {
+    location, "cache-control": "public, max-age=300", "referrer-policy": "no-referrer",
+  } });
+}
+
 async function serveEarlyAsset(request, env, id, name, now = new Date(), channel = "early") {
   if (!/^[A-Za-z0-9][A-Za-z0-9._+~-]*$/.test(name)) return json({ error: "invalid asset name" }, 400);
   let key;
@@ -2155,20 +2165,8 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
   if (!asset) return json({ error: "release asset not found" }, 404);
   if (release.state === "public") {
     if (!Number.isSafeInteger(release.public_release_id)) return json({ error: "public release mapping is missing" }, 502);
-    const [owner, repository] = release.repository.split("/");
-    const response = await githubRequest(env, `/repos/${owner}/${repository}/releases/${release.public_release_id}/assets`);
-    const assets = await response.json();
-    const published = assets.find((candidate) => candidate.name === asset.name);
-    if (!published || typeof published.browser_download_url !== "string") return json({ error: "public release asset is missing" }, 502);
-    let destination;
-    try { destination = new URL(published.browser_download_url); } catch { return json({ error: "public release URL is invalid" }, 502); }
-    if (destination.protocol !== "https:" || destination.hostname !== "github.com" ||
-        !destination.pathname.startsWith(`/${owner}/${repository}/releases/download/`)) {
-      return json({ error: "GitHub returned an unexpected public asset URL" }, 502);
-    }
-    return new Response(null, { status: 302, headers: {
-      location: destination.toString(), "cache-control": "public, max-age=300", "referrer-policy": "no-referrer",
-    } });
+    assertRelease(release);
+    return redirectPublicReleaseAsset(release, release.tag, asset);
   }
   if (release.state !== "sponsor-period" || release.sponsor_delay_hours !== 168 || release.sponsor_publication_complete !== true ||
       !Number.isFinite(Date.parse(release.public_after))) {
@@ -2212,23 +2210,13 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
   return new Response(request.method === "HEAD" ? null : object.body, { status: range ? 206 : 200, headers });
 }
 
-async function servePublicSourceAsset(request, env, record, asset) {
+function servePublicSourceAsset(record, asset) {
   if (!Number.isSafeInteger(record.source_release_id)) return json({ error: "public source release is unavailable" }, 404);
-  const response = await githubRequest(env, `/repos/${record.repository}/releases/${record.source_release_id}/assets`);
-  if (!response.ok) return json({ error: "public source asset lookup failed" }, 502);
-  const assets = await response.json();
-  const published = assets.find((candidate) => candidate.name === asset.name);
-  if (!published || typeof published.browser_download_url !== "string") return json({ error: "public source asset is missing" }, 404);
-  let destination;
-  try { destination = new URL(published.browser_download_url); } catch { return json({ error: "public source URL is invalid" }, 502); }
-  const [owner, repository] = record.repository.split("/");
-  if (destination.protocol !== "https:" || destination.hostname !== "github.com" ||
-      !destination.pathname.startsWith(`/${owner}/${repository}/releases/download/`)) {
-    return json({ error: "GitHub returned an unexpected public source URL" }, 502);
+  const tag = sourceReleaseTag(record);
+  if (record.source_release_tag !== undefined && record.source_release_tag !== tag) {
+    return json({ error: "public source release mapping is invalid" }, 502);
   }
-  return new Response(null, { status: 302, headers: {
-    location: destination.toString(), "cache-control": "public, max-age=300", "referrer-policy": "no-referrer",
-  } });
+  return redirectPublicReleaseAsset(record, tag, asset);
 }
 
 async function servePoolAsset(request, env, path, channel) {
@@ -2262,7 +2250,7 @@ async function servePoolAsset(request, env, path, channel) {
   if (matches.some((candidate) => candidate.kind !== match.kind || candidate.asset.sha256 !== match.asset.sha256)) {
     return json({ error: "repository asset mapping is ambiguous" }, 409);
   }
-  if (match.kind === "source") return servePublicSourceAsset(request, env, match.record, match.asset);
+  if (match.kind === "source") return servePublicSourceAsset(match.record, match.asset);
   return serveEarlyAsset(request, env, match.id, match.name, new Date(), channel);
 }
 
