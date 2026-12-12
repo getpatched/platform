@@ -16,6 +16,10 @@ SMOKE_SPEC = importlib.util.spec_from_file_location("test_apt_repository", ROOT 
 SMOKE = importlib.util.module_from_spec(SMOKE_SPEC)
 SMOKE_SPEC.loader.exec_module(SMOKE)
 
+PREVIEW_SPEC = importlib.util.spec_from_file_location("build_preview_apt", ROOT / "scripts" / "build-preview-apt.py")
+PREVIEW = importlib.util.module_from_spec(PREVIEW_SPEC)
+PREVIEW_SPEC.loader.exec_module(PREVIEW)
+
 
 class AptRepositorySmokeEvidence(unittest.TestCase):
     def test_clean_client_discards_base_image_apt_sources_before_using_pinned_snapshot(self):
@@ -103,6 +107,26 @@ class AptRepositoryIndex(unittest.TestCase):
         source_index.write_text(result.stdout)
         self.assertIn("Package: sidecar-test", result.stdout)
         GENERATOR.assert_provenance_excluded(source_index)
+
+    @unittest.skipUnless(all(shutil.which(executable) for executable in
+                             ("dpkg-deb", "dpkg-source", "dpkg-scanpackages", "apt-ftparchive")),
+                         "APT index and package tools are not installed")
+    def test_indexes_keep_each_binary_and_source_revision(self):
+        repository = Path(self.temp.name) / "multiple-revisions"
+        versions = ("1.0+getpatched1", "1.0+getpatched2")
+        for version in versions:
+            revision = Path(self.temp.name) / version
+            PREVIEW.build_package(revision, version)
+            shutil.copytree(revision / PREVIEW.PACKAGE_PATH, repository / PREVIEW.PACKAGE_PATH, dirs_exist_ok=True)
+        GENERATOR.generate(repository, "focal", "amd64", "main", "Test multiple revisions")
+        dist = repository / "dists/focal/main"
+        for relative in ("binary-amd64/Packages", "source/Sources"):
+            with self.subTest(index=relative):
+                index = (dist / relative).read_text()
+                versions_in_index = [field.removeprefix("Version: ") for field in index.splitlines()
+                                     if field.startswith("Version: ")]
+                self.assertCountEqual(versions_in_index, versions)
+                self.assertEqual(index.count(f"Package: {PREVIEW.PACKAGE_NAME}\n"), len(versions))
 
     def test_release_has_only_verified_index_checksums_and_hash_paths(self):
         entries = GENERATOR.rewrite_release_checksums(self.release, self.dist)

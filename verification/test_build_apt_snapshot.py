@@ -365,6 +365,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
         second = release_record()
         second["id"] = "libarchive-3-4-0-getpatched2"
         second["tag"] = "getpatched/3.4.0-2ubuntu1.5+getpatched2"
+        second["required_assets"] = [{"name": "libarchive13_3.4.0+getpatched2_amd64.deb", "sha256": "d" * 64}]
         descriptor = {"name": "libarchive_3.4.0.dsc", "sha256": "c" * 64}
         shared = {"name": "libarchive_3.4.0.orig.tar.xz", "sha256": hashlib.sha256(b"shared upstream source").hexdigest()}
         first["source_assets"] = [descriptor, shared]
