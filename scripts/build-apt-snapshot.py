@@ -383,6 +383,9 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
             download_asset(endpoint, channel, release, asset, pool / asset["name"],
                            private_binary=(channel == "early" and release["state"] == "sponsor-period"))
         for asset in release["source_assets"]:
+            if asset["name"] in GENERATOR.PROVENANCE_SIDECAR_NAMES:
+                # The immutable source release stores these per release. The APT pool is shared across revisions.
+                continue
             target = pool / asset["name"]
             if target.exists():
                 digest = hashlib.sha256(target.read_bytes()).hexdigest()

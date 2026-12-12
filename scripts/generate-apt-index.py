@@ -153,7 +153,7 @@ def generate(repo, suite, architecture, component, description):
     binary_index.parent.mkdir(parents=True, exist_ok=True)
     source_index.parent.mkdir(parents=True, exist_ok=True)
     with binary_index.open("wb") as output:
-        run(["dpkg-scanpackages", "--arch", architecture, "pool", "/dev/null"], cwd=repo, stdout=output)
+        run(["dpkg-scanpackages", "--multiversion", "--arch", architecture, "pool", "/dev/null"], cwd=repo, stdout=output)
     with source_index.open("wb") as output:
         run(["apt-ftparchive", "sources", "pool"], cwd=repo, stdout=output)
     assert_provenance_excluded(source_index)
@@ -163,7 +163,9 @@ def generate(repo, suite, architecture, component, description):
         with path.with_suffix(path.suffix + ".gz").open("wb") as stream:
             with gzip.GzipFile(filename="", mode="wb", compresslevel=9, mtime=0, fileobj=stream) as zipped:
                 zipped.write(raw)
-        run(["xz", "--threads=1", "--check=crc64", "--lzma2=dict=64MiB", "-9", "-c", str(path)], cwd=repo, stdout=path.with_suffix(path.suffix + ".xz").open("wb"))
+        with path.with_suffix(path.suffix + ".xz").open("wb") as stream:
+            run(["xz", "--threads=1", "--check=crc64", "--lzma2=dict=64MiB", "-9", "-c", str(path)],
+                cwd=repo, stdout=stream)
     release_path = dist / "Release"
     release_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
