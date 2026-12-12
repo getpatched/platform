@@ -99,7 +99,7 @@ function addRecipes(recipes, catalogue) {
     const candidate = candidates.get(recipe.source + "/" + recipe.target);
     const targetPath = target && ["targets", target.distribution.toLowerCase(), target.codename + "-" + target.architecture + ".json"].map(encodeURIComponent).join("/");
     if (candidate && recipe.state === "recipe" && candidate.version === recipe.version &&
-        candidate.patches.length === recipe.patches.length &&
+        Array.isArray(candidate.patches) && candidate.patches.length === recipe.patches.length &&
         candidate.patches.every((patch, i) => patch.sha256 === recipe.patches[i].sha256)) {
       candidate.snapshot = { source: recipe.source, commit: recipe.commit, targetPath };
       continue;
@@ -120,7 +120,7 @@ function render() {
   const filtered = packages.filter((item) => {
     const matchesPolicy = activeFilter === "all" || item.access === activeFilter;
     const searchable = [item.source, item.targetName, item.baseVersion, item.version, ...item.cves,
-      ...item.patches.flatMap((patch) => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
+      ...(item.patches || []).flatMap((patch) => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return matchesPolicy && searchable.includes(query);
   });
   rows.innerHTML = filtered.map((item) => item.state ? recipeRow(item) : packageRow(item)).join("");

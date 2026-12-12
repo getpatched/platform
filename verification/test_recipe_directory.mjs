@@ -5,7 +5,7 @@ import vm from "node:vm";
 
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
-async function boot(recipes = JSON.parse(asset("recipes.json"))) {
+async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json"))) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -21,7 +21,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json"))) {
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const fetch = async path => ({
     ok: path !== "/recipes.json" || !!recipes,
-    json: () => path === "/recipes.json" ? recipes : JSON.parse(asset("catalogue.json")),
+    json: () => path === "/recipes.json" ? recipes : catalogue,
   });
   await vm.runInNewContext(asset("catalogue.js"), { document, fetch });
   return {
@@ -98,4 +98,17 @@ test("broken CVE data cannot corrupt verified search", async () => {
     assert.match(ui.html(), /Published in the public signed APT repository/);
     assert.doesNotMatch(ui.html(), /data-state/);
   }
+});
+
+test("legacy patchUrl rows remain available alongside separate recipes", async () => {
+  const catalogue = JSON.parse(asset("catalogue.json"));
+  const focal = catalogue.packages.find(p => p.source === "libarchive").targets["ubuntu-focal-amd64"];
+  delete focal.patches;
+  const ui = await boot(undefined, catalogue);
+  assert.equal(ui.partial(), false);
+  ui.search("libarchive");
+  assert.ok(ui.html().includes(focal.patchUrl));
+  assert.match(ui.html(), /Published in the public signed APT repository/);
+  assert.match(ui.html(), /data-state="recipe"/);
+  assert.equal(ui.html().match(/data-source="libarchive"/g).length, 3);
 });
