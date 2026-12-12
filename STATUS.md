@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Libarchive and libxml2 package CI — 12 December 2026 UTC
+
+The maintained libarchive branches and libxml2’s default branch now document the supported Package CI entry points, exact source recipes, container/kernel scope, and publication status. Seven amd64 target jobs passed across the three README changes. The builds used temporary repositories and the merged trees match the tested trees. [Libarchive Focal](https://github.com/getpatched/packaging-libarchive/pull/26) · [Libarchive Trixie](https://github.com/getpatched/packaging-libarchive/pull/25) · [Libxml2 Focal branch](https://github.com/getpatched/packaging-libxml2/pull/38)
+
 ## Exact libxml2 public inventory — 12 December 2026 UTC
 
 The read-only publisher inventory can now report whether the recorded Focal libxml2 release is public and included in a healthy active snapshot. The 03:38 UTC pre-deadline run confirmed the exact release was absent from public inventory, both Ubuntu public snapshots were current, and one Focal release remained within its sponsor window. [Diagnostic PR](https://github.com/getpatched/platform/pull/266) · [Inventory run](https://github.com/getpatched/platform/actions/runs/48926166667)
