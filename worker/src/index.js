@@ -583,6 +583,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   const unsigned = await listRetentionEntries(env.RELEASES, `repository-snapshot-builds/${channel}/`, channel, suite, architecture, now, position.unsigned);
   const signed = await listRetentionEntries(env.RELEASES, `repository-snapshots/${channel}/`, channel, suite, architecture, now, position.signed);
   const retiring = active?.record.retiring_id;
+  const retiringIsEligible = retiring && retainedIds.has(retiring);
   // Finish an interrupted retirement even when that manifest precedes the cursor.
   if (retiring && retiring !== activeId && validSnapshotId(retiring, channel, suite, architecture) &&
       await env.RELEASES.head(snapshotKey(channel, retiring))) signed.manifests.add(retiring);
@@ -628,8 +629,20 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
       throw requestError("snapshot changed before retention could retire it", 409);
     }
   };
-  // Finish a pre-upgrade retirement fence without reopening a still-admissible ID.
-  if (retiring && retiring !== activeId && signed.manifests.has(retiring)) await retireSnapshot(retiring);
+  if (retiringIsEligible) {
+    // Eligibility can recover between attempts. Restore rollback access before pruning other IDs.
+    await assertSnapshotSafe();
+    const { retiring_id, ...pointerWithoutRetirement } = active.record;
+    const restored = { ...pointerWithoutRetirement, revision: crypto.randomUUID(), inventory_etag: snapshotInventoryBinding(active) };
+    if (!await writeRecord(env.RELEASES, currentKey, restored, active.etag)) {
+      throw requestError("repository pointer moved before retention could clear the fence", 409);
+    }
+    active = await readRecord(env.RELEASES, currentKey);
+    if (active?.record.revision !== restored.revision) throw requestError("repository pointer moved during retention", 409);
+  } else if (retiring && signed.manifests.has(retiring)) {
+    // Finish a prior fence without removing the immutable record before its admission window closes.
+    await retireSnapshot(retiring);
+  }
   const expiredSnapshots = new Set([...signed.manifests].filter((id) => !retainedIds.has(id)));
   const counts = {
     retained_snapshots: retainedIds.size,

@@ -2012,6 +2012,15 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal((await afterLateUpload.json()).channels.public.swept_orphan_prefixes, 1);
     assert.equal(bucket.blobs.has(lateHistorical), false, "expired data without a manifest can be swept even if history still names its ID");
 
+    const restored = bucket.entries.get("repository-current/public.json");
+    bucket.entries.set("repository-current/public.json", { ...restored, value: { ...restored.value, retiring_id: ids[6] } });
+    const preserved = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    assert.equal(preserved.status, 200, await preserved.clone().text());
+    assert.equal(bucket.entries.get(`repository-snapshots/public/${ids[6]}.json`).value.retired, undefined);
+    assert.equal(bucket.entries.get("repository-current/public.json").value.retiring_id, undefined);
+
     const futureRegistrationId = buildIdAt(Date.now() + 10 * 60_000, 207);
     const futureBuildKey = `repository-snapshot-builds/public/${futureRegistrationId}.json`;
     const futureSnapshotKey = `repository-snapshots/public/${futureRegistrationId}.json`;
