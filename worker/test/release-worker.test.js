@@ -2629,6 +2629,21 @@ test("release gate requires the named successful package job and exact tested so
     env.RELEASES.put = put;
     assert.equal((await register(concurrentId)).status, 200);
 
+    for (const [route, name] of [["assets", "libxml2.deb"], ["source-assets", "libxml2.dsc"]]) {
+      const upload = (run) => gateway.fetch(new Request(`https://worker.test/internal/releases/${concurrentId}/${route}/${name}`, {
+        method: "PUT", headers: { authorization: signedAuthorization(run), "content-length": "1" }, body: "x",
+      }), env);
+      env.RELEASES.put = async () => { throw new Error("private upstream storage details (10058)"); };
+      const uploadThrottle = await upload(runIds[1]);
+      assert.equal(uploadThrottle.status, 503);
+      assert.deepEqual(await uploadThrottle.json(), { error: "release asset upload storage is temporarily unavailable" });
+      env.RELEASES.put = async (_key, _body, options) => ({ size: 1, checksums: { sha256: options.sha256 } });
+      assert.equal((await upload(runIds[1])).status, 201);
+      env.RELEASES.put = async () => ({ size: 1, checksums: { sha256: new ArrayBuffer(32) } });
+      assert.equal((await upload(runIds[1])).status, 422, "a real checksum mismatch must still fail closed");
+    }
+    env.RELEASES.put = put;
+
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),
       /candidate platform policy digest does not match/,

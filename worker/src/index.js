@@ -2701,6 +2701,13 @@ function registrationGithubRetry(error, operation) {
   return null;
 }
 
+function releaseStorageError(error, operation, fallbackStatus) {
+  if (error.releaseStateContention || /\((?:10001|10043|10058)\)$/.test(error.message || "")) {
+    return json({ error: `release ${operation} storage is temporarily unavailable` }, 503);
+  }
+  return json({ error: String(error.message || error) }, error.status || fallbackStatus);
+}
+
 async function uploadReleaseAsset(request, env, id, name, kind = "binary") {
   const identity = await githubActionsIdentity(request, env);
   if (!identity || (identity.type !== "admin" && identity.workflow !== "private-staging")) {
@@ -3479,7 +3486,7 @@ export default {
       try { name = decodeURIComponent(sourceAssetRoute[2]); }
       catch { return json({ error: "invalid asset name encoding" }, 400); }
       try { return await uploadReleaseAsset(request, env, id, name, "source"); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
+      catch (error) { return releaseStorageError(error, "asset upload", 500); }
     }
     const snapshotUploadRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/files\/(.+)$/);
     if (request.method === "PUT" && snapshotUploadRoute) {
@@ -3592,15 +3599,12 @@ export default {
         return json({ error: "invalid path encoding" }, 400);
       }
       try { return await uploadReleaseAsset(request, env, id, name); }
-      catch (error) { return json({ error: String(error.message || error) }, 422); }
+      catch (error) { return releaseStorageError(error, "asset upload", 422); }
     }
     if (request.method === "POST" && url.pathname === "/internal/releases") {
       try { return await registerRelease(request, env); }
       catch (error) {
-        if (error.releaseStateContention || /\((?:10001|10043|10058)\)$/.test(error.message || "")) {
-          return json({ error: "release registration storage is temporarily unavailable" }, 503);
-        }
-        return registrationGithubRetry(error, "release provenance check") || json({ error: String(error.message || error) }, error.status || 400);
+        return registrationGithubRetry(error, "release provenance check") || releaseStorageError(error, "registration", 400);
       }
     }
     if (url.pathname.startsWith("/api/")) {
