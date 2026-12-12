@@ -2515,6 +2515,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   if (policyFile.encoding !== "base64" || typeof policyFile.content !== "string") throw new Error("verified platform policy contents are unavailable");
   const policyBytes = Uint8Array.from(atob(policyFile.content.replace(/\s/g, "")), (character) => character.charCodeAt(0));
   const platformPolicySha256 = await sha256Hex(policyBytes);
+  const policy = JSON.parse(new TextDecoder().decode(policyBytes));
   if (platformPolicySha256 !== expectedPolicySha256) throw new Error("candidate platform policy digest does not match the verified run commit");
   const jobsResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}/jobs?per_page=100`, {}, "actions");
   const jobs = await githubJson(jobsResponse);
@@ -2530,6 +2531,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
     job_name: job.name,
     job_id: job.id,
     platform_policy_sha256: platformPolicySha256,
+    policy,
   };
 }
 
@@ -2613,13 +2615,13 @@ function requireVendorAptReport(report, record, packageTarget, targetProfile, no
   const observed = typeof report?.observedAt === "string" && /(?:Z|\+00:00)$/.test(report.observedAt)
     ? Date.parse(report.observedAt) : NaN;
   const indexes = Object.entries(report?.vendorInReleaseSha256 || {});
-  const binaries = packageTarget.binaryPackages;
+  const binaries = packageTarget?.binaryPackages;
   const rows = report?.comparisons;
   const binaryNames = record.required_assets.map((asset) => asset.name.split("_", 1)[0]);
   const filenameVersion = version.split(":").at(-1);
-  if (candidate?.source !== packageKey || candidate.version !== version || candidate.sourceCommit !== record.source_commit ||
+  if (packageTarget?.packageVersion !== version || candidate?.source !== packageKey || candidate.version !== version || candidate.sourceCommit !== record.source_commit ||
       !/^[a-f0-9]{64}$/.test(candidate.manifestSha256 || "") || report.targetId !== record.target_id ||
-      report.platformPolicySha256 !== record.platform_policy_sha256 || report.baseImage !== targetProfile.baseImage ||
+      report.platformPolicySha256 !== record.platform_policy_sha256 || report.baseImage !== targetProfile?.baseImage ||
       !Number.isFinite(observed) || observed > now + 60_000 || observed < now - 7_200_000 || !indexes.length ||
       indexes.some(([name, digest]) => !/^[A-Za-z0-9._%+-]+_InRelease$/.test(name) || !/^[a-f0-9]{64}$/.test(digest)) ||
       !vendorAssetListsMatch(candidate.binaryAssets, record.required_assets) ||
@@ -2700,7 +2702,6 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);
     }
-    record.vendor_apt = requireVendorAptReport(body.vendor_apt, record, packageTarget, targetProfile);
     try {
       await requireImmutableReleasesEnabled(env, record.repository);
       const { creationRestricted } = await requireSourceTagProtection(env, record.repository);
@@ -2717,7 +2718,11 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
       }
     }
   }
-  const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
+  const { policy: verifiedPolicy, ...verifiedRun } = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
+  if (!existing) {
+    record.vendor_apt = requireVendorAptReport(body.vendor_apt, record,
+      verifiedPolicy.packages?.[packageKey]?.targets?.[record.target_id], verifiedPolicy.targets?.[record.target_id]);
+  }
   record.release_checks_passed = true;
   record.verification = verifiedRun;
   if (!existing && await writeRecord(env.RELEASES, key, record, null)) {
