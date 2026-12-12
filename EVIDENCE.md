@@ -1,5 +1,18 @@
 # GetPatched evidence index
 
+## Debian Poppler release prerequisites — 12 December 2026 UTC
+
+GitHub reports immutable releases enabled for `getpatched/packaging-poppler`. Its required Package CI ruleset covers both Debian source branches and has no bypass actors. The active source-release tag ruleset blocks updates and deletions, covers flat and nested source tags, and has no bypass actors. It allows creation of a missing source-release tag during protected staging. Neither exact Debian candidate had a binary or source-release tag at this checkpoint. [Branch ruleset](https://github.com/getpatched/packaging-poppler/rules/27374501) · [Source tag ruleset](https://github.com/getpatched/packaging-poppler/rules/28924380)
+
+| Target | Qualified source commit | Passing protected branch tip | Required signed binary release tag |
+| --- | --- | --- | --- |
+| Bookworm amd64 | `30247e7ad7c533a5cfab11d38102e470840372a8` | [`60674cc283ee`](https://github.com/getpatched/packaging-poppler/actions/runs/49012230160) | `getpatched/debian-bookworm-amd64/22.12.0-2+deb12u3+getpatched1` |
+| Trixie amd64 | `f2e5408d6d8654321624da047fdd0cb48930d54c` | [`d58542a5f933`](https://github.com/getpatched/packaging-poppler/actions/runs/49011811299) | `getpatched/debian-trixie-amd64/25.03.0-5+deb13u4+getpatched1` |
+
+The stock APT workflow on current `main` recorded all 28 configured Debian Poppler binary versions sorting above the latest signed Debian versions at this checkpoint. The prior candidate-bound reports link that comparison to the retained manifests. [Current stock audit](https://github.com/getpatched/platform/actions/runs/49030383526) · [Candidate-bound reports](#stock-apt-check-at-release-registration--12-december-2026-utc)
+
+Both branch tips are one commit beyond their qualified source commit, and GitHub comparisons show only `.github/workflows/package-ci.yml` changed. The signed annotated binary tags must point to the exact source commits used in release verification and resolve to the configured signer. The prior Platform runs were verification-only. After explicit publication approval, review and deploy the Debian channel policy, prepare the signed tags, and rerun protected qualification and staging for the chosen exact revisions. Both TIFF candidates remain unverified under their separate package-target rules. Neither Debian channel was enabled and no tags, releases, binaries, or indexes were created by this check. [Bookworm qualification](https://github.com/getpatched/platform/actions/runs/48982914917) · [Trixie qualification](https://github.com/getpatched/platform/actions/runs/48982916953) · [Production inventory](https://github.com/getpatched/platform/actions/runs/49029776484)
+
 ## Snapshot assembly isolation — 12 December 2026 UTC
 
 The publisher continues processing later suites after a suite fails assembly. Both channel builds must finish before that suite supplies any signing IDs. The workflow reports failed suites as a failed job while successful suites can use the existing protected signer. Each suite releases its temporary package pool before the next suite starts. The suites still share one builder job and its 30-minute timeout. A run-level cancellation or builder timeout can prevent the signer from receiving completed outputs. Independent review, the exact pull request and merged quality checks passed. The hosted suite ran 304 Python tests and 92 Worker tests, including malformed inventory, mixed failure and success, and no-change cases. [Reviewed change](https://github.com/getpatched/platform/pull/349) · [Hosted PR checks](https://github.com/getpatched/platform/actions/runs/49029642938) · [Main quality](https://github.com/getpatched/platform/actions/runs/49029763136)
