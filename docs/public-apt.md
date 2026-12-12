@@ -81,4 +81,4 @@ Run source retrieval as your regular user in a writable directory. `dpkg-dev` pr
 apt-get source "$source_package=$version"
 ```
 
-Disposable clients verified the archive signature, exact binaries, and matching source on all four public targets. [Focal libarchive](https://github.com/getpatched/platform/actions/runs/48876468674) · [Focal libgit2](https://github.com/getpatched/platform/actions/runs/48876569756) · [Focal Poppler](https://github.com/getpatched/platform/actions/runs/48876574735) · [Jammy libgit2](https://github.com/getpatched/platform/actions/runs/48876464868)
+The public verifier checked both `InRelease` and `Release.gpg` against the pinned archive key, then checked the signed index and artifact hashes. Disposable clients installed the exact binaries and retrieved matching source on all four public package targets. [Focal libarchive](https://github.com/getpatched/platform/actions/runs/48921718819) · [Focal libgit2](https://github.com/getpatched/platform/actions/runs/48921720170) · [Focal Poppler](https://github.com/getpatched/platform/actions/runs/48921717965) · [Jammy libgit2](https://github.com/getpatched/platform/actions/runs/48921718969)

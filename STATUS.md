@@ -1,5 +1,11 @@
 # GetPatched implementation status
 
+## Public APT signature verification — 12 December 2026 UTC
+
+- The read-only public verifier now authenticates both `InRelease` and `Release.gpg` with the pinned archive key and requires both to cover identical Release metadata. The Focal and Jammy public `InRelease` hashes still match the pre-change baseline. [Verifier PR](https://github.com/getpatched/platform/pull/259) · [Verification evidence](EVIDENCE.md#public-apt-signature-verification--12-december-2026-utc)
+- All four public Ubuntu amd64 package targets passed clean-client installation and source retrieval. The jobs verified signatures and exact hashes for 18 binary and 13 source assets. [Public APT guide and run links](docs/public-apt.md)
+- The newest scheduled publisher run at this checkpoint was still 00:48:44 UTC. Libxml2’s seven-day window ends at `2026-12-14T07:11:05.031Z`. Public promotion is pending verification after that deadline. Active-sponsor testing is deferred. Campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Scheduled run](https://github.com/getpatched/platform/actions/runs/48908470864) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Verification-only package dispatch — 12 December 2026 UTC
 
 - Package verification on `main` defaults to build and test only. Focal libarchive and Jammy libgit2 passed from `main`, and both staging and snapshot workflows skipped. Authorized release runs explicitly enable `stage_on_success` and still require the protected staging and publication checks. [Workflow change](https://github.com/getpatched/platform/pull/257) · [Verification evidence](EVIDENCE.md#verification-only-package-dispatch--12-december-2026-utc)
