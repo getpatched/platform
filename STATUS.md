@@ -2,7 +2,7 @@
 
 ## Package CI rollout and release status — 12 December 2026 UTC
 
-13 of 13 reviewed branch changes merged. The first 11 automatic runs passed all 17 target jobs. See the table for the outstanding runs. The two refreshed Expat branches passed four additional upstream and installed-package jobs. [Branch and test evidence](EVIDENCE.md#package-ci-outside-platform-release-policy--12-december-2026-utc)
+13 of 13 reviewed branch changes merged. The first 12 automatic runs passed all 18 target jobs. See the table for the outstanding runs. The two refreshed Expat branches passed four additional upstream and installed-package jobs. [Branch and test evidence](EVIDENCE.md#package-ci-outside-platform-release-policy--12-december-2026-utc)
 
 Four Ubuntu amd64 package and suite combinations remain public. The 06:32 UTC protected inventory reported current Focal and Jammy snapshots and confirmed libxml2 was still absent from public inventory. Anonymous denial probes and preview health passed. GitHub's last native snapshot run was at 00:48:44 UTC. Libxml2's public deadline is 14 December at 07:11:05.031 UTC and active-sponsor testing remains deferred. [Inventory](https://github.com/getpatched/platform/actions/runs/48942054540) · [Native publisher](https://github.com/getpatched/platform/actions/runs/48908470864) · [Sponsor window](evidence/production-apt-libxml2-sponsor-window-20261207.json)
 
