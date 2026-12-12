@@ -1,5 +1,17 @@
 # GetPatched evidence index
 
+## Libxml2 builds on maintained branches — 12 December 2026 UTC
+
+The three independently reviewed changes added a read-only Package CI trigger on maintained branch pushes. The reviewed and merged trees matched. GitHub delivered an automatic `push` run on each exact merge commit. All nine target jobs passed the bundled character and dictionary tests, signed binary installation, installed compatibility checks, and paired scans. Six Debian jobs also passed the distro C consumer test. The nine build-input reports matched the push SHAs, all pinned source hashes, target and version, and toolchain inventory hashes. [Focal PR](https://github.com/getpatched/packaging-libxml2/pull/39) · [Bookworm PR](https://github.com/getpatched/packaging-libxml2/pull/41) · [Trixie PR](https://github.com/getpatched/packaging-libxml2/pull/40)
+
+| Branch | Tested merge commit | Trixie build version | Push run |
+| --- | --- | --- | --- |
+| `getpatched/focal` | `d91f514f6264fbf5bcf8b33c5cca41b192d1b743` | `2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched1` | [48934645556](https://github.com/getpatched/packaging-libxml2/actions/runs/48934645556) |
+| `getpatched/debian-bookworm` | `7b32cb7f9e93c8fe5fa13f043e2dea649a611dfe` | `2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched1` | [48934551457](https://github.com/getpatched/packaging-libxml2/actions/runs/48934551457) |
+| `getpatched/debian-trixie` | `c0bae9d6cd2916b57bef968d5347db26554f474c` | `2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched4` | [48934570532](https://github.com/getpatched/packaging-libxml2/actions/runs/48934570532) |
+
+All three runs also built Focal `2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1` and Bookworm `2.9.14+dfsg-1.3~deb12u6+getpatched1`. The builds used temporary repositories. Platform private staging had no new run, both production index hashes matched the baseline, and the early Focal index returned HTTP 401 anonymously. The sponsor deadline and separate release policy were unchanged. [Sponsor evidence](evidence/production-apt-libxml2-sponsor-window-20261207.json)
+
 ## Libarchive builds on maintained branches — 12 December 2026 UTC
 
 The two independently reviewed PRs added branch-filtered `push` triggers to the existing Package CI, with read-only permissions. Each merge tree matches its reviewed branch tree. GitHub then delivered a push run for each exact merge commit. Both runs passed both targets, with source and build-input checks, native build tests, offline signed-package installation, installed compatibility checks, and paired scans. The four build-input reports match the push SHAs, target versions, and toolchain inventory hashes. Each target has four pinned source assets and two test-installed binaries. [Focal PR](https://github.com/getpatched/packaging-libarchive/pull/27) · [Trixie PR](https://github.com/getpatched/packaging-libarchive/pull/28)
