@@ -543,10 +543,13 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
         !await snapshotEligibilityError(env, channel, pending.release_ids, now, suite, architecture)) retainedIds.add(newestBuild.id);
   }
   const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
-  const snapshotBatch = candidates.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
+  const remainingBuilds = new Set(expiredBuilds.slice(buildBatch.length).map(({ id }) => id));
+  if (newestBuild) remainingBuilds.add(newestBuild.id);
+  const snapshotBatch = candidates.filter((id) => !remainingBuilds.has(id)).slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
   let deletedObjects = 0;
-  for (const id of snapshotBatch) deletedObjects += await deleteRepositorySnapshot(env, channel, id);
+  // A retry must never see an unsigned manifest survive its signed record.
   for (const build of buildBatch) deletedObjects += await deleteRepositorySnapshotBuild(env, channel, build.id);
+  for (const id of snapshotBatch) deletedObjects += await deleteRepositorySnapshot(env, channel, id);
 
   return {
     retained_snapshots: retainedIds.size,

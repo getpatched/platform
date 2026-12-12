@@ -1737,6 +1737,10 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
       "dists/focal/InRelease": "eA==", "dists/focal/Release.gpg": "eA==", "getpatched-archive-keyring.gpg": "eA==",
     },
   }, etag: "pending-signed" });
+  const staleSignedKey = `repository-snapshots/public/${staleBuildId}.json`;
+  bucket.entries.set(staleSignedKey, { value: {
+    id: staleBuildId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files,
+  }, etag: "stale-signed" });
   bucket.entries.set("repository-current/public.json", { value: { id: ids[0], channel: "public" }, etag: "active" });
   const debianOrphanId = "bookworm-amd64-20261001T000000-r88-public";
   const debianStaleBuildId = "bookworm-amd64-20261001T000000-r89-public";
@@ -1770,17 +1774,29 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(refused.status, 503, "a damaged active snapshot stops all retention deletes");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), true);
     activeObject.customMetadata.path = files[0].path;
+    const remove = bucket.delete.bind(bucket);
+    bucket.delete = async (keys) => {
+      if (keys === `repository-snapshot-builds/public/${staleBuildId}.json`) throw new Error("interrupted unsigned manifest deletion");
+      return remove(keys);
+    };
+    const interrupted = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    bucket.delete = remove;
+    assert.equal(interrupted.status, 503);
+    assert.equal(bucket.entries.has(staleSignedKey), true, "prune cannot lose the signed record before its unsigned staging");
     const retained = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
       method: "POST", headers: { authorization: signerAuthorization, "content-type": "application/json" }, body: JSON.stringify({ channels: ["public"] }),
     }), env);
     assert.equal(retained.status, 200, await retained.clone().text());
     const result = await retained.json();
-    assert.equal(result.channels.public.deleted_snapshots, 3);
+    assert.equal(result.channels.public.deleted_snapshots, 4);
     assert.equal(result.channels.public.deleted_builds, 2);
     assert.equal(bucket.entries.has(`repository-snapshots/public/${debianOrphanId}.json`), false, "Debian orphan snapshots are included in target-specific retention");
     assert.equal(bucket.blobs.has(`repository-snapshots/public/${debianOrphanId}/orphan`), false);
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${debianStaleBuildId}.json`), false, "Debian stale builds are included in target-specific retention");
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${staleBuildId}.json`), false, "stale unsigned build manifests are pruned");
+    assert.equal(bucket.entries.has(staleSignedKey), false, "expired signed records can be pruned once their unsigned staging is gone");
     assert.equal(bucket.blobs.has(`repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`), false);
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "the newest build is retained during its recovery window");
     assert.equal(bucket.entries.has(pendingSignedKey), true, "the signed record for the recoverable build is also retained");
