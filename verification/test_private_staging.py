@@ -155,6 +155,19 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('eligibility.get("targetId") != target', staging)
         self.assertNotIn('target_id != "ubuntu-focal-amd64"', (ROOT / "scripts/stage-release.py").read_text())
 
+    def test_vendor_report_matches_the_original_candidate_manifest_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = {"targetId": "debian-bookworm-amd64", "source": "poppler", "sourceVersion": "1.2.3",
+                        "sourceCommit": "b" * 40, "platformPolicySha256": "a" * 64}
+            data = json.dumps(manifest).encode()
+            report = {"targetId": manifest["targetId"], "platformPolicySha256": manifest["platformPolicySha256"],
+                      "candidate": {"source": "poppler", "sourceCommit": manifest["sourceCommit"], "version": "1.2.3",
+                                    "manifestSha256": hashlib.sha256(data).hexdigest()}}
+            (Path(directory) / "debian-bookworm-amd64.json").write_text(json.dumps(report))
+            self.assertEqual(STAGE.load_vendor_apt_report(directory, manifest, data), report)
+            with self.assertRaisesRegex(RuntimeError, "does not match"):
+                STAGE.load_vendor_apt_report(directory, manifest, data + b"\n")
+
     def test_staging_accepts_architecture_independent_binaries_and_rejects_mismatches(self):
         item = {"name": "libpoppler-glib-doc_1.0_all.deb", "architecture": "all", "version": "1.0"}
         STAGE.validate_binary_candidate(item, "amd64", "1.0")

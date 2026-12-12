@@ -139,4 +139,5 @@ jobs:
           BINARY_DIRECTORY: ${{ github.workspace }}/build/recheck/binary
           SOURCE_DIRECTORY: ${{ runner.temp }}/candidate/source
           VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json
+          VENDOR_APT_REPORT: ${{ runner.temp }}/vendor-apt-evidence
         run: python3 staging-tooling/scripts/stage-release.py

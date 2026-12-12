@@ -2594,6 +2594,29 @@ async function verifyRecordedSourceTag(env, record) {
   return verifySignedSourceTag(env, record.repository, record.tag, record.source_commit, branch);
 }
 
+function requireVendorAptReport(report, record, packageTarget, targetProfile, now = Date.now()) {
+  const candidate = report?.candidate;
+  const packageKey = packageName(record.repository);
+  const version = record.tag.split("/").at(-1);
+  const observed = typeof report?.observedAt === "string" && /(?:Z|\+00:00)$/.test(report.observedAt)
+    ? Date.parse(report.observedAt) : NaN;
+  const indexes = Object.entries(report?.vendorInReleaseSha256 || {});
+  const binaries = packageTarget.binaryPackages;
+  const rows = report?.comparisons;
+  if (candidate?.source !== packageKey || candidate.version !== version || candidate.sourceCommit !== record.source_commit ||
+      !/^[a-f0-9]{64}$/.test(candidate.manifestSha256 || "") || report.targetId !== record.target_id ||
+      report.platformPolicySha256 !== record.platform_policy_sha256 || report.baseImage !== targetProfile.baseImage ||
+      !Number.isFinite(observed) || observed > now + 60_000 || observed < now - 7_200_000 || !indexes.length ||
+      indexes.some(([name, digest]) => !/^[A-Za-z0-9._%+-]+_InRelease$/.test(name) || !/^[a-f0-9]{64}$/.test(digest)) ||
+      !Array.isArray(binaries) || !Array.isArray(rows) || rows.length !== binaries.length ||
+      new Set(rows.map((row) => row?.binary)).size !== binaries.length ||
+      rows.some((row) => row?.source !== packageKey || row.configuredVersion !== version || row.ordering !== "newer" ||
+        !binaries.includes(row.binary) || !/^[0-9][0-9A-Za-z.+:~_-]*$/.test(row.highestVendorVersion || ""))) {
+    throw requestError("new releases require a recent stock vendor APT report for the exact candidate", 428);
+  }
+  return report;
+}
+
 async function registerRelease(request, env) {
   const identity = await githubActionsIdentity(request, env);
   if (!identity || (identity.type !== "admin" && identity.workflow !== "private-staging")) {
@@ -2655,6 +2678,7 @@ async function registerRelease(request, env) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);
     }
+    record.vendor_apt = requireVendorAptReport(body.vendor_apt, record, packageTarget, targetProfile);
     try {
       await requireImmutableReleasesEnabled(env, record.repository);
       const { creationRestricted } = await requireSourceTagProtection(env, record.repository);

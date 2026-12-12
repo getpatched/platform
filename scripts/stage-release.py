@@ -136,6 +136,16 @@ def load_verified_policy(path, manifest):
     return json.loads(policy_bytes)
 
 
+def load_vendor_apt_report(directory, manifest, manifest_bytes):
+    report = json.loads((Path(directory) / f"{manifest['targetId']}.json").read_text())
+    expected = {"source": manifest["source"], "version": manifest["sourceVersion"],
+                "sourceCommit": manifest["sourceCommit"], "manifestSha256": hashlib.sha256(manifest_bytes).hexdigest()}
+    if (report.get("candidate") != expected or report.get("targetId") != manifest["targetId"]
+            or report.get("platformPolicySha256") != manifest["platformPolicySha256"]):
+        raise RuntimeError("stock APT report does not match the verified candidate manifest")
+    return report
+
+
 def publish_with_progress(endpoint, release_id, action, asset_count):
     for _ in range(max(240, asset_count + 1)):
         status, published = call(f"{endpoint}/internal/releases/{release_id}/{action}", "POST", body={})
@@ -149,7 +159,8 @@ def publish_with_progress(endpoint, release_id, action, asset_count):
 
 
 def main():
-    manifest = json.loads(Path(os.environ["CANDIDATE_MANIFEST"]).read_text())
+    manifest_bytes = Path(os.environ["CANDIDATE_MANIFEST"]).read_bytes()
+    manifest = json.loads(manifest_bytes)
     config = load_verified_policy(os.environ.get("VERIFIED_PLATFORM_POLICY", ROOT / "packages.json"), manifest)
     package = manifest["source"]
     target_id = manifest.get("targetId")
@@ -207,6 +218,7 @@ def main():
         "early_binary_license_id": policy["releaseAccess"]["earlyBinaryLicenseId"],
         "public_contribution_spdx": policy["releaseAccess"]["publicContributionSpdx"],
         "verification_run_id": int(os.environ["VERIFICATION_RUN_ID"]),
+        "vendor_apt": load_vendor_apt_report(os.environ["VENDOR_APT_REPORT"], manifest, manifest_bytes),
         "required_assets": assets,
         "source_assets": [{"name": item["name"], "sha256": item["sha256"]} for item in source_asset_candidates],
     }

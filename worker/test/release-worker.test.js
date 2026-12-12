@@ -2434,6 +2434,14 @@ test("release gate requires the named successful package job and exact tested so
       early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2", public_contribution_spdx: "MIT",
       required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64) }],
       source_assets: [{ name: "libxml2.dsc", sha256: "b".repeat(64) }],
+      vendor_apt: {
+        observedAt: new Date().toISOString(), targetId: "ubuntu-focal-amd64", baseImage: target.baseImage,
+        platformPolicySha256: policyDigest, vendorInReleaseSha256: { archive_focal_InRelease: "a".repeat(64) },
+        candidate: { source: "libxml2", version: "1.2.3", sourceCommit: "b".repeat(40), manifestSha256: "c".repeat(64) },
+        comparisons: config.packages.libxml2.targets["ubuntu-focal-amd64"].binaryPackages.map((binary) => ({
+          source: "libxml2", binary, configuredVersion: "1.2.3", highestVendorVersion: "1.2.2", ordering: "newer",
+        })),
+      },
     };
     const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
     const keyId = "release-preflight-concurrency-oidc";
@@ -2451,6 +2459,23 @@ test("release gate requires the named successful package job and exact tested so
       gateway.fetch(new Request("https://worker.test/internal/releases", {
         method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
       }), env);
+    const vendor = registration.vendor_apt;
+    for (const invalid of [undefined, null, { ...vendor, platformPolicySha256: "f".repeat(64) },
+      { ...vendor, targetId: "ubuntu-jammy-amd64" }, { ...vendor, vendorInReleaseSha256: {} },
+      { ...vendor, observedAt: "2026-01-01T10:00:00Z" },
+      { ...vendor, observedAt: new Date(Date.now() + 120_000).toISOString() },
+      { ...vendor, candidate: { ...vendor.candidate, sourceCommit: "c".repeat(40) } },
+      { ...vendor, candidate: { ...vendor.candidate, version: "1.2.4" } },
+      { ...vendor, comparisons: [] }, { ...vendor, comparisons: [vendor.comparisons[0], vendor.comparisons[0]] },
+      ...["older", "equal", "missing"].map((ordering) => ({
+        ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, ordering })),
+      })),
+    ]) {
+      const denied = await register(registration.id, { vendor_apt: invalid });
+      assert.equal(denied.status, 428);
+      assert.deepEqual(await denied.json(), { error: "new releases require a recent stock vendor APT report for the exact candidate" });
+      assert.equal(env.RELEASES.entries.size, 0);
+    }
     releaseTagStatus = 403;
     const callsBeforePreflight = calls.length;
     for (const [status, policy] of [[403, { message: "private upstream details" }], [404, {}], [200, { enabled: false }], [200, { enabled: true }]]) {
@@ -2560,6 +2585,7 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/rulesets/17"), "Bearer release-only");
     const key = `release-state/${registration.id}.json`;
     const originalRecord = await (await env.RELEASES.get(key)).json();
+    assert.deepEqual(originalRecord.vendor_apt, registration.vendor_apt);
     const preflightCalls = calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length;
     immutableStatus = 503;
     for (const repository of [{ enabled: false }, { enabled: "true" }, null]) {
@@ -2569,8 +2595,8 @@ test("release gate requires the named successful package job and exact tested so
       assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
       assert.equal(env.RELEASES.entries.size, 1);
     }
-    const replay = await register();
-    assert.equal(replay.status, 200);
+    const replay = await register(registration.id, { vendor_apt: undefined });
+    assert.equal(replay.status, 200, "a preflight-era run can replay the same immutable record");
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
     actionsStatus = 503;
