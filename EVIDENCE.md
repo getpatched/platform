@@ -1,5 +1,17 @@
 # GetPatched evidence index
 
+## Signed source retrieval in Package CI — 12 December 2026 UTC
+
+The shared workflow now builds a Debian source descriptor and packaging archive, indexes them with the pinned original archives, and uses an isolated target client to retrieve the exact candidate through signed APT. The client requires regular downloaded files, compares them with the build output, and retains their SHA-256 digests. The disposable repository, signing key, binaries, and source packages stay in the CI workspace. Independent review checked the exact merged tree and exercised an offline epoch-versioned fixture with a detached original signature. The fixture tests also rejected unsigned metadata, a wrong exact version, and changed archive bytes. [Shared tooling PR](https://github.com/getpatched/actions/pull/13) · [Hosted tooling checks](https://github.com/getpatched/actions/actions/runs/48961664562)
+
+| Pilot | Exact source versions verified | Source files per target |
+| --- | --- | ---: |
+| [Libgit2 Focal](https://github.com/getpatched/packaging-libgit2/actions/runs/48961318815) | `0.28.4+dfsg.1-2ubuntu0.1+getpatched1` | 3 |
+| [Libgit2 Focal and Jammy](https://github.com/getpatched/packaging-libgit2/actions/runs/48961317601) | `0.28.4+dfsg.1-2ubuntu0.1+getpatched1` and `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1` | 3 |
+| [Python msgpack Bookworm and Trixie](https://github.com/getpatched/packaging-python-msgpack/actions/runs/48961322045) | `1.0.3-2+getpatched1` and `1.0.3-3+getpatched1` | 3 |
+
+Five pilot jobs passed on amd64. Their retained evidence matches the exact pilot and tooling commits, candidate versions, original archive hashes, and toolchain digests. The independent rollout inventory found 33 branches with pinned workflow and tooling references in 17 repositories. The shared implementation merged at `b1beddbffb75b5424957fa92bc9d1c441de6b6e5`. Adoption requires both references on each caller branch. These build-only checks made no change to production publication.
+
 ## Package README build and kernel scope — 12 December 2026 UTC
 
 The README changes identify where each package declares its pinned source, package versions, patch metadata, and build workflow. The scope text describes userspace builds on the declared distribution and architecture. The containers share the runner kernel. Kernel-specific support requires separate evidence. Libgit2 and Poppler also corrected stale release status using the exact signed public APT verification runs. [Support scope](docs/project-policies.md#support-scope) · [Public APT evidence](#clean-clients-with-default-ubuntu-archives--12-december-2026-utc)
