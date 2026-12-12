@@ -1,0 +1,214 @@
+{
+  "observedAt": "2026-12-12T20:59:20+00:00",
+  "targetId": "debian-bookworm-amd64",
+  "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+  "platformPolicySha256": "d49892c7df9658842125d7716f4501b196b73772057742cdc75c1f5a09bd64ab",
+  "vendorInReleaseSha256": {
+    "deb.debian.org_debian-security_dists_bookworm-security_InRelease": "7acce5f80911e8928cf3cd4d085993af59fbd58435b8ce5ab004ade2fb559bdb",
+    "deb.debian.org_debian_dists_bookworm-updates_InRelease": "ea6d8333ab0bad5181a46a4a0dc93028403307b0081b8e38eb8de7a3e5799129",
+    "deb.debian.org_debian_dists_bookworm_InRelease": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa"
+  },
+  "comparisons": [
+    {
+      "source": "poppler",
+      "binary": "libpoppler126",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-dev",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-private-dev",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-glib8",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-glib-dev",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-glib-doc",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "gir1.2-poppler-0.18",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt5-1",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt5-dev",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt6-3",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt6-dev",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-cpp0v5",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-cpp-dev",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "poppler-utils",
+      "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+      "vendorCandidate": "22.12.0-2+deb12u3",
+      "highestVendorVersion": "22.12.0-2+deb12u3",
+      "ordering": "newer"
+    }
+  ],
+  "summary": {
+    "newer": 14
+  },
+  "candidate": {
+    "source": "poppler",
+    "version": "22.12.0-2+deb12u3+getpatched1",
+    "sourceCommit": "30247e7ad7c533a5cfab11d38102e470840372a8",
+    "manifestSha256": "a87009f3a39f856223f9ab32624724ea9ffb872261dcbf4f2b63eb84d6c7d92a",
+    "binaryAssets": [
+      {
+        "name": "gir1.2-poppler-0.18_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "c91b181439cb5db2b286239751ed79ac143fa99030b657555be4e0f8309eae57"
+      },
+      {
+        "name": "libpoppler-cpp-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "672378cdeddc53139e81f442aa60e28e0705e2952074989eee801cac9444b0f5"
+      },
+      {
+        "name": "libpoppler-cpp0v5_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "05d38aa007ae4fc7d635b5898fce2d9f02dcaf7e98835c80e380fa3e49acee42"
+      },
+      {
+        "name": "libpoppler-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "3bb00123af44de033915187632d75d504daba58bc5afbbca476e68244be155b6"
+      },
+      {
+        "name": "libpoppler-glib-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "93491d177efae1f6f64ce09b34fb632861a1bf8ee2d496d2236f11e1cbd3ce8d"
+      },
+      {
+        "name": "libpoppler-glib-doc_22.12.0-2+deb12u3+getpatched1_all.deb",
+        "sha256": "7ed51e68aa27e8b9c1e45ebebb60d88aa98d217891252e228ab907a2fa826dae"
+      },
+      {
+        "name": "libpoppler-glib8_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "6893704084d97ced5fe0a1e6b7d068d6823ad37cb5fec4f58b9f27436a690c2d"
+      },
+      {
+        "name": "libpoppler-private-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "36887854b66b7686100e5301f79fc3c898e02ea8c2f60ea17a871c0e18121a51"
+      },
+      {
+        "name": "libpoppler-qt5-1_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "d71304c2d208b2d4e6d5ab6f06dd12c366d5a9db47ef44b0b31f57ac67e51200"
+      },
+      {
+        "name": "libpoppler-qt5-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "a755a8d0b9ac49928befcf3b49acdbcee633aeb375ae7c5fb7fffac0dd16ddf1"
+      },
+      {
+        "name": "libpoppler-qt6-3_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "085928aabd0db9183d24acd9b8ce895a39883bc50b4507b7fb88cc3fe6842320"
+      },
+      {
+        "name": "libpoppler-qt6-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "be0946780b30cf2c02ceab57d9e76a5f0ea7c106dc31acf201a611b57cf45d6f"
+      },
+      {
+        "name": "libpoppler126_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "8f258c0d9b992e30cf2f8046b50742a4dfbafc521a9eeeef7d1549f7ac38950b"
+      },
+      {
+        "name": "poppler-utils_22.12.0-2+deb12u3+getpatched1_amd64.deb",
+        "sha256": "ec9be510950b6fa26c2d6a78e81238e6c13436042452cfc4834bd983d123131f"
+      }
+    ],
+    "sourceAssets": [
+      {
+        "name": "poppler_22.12.0-2+deb12u3+getpatched1.debian.tar.xz",
+        "sha256": "1ba83596ffee6a9ea4a99114b1fe085fbf802957c94e35df63a597047bbb7eba"
+      },
+      {
+        "name": "poppler_22.12.0-2+deb12u3+getpatched1.dsc",
+        "sha256": "39e753d821707e2745dfd312c3ddc2f2d05ceb8f76ecd5c0b72338ae482bdd9a"
+      },
+      {
+        "name": "poppler_22.12.0.orig.tar.xz",
+        "sha256": "d9aa9cacdfbd0f8e98fc2b3bb008e645597ed480685757c3e7bc74b4278d15c0"
+      },
+      {
+        "name": "build-provenance.json",
+        "sha256": "a8ae84187245f54be401ef06e157a8d362e7fe65b8afacbb82fb593624615915"
+      },
+      {
+        "name": "source-provenance.json",
+        "sha256": "f61fd8af3d39426a31506625659ddec24e656a2f2e1b0b4f01b059039ac6fe04"
+      }
+    ]
+  }
+}

@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+New release registrations now require exact-candidate version evidence from signed stock APT. The protected Worker deployment and all four public Ubuntu clean-client checks passed. Both production Ubuntu indexes kept the same hashes, and the 21:08 UTC read-only inventory confirmed that Focal libxml2 remains within its sponsor window. The two retained Debian Poppler candidates passed all 28 version comparisons. Debian publication remains disabled. [Registration and deployment evidence](EVIDENCE.md#stock-apt-check-at-release-registration--12-december-2026-utc)
+
 Curl has a protected Trixie amd64 source branch at the verified merge revision. Its first automatic push passed signed package installation and detached source retrieval. Enabling production release still requires Platform integration, qualification, and immutable GitHub releases. [Branch and live inventory evidence](EVIDENCE.md#curl-maintained-trixie-branch--12-december-2026-utc)
 
 Fresh stock Ubuntu amd64 clients installed and fetched source for all four public package-and-suite combinations and matched the files to their immutable GitHub releases. Stock Debian clients confirmed that all 32 configured Poppler and TIFF binaries across Bookworm and Trixie sort above the current signed vendor versions. Debian publication remains disabled. [Public and Debian client checks](EVIDENCE.md#stock-apt-release-preflight--12-december-2026-utc)

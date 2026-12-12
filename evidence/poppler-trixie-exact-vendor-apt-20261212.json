@@ -1,0 +1,214 @@
+{
+  "observedAt": "2026-12-12T20:59:24+00:00",
+  "targetId": "debian-trixie-amd64",
+  "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+  "platformPolicySha256": "d49892c7df9658842125d7716f4501b196b73772057742cdc75c1f5a09bd64ab",
+  "vendorInReleaseSha256": {
+    "deb.debian.org_debian-security_dists_trixie-security_InRelease": "897967626bb7c7c9c41f55e9a97a6d6e03541134b3d3527afb2ab28671a32392",
+    "deb.debian.org_debian_dists_trixie-updates_InRelease": "3b573ec0734c3410b22ebda9fd81f3d9e5146a9035b760481dc854412562a998",
+    "deb.debian.org_debian_dists_trixie_InRelease": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870"
+  },
+  "comparisons": [
+    {
+      "source": "poppler",
+      "binary": "libpoppler147",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-dev",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-private-dev",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-glib8t64",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-glib-dev",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-glib-doc",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "gir1.2-poppler-0.18",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt5-1t64",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt5-dev",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt6-3t64",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-qt6-dev",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-cpp2",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "libpoppler-cpp-dev",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    },
+    {
+      "source": "poppler",
+      "binary": "poppler-utils",
+      "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+      "vendorCandidate": "25.03.0-5+deb13u4",
+      "highestVendorVersion": "25.03.0-5+deb13u4",
+      "ordering": "newer"
+    }
+  ],
+  "summary": {
+    "newer": 14
+  },
+  "candidate": {
+    "source": "poppler",
+    "version": "25.03.0-5+deb13u4+getpatched1",
+    "sourceCommit": "f2e5408d6d8654321624da047fdd0cb48930d54c",
+    "manifestSha256": "7660ddff2b627823b93671b72d2e71210fb05f0bbc2ba94b1dd5814114ce3404",
+    "binaryAssets": [
+      {
+        "name": "gir1.2-poppler-0.18_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "59f16f56952103dc11a9b3b073e5350915684600c2b98cfb37a2ee1ef54e7ced"
+      },
+      {
+        "name": "libpoppler-cpp-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "8f63ef2f21a010e8fe5f5600d165a00b0e1a037f1acc0c65c3666877f569a1ee"
+      },
+      {
+        "name": "libpoppler-cpp2_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "7ebf536015965849c6f3f3210c035c3093dd5b0c97eae5bb0b20452bb0ccef6f"
+      },
+      {
+        "name": "libpoppler-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "ec66cba1147784b57bfb956250807fffac7184ec3aa379120d4d696d87a83426"
+      },
+      {
+        "name": "libpoppler-glib-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "04ad53510b28ba35799a12630377b1beb4e13c4bc37071f9ba29bfc32940310c"
+      },
+      {
+        "name": "libpoppler-glib-doc_25.03.0-5+deb13u4+getpatched1_all.deb",
+        "sha256": "c3c2ed939edba6e4f03ab29b5f38c188c9555178bbb690eb88b77ef15d8f37dd"
+      },
+      {
+        "name": "libpoppler-glib8t64_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "1c225be4f6a7a44eeb3a7f578e097345d5ea0c1456980fbdc5ae5c2b94bfc20f"
+      },
+      {
+        "name": "libpoppler-private-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "3a0364a73f9f41945bc2c5144577bd7016c491ff3bf752c2cf46fa1b8fdd34a7"
+      },
+      {
+        "name": "libpoppler-qt5-1t64_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "0ffe1af350a46b2a44472a4b2b7edee60e5a5b0409e2373acc88f9ef9fcce269"
+      },
+      {
+        "name": "libpoppler-qt5-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "3ff14e78b1ba973c88d79a0529dda61fb7676b66316c3a78da756a96448b7c58"
+      },
+      {
+        "name": "libpoppler-qt6-3t64_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "18ea77cc261150a299652baef39730e5a347455b4e60154e0ce113532ebb632e"
+      },
+      {
+        "name": "libpoppler-qt6-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "01901f98544797f605a25a731f7e53fc96c44176c8890dfc9a5c6c8901e26508"
+      },
+      {
+        "name": "libpoppler147_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "2129ff30be9df5a95cea5e3b84e31d2ad301143a61a4b8c1391d19d519a3b287"
+      },
+      {
+        "name": "poppler-utils_25.03.0-5+deb13u4+getpatched1_amd64.deb",
+        "sha256": "901f65be9a9d0067a2980e7fdff9a8aa753281bee49f6d5707ebd500eb3fbc56"
+      }
+    ],
+    "sourceAssets": [
+      {
+        "name": "poppler_25.03.0-5+deb13u4+getpatched1.debian.tar.xz",
+        "sha256": "ce42e91e76728ad98d72d285fdded3bb404f1ccb0a6ffca52835d608ba37b06c"
+      },
+      {
+        "name": "poppler_25.03.0-5+deb13u4+getpatched1.dsc",
+        "sha256": "b57005ce9d948d060d40ea25c9d8fb8df9d8fb8b0d58dfd66b9c18b4abc16538"
+      },
+      {
+        "name": "poppler_25.03.0.orig.tar.xz",
+        "sha256": "97da4ff88517a6bbd729529f195f85c8d7a0c3bb4a3d57cb0c685cbb052fe837"
+      },
+      {
+        "name": "build-provenance.json",
+        "sha256": "1eee4735e9d374ca77277067ef4f4c6709014bb3bb2a578076b26d0509f18693"
+      },
+      {
+        "name": "source-provenance.json",
+        "sha256": "88500112be22c6f921aeb9718359093fea8af58be6b1e9939730596f69f0eb47"
+      }
+    ]
+  }
+}

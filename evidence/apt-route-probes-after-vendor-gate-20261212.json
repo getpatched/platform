@@ -1,0 +1,79 @@
+{
+  "observedAt": "2026-12-12T21:16:36+00:00",
+  "workerDeploymentRun": 49026405262,
+  "workerCommit": "8e4f4f1e3583baf3b1bf38af8ad17fb556ae2383",
+  "verifiedAgainstRecordedUbuntuDigests": true,
+  "anonymousRedirects": 0,
+  "sponsorProbeDefinitions": "production-apt-libxml2-sponsor-window-20261207.json",
+  "responses": [
+    {
+      "label": "focal",
+      "status": 200,
+      "sha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0"
+    },
+    {
+      "label": "jammy",
+      "status": 200,
+      "sha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e"
+    },
+    {
+      "label": "bookworm",
+      "status": 503,
+      "sha256": "654e4a6368f8df39889ef9ea992ca4ccc4a5ebf28085dc3dc7071494316cb22f"
+    },
+    {
+      "label": "trixie",
+      "status": 503,
+      "sha256": "654e4a6368f8df39889ef9ea992ca4ccc4a5ebf28085dc3dc7071494316cb22f"
+    },
+    {
+      "label": "isolated preview health",
+      "status": 200,
+      "sha256": "8c6bb0a133f05113b2e3124f37cf036f00c4f9d769f9c69a91f01e2d5ce41040"
+    },
+    {
+      "label": "anonymous gate 1",
+      "status": 404
+    },
+    {
+      "label": "anonymous gate 2",
+      "status": 401
+    },
+    {
+      "label": "anonymous gate 3",
+      "status": 401
+    },
+    {
+      "label": "anonymous gate 4",
+      "status": 401
+    },
+    {
+      "label": "anonymous gate 5",
+      "status": 404
+    },
+    {
+      "label": "anonymous gate 6",
+      "status": 404
+    },
+    {
+      "label": "anonymous gate 7",
+      "status": 401
+    },
+    {
+      "label": "anonymous gate 8",
+      "status": 401
+    },
+    {
+      "label": "anonymous gate 9",
+      "status": 401
+    },
+    {
+      "label": "anonymous gate 10",
+      "status": 404
+    },
+    {
+      "label": "anonymous gate 11",
+      "status": 404
+    }
+  ]
+}
