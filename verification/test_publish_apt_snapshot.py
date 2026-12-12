@@ -121,6 +121,18 @@ class AptSnapshotPublisher(unittest.TestCase):
         self.assertTrue(attempt.call_args.kwargs["require_registered"])
         self.assertEqual(attempt.call_args.args[2], snapshot_id)
 
+    def test_confirmed_supersession_completes_an_active_target_after_pointer_race(self):
+        snapshot_id = "focal-20261025T120000-r123-public"
+        active = {"id": snapshot_id, "state": "active", "active_pointer_etag": "pointer-etag"}
+        superseded = {"id": snapshot_id, "state": "superseded"}
+        with (
+            patch.object(SIGNER, "read_signing_state", side_effect=[active, superseded]),
+            patch.object(SIGNER.PUBLISH, "activate", side_effect=SIGNER.PUBLISH.SnapshotActivationConflict()),
+        ):
+            result = SIGNER.sign_and_publish_channel("https://repo.getpatched.dev", "public", snapshot_id,
+                                                     "focal", "amd64", self.repository, "0" * 40, self.repository)
+        self.assertTrue(result["superseded"])
+
     def test_signer_continues_other_targets_and_still_fails_the_job(self):
         focal = "focal-20261025T120000-r123-public"
         jammy = "jammy-amd64-20261025T120000-r123-public"

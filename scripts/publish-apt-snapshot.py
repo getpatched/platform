@@ -188,6 +188,9 @@ def request_token():
 class SnapshotRegistrationConflict(RuntimeError):
     """A signed registration must be checked before attempting publication again."""
 
+class SnapshotActivationConflict(RuntimeError):
+    """A guarded activation must be checked against the current pointer."""
+
 
 def call(endpoint, method, *, body=None, content_type="application/json"):
     headers = {"Authorization": "Bearer " + request_token()}
@@ -211,6 +214,8 @@ def call(endpoint, method, *, body=None, content_type="application/json"):
                 continue
             if error.code == 409 and method == "POST" and endpoint.endswith(("/repository-snapshots/public", "/repository-snapshots/early")):
                 raise SnapshotRegistrationConflict("repository Worker rejected snapshot registration with HTTP 409") from None
+            if error.code == 409 and method == "POST" and endpoint.endswith("/rollback"):
+                raise SnapshotActivationConflict("repository Worker rejected guarded activation with HTTP 409") from None
             if error.code == 503 and method == "POST" and endpoint.endswith(("/activate", "/rollback")):
                 raise RuntimeError("repository Worker returned HTTP 503; read the active pointer before retrying because activation may have committed") from None
             raise RuntimeError(f"repository Worker returned HTTP {error.code}") from None
