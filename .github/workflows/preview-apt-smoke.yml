@@ -16,6 +16,9 @@ jobs:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      package_version: ${{ steps.repository.outputs.package_version }}
+      artifact_name: ${{ steps.repository.outputs.artifact_name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,14 +31,16 @@ jobs:
           python3 -B -m unittest verification.test_preview_apt -v
           python3 -m py_compile scripts/build-preview-apt.py scripts/sign-preview-apt.py
       - name: Build the test-only repository
-        env:
-          GETPATCHED_PREVIEW_VERSION: 0.1.0+preview1.${{ github.run_id }}.${{ github.run_attempt }}
+        id: repository
         run: |
+          set -euo pipefail
+          version="0.1.0+preview1.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}"
           bash scripts/install-runner-apt-tools.sh dpkg-dev xz-utils
-          python3 scripts/build-preview-apt.py --output preview-repository --version "$GETPATCHED_PREVIEW_VERSION"
+          python3 scripts/build-preview-apt.py --output preview-repository --version "$version"
+          printf 'package_version=%s\nartifact_name=getpatched-preview-apt-unsigned-%s\n' "$version" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: getpatched-preview-apt-unsigned
+          name: ${{ steps.repository.outputs.artifact_name }}
           path: preview-repository/
           if-no-files-found: error
           retention-days: 7
@@ -67,13 +72,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: getpatched-apt-preview
+    outputs:
+      repository_base: ${{ steps.upload.outputs.repository_base }}
+      package_version: ${{ needs.build.outputs.package_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: getpatched-preview-apt-unsigned
+          name: ${{ needs.build.outputs.artifact_name }}
           path: preview-repository
       - name: Install signing and R2 upload tools
         run: |
@@ -85,6 +93,7 @@ jobs:
           GETPATCHED_PREVIEW_SIGNING_FINGERPRINT: ${{ vars.GETPATCHED_PREVIEW_SIGNING_FINGERPRINT }}
         run: python3 scripts/sign-preview-apt.py --repository preview-repository
       - name: Upload immutable preview files, then atomically activate signed metadata
+        id: upload
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.GETPATCHED_PREVIEW_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.GETPATCHED_PREVIEW_R2_SECRET_ACCESS_KEY }}
@@ -100,6 +109,7 @@ jobs:
           for suite in focal jammy bookworm trixie; do
             aws s3 cp "preview-repository/dists/$suite/InRelease" "$repository_prefix/dists/$suite/InRelease" --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
           done
+          printf 'repository_base=https://preview.getpatched.dev/runs/%s/%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
   verify-clean-client:
     name: Verify clean ${{ matrix.suite }} amd64 client
@@ -123,8 +133,8 @@ jobs:
     container: ${{ matrix.image }}
     env:
       GETPATCHED_PREVIEW_SIGNING_FINGERPRINT: ${{ vars.GETPATCHED_PREVIEW_SIGNING_FINGERPRINT }}
-      GETPATCHED_PREVIEW_VERSION: 0.1.0+preview1.${{ github.run_id }}.${{ github.run_attempt }}
-      GETPATCHED_PREVIEW_REPOSITORY_BASE: https://preview.getpatched.dev/runs/${{ github.run_id }}/${{ github.run_attempt }}
+      GETPATCHED_PREVIEW_VERSION: ${{ needs.publish-preview.outputs.package_version }}
+      GETPATCHED_PREVIEW_REPOSITORY_BASE: ${{ needs.publish-preview.outputs.repository_base }}
       GETPATCHED_PREVIEW_SUITE: ${{ matrix.suite }}
     steps:
       - name: Install clean-client verification tools

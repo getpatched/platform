@@ -81,8 +81,8 @@ class PreviewAptContract(unittest.TestCase):
 
     def test_workflow_versions_package_paths_uniquely_for_each_run(self):
         workflow = (ROOT / ".github" / "workflows" / "preview-apt-smoke.yml").read_text()
-        self.assertIn("0.1.0+preview1.${{ github.run_id }}.${{ github.run_attempt }}", workflow)
-        self.assertIn("--version \"$GETPATCHED_PREVIEW_VERSION\"", workflow)
+        self.assertIn("0.1.0+preview1.${GITHUB_RUN_ID}.${GITHUB_RUN_ATTEMPT}", workflow)
+        self.assertIn('--version "$version"', workflow)
         self.assertIn("getpatched-preview-smoke=$GETPATCHED_PREVIEW_VERSION", workflow)
 
     def test_preview_worker_has_only_the_dedicated_custom_domain_and_bucket(self):
@@ -111,7 +111,7 @@ class PreviewAptContract(unittest.TestCase):
         self.assertIn("--exclude 'dists/*/InRelease'", workflow)
         self.assertIn('repository_prefix="$bucket/runs/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"', workflow)
         self.assertIn('"$repository_prefix/dists/$suite/InRelease"', workflow)
-        self.assertIn("GETPATCHED_PREVIEW_REPOSITORY_BASE: https://preview.getpatched.dev/runs/${{ github.run_id }}/${{ github.run_attempt }}", workflow)
+        self.assertIn("repository_base=https://preview.getpatched.dev/runs/%s/%s", workflow)
         self.assertIn("$GETPATCHED_PREVIEW_REPOSITORY_BASE $GETPATCHED_PREVIEW_SUITE main", workflow)
         self.assertNotRegex(workflow, r'"\$bucket/(?:dists|pool)/')
 
@@ -125,6 +125,18 @@ class PreviewAptContract(unittest.TestCase):
         self.assertNotIn("old-releases.ubuntu.com", verify_job)
         self.assertNotIn("sed -i", verify_job)
         self.assertNotIn("--retry-all-errors", verify_job)
+
+    def test_partial_rerun_uses_the_successful_build_and_publication_outputs(self):
+        workflow = (ROOT / ".github" / "workflows" / "preview-apt-smoke.yml").read_text()
+        build, tail = workflow.split("  deploy-preview-worker:\n", 1)
+        publication, client = tail.split("  verify-clean-client:\n", 1)
+        self.assertIn("artifact_name=getpatched-preview-apt-unsigned-%s", build)
+        self.assertIn("name: ${{ needs.build.outputs.artifact_name }}", publication)
+        self.assertIn("package_version: ${{ needs.build.outputs.package_version }}", publication)
+        self.assertIn("repository_base: ${{ steps.upload.outputs.repository_base }}", publication)
+        self.assertIn("GETPATCHED_PREVIEW_VERSION: ${{ needs.publish-preview.outputs.package_version }}", client)
+        self.assertIn("GETPATCHED_PREVIEW_REPOSITORY_BASE: ${{ needs.publish-preview.outputs.repository_base }}", client)
+        self.assertNotIn("run_attempt", client)
 
 
 if __name__ == "__main__":
