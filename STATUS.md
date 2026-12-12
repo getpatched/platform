@@ -44,6 +44,8 @@ Clean candidate clients now verify both APT signatures and the exact source vers
 
 ### Platform publication readiness
 
+The eight unpublished target rows in the readiness table now have exact maintained-branch CI evidence for their current recipes. The checks installed 43 binaries and retrieved 25 source files through disposable signed APT repositories. Bookworm TIFF CI uses the refreshed recipe while Platform still pins the older version. [Per-target build and release evidence](EVIDENCE.md#maintained-builds-for-unpublished-targets--12-december-2026-utc)
+
 | Configured targets | Current state |
 | --- | --- |
 | Focal libarchive, Focal libgit2, Focal Poppler, Jammy libgit2 | Four public versions passed fresh anonymous clean-client installation and source retrieval. |

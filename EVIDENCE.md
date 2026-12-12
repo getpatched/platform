@@ -1,5 +1,22 @@
 # GetPatched evidence index
 
+## Maintained builds for unpublished targets — 12 December 2026 UTC
+
+For each target, the automatic push run built the current maintained recipe commit. Its build report matched the pushed commit, amd64 target, candidate and baseline versions, and toolchain inventory hash. The clean CI client verified temporary signed APT installation of 43 binaries and retrieved 25 source files with matching hashes. All eight paired scans reported no new findings and no findings absent from the candidate scan. These are build, test and scan results. Platform release eligibility uses additional gates.
+
+| Package and suite | Exact candidate | Upstream and installed checks | Maintained push run |
+| --- | --- | --- | --- |
+| Focal c-ares | `1.15.0-1ubuntu0.5+getpatched1` | 3 upstream cases passed; installed compatibility passed | [`ec0bfa0eaede`](https://github.com/getpatched/packaging-c-ares/actions/runs/48962985180) |
+| Focal Brotli | `1.0.7-6ubuntu0.1+getpatched1` | 70 CTest cases passed; installed compatibility and Python distro tests passed | [`11071b445e75`](https://github.com/getpatched/packaging-brotli/actions/runs/48963148855) |
+| Focal libpng1.6 | `1.6.37-2+getpatched1` | 32 upstream cases passed; installed compatibility passed | [`0a6ac8eedc20`](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48963571851) |
+| Focal TIFF | `4.1.0+git191117-2ubuntu0.20.04.14+getpatched2` | 89 upstream cases passed; installed compatibility passed | [`ee726f47ec95`](https://github.com/getpatched/packaging-tiff/actions/runs/48965093957) |
+| Bookworm TIFF | `4.5.0-6+deb12u5+getpatched1` | 99 upstream cases passed; installed compatibility passed | [`87625722733a`](https://github.com/getpatched/packaging-tiff/actions/runs/48990249589) |
+| Trixie TIFF | `4.7.0-3+deb13u3+getpatched3` | 107 upstream cases passed; installed compatibility passed | [`d3afbe5326a4`](https://github.com/getpatched/packaging-tiff/actions/runs/48964676729) |
+| Bookworm Poppler | `22.12.0-2+deb12u3+getpatched1` | 5 upstream Qt5 cases passed; installed compatibility and C++ distro tests passed | [`30247e7ad7c5`](https://github.com/getpatched/packaging-poppler/actions/runs/48964574503) |
+| Trixie Poppler | `25.03.0-5+deb13u4+getpatched1` | 5 upstream Qt5 cases passed; installed compatibility and C++ distro tests passed | [`f2e5408d6d86`](https://github.com/getpatched/packaging-poppler/actions/runs/48965095208) |
+
+Seven of these CI versions match the current central Platform pins. Bookworm TIFF needs its refreshed version qualified in Platform, and both Debian suites still have production publication disabled. Focal TIFF and libpng1.6 remain unverified under Platform release policy. C-ares and Brotli still require sponsor-flow qualification and Worker credential scope. An administrator read confirmed immutable releases disabled on TIFF, libpng1.6, c-ares, and Brotli. No settings, release records or production artifacts changed in this audit. [Platform release policy](packages.json) · [Publication readiness](STATUS.md#platform-publication-readiness)
+
 ## Release registration protection and retries — 12 December 2026 UTC
 
 The release Worker verifies repository immutability and the named GetPatched source-tag ruleset with its release credential before it creates a release record. It also checks any existing exact source tag. Tests covered denied settings, incomplete rulesets, concurrent exact replays, R2 contention, and GitHub outage and throttle responses during staging and publication. A simulated scheduled retry waited for GitHub’s longer delay while the release remained in sponsor state. The independent review found no actionable issues on the merged revision. All 91 Worker tests and 17 staging tests passed locally. [Implementation and hosted checks](https://github.com/getpatched/platform/pull/327)
