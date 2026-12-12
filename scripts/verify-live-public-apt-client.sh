@@ -67,13 +67,14 @@ while IFS=$'\t' read -r package filename expected_size expected_sha256; do
   deb_files+=("./$filename")
 done < /evidence/binary-artifacts.tsv
 test "${#deb_files[@]}" -eq "${#packages[@]}"
+install_options=(--yes --no-remove -o APT::Get::allow-downgrades=false)
 if [[ "$live_ubuntu_sources" == true ]]; then
   for package_version in "${package_versions[@]}"; do
-    apt-get --simulate install --no-remove "$package_version"
+    apt-get --simulate install "${install_options[@]}" "$package_version"
   done
-  apt-get install --yes --no-remove -o APT::Get::allow-downgrades=false "${package_versions[@]}"
+  apt-get install "${install_options[@]}" "${package_versions[@]}"
 else
-  apt-get install --yes --no-install-recommends --no-remove -o APT::Get::allow-downgrades=false "${deb_files[@]}"
+  apt-get install "${install_options[@]}" --no-install-recommends "${deb_files[@]}"
 fi
 
 for package in "${packages[@]}"; do
@@ -84,7 +85,7 @@ for package in "${packages[@]}"; do
 done
 
 if [[ "$live_ubuntu_sources" == true ]]; then
-  apt-get install --yes --no-install-recommends --no-remove -o APT::Get::allow-downgrades=false dpkg-dev
+  apt-get install "${install_options[@]}" --no-install-recommends dpkg-dev
 fi
 mkdir -m 1777 /tmp/getpatched-source
 cd /tmp/getpatched-source
