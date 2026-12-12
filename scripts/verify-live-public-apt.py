@@ -460,7 +460,36 @@ def verify_promoted_apt_artifacts(evidence, binary_assets, source_assets):
             raise ValueError(f"public APT {kind} artifacts differ from recorded sponsor-window hashes")
 
 
-def verify_public_release_assets(source, target_id, version, binaries, sources, temporary):
+def verify_release_provenance(source, target_id, version, tag, observed, temporary):
+    root = f"https://github.com/getpatched/packaging-{source}/releases/download"
+    tag_path = "/".join(quote(part, safe="") for part in tag.split("/"))
+    documents = {}
+    verified = {}
+    for name in sorted(SOURCE_PROVENANCE_ASSETS):
+        size, digest = observed[name]
+        if size > 1024 * 1024:
+            raise ValueError(f"GitHub provenance asset is too large: {name}")
+        path = temporary / name
+        verified[name] = verify_file(f"{root}/{tag_path}/{name}", path, digest.removeprefix("sha256:"), size)
+        documents[name] = json.loads(path.read_text())
+        if not isinstance(documents[name], dict):
+            raise ValueError(f"GitHub provenance asset must contain a JSON object: {name}")
+    build = documents["build-provenance.json"]
+    recipe = documents["source-provenance.json"]
+    for document, version_field in ((build, "version"), (recipe, "packageVersion")):
+        if (document.get("source"), document.get("targetId"), document.get(version_field)) != (source, target_id, version):
+            raise ValueError("GitHub provenance identity does not match the selected package release")
+    if (not re.fullmatch(r"[a-f0-9]{40}", str(build.get("sourceCommit", "")))
+            or recipe.get("recipeCommit") != build["sourceCommit"]):
+        raise ValueError("GitHub build and source provenance do not identify the same source commit")
+    for field in ("platformPolicySha256", "recipeManifestSha256"):
+        if (not re.fullmatch(r"[a-f0-9]{64}", str(build.get(field, ""))) or recipe.get(field) != build[field]):
+            raise ValueError(f"GitHub build and source provenance disagree on {field}")
+    return {"sourceCommit": build["sourceCommit"], "platformPolicySha256": build["platformPolicySha256"],
+            "recipeManifestSha256": build["recipeManifestSha256"], "assets": verified}
+
+
+def verify_public_release_assets(source, target_id, version, binaries, sources, temporary, *, require_provenance=False):
     repository = f"https://api.github.com/repos/getpatched/packaging-{source}/releases/tags"
     results = {}
     for kind, prefix, artifacts in (("binary", "getpatched", binaries), ("source", "getpatched-source", sources)):
@@ -485,6 +514,11 @@ def verify_public_release_assets(source, target_id, version, binaries, sources, 
             raise ValueError(f"GitHub {kind} release assets differ from the signed APT index")
         results[kind] = {"apiUrl": api_url, "tag": tag, "immutable": True,
                          "indexedAssetCount": len(expected), "provenanceAssets": sorted(sidecars)}
+        if kind == "source":
+            if sidecars:
+                results[kind]["provenance"] = verify_release_provenance(source, target_id, version, tag, observed, temporary)
+            elif require_provenance:
+                raise ValueError("GitHub source release is missing both immutable provenance documents")
     return results
 
 
@@ -495,6 +529,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
     parser.add_argument("--verify-release-assets", action="store_true", help="match signed APT packages against the public immutable GitHub releases")
+    parser.add_argument("--require-provenance", action="store_true", help="require both immutable source release provenance documents")
     parser.add_argument("--live-vendor-sources", "--live-ubuntu-sources", action="store_true",
                         help="keep the target client's default vendor sources")
     args = parser.parse_args()
@@ -642,9 +677,10 @@ def verify_live_source(args):
         if promotion:
             verify_promoted_apt_artifacts(evidence, artifact_records, source_assets)
         immutable_releases = None
-        if args.verify_release_assets:
+        if args.verify_release_assets or args.require_provenance:
             immutable_releases = verify_public_release_assets(args.source, args.target_id, version,
-                                                              artifact_records, source_assets, temp)
+                                                              artifact_records, source_assets, temp,
+                                                              require_provenance=args.require_provenance)
 
         source_lines = []
         if not args.live_vendor_sources:

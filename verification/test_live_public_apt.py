@@ -254,12 +254,26 @@ class LivePublicAptMetadata(unittest.TestCase):
 
         binary_tag = f"getpatched/{target_id}/{version}"
         source_tag = f"getpatched-source/{target_id}/{version}"
-        sidecars = [dict(name=name, size=1, digest="sha256:" + "c" * 64)
-                    for name in sorted(LIVE_APT.SOURCE_PROVENANCE_ASSETS)]
+        common = {"source": "libxml2", "targetId": target_id, "platformPolicySha256": "a" * 64,
+                  "recipeManifestSha256": "b" * 64}
+        documents = {
+            "build-provenance.json": dict(common, version=version, sourceCommit="c" * 40),
+            "source-provenance.json": dict(common, packageVersion=version, recipeCommit="c" * 40),
+        }
+        def encoded(name):
+            return json.dumps(documents[name]).encode()
+
+        sidecars = [{"name": name, "size": len(encoded(name)),
+                     "digest": "sha256:" + hashlib.sha256(encoded(name)).hexdigest()}
+                    for name in sorted(documents)]
         binary_record = {"tag_name": binary_tag, "immutable": True, "draft": False, "assets": [asset(binary)]}
         source_record = {"tag_name": source_tag, "immutable": True, "draft": False, "assets": [asset(source), *sidecars]}
 
-        def fake_fetch(url, path, *, response_headers):
+        def fake_fetch(url, path, *, response_headers=None):
+            if path.name in documents:
+                self.assertIn("/releases/download/getpatched-source/ubuntu-focal-amd64/", url)
+                path.write_bytes(encoded(path.name))
+                return None
             record, tag = (binary_response, binary_tag) if path.name.startswith("public-binary") else (source_response, source_tag)
             self.assertEqual(url, "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe=""))
             path.write_text(json.dumps(record))
@@ -271,8 +285,21 @@ class LivePublicAptMetadata(unittest.TestCase):
             result = LIVE_APT.verify_public_release_assets(*args)
             self.assertEqual(result["source"]["provenanceAssets"], sorted(LIVE_APT.SOURCE_PROVENANCE_ASSETS))
             self.assertEqual(result["binary"]["indexedAssetCount"], 1)
+            self.assertEqual(result["source"]["provenance"]["sourceCommit"], "c" * 40)
+            self.assertEqual(set(result["source"]["provenance"]["assets"]), set(documents))
+            original = documents["source-provenance.json"]["recipeCommit"]
+            documents["source-provenance.json"]["recipeCommit"] = "d" * 40
+            with self.assertRaisesRegex(ValueError, "does not match signed index metadata"):
+                LIVE_APT.verify_public_release_assets(*args, require_provenance=True)
+            sidecars[1] = dict(sidecars[1], digest="sha256:" + hashlib.sha256(encoded(sidecars[1]["name"])).hexdigest())
+            source_response = dict(source_record, assets=[asset(source), *sidecars])
+            with self.assertRaisesRegex(ValueError, "same source commit"):
+                LIVE_APT.verify_public_release_assets(*args, require_provenance=True)
+            documents["source-provenance.json"]["recipeCommit"] = original
             source_response = dict(source_record, assets=[asset(source)])
             self.assertEqual(LIVE_APT.verify_public_release_assets(*args)["source"]["provenanceAssets"], [])
+            with self.assertRaisesRegex(ValueError, "missing both immutable provenance"):
+                LIVE_APT.verify_public_release_assets(*args, require_provenance=True)
             for change in ({"tag_name": source_tag}, {"immutable": False}, {"draft": True},
                            {"assets": [dict(asset(binary), size=13)]},
                            {"assets": [dict(asset(binary), digest="sha256:" + "d" * 64)]},
