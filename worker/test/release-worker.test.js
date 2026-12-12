@@ -1697,7 +1697,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal((await gateway.fetch(new Request("https://repo.getpatched.dev/dists/focal/unknown"), env)).status, 404);
 
     const expiredEarlyId = "focal-20261025T120200-r40210000000-early";
-    const earlyRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/early", "POST", JSON.stringify({ id: expiredEarlyId, release_ids: ["gated"], files })), env);
+    const earlyRegistration = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/early", "POST", JSON.stringify({ id: expiredEarlyId, release_ids: ["gated", "pilot"], files })), env);
     assert.equal(earlyRegistration.status, 201);
     for (const [path, content] of contents) {
       const result = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/early/${expiredEarlyId}/files/${path}`, "PUT", content), env);

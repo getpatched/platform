@@ -106,17 +106,21 @@ def completed_signing_target(base, result, status, state_url):
         return {**result, "already_activated": True, "superseded": True}
     if state != "active":
         return None
-    etag = status.get("active_pointer_etag")
-    if not isinstance(etag, str) or not re.fullmatch(r"[!-~]{1,256}", etag):
-        raise RuntimeError("repository Worker returned an invalid active pointer ETag")
-    try:
-        PUBLISH.activate(base, result["channel"], snapshot_id, active_etag=etag)
-    except PUBLISH.SnapshotActivationConflict:
-        updated = read_signing_state(state_url)
-        if not isinstance(updated, dict) or updated.get("id") != snapshot_id or updated.get("state") != "superseded":
-            raise
-        return {**result, "already_activated": True, "superseded": True}
-    return {**result, "already_activated": True}
+    for attempt in range(3):
+        etag = status.get("active_pointer_etag")
+        if not isinstance(etag, str) or not re.fullmatch(r"[!-~]{1,256}", etag):
+            raise RuntimeError("repository Worker returned an invalid active pointer ETag")
+        try:
+            PUBLISH.activate(base, result["channel"], snapshot_id, active_etag=etag)
+            return {**result, "already_activated": True}
+        except PUBLISH.SnapshotActivationConflict:
+            status = read_signing_state(state_url)
+            if not isinstance(status, dict) or status.get("id") != snapshot_id:
+                raise
+            if status.get("state") == "superseded":
+                return {**result, "already_activated": True, "superseded": True}
+            if status.get("state") != "active" or status.get("active_pointer_etag") == etag or attempt == 2:
+                raise
 
 
 def publish_channel_attempt(endpoint, channel, snapshot_id, suite, architecture, key_home, fingerprint, root, *, require_registered=False):

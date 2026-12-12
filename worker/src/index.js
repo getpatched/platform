@@ -1141,7 +1141,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   }
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
   const writePointer = () => writeRecord(env.RELEASES, currentKey, next, active?.etag || null);
-  const saved = expectedActiveId === undefined && snapshot.signature_files
+  const saved = expectedActiveId === undefined
     ? await withReleaseLease(env, snapshotInventoryLeaseKey(target.targetId), async () => {
       const eligible = await snapshotInventoryRecords(env, channel, target);
       if (eligible.length !== snapshot.release_ids.length || eligible.some(({ id: releaseId }) => !snapshot.release_ids.includes(releaseId))) {

@@ -133,6 +133,19 @@ class AptSnapshotPublisher(unittest.TestCase):
                                                      "focal", "amd64", self.repository, "0" * 40, self.repository)
         self.assertTrue(result["superseded"])
 
+    def test_signing_target_retries_guarded_repair_with_a_new_etag(self):
+        snapshot_id = "focal-20261025T120000-r123-public"
+        active = {"id": snapshot_id, "state": "active", "active_pointer_etag": "pointer-etag"}
+        restored = {**active, "active_pointer_etag": "restored-etag"}
+        with (
+            patch.object(SIGNER, "read_signing_state", side_effect=[active, restored]),
+            patch.object(SIGNER.PUBLISH, "activate", side_effect=[SIGNER.PUBLISH.SnapshotActivationConflict(), None]) as repair,
+        ):
+            result = SIGNER.sign_and_publish_channel("https://repo.getpatched.dev", "public", snapshot_id,
+                                                     "focal", "amd64", self.repository, "0" * 40, self.repository)
+        self.assertTrue(result["already_activated"])
+        self.assertEqual([attempt.kwargs["active_etag"] for attempt in repair.call_args_list], ["pointer-etag", "restored-etag"])
+
     def test_signing_target_can_confirm_activation_after_staging_disappears(self):
         snapshot_id = "focal-20261025T120000-r123-public"
         registered = {"id": snapshot_id, "state": "registered"}
