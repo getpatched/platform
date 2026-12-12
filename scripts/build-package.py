@@ -209,14 +209,15 @@ def validate_release_policy(policy, config):
     return package, expected, profile
 
 
-def release_eligibility(policy, source_commit, verification_checks_passed=False, publication_enabled=False):
+def release_eligibility(policy, source_commit, verification_checks_passed=False, publication_enabled=False,
+                        stage_on_success=False):
     if not isinstance(source_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", source_commit):
         raise ValueError("release eligibility requires the exact lowercase source commit")
     checks_passed = verification_checks_passed is True
     candidate_status = policy.get("candidateStatus")
     candidate_verified = isinstance(candidate_status, str) and candidate_status.startswith("development-verified")
     release_approved = candidate_status == "development-verified-production-release-pending"
-    release_eligible = checks_passed and publication_enabled is True and release_approved
+    release_eligible = checks_passed and publication_enabled is True and release_approved and stage_on_success is True
     if not checks_passed:
         reason = "target verification checks have not passed"
     elif candidate_status == "development-verified-sponsor-flow-pending":
@@ -225,6 +226,8 @@ def release_eligibility(policy, source_commit, verification_checks_passed=False,
         reason = "candidate status is not approved for release"
     elif not publication_enabled:
         reason = "repository publication is disabled for this target"
+    elif stage_on_success is not True:
+        reason = "staging was not requested for this verification run"
     else:
         reason = None
     return {
@@ -249,6 +252,7 @@ def main():
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--target", help="exact target id from package-manifest.json; required for multi-target recipes")
+    parser.add_argument("--stage-on-success", action="store_true", help="record eligibility for the authorized staging workflow")
     args = parser.parse_args()
     source = args.source.resolve()
     output = args.output.resolve()
@@ -482,7 +486,8 @@ def main():
                  "--work", str(temp), "--builder-image", name, "--base-image", profile["baseImage"],
                  "--apt-sources-b64", build_sources])
             (output / "release-eligibility.json").write_text(json.dumps(release_eligibility(
-                policy, commit, verification_checks_passed=True, publication_enabled=profile["repository"]["enabled"]
+                policy, commit, verification_checks_passed=True,
+                publication_enabled=profile["repository"]["enabled"], stage_on_success=args.stage_on_success,
             ), indent=2) + "\n")
             persist_release_candidates(selected, binary_manifest, output, package, policy["version"], commit, policy["targetId"], profile)
             print(package + ": target " + policy["targetId"] + " build, installed regressions, advisory comparison, consumer checks, and signed APT binary/source install passed; repository publication enabled=" + str(profile["repository"]["enabled"]).lower())

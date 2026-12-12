@@ -1,8 +1,11 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
+import textwrap
 import unittest
 import sys
 from unittest import mock
@@ -143,12 +146,22 @@ class ReleaseCandidateOutput(unittest.TestCase):
                 self.assertFalse(eligibility["verificationChecksPassed"])
                 self.assertFalse(eligibility["releaseEligible"])
                 self.assertEqual(eligibility["reason"], "target verification checks have not passed")
-                eligibility = BUILD_PACKAGE.release_eligibility(policy, "a" * 40, verification_checks_passed=True, publication_enabled=False)
+                eligibility = BUILD_PACKAGE.release_eligibility(
+                    policy, "a" * 40, verification_checks_passed=True, publication_enabled=False, stage_on_success=True,
+                )
                 self.assertFalse(eligibility["releaseEligible"])
                 self.assertEqual(eligibility["candidateStatus"], package["candidateStatus"])
                 self.assertEqual(eligibility["candidateVerified"],
                                  package["candidateStatus"].startswith("development-verified"))
+                if package["candidateStatus"] == "development-verified-production-release-pending":
+                    self.assertEqual(eligibility["reason"], "repository publication is disabled for this target")
                 eligibility = BUILD_PACKAGE.release_eligibility(policy, "a" * 40, verification_checks_passed=True, publication_enabled=True)
+                self.assertFalse(eligibility["releaseEligible"])
+                if package["candidateStatus"] == "development-verified-production-release-pending":
+                    self.assertEqual(eligibility["reason"], "staging was not requested for this verification run")
+                eligibility = BUILD_PACKAGE.release_eligibility(
+                    policy, "a" * 40, verification_checks_passed=True, publication_enabled=True, stage_on_success=True,
+                )
                 verified = package["candidateStatus"] == "development-verified-production-release-pending"
                 self.assertEqual(eligibility["releaseEligible"], verified)
                 self.assertTrue(eligibility["verificationChecksPassed"])
@@ -179,13 +192,34 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertLess(verify_at, eligibility_at)
         self.assertLess(eligibility_at, persist_at)
         self.assertNotIn("require_release_compatibility", source)
-        self.assertIn('verification_checks_passed=True, publication_enabled=profile["repository"]["enabled"]', source)
+        self.assertIn('publication_enabled=profile["repository"]["enabled"], stage_on_success=args.stage_on_success', source)
 
     def test_package_build_uses_local_resolver_mount_without_network_access(self):
         source = SCRIPT.read_text()
         self.assertIn("offline_resolver_config(temp)", source)
         self.assertIn("*offline_resolver_mount", source)
         self.assertIn('"--network", "none"', source)
+
+    def test_verification_dispatch_only_opts_in_on_main(self):
+        workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
+        build_step = workflow.split("      - name: Build and verify without publishing binaries\n", 1)[1]
+        build_step = build_step.split("\n      - name:", 1)[0]
+        self.assertIn("STAGE_ON_SUCCESS: ${{ inputs.stage_on_success }}", build_step)
+        shell = textwrap.dedent(build_step.split("        run: |\n", 1)[1])
+        capture_arguments = 'python3() { printf "%s\\n" "$@"; }\n'
+        for ref, requested, eligible in (
+            ("refs/heads/main", "true", True),
+            ("refs/heads/main", "false", False),
+            ("refs/heads/main", "", False),
+            ("refs/heads/verify/candidate", "true", False),
+            ("refs/tags/main", "true", False),
+        ):
+            with self.subTest(ref=ref, requested=requested):
+                result = subprocess.run(
+                    ["bash", "-e", "-c", capture_arguments + shell], check=True, capture_output=True, text=True,
+                    env={**os.environ, "GITHUB_REF": ref, "STAGE_ON_SUCCESS": requested, "TARGET_ID": TARGET_ID},
+                )
+                self.assertEqual("--stage-on-success" in result.stdout.splitlines(), eligible)
 
     def test_private_staging_requires_explicit_release_eligibility(self):
         workflow = (SCRIPT.parents[1] / ".github/workflows/private-staging.yml").read_text()
