@@ -71,6 +71,23 @@ def snapshot_inventory_matches(releases, active_snapshot, suite="focal", archite
             len(active_ids) == len(set(active_ids)) and current_ids == sorted(active_ids))
 
 
+def healthy_snapshot_release_ids(active, channel, suite, architecture):
+    if active is None:
+        return None
+    if not isinstance(active, dict):
+        raise ValueError("active snapshot metadata is not an object")
+    active_id = active.get("id")
+    active_ids = active.get("release_ids")
+    identity = rf"{re.escape(snapshot_id_prefix(suite, architecture))}[0-9]{{8}}T[0-9]{{6}}-r[0-9]{{1,20}}-{channel}"
+    if (active.get("healthy") is not True or not isinstance(active_id, str)
+            or not re.fullmatch(identity, active_id) or not isinstance(active_ids, list)
+            or not 1 <= len(active_ids) <= MAX_SNAPSHOT_RELEASES
+            or not all(isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", item) for item in active_ids)
+            or len(active_ids) != len(set(active_ids))):
+        return None
+    return set(active_ids)
+
+
 def inventory_status(inventory, channel, suite, architecture):
     releases = inventory["releases"]
     for release in releases:
@@ -84,25 +101,42 @@ def inventory_status(inventory, channel, suite, architecture):
     if len(eligible_ids) != len(releases):
         raise ValueError("snapshot inventory contains duplicate release records")
     active = inventory["active_snapshot"]
+    active_ids = healthy_snapshot_release_ids(active, channel, suite, architecture)
     if active is None:
         status = "active snapshot unavailable"
+    elif active_ids is None:
+        status = "unhealthy snapshot"
+    elif eligible_ids == active_ids:
+        status = "current snapshot"
     else:
-        if not isinstance(active, dict):
-            raise ValueError("active snapshot metadata is not an object")
-        active_id = active.get("id")
-        active_ids = active.get("release_ids")
-        identity = rf"{re.escape(snapshot_id_prefix(suite, architecture))}[0-9]{{8}}T[0-9]{{6}}-r[0-9]{{1,20}}-{channel}"
-        if (active.get("healthy") is not True or not isinstance(active_id, str)
-                or not re.fullmatch(identity, active_id) or not isinstance(active_ids, list)
-                or not 1 <= len(active_ids) <= MAX_SNAPSHOT_RELEASES
-                or not all(isinstance(item, str) and re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", item) for item in active_ids)
-                or len(active_ids) != len(set(active_ids))):
-            status = "unhealthy snapshot"
-        elif eligible_ids == set(active_ids):
-            status = "current snapshot"
-        else:
-            status = "snapshot inventory differs from eligible releases"
+        status = "snapshot inventory differs from eligible releases"
     return f"Authenticated inventory for {channel} {suite}/{architecture}: {len(releases)} release records, {status}"
+
+
+def libxml2_public_inventory_status(inventory):
+    evidence_path = ROOT / "evidence/production-apt-libxml2-sponsor-window-20261207.json"
+    evidence = json.loads(evidence_path.read_text())
+    version = evidence["sourceVersion"]
+    tag = f"getpatched/ubuntu-focal-amd64/{version}"
+    releases = [record for record in inventory["releases"]
+                if record.get("repository") == "getpatched/packaging-libxml2" and record.get("tag") == tag]
+    if not releases:
+        return "Recorded Focal libxml2 release is absent from public inventory."
+    if len(releases) != 1 or releases[0]["state"] != "public":
+        raise ValueError("public inventory returned an ambiguous or nonpublic libxml2 release")
+    release = releases[0]
+    validate_release(release, "focal", "amd64")
+    for field, expected in (("required_assets", evidence["privateBinaryExpectedHashes"]),
+                            ("source_assets", evidence["verifiedSourceHashes"])):
+        assets = release[field]
+        if len(assets) != len(expected) or {asset["name"]: asset["sha256"] for asset in assets} != expected:
+            raise ValueError("public libxml2 inventory asset digests differ from recorded hashes")
+    active_ids = healthy_snapshot_release_ids(inventory["active_snapshot"], "public", "focal", "amd64")
+    if active_ids is None:
+        return "Recorded Focal libxml2 release matches public inventory. No healthy public snapshot was reported."
+    if release["id"] not in active_ids:
+        return "Recorded Focal libxml2 release matches public inventory. The active public snapshot omits it."
+    return "Recorded Focal libxml2 release matches public inventory and is in the active public snapshot."
 
 
 def sponsor_promotion_status(releases, now, suite, architecture):
@@ -300,7 +334,10 @@ def main():
     parser.add_argument("--architecture", choices=("amd64",), default="amd64")
     parser.add_argument("--force-refresh", action="store_true", help="rebuild even when the eligible release set matches the healthy active snapshot")
     parser.add_argument("--inventory-only", action="store_true", help="check authenticated inventory without staging indexes")
+    parser.add_argument("--check-libxml2-public", action="store_true", help="compare Focal public inventory with recorded libxml2 digests")
     args = parser.parse_args()
+    if args.check_libxml2_public and (not args.inventory_only or args.suite != "focal" or args.channel == "early"):
+        parser.error("--check-libxml2-public requires Focal public inventory")
     PUBLISH.validate_identity()
     endpoint = args.endpoint.rstrip("/")
     parsed = urllib.parse.urlsplit(endpoint)
@@ -311,6 +348,8 @@ def main():
         for channel in channels:
             inventory = fetch_inventory(endpoint, channel, args.suite, args.architecture)
             print(inventory_status(inventory, channel, args.suite, args.architecture))
+            if channel == "public" and args.check_libxml2_public:
+                print(libxml2_public_inventory_status(inventory))
             if channel == "early":
                 print(sponsor_promotion_status(inventory["releases"], dt.datetime.now(dt.timezone.utc),
                                                args.suite, args.architecture))

@@ -16,6 +16,10 @@ on:
         required: true
         default: inventory
         options: [inventory, publish, rollback, prune]
+      check_libxml2_public:
+        description: In inventory mode, check the exact recorded Focal libxml2 release against public inventory
+        type: boolean
+        default: false
       rollback_channel:
         description: Channel to restore when operation is rollback
         type: choice
@@ -81,10 +85,16 @@ jobs:
           persist-credentials: false
       - name: Check authenticated inventory for every suite and channel
         if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory'
+        env:
+          CHECK_LIBXML2_PUBLIC: ${{ inputs.check_libxml2_public }}
         run: |
           set -euo pipefail
           for suite in focal jammy bookworm trixie; do
-            python3 scripts/build-apt-snapshot.py --suite "$suite" --channel both --inventory-only
+            args=(--suite "$suite" --channel both --inventory-only)
+            if [[ "$suite" == focal && "$CHECK_LIBXML2_PUBLIC" == true ]]; then
+              args+=(--check-libxml2-public)
+            fi
+            python3 scripts/build-apt-snapshot.py "${args[@]}"
           done
       - name: Install Ubuntu and Debian repository metadata tools
         if: github.event_name != 'workflow_dispatch' || inputs.operation == 'publish'
