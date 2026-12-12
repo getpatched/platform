@@ -110,6 +110,13 @@ def validate_provenance_candidates(manifest, directory):
     return candidates, paths
 
 
+def load_verified_policy(path, manifest):
+    policy_bytes = Path(path).read_bytes()
+    if hashlib.sha256(policy_bytes).hexdigest() != manifest.get("platformPolicySha256"):
+        raise RuntimeError("platform policy does not match the verified candidate digest")
+    return json.loads(policy_bytes)
+
+
 def publish_with_progress(endpoint, release_id, action, asset_count):
     for _ in range(max(240, asset_count + 1)):
         status, published = call(f"{endpoint}/internal/releases/{release_id}/{action}", "POST", body={})
@@ -124,7 +131,7 @@ def publish_with_progress(endpoint, release_id, action, asset_count):
 
 def main():
     manifest = json.loads(Path(os.environ["CANDIDATE_MANIFEST"]).read_text())
-    config = json.loads((ROOT / "packages.json").read_text())
+    config = load_verified_policy(os.environ.get("VERIFIED_PLATFORM_POLICY", ROOT / "packages.json"), manifest)
     package = manifest["source"]
     target_id = manifest.get("targetId")
     try:

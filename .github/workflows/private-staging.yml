@@ -108,6 +108,12 @@ jobs:
           python3 scripts/compare-release-candidates.py \
             "$RUNNER_TEMP/candidate/release-candidates.json" \
             build/recheck/release-candidates.json
+      - name: Check out private staging code from the protected workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: staging-tooling
+          persist-credentials: false
       - name: Register verified release and upload privately to R2
         env:
           GETPATCHED_RELEASE_ENDPOINT: https://repo.getpatched.dev
@@ -115,4 +121,5 @@ jobs:
           CANDIDATE_MANIFEST: ${{ runner.temp }}/candidate/release-candidates.json
           BINARY_DIRECTORY: ${{ github.workspace }}/build/recheck/binary
           SOURCE_DIRECTORY: ${{ runner.temp }}/candidate/source
-        run: python3 scripts/stage-release.py
+          VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json
+        run: python3 staging-tooling/scripts/stage-release.py

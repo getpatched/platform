@@ -87,6 +87,12 @@ class PrivateStagingManifest(unittest.TestCase):
     def test_platform_policy_digest_mismatch_is_rejected(self):
         self.rebuilt_path.write_text(json.dumps({**self.expected, "platformPolicySha256": "e" * 64}))
         self.assertNotEqual(COMPARE.canonical(self.expected_path), COMPARE.canonical(self.rebuilt_path))
+        policy = self.root / "packages.json"
+        policy.write_bytes(b'{"targets": {}}\n')
+        with self.assertRaisesRegex(RuntimeError, "verified candidate digest"):
+            STAGE.load_verified_policy(policy, self.expected)
+        matching = {**self.expected, "platformPolicySha256": hashlib.sha256(policy.read_bytes()).hexdigest()}
+        self.assertEqual(STAGE.load_verified_policy(policy, matching), {"targets": {}})
 
     def test_provenance_candidates_are_hash_checked_and_bound_to_candidate_identity(self):
         candidates, paths = STAGE.validate_provenance_candidates(self.expected, self.root)
@@ -126,6 +132,10 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('gh run download "$RUN_ID" --repo getpatched/platform --name "source-${package}-${target_id}-${RUN_ID}-${RUN_ATTEMPT}" --dir "$RUNNER_TEMP/candidate/source"', staging)
         self.assertIn('SOURCE_DIRECTORY: ${{ runner.temp }}/candidate/source', staging)
         self.assertIn('GETPATCHED_RELEASE_ENDPOINT: https://repo.getpatched.dev', staging)
+        self.assertIn('ref: ${{ github.event.workflow_run.head_sha }}', staging)
+        self.assertIn('ref: ${{ github.sha }}\n          path: staging-tooling\n          persist-credentials: false', staging)
+        self.assertIn('VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json', staging)
+        self.assertIn('run: python3 staging-tooling/scripts/stage-release.py', staging)
         self.assertRegex(
             staging,
             r"rebuild-and-stage:\n\s+if: >-\n\s+vars\.GETPATCHED_REPOSITORY_ENABLED == 'true' &&",
