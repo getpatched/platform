@@ -1,5 +1,28 @@
 # GetPatched evidence index
 
+## Poppler, TIFF, and libpng builds on maintained branches — 12 December 2026 UTC
+
+The recipe workflows now build each manifest target at the tip of a push to a maintained branch and skip deleted refs. Package CI uses read-only permissions and temporary signed APT repositories. These runs exercise package builds and configured tests. Publication still requires separate Platform verification and release authorization.
+
+The 05:56 UTC authenticated inventory found current public snapshots with three Focal and one Jammy release. The recorded libxml2 Focal release remained absent from public inventory before its sponsor deadline. Signing and publication skipped, and both production `InRelease` hashes matched the prior baseline. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48938816358)
+
+The public catalogue now identifies the already published Focal Poppler `0.86.1-0ubuntu1.7+getpatched1` correctly. Independent live archive checks and a clean client validated signed metadata, 12 binaries, and three source files. The protected website deploy passed, and the live catalogue labels Focal published and both Debian targets unpublished. The production APT index hashes were unchanged. [Catalogue correction](https://github.com/getpatched/platform/pull/279) · [Protected deployment](https://github.com/getpatched/platform/actions/runs/48939633043) · [Clean-client evidence](https://github.com/getpatched/platform/actions/runs/48930659199)
+
+| Package and branch | Tested merge commit | Build targets | Automatic push run |
+| --- | --- | --- | --- |
+| Poppler `main` | `b3e46f3c75797c49b8b96b681e8dc4f78ce218a4` | Focal, Bookworm, Trixie amd64 | [48939192967](https://github.com/getpatched/packaging-poppler/actions/runs/48939192967) |
+| Poppler `getpatched/focal` | `b33e069af17b692bb2781629707533794f3aac9e` | Focal amd64 | [48938673220](https://github.com/getpatched/packaging-poppler/actions/runs/48938673220) |
+| Poppler `getpatched/debian-bookworm` | `e12507440170e57f9b758b0523866fdf12faa8a0` | Focal, Bookworm, Trixie amd64 | [48939157784](https://github.com/getpatched/packaging-poppler/actions/runs/48939157784) |
+| Poppler `getpatched/debian-trixie` | `1bb55d2e54e99a1663c419a93b8c65facec419fd` | Focal, Bookworm, Trixie amd64 | [48939334178](https://github.com/getpatched/packaging-poppler/actions/runs/48939334178) |
+| libpng1.6 `main` | `560922dcf9a4e481f6f511908aa0b58baff8a3e6` | Focal amd64 | [48937985298](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48937985298) |
+| libpng1.6 `getpatched/focal` | `80d80067c08283f5265aae5b639c43b9a18f5034` | Focal amd64 | [48937888435](https://github.com/getpatched/packaging-libpng1.6/actions/runs/48937888435) |
+| TIFF `main` | `036c901c400b37ff51ba1cbf931adde74ef5548c` | Focal, Bookworm, Trixie amd64 | [48937954699](https://github.com/getpatched/packaging-tiff/actions/runs/48937954699) |
+| TIFF `getpatched/focal` | `02386a0527e851363e159e93151bf479800e17a5` | Focal, Bookworm, Trixie amd64 | [48938102304](https://github.com/getpatched/packaging-tiff/actions/runs/48938102304) |
+| TIFF `getpatched/debian-bookworm` | `023aac384897b74d693690687f63626f977c38be` | Focal, Bookworm, Trixie amd64 | [48937922718](https://github.com/getpatched/packaging-tiff/actions/runs/48937922718) |
+| TIFF `getpatched/debian-trixie` | `6fd92a0e4995a3b1d7783e739233e0abbc1ce6e6` | Focal, Bookworm, Trixie amd64 | [48938073015](https://github.com/getpatched/packaging-tiff/actions/runs/48938073015) |
+
+All 24 jobs passed. The build-input reports matched each pushed commit, branch-specific recipe version, target and architecture, source hashes and toolchain inventory hash. All 24 jobs verified a signed temporary APT installation and produced paired scan reports. The ten Poppler jobs ran the configured Qt5 unit tests and passed the distro C++ consumer test. The 14 TIFF and libpng jobs passed their installed compatibility hooks. Existing production release gates and Debian publication policy were unchanged.
+
 ## Libgit2, Brotli, and c-ares builds on maintained branches — 12 December 2026 UTC
 
 The five independently reviewed PRs added read-only Package CI on exact commits pushed to maintained branches and skip branch deletion events. The reviewed and merged trees matched. Production Focal and Jammy index hashes matched the previous baseline, preview health passed, and the early Focal index still returned HTTP 401 anonymously. The package workflows use temporary signed APT repositories. [Libgit2 main PR](https://github.com/getpatched/packaging-libgit2/pull/22) · [Libgit2 Focal PR](https://github.com/getpatched/packaging-libgit2/pull/23) · [Libgit2 Jammy PR](https://github.com/getpatched/packaging-libgit2/pull/24) · [Brotli PR](https://github.com/getpatched/packaging-brotli/pull/10) · [c-ares PR](https://github.com/getpatched/packaging-c-ares/pull/21)
