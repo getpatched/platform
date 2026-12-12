@@ -3100,6 +3100,8 @@ test("zero-hour package publication is authenticated and completes synchronously
   const publishedAssets = new Map();
   let jammyComparisons = 0;
   let publicationThrottle = false;
+  let releaseLookupThrottle = false;
+  let binaryUploadThrottle = false;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -3130,9 +3132,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     }
     if (target.pathname.endsWith("/releases/tags/getpatched%2F1.2.3")) return new Response("not found", { status: 404 });
     if (target.pathname.endsWith("/releases/tags/getpatched-source%2F1.2.3")) return new Response("not found", { status: 404 });
+    if (releaseLookupThrottle && target.pathname.includes("/releases/tags/")) return Response.json({}, { status: 429, headers: { "retry-after": "60" } });
     if (target.pathname.includes("/releases/tags/")) return new Response("not found", { status: 404 });
     if (target.hostname === "uploads.github.com") {
       const name = target.searchParams.get("name");
+      if (binaryUploadThrottle && name.endsWith(".deb")) return Response.json({}, { status: 429, headers: { "retry-after": "75" } });
       publishedAssets.set(name, Buffer.from(await new Response(options.body).arrayBuffer()));
       return Response.json({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }, { status: 201 });
     }
@@ -3143,8 +3147,9 @@ test("zero-hour package publication is authenticated and completes synchronously
       const assets = [...publishedAssets.keys()].filter(name => name.endsWith(source ? ".dsc" : ".deb"))
         .map(name => ({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }));
       if (storedRelease[2]) return Response.json(assets);
+      const draft = !source && assets.length === 0;
       return Response.json({ id, tag_name: source ? "getpatched-source/1.2.3" : "getpatched/1.2.3",
-        draft: false, immutable: true, assets });
+        draft, immutable: !draft, assets, upload_url: `https://uploads.github.com/repos/getpatched/packaging-libgit2/releases/${id}/assets{?name,label}` });
     }
     if (target.pathname.startsWith("/assets/")) {
       const asset = publishedAssets.get(decodeURIComponent(target.pathname.slice("/assets/".length)));
@@ -3179,6 +3184,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal(sourceThrottled.headers.get("retry-after"), "75");
     assert.equal(publishedAssets.size, 0);
     publicationThrottle = false;
+    releaseLookupThrottle = true;
+    const lookupThrottle = await requestPublication("publish-sources", replayToken);
+    assert.equal(lookupThrottle.status, 429);
+    assert.equal(lookupThrottle.headers.get("retry-after"), "60");
+    releaseLookupThrottle = false;
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
       method: "POST", headers: { authorization: `Bearer ${replayToken}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
@@ -3197,6 +3207,12 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal(busy.status, 202);
     assert.equal((await busy.json()).publication_in_progress, true);
     bucket.entries.delete(lockKey);
+    binaryUploadThrottle = true;
+    const uploadThrottle = await requestPublication("publish-now", token);
+    assert.equal(uploadThrottle.status, 429);
+    assert.equal(uploadThrottle.headers.get("retry-after"), "75");
+    assert.equal(publishedAssets.has("libgit2.deb"), false);
+    binaryUploadThrottle = false;
     const response = await gateway.fetch(new Request(url, {
       method: "POST", headers: { authorization: `Bearer ${token}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
@@ -3205,11 +3221,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
-    assert.equal(jammyComparisons, 2);
+    assert.equal(jammyComparisons, 4);
     await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
       GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
       "release-state/pilot.json", new Date(saved.public_published_at));
-    assert.equal(jammyComparisons, 3);
+    assert.equal(jammyComparisons, 5);
 
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };

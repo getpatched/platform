@@ -2875,11 +2875,11 @@ async function githubUpload(url, env, options = {}) {
   if (parsed.protocol !== "https:" || parsed.hostname !== "uploads.github.com") {
     throw new Error("GitHub returned an unexpected release upload host");
   }
-  const response = await fetch(url, {
+  const response = await githubFetch(url, {
     ...options,
     headers: { ...githubHeaders(env, "release"), ...options.headers },
   });
-  if (!response.ok) throw new Error(`GitHub release asset upload returned ${response.status}`);
+  if (!response.ok) throw await githubHttpError(response, `GitHub release asset upload returned ${response.status}`);
   return response;
 }
 
@@ -2934,16 +2934,16 @@ async function rememberDraftRelease(env, record, tag, kind, release) {
 async function ensureGithubRelease(env, record) {
   const [owner, repo] = record.repository.split("/");
   const tag = encodeURIComponent(record.tag);
-  const existing = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tag}`, {
+  const existing = await githubFetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tag}`, {
     headers: githubHeaders(env, "release"),
   });
   if (existing.ok) {
-    const release = await existing.json();
+    const release = await githubJson(existing);
     if (release.tag_name !== record.tag) throw new Error("GitHub release tag does not match the registered tag");
     if (!release.draft && !release.assets?.length) throw new Error("published GitHub release is empty; refusing to mutate it");
     return release;
   }
-  if (existing.status !== 404) throw new Error(`GitHub release lookup returned ${existing.status}`);
+  if (existing.status !== 404) throw await githubHttpError(existing, `GitHub release lookup returned ${existing.status}`);
   const draft = await findDraftRelease(env, record, record.tag, "binary");
   if (draft === undefined) return null;
   if (draft) return draft;
@@ -3013,12 +3013,12 @@ async function publishSourceAssets(env, record) {
     });
     await verifySourceReleaseTag(env, record, true);
   }
-  const lookup = await fetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tagName.split("/").map(encodeURIComponent).join("/")}`, {
+  const lookup = await githubFetch(`${env.GITHUB_API}/repos/${owner}/${repo}/releases/tags/${tagName.split("/").map(encodeURIComponent).join("/")}`, {
     headers: githubHeaders(env, "release"),
   });
   let release;
   if (lookup.ok) {
-    release = await lookup.json();
+    release = await githubJson(lookup);
     if (release.tag_name !== tagName || (!release.draft && !release.assets?.length)) throw new Error("source release tag mismatch or published release is empty");
   } else if (lookup.status === 404) {
     release = await findDraftRelease(env, record, tagName, "source");
@@ -3030,7 +3030,7 @@ async function publishSourceAssets(env, record) {
       })).json();
       await rememberDraftRelease(env, record, tagName, "source", release);
     }
-  } else throw new Error(`GitHub source release lookup returned ${lookup.status}`);
+  } else throw await githubHttpError(lookup, `GitHub source release lookup returned ${lookup.status}`);
   const assets = canonicalAssets(record.source_assets || []);
   if (!await syncReleaseAssets(env, record, release, assets, "source")) return null;
   if (release.draft) {
@@ -3144,11 +3144,11 @@ async function assetReadback(env, release, name) {
     } while (!asset && assets.length === 100);
   }
   if (!asset) return null;
-  const download = await fetch(asset.url, {
+  const download = await githubFetch(asset.url, {
     headers: { ...githubHeaders(env, "release"), accept: "application/octet-stream" },
     redirect: "follow",
   });
-  if (!download.ok) throw new Error(`GitHub asset readback returned ${download.status}`);
+  if (!download.ok) throw await githubHttpError(download, `GitHub asset readback returned ${download.status}`);
   return sha256Hex(await download.arrayBuffer());
 }
 
