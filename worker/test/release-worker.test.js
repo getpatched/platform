@@ -1737,17 +1737,22 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
   const freshBuildAt = Date.now() - 12 * 60 * 60 * 1000;
   const staleBuildId = buildIdAt(staleBuildAt, 200);
   const freshBuildId = buildIdAt(freshBuildAt, 201);
+  const pendingUnsignedId = buildIdAt(Date.now() - 9 * 60 * 60 * 1000, 203);
   const newestBuildAt = Date.now() - 6 * 60 * 60 * 1000;
   const newestBuildId = buildIdAt(newestBuildAt, 202);
   for (const [id, createdAt] of [[staleBuildId, new Date(staleBuildAt).toISOString()], [freshBuildId, new Date(freshBuildAt).toISOString()]]) {
     bucket.entries.set(`repository-snapshot-builds/public/${id}.json`, {
-      value: { id, channel: "public", release_ids: ["pilot"], files: buildFiles, created_at: createdAt },
+      value: { id, channel: "public", release_ids: ["pilot"], files: buildFiles, created_at: createdAt, active_pointer_etag: "active" },
       etag: `build-${id}`,
     });
     for (const file of buildFiles) bucket.blobs.set(`repository-snapshot-builds/public/${id}/${file.path}`, { bytes: Buffer.from("x") });
   }
   bucket.entries.set(`repository-snapshot-builds/public/${newestBuildId}.json`, {
     value: { id: newestBuildId, channel: "public", release_ids: ["pilot"], files: buildFiles }, etag: "unsigned-only",
+  });
+  bucket.entries.set(`repository-snapshot-builds/public/${pendingUnsignedId}.json`, {
+    value: { id: pendingUnsignedId, channel: "public", release_ids: ["pilot"], files: buildFiles, active_pointer_etag: "active" },
+    etag: "pending-unsigned-target",
   });
   const pendingSignedKey = `repository-snapshots/public/${freshBuildId}.json`;
   bucket.entries.set(pendingSignedKey, { value: {
@@ -1819,6 +1824,8 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.blobs.has(`repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`), false);
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${newestBuildId}.json`), true, "the newest unsigned build is retained");
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "a newer unsigned-only build does not displace a recoverable pair");
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${pendingUnsignedId}.json`), true,
+      "a still-current target that the interrupted signer did not reach remains recoverable");
     assert.equal(bucket.entries.has(pendingSignedKey), true, "the signed record for the recoverable build is also retained");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[0]}.json`), true, "the active snapshot remains even when old");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), false);

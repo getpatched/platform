@@ -471,7 +471,8 @@ function validRetainedSnapshot(snapshot, channel, id, suite = "focal", architect
 async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) {
   const now = Date.now();
   const target = repositoryTarget(suite, architecture);
-  const pointer = (await readRecord(env.RELEASES, repositoryCurrentKey(channel, target)))?.record;
+  const active = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
+  const pointer = active?.record;
   const activeId = pointer?.id ?? null;
   if (activeId !== null && !validSnapshotId(activeId, channel, suite, architecture)) {
     throw new Error(`active ${channel} ${suite}/${architecture} snapshot pointer is invalid`);
@@ -537,13 +538,10 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
   const recentBuilds = buildIds.filter((build) => build.timestamp !== null && build.timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS);
   const retainedBuilds = new Set(recentBuilds.slice(0, 1).map(({ id }) => id));
   for (const { id } of recentBuilds) {
-    if (!allIds.has(id)) continue;
-    const pending = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
-    if (!pending?.signature_files || !validRetainedSnapshot(pending, channel, id, suite, architecture) ||
-        await snapshotEligibilityError(env, channel, pending.release_ids, now, suite, architecture)) continue;
-    retainedIds.add(id);
+    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
+    if (!build || !Object.hasOwn(build, "active_pointer_etag") || build.active_pointer_etag !== (active?.etag ?? null)) continue;
     retainedBuilds.add(id);
-    break;
+    if (allIds.has(id)) retainedIds.add(id);
   }
   const expiredBuilds = buildIds.filter(({ id }) => !retainedBuilds.has(id)).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
   const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
