@@ -1549,12 +1549,26 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     assert.equal(secondRegistration.status, 201);
     const resumedState = await gateway.fetch(request(signingStateUrl, "GET"), env);
     assert.deepEqual(await resumedState.json(), { id: secondId, state: "registered", signature_files: signatureFiles });
+    const leaseKey = "release-reconciliation-lock/public-focal-amd64.json";
+    const releasePath = `${registrationUrl}/${secondId}/files/dists/focal/Release`;
+    bucket.entries.set(leaseKey, { value: { owner: "retention", expires_at: Date.now() + 60_000 }, etag: "retention" });
+    const blockedUpload = await gateway.fetch(request(releasePath, "PUT", contents.get("dists/focal/Release")), env);
+    assert.equal(blockedUpload.status, 409);
+    assert.equal(bucket.blobs.has(`repository-snapshots/public/${secondId}/dists/focal/Release`), false);
+    bucket.entries.delete(leaseKey);
+    const deferred = [];
+    const resumedUpload = await gateway.fetch(request(releasePath, "PUT", contents.get("dists/focal/Release")), env,
+      { waitUntil: (promise) => deferred.push(promise) });
+    assert.equal(resumedUpload.status, 201);
+    assert.equal(deferred.length, 1, "the Worker keeps the upload and its lease cleanup alive after disconnect");
+    await Promise.all(deferred);
+    assert.equal(bucket.entries.get(leaseKey).value.expires_at, 0);
     bucket.entries.delete(buildKey);
     const signedReplay = await gateway.fetch(request(registrationUrl, "POST", JSON.stringify(signedManifest)), env);
     assert.equal(signedReplay.status, 200, "an exact signed replay uses the immutable binding after staging is gone");
     for (const [path, content] of contents) {
       const uploaded = await gateway.fetch(request(`https://repo.getpatched.dev/internal/repository-snapshots/public/${secondId}/files/${path}`, "PUT", content), env);
-      assert.equal(uploaded.status, 201, path);
+      assert.equal(uploaded.status, path === "dists/focal/Release" ? 200 : 201, path);
     }
     const pointer = bucket.entries.get("repository-current/public.json");
     bucket.entries.set("repository-current/public.json", { ...pointer, etag: "changed-after-build" });
@@ -1723,6 +1737,8 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
   const freshBuildAt = Date.now() - 12 * 60 * 60 * 1000;
   const staleBuildId = buildIdAt(staleBuildAt, 200);
   const freshBuildId = buildIdAt(freshBuildAt, 201);
+  const newestBuildAt = Date.now() - 6 * 60 * 60 * 1000;
+  const newestBuildId = buildIdAt(newestBuildAt, 202);
   for (const [id, createdAt] of [[staleBuildId, new Date(staleBuildAt).toISOString()], [freshBuildId, new Date(freshBuildAt).toISOString()]]) {
     bucket.entries.set(`repository-snapshot-builds/public/${id}.json`, {
       value: { id, channel: "public", release_ids: ["pilot"], files: buildFiles, created_at: createdAt },
@@ -1730,6 +1746,9 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     });
     for (const file of buildFiles) bucket.blobs.set(`repository-snapshot-builds/public/${id}/${file.path}`, { bytes: Buffer.from("x") });
   }
+  bucket.entries.set(`repository-snapshot-builds/public/${newestBuildId}.json`, {
+    value: { id: newestBuildId, channel: "public", release_ids: ["pilot"], files: buildFiles }, etag: "unsigned-only",
+  });
   const pendingSignedKey = `repository-snapshots/public/${freshBuildId}.json`;
   bucket.entries.set(pendingSignedKey, { value: {
     id: freshBuildId, channel: "public", suite: "focal", architecture: "amd64", release_ids: ["pilot"], files,
@@ -1798,7 +1817,8 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${staleBuildId}.json`), false, "stale unsigned build manifests are pruned");
     assert.equal(bucket.entries.has(staleSignedKey), false, "expired signed records can be pruned once their unsigned staging is gone");
     assert.equal(bucket.blobs.has(`repository-snapshot-builds/public/${staleBuildId}/${buildFiles[0].path}`), false);
-    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "the newest build is retained during its recovery window");
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${newestBuildId}.json`), true, "the newest unsigned build is retained");
+    assert.equal(bucket.entries.has(`repository-snapshot-builds/public/${freshBuildId}.json`), true, "a newer unsigned-only build does not displace a recoverable pair");
     assert.equal(bucket.entries.has(pendingSignedKey), true, "the signed record for the recoverable build is also retained");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[0]}.json`), true, "the active snapshot remains even when old");
     assert.equal(bucket.entries.has(`repository-snapshots/public/${ids[1]}.json`), false);

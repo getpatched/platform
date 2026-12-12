@@ -534,17 +534,21 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
     else buildIds.push({ id: match[2], timestamp });
   }
   buildIds.sort((a, b) => (b.timestamp ?? -1) - (a.timestamp ?? -1) || b.id.localeCompare(a.id));
-  const newestBuild = buildIds.find((build) => build.timestamp !== null && build.timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS);
-  const expiredBuilds = buildIds.filter((build) => build !== newestBuild).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
-  const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
-  if (newestBuild && allIds.has(newestBuild.id)) {
-    const pending = (await readRecord(env.RELEASES, snapshotKey(channel, newestBuild.id)))?.record;
-    if (pending?.signature_files && validRetainedSnapshot(pending, channel, newestBuild.id, suite, architecture) &&
-        !await snapshotEligibilityError(env, channel, pending.release_ids, now, suite, architecture)) retainedIds.add(newestBuild.id);
+  const recentBuilds = buildIds.filter((build) => build.timestamp !== null && build.timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS);
+  const retainedBuilds = new Set(recentBuilds.slice(0, 1).map(({ id }) => id));
+  for (const { id } of recentBuilds) {
+    if (!allIds.has(id)) continue;
+    const pending = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
+    if (!pending?.signature_files || !validRetainedSnapshot(pending, channel, id, suite, architecture) ||
+        await snapshotEligibilityError(env, channel, pending.release_ids, now, suite, architecture)) continue;
+    retainedIds.add(id);
+    retainedBuilds.add(id);
+    break;
   }
+  const expiredBuilds = buildIds.filter(({ id }) => !retainedBuilds.has(id)).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
+  const buildBatch = expiredBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
   const candidates = [...allIds].filter((id) => !retainedIds.has(id)).sort();
-  const remainingBuilds = new Set(expiredBuilds.slice(buildBatch.length).map(({ id }) => id));
-  if (newestBuild) remainingBuilds.add(newestBuild.id);
+  const remainingBuilds = new Set([...retainedBuilds, ...expiredBuilds.slice(buildBatch.length).map(({ id }) => id)]);
   const snapshotBatch = candidates.filter((id) => !remainingBuilds.has(id)).slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL);
   let deletedObjects = 0;
   // A retry must never see an unsigned manifest survive its signed record.
@@ -555,7 +559,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture) 
     retained_snapshots: retainedIds.size,
     deleted_snapshots: snapshotBatch.length,
     pending_snapshots: candidates.length - snapshotBatch.length,
-    retained_builds: newestBuild ? 1 : 0,
+    retained_builds: retainedBuilds.size,
     deleted_builds: buildBatch.length,
     pending_builds: expiredBuilds.length - buildBatch.length,
     deleted_objects: deletedObjects,
@@ -2852,6 +2856,12 @@ async function withReleaseLease(env, lockKey, operation) {
   }
 }
 
+function finishSnapshotRequest(context, result) {
+  // Keep the storage operation and its lease cleanup alive when the runner disconnects.
+  context?.waitUntil?.(result.then(() => {}, () => {}));
+  return result;
+}
+
 async function publishOne(env, key, now) {
   return withReleaseLease(env, `release-reconciliation-lock/${key.slice(STATE_PREFIX.length)}`,
     () => publishOneUnlocked(env, key, now));
@@ -3070,14 +3080,14 @@ export default {
     }
     const snapshotUploadRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/files\/(.+)$/);
     if (request.method === "PUT" && snapshotUploadRoute) {
-      try { return await uploadRepositorySnapshotFile(request, env, snapshotUploadRoute[1], snapshotUploadRoute[2], snapshotUploadRoute[3]); }
+      try { return await finishSnapshotRequest(context, uploadRepositorySnapshotFile(request, env, snapshotUploadRoute[1], snapshotUploadRoute[2], snapshotUploadRoute[3])); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotBuildFileRoute = url.pathname.match(/^\/internal\/repository-snapshot-builds\/(public|early)\/([^/]+)\/files\/(.+)$/);
     if (["GET", "HEAD", "PUT"].includes(request.method) && snapshotBuildFileRoute) {
       const [, channel, id, encodedPath] = snapshotBuildFileRoute;
       try {
-        if (request.method === "PUT") return await uploadRepositorySnapshotBuildFile(request, env, channel, id, encodedPath);
+        if (request.method === "PUT") return await finishSnapshotRequest(context, uploadRepositorySnapshotBuildFile(request, env, channel, id, encodedPath));
         return await readRepositorySnapshotBuild(request, env, channel, id, encodedPath);
       } catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
@@ -3090,13 +3100,13 @@ export default {
     }
     const snapshotBuildRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshot-builds\/(public|early)$/);
     if (request.method === "POST" && snapshotBuildRegistrationRoute) {
-      try { return await registerRepositorySnapshotBuild(request, env, snapshotBuildRegistrationRoute[1]); }
+      try { return await finishSnapshotRequest(context, registerRepositorySnapshotBuild(request, env, snapshotBuildRegistrationRoute[1])); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotActivationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/(activate|rollback)$/);
     if (request.method === "POST" && snapshotActivationRoute) {
       const [, channel, id, operation] = snapshotActivationRoute;
-      try { return await activateRepositorySnapshot(request, env, channel, id, operation === "rollback"); }
+      try { return await finishSnapshotRequest(context, activateRepositorySnapshot(request, env, channel, id, operation === "rollback")); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotSigningStateRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/([^/]+)\/signing-state$/);
@@ -3106,11 +3116,11 @@ export default {
     }
     const snapshotRegistrationRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)$/);
     if (request.method === "POST" && snapshotRegistrationRoute) {
-      try { return await registerRepositorySnapshot(request, env, snapshotRegistrationRoute[1]); }
+      try { return await finishSnapshotRequest(context, registerRepositorySnapshot(request, env, snapshotRegistrationRoute[1])); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     if (request.method === "POST" && url.pathname === "/internal/repository-snapshots/retention") {
-      try { return await pruneRepositorySnapshots(request, env); }
+      try { return await finishSnapshotRequest(context, pruneRepositorySnapshots(request, env)); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 500); }
     }
     const snapshotInventoryRoute = url.pathname.match(/^\/internal\/repository-snapshots\/(public|early)\/releases$/);
