@@ -1690,7 +1690,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     };
     const delayedRepair = await gateway.fetch(request(rollbackUrl.replace(firstId, secondId), "POST", guard(secondId)), env);
     bucket.get = previousGet;
-    assert.equal(delayedRepair.status, 503);
+    assert.equal(delayedRepair.status, 409);
     assert.deepEqual(bucket.entries.get(historyKey).value.snapshot_ids, [firstId, secondId],
       "a late repair cannot prepend its snapshot to newer rollback history");
     bucket.entries.set(pointerKey, priorPointer);

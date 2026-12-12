@@ -1240,7 +1240,10 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   }
   if (active?.record.id === id) {
     try { await reconcileSnapshotHistory(env, channel, target, active); }
-    catch (error) { return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503); }
+    catch (error) {
+      if (error.status === 409) return snapshotJsonError(error, 409);
+      return json({ error: String(error.message || error), active: true, history_update_pending: true }, 503);
+    }
     const cleanupPending = !await discardRepositorySnapshotBuild(env, channel, id);
     return json({ id, channel, active: true, replay: true, cleanup_pending: cleanupPending }, 200);
   }
