@@ -947,19 +947,25 @@ async function readSnapshotSigningState(request, env, channel, id) {
     return json({ error: "signing state requires a snapshot from this signing run" }, 409);
   }
   const target = targetFromSnapshotId(id, channel);
-  const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
-  const active = await readRecord(env.RELEASES, repositoryCurrentKey(channel, target));
-  if ((snapshot || active?.record.id === id) &&
-      !validRetainedSnapshot(snapshot, channel, id, target.suite, target.architecture)) {
-    return json({ error: "stored signed snapshot manifest is missing or invalid" }, 503);
+  const pointerKey = repositoryCurrentKey(channel, target);
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt += 1) {
+    const active = await readRecord(env.RELEASES, pointerKey);
+    const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, id)))?.record;
+    const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
+    const confirmed = await readRecord(env.RELEASES, pointerKey);
+    if (confirmed?.etag !== active?.etag) continue;
+    if ((snapshot || active?.record.id === id) &&
+        !validRetainedSnapshot(snapshot, channel, id, target.suite, target.architecture)) {
+      return json({ error: "stored signed snapshot manifest is missing or invalid" }, 503);
+    }
+    if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
+    if ([history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id))) {
+      return json({ id, state: "superseded" });
+    }
+    if (!snapshot) return json({ id, state: "unregistered" });
+    return json({ id, state: "registered", signature_files: snapshot.signature_files ?? null });
   }
-  if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
-  const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
-  if ([history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id))) {
-    return json({ id, state: "superseded" });
-  }
-  if (!snapshot) return json({ id, state: "unregistered" });
-  return json({ id, state: "registered", signature_files: snapshot.signature_files ?? null });
+  return json({ error: "active snapshot changed while reading signing state" }, 409);
 }
 
 async function uploadRepositorySnapshotFile(request, env, channel, id, encodedPath) {
