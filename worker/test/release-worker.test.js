@@ -1980,6 +1980,14 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     assert.equal(bucket.blobs.has(lateUnsigned), false, "a late unsigned upload must remain discoverable after manifest deletion");
     assert.equal(bucket.blobs.has(recentUntracked), true, "untracked data within the recovery window is preserved");
     assert.equal(bucket.blobs.has(unrelated), true, "cleanup remains scoped to canonical snapshot IDs");
+    const lateHistorical = `repository-snapshots/public/${ids[7]}/${files[0].path}`;
+    bucket.blobs.set(lateHistorical, { bytes: Buffer.from("x") });
+    const afterLateUpload = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/retention", {
+      method: "POST", headers: { authorization: signerAuthorization }, body: JSON.stringify({ channels: ["public"] }),
+    }), env);
+    assert.equal(afterLateUpload.status, 200);
+    assert.equal((await afterLateUpload.json()).channels.public.swept_orphan_prefixes, 1);
+    assert.equal(bucket.blobs.has(lateHistorical), false, "expired data without a manifest can be swept even if history still names its ID");
   } finally { globalThis.fetch = originalFetch; }
 });
 

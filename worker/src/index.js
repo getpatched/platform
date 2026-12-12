@@ -658,8 +658,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   };
   const unsignedOrphanBatch = orphanedBuilds.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL - buildBatch.length);
   deletedObjects += await sweepOrphans(unsignedOrphanBatch, snapshotBuildKey, assertLease);
-  const orphanedSigned = orphanedIds(signed).filter((id) =>
-    !unsigned.manifests.has(id) && !updatedHistory?.snapshot_ids.includes(id));
+  const orphanedSigned = orphanedIds(signed).filter((id) => !unsigned.manifests.has(id));
   const signedOrphanBatch = orphanedSigned.slice(0, MAX_RETENTION_DELETIONS_PER_CHANNEL - snapshotBatch.length);
   deletedObjects += await sweepOrphans(signedOrphanBatch, snapshotKey, assertSnapshotSafe);
 
