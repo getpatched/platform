@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Snapshot publication queue — 12 December 2026 UTC
+
+Eligible snapshot publications, rollbacks, and pruning runs now queue without replacing earlier pending work. The merged workflow passed a read-only run on `main`; Focal and Jammy reported current snapshots, and libxml2 remained absent from public inventory. GitHub’s latest native snapshot event was still 00:48:44 UTC. [Queue change](https://github.com/getpatched/platform/pull/269) · [Inventory run](https://github.com/getpatched/platform/actions/runs/48928478518) · [Latest native run](https://github.com/getpatched/platform/actions/runs/48908470864)
+
 ## Libarchive and libxml2 package CI — 12 December 2026 UTC
 
 The maintained libarchive branches and libxml2’s default branch now document the supported Package CI entry points, exact source recipes, container/kernel scope, and publication status. Seven amd64 target jobs passed across the three README changes. The builds used temporary repositories and the merged trees match the tested trees. [Libarchive Focal](https://github.com/getpatched/packaging-libarchive/pull/26) · [Libarchive Trixie](https://github.com/getpatched/packaging-libarchive/pull/25) · [Libxml2 Focal branch](https://github.com/getpatched/packaging-libxml2/pull/38)
