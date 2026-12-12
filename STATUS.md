@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Guarded snapshot recovery — 12 December 2026 UTC
+
+- The deployed Worker rejects publication from a superseded inventory pointer and requires the observed pointer ID and ETag for rollback. The protected same-ID recovery procedure repairs activation history after a partial commit. Fresh signing-job reruns can still fail after partial publication. [Recovery runbook](docs/operations-runbook.md#recovery-and-key-custody) · [Verification evidence](EVIDENCE.md#guarded-snapshot-recovery--12-december-2026-utc)
+- The four public Ubuntu amd64 package and target combinations remain available. The public Focal and Jammy signed metadata was unchanged by deployment. Native GitHub snapshot scheduling still shows no event after 11 December at 03:55 UTC. Libxml2's live promotion remains to be verified after `2026-12-14T07:11:05.031Z`. Authenticated sponsor testing remains deferred. Campaign counts are **0 merged, 1 ready, 0 patches left to prepare**. [Public APT guide](docs/public-apt.md) · [Last scheduled snapshot](https://github.com/getpatched/platform/actions/runs/48709351451) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Signed public index verification — 11 December 2026
 
 - The read-only verifier resolves binary and source indexes by their signed SHA-256 values. A local check for unpublished Focal libpng saved the authenticated snapshot and index digests, then failed because the package was absent. The real libxml2 sponsor window remains open until `2026-12-14T07:11:05.031Z`. [Verification evidence](EVIDENCE.md#signed-public-index-verification--11-december-2026)
