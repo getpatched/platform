@@ -26,6 +26,8 @@ The `Publish isolated preview APT smoke package` workflow has a `pull_request` b
 
 The original Focal-only workflow verified the preview fingerprint, `InRelease`, installation, and source retrieval on 5 December. [Focal smoke run](https://github.com/getpatched/platform/actions/runs/47493264185)
 
+The four-suite workflow passed all clean clients on 12 December. Both signatures, 24 index hashes, and the smoke package and source files were also verified independently from the public preview host. [Four-suite smoke run](https://github.com/getpatched/platform/actions/runs/48973968500/attempts/1) · [Verification evidence](../EVIDENCE.md#signed-apt-preview-on-four-suites--12-december-2026-utc)
+
 Fetch metadata from `https://preview.getpatched.dev/runs/<run-id>/<attempt>/dists/<suite>/InRelease`. The unscoped preview path `/dists/focal/InRelease` returns HTTP 404. Focal's curl 7.68 lacks `--retry-all-errors`. The Worker accepts `%2B` for the `+` in the smoke package version.
 
 A retried client uses the URL and package version from the successful publication job. If publication itself retries, it uses the successful build's artifact and uploads it to the new attempt's path. A full workflow retry builds and publishes a new package version. [GitHub Actions reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
