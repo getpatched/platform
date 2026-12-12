@@ -1,0 +1,271 @@
+{
+  "observedAt": "2026-12-12T14:38:34Z",
+  "platformCommit": "29ea3e149da3dda0dbdea05cac2141021f6466df",
+  "platformPolicySha256": "d49892c7df9658842125d7716f4501b196b73772057742cdc75c1f5a09bd64ab",
+  "method": "Strict apt-get update in clean policy-pinned amd64 images with default vendor archives and trust settings. apt-cache policy and madison identify candidate and highest available versions. dpkg compares each configured binary version.",
+  "targets": {
+    "debian-bookworm-amd64": {
+      "baseImage": "debian:bookworm@sha256:d74df7598108a173a621eda4d58a2adbf850b2d9a9d81bc2cca1a6c21174a880",
+      "architecture": "amd64",
+      "repositoryEnabled": false,
+      "vendorInRelease": [
+        {
+          "filename": "deb.debian.org_debian-security_dists_bookworm-security_InRelease",
+          "sha256": "ef5d2c0dbe1c4d14830b322187ac679cf0713593712949caf9e133d647c12021"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_bookworm-updates_InRelease",
+          "sha256": "4b0092a29ad31842ecedc8f9e3617d7b202fea238dfd12275b146da5958fa4d9"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_bookworm_InRelease",
+          "sha256": "77737fa4b34f2693e982cc9ee35736816c35a7778fc2d326cc1bbf5b301fe1aa"
+        }
+      ],
+      "packages": [
+        {
+          "source": "poppler",
+          "configuredVersion": "22.12.0-2+deb12u3+getpatched1",
+          "vendorCandidate": "22.12.0-2+deb12u3",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libpoppler126",
+            "libpoppler-dev",
+            "libpoppler-private-dev",
+            "libpoppler-glib8",
+            "libpoppler-glib-dev",
+            "libpoppler-glib-doc",
+            "gir1.2-poppler-0.18",
+            "libpoppler-qt5-1",
+            "libpoppler-qt5-dev",
+            "libpoppler-qt6-3",
+            "libpoppler-qt6-dev",
+            "libpoppler-cpp0v5",
+            "libpoppler-cpp-dev",
+            "poppler-utils"
+          ]
+        },
+        {
+          "source": "tiff",
+          "configuredVersion": "4.5.0-6+deb12u4+getpatched5",
+          "vendorCandidate": "4.5.0-6+deb12u5",
+          "ordering": "older",
+          "checkedBinaries": [
+            "libtiff6",
+            "libtiff-tools"
+          ]
+        }
+      ]
+    },
+    "debian-trixie-amd64": {
+      "baseImage": "debian:trixie@sha256:2dc419c6d7fe3dad0a2f9fd469c34cc90b0f9ba642d8fde837fe3d7d34a0e7f1",
+      "architecture": "amd64",
+      "repositoryEnabled": false,
+      "vendorInRelease": [
+        {
+          "filename": "deb.debian.org_debian-security_dists_trixie-security_InRelease",
+          "sha256": "948287fbc6033abf8f1a6191c953a024678ec212f7b727721688a748fc315fc3"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_trixie-updates_InRelease",
+          "sha256": "e9ee7acc993ed42392e1c48e3783f8737ea79fe4a269af779c7c83b379b9563e"
+        },
+        {
+          "filename": "deb.debian.org_debian_dists_trixie_InRelease",
+          "sha256": "bfacad4ca61899ce20d4a0d439f29339f66541561b67506364efb88e27dee870"
+        }
+      ],
+      "packages": [
+        {
+          "source": "poppler",
+          "configuredVersion": "25.03.0-5+deb13u4+getpatched1",
+          "vendorCandidate": "25.03.0-5+deb13u4",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libpoppler147",
+            "libpoppler-dev",
+            "libpoppler-private-dev",
+            "libpoppler-glib8t64",
+            "libpoppler-glib-dev",
+            "libpoppler-glib-doc",
+            "gir1.2-poppler-0.18",
+            "libpoppler-qt5-1t64",
+            "libpoppler-qt5-dev",
+            "libpoppler-qt6-3t64",
+            "libpoppler-qt6-dev",
+            "libpoppler-cpp2",
+            "libpoppler-cpp-dev",
+            "poppler-utils"
+          ]
+        },
+        {
+          "source": "tiff",
+          "configuredVersion": "4.7.0-3+deb13u3+getpatched3",
+          "vendorCandidate": "4.7.0-3+deb13u3",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libtiff6",
+            "libtiff-tools"
+          ]
+        }
+      ]
+    },
+    "ubuntu-focal-amd64": {
+      "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+      "architecture": "amd64",
+      "repositoryEnabled": true,
+      "vendorInRelease": [
+        {
+          "filename": "archive.ubuntu.com_ubuntu_dists_focal-backports_InRelease",
+          "sha256": "f7d76f401c5f1f2f2d7dbd3f86fac91124a5a2e122a14bbaa6a516de97e8527f"
+        },
+        {
+          "filename": "archive.ubuntu.com_ubuntu_dists_focal-updates_InRelease",
+          "sha256": "2547b241a6643cf7ace0c68a22c610b46c89eac05cc07bdd9bb00325029dbe1f"
+        },
+        {
+          "filename": "archive.ubuntu.com_ubuntu_dists_focal_InRelease",
+          "sha256": "cc9be89a0984aeca9e3ca40ae0e6decff75aa32653a5925b04956a7c12487e99"
+        },
+        {
+          "filename": "security.ubuntu.com_ubuntu_dists_focal-security_InRelease",
+          "sha256": "ee9382e2599c32773bffd73b3a17ec4b1045ee5ebed079ef7084951a65e3d7ce"
+        }
+      ],
+      "packages": [
+        {
+          "source": "libxml2",
+          "configuredVersion": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+          "vendorCandidate": "2.9.10+dfsg-5ubuntu0.20.04.10",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libxml2",
+            "libxml2-utils"
+          ]
+        },
+        {
+          "source": "libarchive",
+          "configuredVersion": "3.4.0-2ubuntu1.5+getpatched1",
+          "vendorCandidate": "3.4.0-2ubuntu1.5",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libarchive13",
+            "libarchive-tools"
+          ]
+        },
+        {
+          "source": "libpng1.6",
+          "configuredVersion": "1.6.37-2+getpatched1",
+          "vendorCandidate": "1.6.37-2",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libpng16-16",
+            "libpng-dev",
+            "libpng-tools"
+          ]
+        },
+        {
+          "source": "libgit2",
+          "configuredVersion": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "vendorCandidate": "0.28.4+dfsg.1-2ubuntu0.1",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libgit2-28",
+            "libgit2-dev"
+          ]
+        },
+        {
+          "source": "poppler",
+          "configuredVersion": "0.86.1-0ubuntu1.7+getpatched1",
+          "vendorCandidate": "0.86.1-0ubuntu1.7",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libpoppler97",
+            "libpoppler-dev",
+            "libpoppler-private-dev",
+            "libpoppler-glib8",
+            "libpoppler-glib-dev",
+            "libpoppler-glib-doc",
+            "gir1.2-poppler-0.18",
+            "libpoppler-qt5-1",
+            "libpoppler-qt5-dev",
+            "libpoppler-cpp0v5",
+            "libpoppler-cpp-dev",
+            "poppler-utils"
+          ]
+        },
+        {
+          "source": "tiff",
+          "configuredVersion": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "vendorCandidate": "4.1.0+git191117-2ubuntu0.20.04.14",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libtiff5",
+            "libtiff-tools"
+          ]
+        },
+        {
+          "source": "c-ares",
+          "configuredVersion": "1.15.0-1ubuntu0.5+getpatched1",
+          "vendorCandidate": "1.15.0-1ubuntu0.5",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libc-ares2",
+            "libc-ares-dev"
+          ]
+        },
+        {
+          "source": "brotli",
+          "configuredVersion": "1.0.7-6ubuntu0.1+getpatched1",
+          "vendorCandidate": "1.0.7-6ubuntu0.1",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "python3-brotli",
+            "brotli",
+            "libbrotli-dev",
+            "libbrotli1"
+          ]
+        }
+      ]
+    },
+    "ubuntu-jammy-amd64": {
+      "baseImage": "ubuntu:22.04@sha256:076e7bf82319619f28dd0aa9c02ab34b055ad37100395b4f49a2ffba04fb5e11",
+      "architecture": "amd64",
+      "repositoryEnabled": true,
+      "vendorInRelease": [
+        {
+          "filename": "archive.ubuntu.com_ubuntu_dists_jammy-backports_InRelease",
+          "sha256": "88284587fe4f2dda7aaa345f9d1f45cf60029dc2c8a5e2795f0a9b9d8a66f567"
+        },
+        {
+          "filename": "archive.ubuntu.com_ubuntu_dists_jammy-updates_InRelease",
+          "sha256": "efc2c224524019160e63322b7e4746bcd753d2df4602917800a336258f930343"
+        },
+        {
+          "filename": "archive.ubuntu.com_ubuntu_dists_jammy_InRelease",
+          "sha256": "c14060cd8c6d625874dfcb9523a35a395bf4865c28b6b6a82569ef326fe92dc6"
+        },
+        {
+          "filename": "security.ubuntu.com_ubuntu_dists_jammy-security_InRelease",
+          "sha256": "8a1a8f7a4d8ab2c9c5b80f38138fa84cfbcd2ea4d22960501ed6d4d72c055b2d"
+        }
+      ],
+      "packages": [
+        {
+          "source": "libgit2",
+          "configuredVersion": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "vendorCandidate": "1.1.0+dfsg.1-4.1ubuntu0.1",
+          "ordering": "newer",
+          "checkedBinaries": [
+            "libgit2-1.1",
+            "libgit2-dev"
+          ]
+        }
+      ]
+    }
+  },
+  "summary": {
+    "newer": 61,
+    "older": 2
+  }
+}
