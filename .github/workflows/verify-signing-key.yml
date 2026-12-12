@@ -17,9 +17,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install APT metadata and signing tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends apt-utils dpkg-dev gnupg xz-utils
+        run: bash scripts/install-runner-apt-tools.sh apt-utils dpkg-dev gnupg xz-utils
       - name: Sign and verify a disposable local repository
         env:
           GETPATCHED_SIGNING_KEY_ARMORED: ${{ secrets.GETPATCHED_SIGNING_KEY_ARMORED }}
