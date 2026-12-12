@@ -216,11 +216,40 @@ class LivePublicAptMetadata(unittest.TestCase):
         lines = workflow.splitlines()
         start = next(index for index, line in enumerate(lines) if "docker run --rm --pull always" in line)
         end = next(index for index, line in enumerate(lines[start:], start)
-                   if '2>&1 | tee "$RUNNER_TEMP/live-apt/client.log"' in line)
+                   if line.lstrip().startswith("2>&1 |"))
         invocation = lines[start:end]
         for line in invocation:
             self.assertTrue(line.endswith("\\"), f"Docker argument line does not continue: {line}")
             self.assertFalse(line.endswith("\\\\"), f"Docker argument line has an escaped continuation: {line}")
+
+    def test_clean_client_redacts_url_queries_before_logging_and_preserves_failure(self):
+        workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()
+        lines = workflow.splitlines()
+        start = next(index for index, line in enumerate(lines) if line.lstrip().startswith("2>&1 |"))
+        end = next(index for index, line in enumerate(lines[start:], start)
+                   if '| tee "$RUNNER_TEMP/live-apt/client.log"' in line)
+        pipeline = "\n".join(line.lstrip() for line in lines[start:end + 1])
+        message = (
+            "E: HTTPs://example.test/asset?sig=mock&jwt=mock 403; "
+            "https://repo.getpatched.dev/pool/file.deb"
+        )
+        expected = (
+            "E: HTTPs://example.test/asset?[redacted] 403; "
+            "https://repo.getpatched.dev/pool/file.deb\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            log_dir = Path(temporary) / "live-apt"
+            log_dir.mkdir()
+            process = subprocess.run(
+                ["bash", "-o", "pipefail", "-c",
+                 '(printf "%s\\n" "$1" >&2; exit 100) ' + pipeline,
+                 "apt-client", message],
+                env={"RUNNER_TEMP": temporary},
+                capture_output=True, text=True,
+            )
+            self.assertEqual(process.returncode, 100, process.stderr)
+            self.assertEqual(process.stdout, expected)
+            self.assertEqual((log_dir / "client.log").read_text(), expected)
 
     def test_apt_policy_requires_exact_candidate_and_public_origin_in_both_source_modes(self):
         script = (ROOT / "scripts" / "verify-live-public-apt-client.sh").read_text()

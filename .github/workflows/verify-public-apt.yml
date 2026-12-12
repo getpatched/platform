@@ -96,7 +96,7 @@ jobs:
             --env GETPATCHED_LIVE_UBUNTU_SOURCES="$LIVE_UBUNTU_SOURCES" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/scripts/verify-live-public-apt-client.sh,target=/tmp/verify-live-public-apt-client.sh,readonly" \
           --entrypoint /bin/bash "$TARGET_IMAGE" -euo pipefail /tmp/verify-live-public-apt-client.sh \
-          2>&1 | sed -u -E 's#(https?://[^[:space:]?]+)[?][^[:space:]]*#\1?[redacted]#g' \
+          2>&1 | sed -u -E 's#([hH][tT][tT][pP][sS]?://[^[:space:]?]+)[?][^[:space:]]*#\1?[redacted]#g' \
             | tee "$RUNNER_TEMP/live-apt/client.log"
 
       - name: Retain live client evidence
