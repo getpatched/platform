@@ -107,6 +107,9 @@ class LivePublicAptMetadata(unittest.TestCase):
                 with self.subTest(duplicate=duplicate), \
                      self.assertRaisesRegex(ValueError, "duplicate field"):
                     LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate + "\n", Path(temporary))
+            with self.assertRaisesRegex(ValueError, "unsupported index format"):
+                unexpected = f" {'a' * 64} 12 main/source/Sources.zst\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + unexpected, Path(temporary))
             with self.assertRaisesRegex(ValueError, "no SHA256 entry for advertised index"):
                 alternate_only = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.gz\n"
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release + alternate_only, Path(temporary))

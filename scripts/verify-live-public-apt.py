@@ -158,10 +158,14 @@ def verify_signed_indexes(suite, architecture, release, directory):
         for algorithm, name, length in (("sha512", "sha512", 128), ("sha1", "sha1", 40), ("md5", "md5sum", 32))
         if name in fields
     }
+    advertised_paths = set(signed).union(*other_checksums.values())
     indexes = {}
     artifacts = []
     for base in (f"main/binary-{architecture}/Packages", "main/source/Sources"):
         path = base + ".xz"
+        if any(index.startswith(base + ".") and index not in (path, base + ".gz")
+               for index in advertised_paths):
+            raise ValueError(f"signed Release advertises an unsupported index format for {base}")
         if path not in signed:
             raise ValueError(f"signed Release does not list required index {path}")
         if base not in signed:
