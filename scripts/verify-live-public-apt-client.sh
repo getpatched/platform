@@ -17,8 +17,8 @@ else
   cp /tmp/getpatched-sources.list /etc/apt/sources.list
   required_priority=990
   apt-get update
+  apt-get install --yes --no-install-recommends dpkg-dev
 fi
-apt-get install --yes --no-install-recommends dpkg-dev
 
 read -r -a packages <<< "$GETPATCHED_BINARY_PACKAGES"
 if [[ -n "$required_priority" ]]; then
@@ -83,6 +83,9 @@ for package in "${packages[@]}"; do
     | grep -Fx "installed $GETPATCHED_VERSION"
 done
 
+if [[ "$live_ubuntu_sources" == true ]]; then
+  apt-get install --yes --no-install-recommends --no-remove -o APT::Get::allow-downgrades=false dpkg-dev
+fi
 mkdir -m 1777 /tmp/getpatched-source
 cd /tmp/getpatched-source
 apt-get source "${GETPATCHED_SOURCE}=${GETPATCHED_VERSION}"
