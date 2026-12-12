@@ -169,7 +169,12 @@ def publish_selected_channels(endpoint, channel, snapshot_ids, key_home, fingerp
                                               item["architecture"], key_home, fingerprint, root)
         except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
             failed.append(snapshot_id)
-            print(json.dumps({"snapshot": snapshot_id, "status": "failed", "error_type": type(error).__name__}), flush=True)
+            failure = {"snapshot": snapshot_id, "status": "failed", "error_type": type(error).__name__}
+            if isinstance(error, RuntimeError):
+                failure["reason"] = str(error)
+            elif isinstance(error, urllib.error.HTTPError):
+                failure["http_status"] = error.code
+            print(json.dumps(failure), flush=True)
             continue
         print(json.dumps(result, sort_keys=True), flush=True)
     if failed:
