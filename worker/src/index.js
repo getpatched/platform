@@ -585,7 +585,7 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     if (!stored || stored.record.retired === true) return;
     await assertSnapshotSafe();
     const fenced = { ...(active?.record || { id: null, channel }), revision: crypto.randomUUID(),
-      inventory_etag: snapshotInventoryBinding(active) };
+      inventory_etag: snapshotInventoryBinding(active), retiring_id: id };
     if (!await writeRecord(env.RELEASES, currentKey, fenced, active?.etag ?? null)) {
       throw requestError("repository pointer moved before retention could fence activation", 409);
     }
@@ -1123,6 +1123,9 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
   const target = repositoryTarget(suite, architecture);
   const currentKey = repositoryCurrentKey(channel, target);
   const active = await readRecord(env.RELEASES, currentKey);
+  if (active?.record.retiring_id === id) {
+    return json({ error: "repository snapshot is being retired" }, 409);
+  }
   if (expectedActiveId !== undefined && (active?.record.id !== expectedActiveId || active.etag !== expectedActiveEtag)) {
     return json({ error: "active snapshot changed; recheck before requesting recovery" }, 409);
   }
@@ -1171,6 +1174,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     }
   }
   const next = { id, channel, activated_at: new Date().toISOString(), revision: crypto.randomUUID(), previous_id: active?.record.id ?? null };
+  if (active?.record.retiring_id) next.retiring_id = active.record.retiring_id;
   const writePointer = async () => {
     await assertLease();
     const confirmedSnapshot = await readRecord(env.RELEASES, key);
