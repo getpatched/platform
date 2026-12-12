@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## PackageKit upstream and installed checks — 12 December 2026 UTC
+
+PackageKit's CI rebuilt Trixie amd64 `1.3.1-1+deb13u1+getpatched1` from the exact Debian `1.3.1-1+deb13u1` source. The upstream result checked the GLib and APT backend Meson logs for 11 and seven successful cases, respectively. Debian's daemon test configuration remains disabled. The offline signed-APT install verified all three selected binaries. The installed `packagekit-direct` command searched the local APT cache through its APT backend and returned the exact installed version and architecture. The build-input report records three pinned source assets and a matching builder-inventory SHA-256. Paired scans reported zero differences. The independently reviewed, tested, and merged trees matched. No release or production APT publication ran. [PackageKit PR](https://github.com/getpatched/packaging-packagekit/pull/4) · [Hosted run and artifacts](https://github.com/getpatched/packaging-packagekit/actions/runs/48931736573#artifacts)
+
+## GitHub immutable-release prerequisites — 12 December 2026 UTC
+
+A read-only GitHub REST check during the 04:35 UTC PackageKit work found `enabled: true` for `packaging-libarchive`, `packaging-libgit2`, `packaging-libxml2`, and `packaging-poppler`, and `enabled: false` for `packaging-c-ares`, `packaging-brotli`, `packaging-libpng1.6`, and `packaging-tiff`. This matches the December 11 audit. The check changed no settings. [Settings audit](evidence/github-release-protection-20261211.json) · [Worker release gate](worker/src/index.js)
+
 ## Clean clients with default Ubuntu archives — 12 December 2026 UTC
 
 The read-only public verifier now has a mode that keeps the stock Ubuntu archives and default APT priorities. It requires a complete index refresh, checks that the exact GetPatched build is the APT candidate, simulates each binary install, and installs the exact versions from the archive without removals or downgrades. The pinned Ubuntu snapshot remains the default. Independent review passed on the final head and independently installed Focal libgit2 and retrieved its source. Hosted catalogue and preview build checks passed, and the merged tree matches the reviewed tree. [Verifier PR](https://github.com/getpatched/platform/pull/273) · [Hosted quality](https://github.com/getpatched/platform/actions/runs/48930633898)
