@@ -16,7 +16,7 @@ Immutable releases are disabled for c-ares, Brotli, libpng1.6, and TIFF. GitHub 
 | --- | --- |
 | Focal libarchive, Focal libgit2, Focal Poppler, Jammy libgit2 | Four public versions passed fresh anonymous clean-client installation and source retrieval. |
 | Focal libxml2 | Sponsor window runs until 14 December at 07:11:05.031 UTC. The live public transition is pending. |
-| Focal c-ares and Brotli | Sponsor-flow candidate status is pending. The stored release credential received HTTP 403 for the immutable-release check. The credential needs both repositories in scope and their immutable-release settings enabled before authorized staging. |
+| Focal c-ares and Brotli | Both retained verification reports passed and mark the candidates ineligible pending sponsor-first flow verification. The Worker credential also needs both repositories in scope and their immutable-release settings enabled. [Candidate evidence](EVIDENCE.md#focal-c-ares-and-brotli-release-eligibility--12-december-2026-utc) |
 | Focal libpng1.6 | Candidate remains unverified. The stored Focal baseline result did not establish the required reproduction. GitHub immutable releases are disabled. |
 | Focal, Bookworm, and Trixie TIFF | Candidate approval and immutable releases are pending. Debian channels are disabled. The maintained Bookworm build sorts below the vendor security version. |
 | Bookworm and Trixie Poppler | Both candidates sort above the checked vendor binaries. Debian production publication remains disabled. |
