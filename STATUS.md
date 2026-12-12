@@ -3,7 +3,7 @@
 ## TIFF maintained targets and release gates — 12 December 2026 UTC
 
 - The protected Focal, Bookworm, and Trixie TIFF branches resolve and each matches the tested Git tree for its exact configured amd64 version. The earlier unresolvable Focal SHA differs from the commit used by the passing Platform verification. [Branch and hosted verification evidence](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
-- Platform’s verification reports passed their required checks for all three TIFF targets and recorded `releaseEligible: false`. All three still require candidate approval and repository-level GitHub release immutability. Raw Trivy still reports configured TIFF findings on the Debian candidates, and Debian publication is disabled. [Platform release policy](packages.json) · [Verification reports](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
+- Platform’s verification reports passed their required checks for all three TIFF targets and recorded `releaseEligible: false`. All three still require candidate approval, fresh verification under the release policy, and repository-level GitHub release immutability. Raw Trivy still reports configured TIFF findings on the Debian candidates, and Debian publication is disabled. The configured Bookworm candidate sorts below Debian’s signed `+deb12u5` version. [Platform release policy](packages.json) · [Verification reports](EVIDENCE.md#tiff-maintained-targets-and-release-gates--12-december-2026-utc)
 
 ## Public APT signature verification — 12 December 2026 UTC
 
