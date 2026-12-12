@@ -51,11 +51,6 @@ class WorkerRouteConfig(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
         self.assertRegex(workflow, r"operation:\n\s+description:.*\n\s+type: choice\n\s+required: true\n\s+default: inventory\n\s+options: \[inventory, publish, rollback, prune\]")
         self.assertIn(
-            "group: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory' && "
-            "'getpatched-repository-snapshot-inventory' || 'getpatched-repository-snapshots' }}",
-            workflow,
-        )
-        self.assertIn(
             "if: github.event_name == 'workflow_dispatch' && inputs.operation == 'inventory'\n"
             "        env:\n"
             "          CHECK_LIBXML2_PUBLIC: ${{ inputs.check_libxml2_public }}",
@@ -67,6 +62,21 @@ class WorkerRouteConfig(unittest.TestCase):
         self.assertIn("          done\n      - name: Install Ubuntu and Debian repository metadata tools", workflow)
         self.assertEqual(workflow.count("github.event_name != 'workflow_dispatch' || inputs.operation == 'publish'"), 3)
         self.assertNotIn("run: python3 scripts/build-apt-snapshot.py --suite focal --channel public --inventory-only", workflow)
+
+    def test_snapshot_operations_queue_without_ineligible_runs(self):
+        workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
+        concurrency = workflow.split("\nconcurrency:\n", 1)[1].split("\njobs:\n", 1)[0]
+        self.assertIn("queue: max", concurrency)
+        self.assertNotIn("cancel-in-progress: true", concurrency)
+        self.assertIn("inputs.operation == 'inventory' && 'getpatched-repository-snapshot-inventory'", concurrency)
+        self.assertIn("github.ref == 'refs/heads/main' && vars.GETPATCHED_REPOSITORY_ENABLED == 'true'", concurrency)
+        self.assertIn("github.event_name == 'schedule'", concurrency)
+        self.assertIn("contains(fromJSON('[\"publish\",\"rollback\",\"prune\"]'), inputs.operation)", concurrency)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", concurrency)
+        self.assertIn("github.event.workflow_run.head_branch == 'main'", concurrency)
+        self.assertIn("github.event.workflow_run.repository.full_name == 'getpatched/platform'", concurrency)
+        self.assertIn("'getpatched-repository-snapshots'", concurrency)
+        self.assertIn("format('getpatched-repository-snapshot-skipped-{0}', github.run_id)", concurrency)
 
     def test_snapshot_retention_is_weekly_or_manual_and_runs_in_the_protected_signing_environment(self):
         workflow = (ROOT / ".github" / "workflows" / "repository-snapshot.yml").read_text()
