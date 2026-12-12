@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Exact libxml2 public inventory — 12 December 2026 UTC
+
+The read-only publisher inventory can now report whether the recorded Focal libxml2 release is public and included in a healthy active snapshot. The 03:38 UTC pre-deadline run confirmed the exact release was absent from public inventory, both Ubuntu public snapshots were current, and one Focal release remained within its sponsor window. [Diagnostic PR](https://github.com/getpatched/platform/pull/266) · [Inventory run](https://github.com/getpatched/platform/actions/runs/48926166667)
+
 ## Read-only snapshot dispatch — 12 December 2026 UTC
 
 Manual snapshot dispatch now defaults to read-only inventory in a queue separate from publication. A zero-input run confirmed current Focal and Jammy snapshots, four public releases, and one Focal release within its sponsor window. The newest native schedule run remained 00:48:44 UTC. [Workflow change](https://github.com/getpatched/platform/pull/264) · [Zero-input run](https://github.com/getpatched/platform/actions/runs/48925532133) · [Scheduled run](https://github.com/getpatched/platform/actions/runs/48908470864)
