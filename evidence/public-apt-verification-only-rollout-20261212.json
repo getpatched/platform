@@ -1,0 +1,385 @@
+{
+  "completedAt": "2026-12-12T02:35:37Z",
+  "platformCommit": "9408f03982c1440ba2686bed6d7f23ee4f3c91cf",
+  "scope": "Anonymous downloads authenticated by the currently served signed metadata and exact binary and source hashes",
+  "packages": [
+    {
+      "source": "libarchive",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "suite": "focal",
+      "architecture": "amd64",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseSha256": "9359900a02f964a8621985fb0f9e0096fb5029873403c84f00702fe29cac94fd",
+      "indexArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/binary-amd64/by-hash/SHA256/7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "size": 4552,
+          "sha256": "7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "path": "main/binary-amd64/Packages.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/source/by-hash/SHA256/fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "size": 2992,
+          "sha256": "fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "path": "main/source/Sources.xz"
+        }
+      ],
+      "binaryArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libarchive/libarchive-tools_3.4.0-2ubuntu1.5%2Bgetpatched1_amd64.deb",
+          "size": 79520,
+          "sha256": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4",
+          "package": "libarchive-tools",
+          "version": "3.4.0-2ubuntu1.5+getpatched1",
+          "filename": "libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libarchive/libarchive13_3.4.0-2ubuntu1.5%2Bgetpatched1_amd64.deb",
+          "size": 335596,
+          "sha256": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06",
+          "package": "libarchive13",
+          "version": "3.4.0-2ubuntu1.5+getpatched1",
+          "filename": "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb"
+        }
+      ],
+      "sourceArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libarchive/libarchive_3.4.0-2ubuntu1.5%2Bgetpatched1.dsc",
+          "size": 1782,
+          "sha256": "1575d1bf600b09c879bcdae8a52900137b593eb16844e0a84e37d0a56b220a40",
+          "filename": "libarchive_3.4.0-2ubuntu1.5+getpatched1.dsc"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libarchive/libarchive_3.4.0.orig.tar.gz",
+          "size": 6908093,
+          "sha256": "8643d50ed40c759f5412a3af4e353cffbce4fdf3b5cf321cb72cacf06b2d825e",
+          "filename": "libarchive_3.4.0.orig.tar.gz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libarchive/libarchive_3.4.0.orig.tar.gz.asc",
+          "size": 833,
+          "sha256": "5aa9d657d9d2f2481a8dce1bab4c733cfc18657b451f6551d60f37cce4ca2f57",
+          "filename": "libarchive_3.4.0.orig.tar.gz.asc"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libarchive/libarchive_3.4.0-2ubuntu1.5%2Bgetpatched1.debian.tar.xz",
+          "size": 60608,
+          "sha256": "c8d528e60d8f9ecdde4209816c6d666e0d00c25e85f14bc797d51ba31f339b65",
+          "filename": "libarchive_3.4.0-2ubuntu1.5+getpatched1.debian.tar.xz"
+        }
+      ],
+      "sourceIndexBinaries": [
+        "libarchive-dev",
+        "libarchive-tools",
+        "libarchive13"
+      ],
+      "sourceDescriptorEncoding": "plain",
+      "accessPolicy": "public-after-checks",
+      "publication": "read-only verification of the currently served public snapshot"
+    },
+    {
+      "source": "libgit2",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "suite": "focal",
+      "architecture": "amd64",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseSha256": "9359900a02f964a8621985fb0f9e0096fb5029873403c84f00702fe29cac94fd",
+      "indexArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/binary-amd64/by-hash/SHA256/7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "size": 4552,
+          "sha256": "7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "path": "main/binary-amd64/Packages.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/source/by-hash/SHA256/fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "size": 2992,
+          "sha256": "fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "path": "main/source/Sources.xz"
+        }
+      ],
+      "binaryArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-28_0.28.4%2Bdfsg.1-2ubuntu0.1%2Bgetpatched1_amd64.deb",
+          "size": 407236,
+          "sha256": "a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320",
+          "package": "libgit2-28",
+          "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "filename": "libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-dev_0.28.4%2Bdfsg.1-2ubuntu0.1%2Bgetpatched1_amd64.deb",
+          "size": 714536,
+          "sha256": "85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe",
+          "package": "libgit2-dev",
+          "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+          "filename": "libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb"
+        }
+      ],
+      "sourceArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2_0.28.4%2Bdfsg.1-2ubuntu0.1%2Bgetpatched1.dsc",
+          "size": 1468,
+          "sha256": "22893388cf39d8679eeb2051a77a096e7da28c1a691d41baddbadc47055bb23d",
+          "filename": "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.dsc"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2_0.28.4%2Bdfsg.1.orig.tar.xz",
+          "size": 2798048,
+          "sha256": "758517d1ff5124e732e999e2e50a501cb0d3c8bdcf64d1cec404ced6235c0bb7",
+          "filename": "libgit2_0.28.4+dfsg.1.orig.tar.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2_0.28.4%2Bdfsg.1-2ubuntu0.1%2Bgetpatched1.debian.tar.xz",
+          "size": 28216,
+          "sha256": "7fc39d4ba3f38dcbcb93a8fbc3c8b1726a0121222ec4516d98b34e1aae952248",
+          "filename": "libgit2_0.28.4+dfsg.1-2ubuntu0.1+getpatched1.debian.tar.xz"
+        }
+      ],
+      "sourceIndexBinaries": [
+        "libgit2-28",
+        "libgit2-dev"
+      ],
+      "sourceDescriptorEncoding": "plain",
+      "accessPolicy": "public-after-checks",
+      "publication": "read-only verification of the currently served public snapshot"
+    },
+    {
+      "source": "poppler",
+      "targetId": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "suite": "focal",
+      "architecture": "amd64",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "inReleaseSha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "releaseSha256": "9359900a02f964a8621985fb0f9e0096fb5029873403c84f00702fe29cac94fd",
+      "indexArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/binary-amd64/by-hash/SHA256/7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "size": 4552,
+          "sha256": "7b8776b8a0791d7fbe6fd3b030ba5fcacc2b4b6ef658b5233208408f8fbeb8af",
+          "path": "main/binary-amd64/Packages.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/dists/focal/main/source/by-hash/SHA256/fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "size": 2992,
+          "sha256": "fdab71a4d99572cab4f40756f4040398badf7da1afdc46356adb5c09b854f3a2",
+          "path": "main/source/Sources.xz"
+        }
+      ],
+      "binaryArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/gir1.2-poppler-0.18_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 40852,
+          "sha256": "08902abc23f102f3bb13a48b295390b29f4fe7c5c9344bb4de1ea8b02da84b74",
+          "package": "gir1.2-poppler-0.18",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "gir1.2-poppler-0.18_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-cpp-dev_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 30888,
+          "sha256": "0a39cb32bee3747cdf09f9862657c616fe8aafd0d893ecd03e17dbb59ec7e7f1",
+          "package": "libpoppler-cpp-dev",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-cpp-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-cpp0v5_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 56072,
+          "sha256": "1cd56aa1401f7adf91d7a775b3e7767ef4e3a66bec587af9de48c5aa4607a62b",
+          "package": "libpoppler-cpp0v5",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-cpp0v5_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-dev_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 25792,
+          "sha256": "71cb54080733274f2ef762d60f70c05e20660720c3a189c42a770e714200ee8c",
+          "package": "libpoppler-dev",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-glib-dev_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 81612,
+          "sha256": "34cc9e0666577e43da55139f9ca13c0ad3e0cf3232a663c87d0b640bbf0cc98d",
+          "package": "libpoppler-glib-dev",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-glib-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-glib-doc_0.86.1-0ubuntu1.7%2Bgetpatched1_all.deb",
+          "size": 98068,
+          "sha256": "83f9e06b23f01ea7ef65517320e7f08bd5518d9514e50c2317c76d569504a10f",
+          "package": "libpoppler-glib-doc",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-glib-doc_0.86.1-0ubuntu1.7+getpatched1_all.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-glib8_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 130168,
+          "sha256": "5de5188be85561fe4560a0a2947308048afe8c915b4abc4e12cf469149899331",
+          "package": "libpoppler-glib8",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-glib8_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-private-dev_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 194380,
+          "sha256": "9b46d7e2b6045f7ab26815cb959131bc31f994391f619a45966144e3dde3d79f",
+          "package": "libpoppler-private-dev",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-private-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-qt5-1_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 170816,
+          "sha256": "f24b3cb3a57ff3881de4acee3be729b0615757f0ccd971570752be7c33701755",
+          "package": "libpoppler-qt5-1",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-qt5-1_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler-qt5-dev_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 56012,
+          "sha256": "353ea9605c2b41b3ea30e740c80fb2d471a9b9c50717cc7dfc1f4893ad62f68c",
+          "package": "libpoppler-qt5-dev",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler-qt5-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/libpoppler97_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 934008,
+          "sha256": "6fb38cc3bb99bd4f682583158d2e3021903c78c4f12088c0f40c9482671c8d57",
+          "package": "libpoppler97",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "libpoppler97_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/poppler-utils_0.86.1-0ubuntu1.7%2Bgetpatched1_amd64.deb",
+          "size": 194424,
+          "sha256": "536b0f63a28792f0097fa238e85a7dd04dca3fbe551c63342c7fbc865ec38022",
+          "package": "poppler-utils",
+          "version": "0.86.1-0ubuntu1.7+getpatched1",
+          "filename": "poppler-utils_0.86.1-0ubuntu1.7+getpatched1_amd64.deb"
+        }
+      ],
+      "sourceArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/poppler_0.86.1-0ubuntu1.7%2Bgetpatched1.dsc",
+          "size": 2485,
+          "sha256": "0dc72ad57ab3decdc30a1b69c69fbbf58dc6d9a4203443387a4ce01d93d53246",
+          "filename": "poppler_0.86.1-0ubuntu1.7+getpatched1.dsc"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/poppler_0.86.1.orig.tar.xz",
+          "size": 1593856,
+          "sha256": "af630a277c8e194c31339c5446241834aed6ed3d4b4dc7080311e51c66257f6c",
+          "filename": "poppler_0.86.1.orig.tar.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/p/poppler/poppler_0.86.1-0ubuntu1.7%2Bgetpatched1.debian.tar.xz",
+          "size": 48092,
+          "sha256": "f90f0728029bc745639b89eef6b3fc388610301e97aab2279e6b857f9744754e",
+          "filename": "poppler_0.86.1-0ubuntu1.7+getpatched1.debian.tar.xz"
+        }
+      ],
+      "sourceIndexBinaries": [
+        "gir1.2-poppler-0.18",
+        "libpoppler-cpp-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-dev",
+        "libpoppler-glib-dev",
+        "libpoppler-glib-doc",
+        "libpoppler-glib8",
+        "libpoppler-private-dev",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler97",
+        "poppler-utils"
+      ],
+      "sourceDescriptorEncoding": "plain",
+      "accessPolicy": "public-after-checks",
+      "publication": "read-only verification of the currently served public snapshot"
+    },
+    {
+      "source": "libgit2",
+      "targetId": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "suite": "jammy",
+      "architecture": "amd64",
+      "keyFingerprint": "B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD",
+      "signatureVerified": true,
+      "inReleaseSha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e",
+      "releaseSha256": "81b889dc53ea6b1e3987e54ed07e002f92f17b03c4573d9739fe3f4663f3abc5",
+      "indexArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/dists/jammy/main/binary-amd64/by-hash/SHA256/d346acba4145a7f7d53a39bfdfee51013012e8e1389362ed9f197497be5ffe7d",
+          "size": 924,
+          "sha256": "d346acba4145a7f7d53a39bfdfee51013012e8e1389362ed9f197497be5ffe7d",
+          "path": "main/binary-amd64/Packages.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/dists/jammy/main/source/by-hash/SHA256/74e7834e8f795af0530695022fdd92629096e6900c2c43d1e865778146d237a9",
+          "size": 1160,
+          "sha256": "74e7834e8f795af0530695022fdd92629096e6900c2c43d1e865778146d237a9",
+          "path": "main/source/Sources.xz"
+        }
+      ],
+      "binaryArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-1.1_1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1_amd64.deb",
+          "size": 461818,
+          "sha256": "2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23",
+          "package": "libgit2-1.1",
+          "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "filename": "libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2-dev_1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1_amd64.deb",
+          "size": 792480,
+          "sha256": "a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f",
+          "package": "libgit2-dev",
+          "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+          "filename": "libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb"
+        }
+      ],
+      "sourceArtifacts": [
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2_1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1.dsc",
+          "size": 1532,
+          "sha256": "12cb99ac4b26f9f5be32dbc3f5ac1ecfa93e6acd31da825a281e0e9930d8d352",
+          "filename": "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.dsc"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2_1.1.0%2Bdfsg.1.orig.tar.xz",
+          "size": 2901284,
+          "sha256": "d3eba7909c5df1023c25a44ead8ee97cfc36da91a84ca50837d90f4521cf4e04",
+          "filename": "libgit2_1.1.0+dfsg.1.orig.tar.xz"
+        },
+        {
+          "url": "https://repo.getpatched.dev/pool/main/l/libgit2/libgit2_1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1.debian.tar.xz",
+          "size": 31076,
+          "sha256": "47f93e7abb82467c25b2b0fe35f85f5ddf7028ff400a080be474ea9a036407b1",
+          "filename": "libgit2_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1.debian.tar.xz"
+        }
+      ],
+      "sourceIndexBinaries": [
+        "libgit2-1.1",
+        "libgit2-dev",
+        "libgit2-fixtures"
+      ],
+      "sourceDescriptorEncoding": "plain",
+      "accessPolicy": "public-after-checks",
+      "publication": "read-only verification of the currently served public snapshot"
+    }
+  ]
+}
