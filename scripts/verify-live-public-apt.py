@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -95,6 +96,37 @@ def verify_signed_indexes(suite, architecture, release, directory):
         artifacts.append(verify_file(url, compressed, digest, size) | {"path": path})
         indexes[path] = lzma.decompress(compressed.read_bytes()).decode("utf-8")
     return indexes, artifacts
+
+
+def verify_release_metadata(suite, keyring, directory):
+    base = f"{REPOSITORY}/dists/{suite}"
+    inrelease = directory / "InRelease"
+    release = directory / "Release"
+    signature = directory / "Release.gpg"
+    cleartext = directory / "InRelease.cleartext"
+    for attempt in range(3):
+        # These mutable URLs can cross an activation. Require one matching pair.
+        fetch(f"{base}/InRelease", inrelease)
+        fetch(f"{base}/Release", release)
+        fetch(f"{base}/Release.gpg", signature)
+        cleartext.unlink(missing_ok=True)
+        run(["gpgv", "--output", str(cleartext), "--keyring", str(keyring), str(inrelease)])
+        try:
+            run(["gpgv", "--keyring", str(keyring), str(signature), str(release)])
+            if cleartext.read_bytes() != release.read_bytes():
+                raise ValueError("Release and InRelease authenticate different metadata")
+        except (RuntimeError, ValueError):
+            if attempt == 2:
+                raise
+            time.sleep(2)
+        else:
+            return release.read_text(), {
+                "signatureVerified": True,
+                "detachedSignatureVerified": True,
+                "inReleaseSha256": hashlib.sha256(inrelease.read_bytes()).hexdigest(),
+                "releaseSha256": hashlib.sha256(release.read_bytes()).hexdigest(),
+                "releaseGpgSha256": hashlib.sha256(signature.read_bytes()).hexdigest(),
+            }
 
 
 def archive_key_fingerprint(show_key, expected):
@@ -352,21 +384,17 @@ def verify_live_source(args):
         download_dir.mkdir()
         key = temp / "archive-key.asc"
         keyring = args.output / "archive-keyring.gpg"
-        inrelease = temp / "InRelease"
-        release_path = temp / "Release"
         fetch(KEY_URL, key)
         expected_fingerprint = Path("site/keys/getpatched-archive-key-fingerprint.txt").read_text().strip().upper()
         show_key = run(["gpg", "--batch", "--with-colons", "--show-keys", str(key)]).stdout
         actual_fingerprint = archive_key_fingerprint(show_key, expected_fingerprint)
         run(["gpg", "--batch", "--yes", "--dearmor", "--output", str(keyring), str(key)])
-        fetch(f"{REPOSITORY}/dists/{suite}/InRelease", inrelease)
-        run(["gpgv", "--output", str(release_path), "--keyring", str(keyring), str(inrelease)])
-        indexes, index_artifacts = verify_signed_indexes(suite, architecture, release_path.read_text(), download_dir)
+        release, signatures = verify_release_metadata(suite, keyring, temp)
+        indexes, index_artifacts = verify_signed_indexes(suite, architecture, release, download_dir)
         signed_index_result = {
             "suite": suite, "architecture": architecture,
-            "keyFingerprint": actual_fingerprint, "signatureVerified": True,
-            "inReleaseSha256": hashlib.sha256(inrelease.read_bytes()).hexdigest(),
-            "releaseSha256": hashlib.sha256(release_path.read_bytes()).hexdigest(),
+            "keyFingerprint": actual_fingerprint,
+            **signatures,
             "indexArtifacts": index_artifacts,
         }
         (args.output / "signed-index-verification.json").write_text(json.dumps(signed_index_result, indent=2) + "\n")
