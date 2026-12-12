@@ -69,7 +69,7 @@ The eight unpublished target rows have exact maintained-branch CI evidence for t
 
 The five unpatched vendor rebuild repositories and four additional patched Debian repositories run package CI outside Platform release policy. Their build jobs exercise temporary signed installation. [Release policy](packages.json) · [Package coverage and evidence](EVIDENCE.md#public-package-repository-coverage--11-december-2026)
 
-Clean stock Ubuntu and Debian clients compared all 63 configured Platform binaries with their signed vendor archives. The only older versions were both Bookworm TIFF binaries. The merged recipe refresh clears version ordering for its CI builds. The central release policy still needs qualification for that version. [Full binary version matrix](EVIDENCE.md#stock-apt-version-ordering-for-every-platform-binary--12-december-2026-utc)
+The stock APT preflight on current Platform policy verified that all 63 configured binary versions sort above the highest available signed vendor version. Both refreshed Bookworm TIFF binaries now pass the version check. TIFF release qualification remains pending. [Hosted version comparison](EVIDENCE.md#hosted-stock-vendor-apt-preflight--12-december-2026-utc)
 
 The public verifier supports stock Debian clients. Bookworm and Trixie passed isolated preview tests, and hosted checks confirmed production policy still disables both. The existing Ubuntu input passed a live Jammy install and source retrieval. [Stock public client evidence](EVIDENCE.md#stock-public-apt-client-coverage-for-debian--12-december-2026-utc)
 
