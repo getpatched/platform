@@ -426,10 +426,12 @@ async function activeSnapshotHealth(env, channel, activeId, suite = "focal", arc
   return { id: activeId, release_ids: snapshot.release_ids, healthy: true };
 }
 
-async function listRetentionEntries(bucket, prefix, channel, suite, architecture) {
+async function listRetentionEntries(bucket, prefix, channel, suite, architecture, excluded = new Set()) {
   const manifests = new Set();
-  const payloads = new Set();
+  const orphanCandidates = new Set();
+  let pendingOrphans = 0;
   let manifestCount = 0;
+  const now = Date.now();
   let cursor;
   do {
     const page = await bucket.list({ prefix, delimiter: "/", cursor, limit: 1000 });
@@ -448,14 +450,19 @@ async function listRetentionEntries(bucket, prefix, channel, suite, architecture
         throw new Error("R2 retention listing escaped its grouped prefix");
       }
       const id = group.slice(prefix.length).replace(/\/$/, "");
-      if (validSnapshotId(id, channel, suite, architecture)) payloads.add(id);
+      if (!validSnapshotId(id, channel, suite, architecture) || manifests.has(id) || excluded.has(id)) continue;
+      const timestamp = snapshotTimestampFromId(id, suite, architecture);
+      if (timestamp !== null && timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS && timestamp <= now + SNAPSHOT_BUILD_RECOVERY_MS) continue;
+      if (await bucket.head(`${prefix}${id}.json`)) continue;
+      if (orphanCandidates.size < MAX_RETENTION_DELETIONS_PER_CHANNEL) orphanCandidates.add(id);
+      else pendingOrphans++;
     }
     if (manifestCount > MAX_RETENTION_MANIFESTS) throw new Error("retention manifest inventory exceeds its safety limit");
     if (!page.truncated) break;
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 retention listing returned an invalid cursor");
     cursor = page.cursor;
   } while (cursor);
-  return { manifests, payloads };
+  return { manifests, orphanCandidates, pendingOrphans };
 }
 
 async function listR2CleanupKeys(bucket, prefix) {
@@ -528,7 +535,8 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   if (activeId !== null && !validSnapshotId(activeId, channel, suite, architecture)) {
     throw new Error(`active ${channel} ${suite}/${architecture} snapshot pointer is invalid`);
   }
-  const signed = await listRetentionEntries(env.RELEASES, `repository-snapshots/${channel}/`, channel, suite, architecture);
+  const unsigned = await listRetentionEntries(env.RELEASES, `repository-snapshot-builds/${channel}/`, channel, suite, architecture);
+  const signed = await listRetentionEntries(env.RELEASES, `repository-snapshots/${channel}/`, channel, suite, architecture, unsigned.manifests);
   const allIds = signed.manifests;
   if (activeId && !allIds.has(activeId)) throw new Error("active snapshot manifest is missing; retention stopped");
 
@@ -568,7 +576,6 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     retainedIds.add(id);
   }
 
-  const unsigned = await listRetentionEntries(env.RELEASES, `repository-snapshot-builds/${channel}/`, channel, suite, architecture);
   const buildIds = [];
   for (const id of unsigned.manifests) {
     const timestamp = snapshotTimestampFromId(id, suite, architecture);
@@ -586,14 +593,8 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     if (allIds.has(id)) retainedIds.add(id);
   }
   const expiredBuilds = buildIds.filter(({ id }) => !retainedBuilds.has(id)).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
-  const orphanedIds = ({ payloads, manifests }) => [...payloads].filter((id) => {
-    const timestamp = snapshotTimestampFromId(id, suite, architecture);
-    // Keep a full recovery window between cleanup and any possible future registration.
-    return !manifests.has(id) && (timestamp === null ||
-      timestamp <= now - SNAPSHOT_BUILD_RECOVERY_MS || timestamp > now + SNAPSHOT_BUILD_RECOVERY_MS);
-  }).sort();
-  const orphanedBuilds = orphanedIds(unsigned);
-  const orphanedSigned = orphanedIds(signed).filter((id) => !unsigned.manifests.has(id));
+  const orphanedBuilds = [...unsigned.orphanCandidates].filter((id) => !unsigned.manifests.has(id)).sort();
+  const orphanedSigned = [...signed.orphanCandidates].filter((id) => !signed.manifests.has(id) && !unsigned.manifests.has(id)).sort();
   // Reserve room in each batch for orphans even when manifest pruning is busy.
   const manifestBudget = (orphans) => MAX_RETENTION_DELETIONS_PER_CHANNEL - Math.min(orphans.length, 5);
   const buildBatch = expiredBuilds.slice(0, manifestBudget(orphanedBuilds));
@@ -673,7 +674,8 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
     deleted_builds: buildBatch.length,
     pending_builds: expiredBuilds.length - buildBatch.length,
     swept_orphan_prefixes: unsignedOrphanBatch.length + signedOrphanBatch.length,
-    pending_orphan_prefixes: orphanedBuilds.length + orphanedSigned.length - unsignedOrphanBatch.length - signedOrphanBatch.length,
+    pending_orphan_prefixes: unsigned.pendingOrphans + signed.pendingOrphans +
+      orphanedBuilds.length + orphanedSigned.length - unsignedOrphanBatch.length - signedOrphanBatch.length,
     deleted_objects: deletedObjects,
   };
 }

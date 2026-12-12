@@ -630,7 +630,7 @@ class MemorySnapshotBucket extends MemoryBucket {
     this.blobs.set(key, object);
     return object;
   }
-  async head(key) { return this.blobs.get(key) || null; }
+  async head(key) { return this.blobs.get(key) || this.entries.get(key) || null; }
   async list({ prefix = "", cursor, limit = 1000, delimiter } = {}) {
     const objectKeys = new Set([...this.entries.keys(), ...this.blobs.keys()]);
     const groups = new Set();
