@@ -75,7 +75,8 @@ class LivePublicAptMetadata(unittest.TestCase):
             "main/source/Sources.xz": "Package: test-source\n",
         }
         payloads = {}
-        release_lines = ["Acquire-By-Hash: yes", "SHA256:"]
+        release_lines = ["Origin: GetPatched", "Label: getpatched.dev", "Suite: focal", "Codename: focal",
+                         "Architectures: amd64", "Components: main", "Acquire-By-Hash: yes", "SHA256:"]
         for path, content in index_contents.items():
             payload = lzma.compress(content.encode())
             digest = hashlib.sha256(payload).hexdigest()
@@ -93,6 +94,14 @@ class LivePublicAptMetadata(unittest.TestCase):
             self.assertEqual({row["path"] for row in artifacts}, set(index_contents))
             with self.assertRaisesRegex(ValueError, "does not enable by-hash"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release.replace(": yes", ": no"), Path(temporary))
+            for invalid in (release.replace("Suite: focal", "Suite: jammy"),
+                            release.replace("Architectures: amd64", "Architectures: arm64"),
+                            release.replace("Codename: focal", "Codename: focal\ncodename: focal")):
+                with self.subTest(release=invalid), \
+                     self.assertRaisesRegex(ValueError, "signed Release must declare"):
+                    LIVE_APT.verify_signed_indexes("focal", "amd64", invalid, Path(temporary))
+            with self.assertRaisesRegex(ValueError, "repeats SHA256 entry"):
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + release_lines[-1] + "\n", Path(temporary))
             payloads[next(iter(payloads))] = b"wrong index"
             with self.assertRaisesRegex(ValueError, "does not match signed index metadata"):
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release, Path(temporary))
@@ -398,6 +407,30 @@ class LivePublicAptMetadata(unittest.TestCase):
                 self.assertFalse((output / "promotion-release-verification.json").exists())
                 self.assertFalse((output / "client-input.tsv").exists())
                 verify_file.assert_not_called()
+
+    def test_duplicate_binary_entries_cannot_pass_public_verification(self):
+        source, target_id = "libgit2", "ubuntu-jammy-amd64"
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = policy["packages"][source]["targets"][target_id]
+        version = target["packageVersion"]
+        names = target["binaryPackages"] + target["binaryPackages"][:1]
+        index = "\n".join(f"Package: {name}\nSource: {source}\nVersion: {version}\nArchitecture: amd64\n"
+                          for name in names)
+        indexes = {"main/binary-amd64/Packages.xz": index, "main/source/Sources.xz": ""}
+        with (
+            tempfile.TemporaryDirectory() as output,
+            patch.object(LIVE_APT.sys, "argv", ["verify-live-public-apt.py", "--source", source,
+                         "--target-id", target_id, "--output", output]),
+            patch.object(LIVE_APT, "fetch"),
+            patch.object(LIVE_APT, "run", return_value=SimpleNamespace(stdout="")),
+            patch.object(LIVE_APT, "archive_key_fingerprint", return_value="A" * 40),
+            patch.object(LIVE_APT, "verify_release_metadata", return_value=("", {"signatureVerified": True})),
+            patch.object(LIVE_APT, "verify_signed_indexes", return_value=(indexes, [])),
+            patch.object(LIVE_APT, "verify_file") as verify_file,
+            self.assertRaisesRegex(ValueError, "does not contain exactly the configured package set"),
+        ):
+            LIVE_APT.main()
+        verify_file.assert_not_called()
 
     def test_clean_client_docker_invocation_has_single_line_continuations(self):
         workflow = (ROOT / ".github" / "workflows" / "verify-public-apt.yml").read_text()

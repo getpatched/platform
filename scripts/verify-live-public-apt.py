@@ -111,6 +111,8 @@ def signed_sha256_entries(release):
         digest, size, path = line.split()
         if not re.fullmatch(r"[0-9a-f]{64}", digest) or not size.isdecimal():
             raise ValueError("signed Release has a malformed SHA256 entry")
+        if path in entries:
+            raise ValueError(f"signed Release repeats SHA256 entry: {path}")
         entries[path] = (digest, int(size))
     return entries
 
@@ -124,7 +126,17 @@ def verify_file(url, destination, expected_sha256, expected_size):
     return {"url": url, "size": len(data), "sha256": actual}
 
 
+def require_signed_release_target(release, suite, architecture):
+    expected = {"Origin": "GetPatched", "Label": "getpatched.dev", "Suite": suite,
+                "Codename": suite, "Architectures": architecture, "Components": "main"}
+    for name, value in expected.items():
+        fields = re.findall(rf"^{name}:[ \t]*(.*)$", release, re.MULTILINE | re.IGNORECASE)
+        if [field.strip() for field in fields] != [value]:
+            raise ValueError(f"signed Release must declare {name}: {value} exactly once")
+
+
 def verify_signed_indexes(suite, architecture, release, directory):
+    require_signed_release_target(release, suite, architecture)
     if not re.search(r"^Acquire-By-Hash: yes$", release, re.MULTILINE):
         raise ValueError("signed Release does not enable by-hash indexes")
     signed = signed_sha256_entries(release)
@@ -516,7 +528,7 @@ def verify_live_source(args):
         index_checkpoint.write_text(json.dumps(signed_index_result, indent=2) + "\n")
         if promotion_error is not None:
             raise promotion_error
-        if observed_binaries != expected_binaries or any("Package" not in fields for fields in package_records):
+        if observed_binaries != expected_binaries or len(package_records) != len(expected_binaries):
             raise ValueError("live public binary index does not contain exactly the configured package set")
         version = configured_binary_version(package_records, target.get("packageVersion"))
         artifact_records = []
