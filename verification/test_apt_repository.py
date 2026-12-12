@@ -169,6 +169,18 @@ class AptRepositoryIndex(unittest.TestCase):
         self.assertTrue(public_key.is_file())
         self.assertTrue((dist / "InRelease").is_file())
         self.assertTrue((dist / "Release.gpg").is_file())
+        client = (ROOT / "scripts" / "test-apt-repository.py").read_text()
+        signature_checks = client.split('gpgv --keyring "$keyring"', 1)[1].split('apt-get install', 1)[0]
+        signature_checks = 'gpgv --keyring "$keyring"' + signature_checks
+        client_env = {**os.environ, "dist": str(dist), "keyring": str(public_key)}
+        client_check = ["bash", "-euo", "pipefail", "-c", signature_checks]
+        checked = subprocess.run(client_check, cwd=self.temp.name, env=client_env, capture_output=True)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        (dist / "Release.gpg").write_bytes(b"corrupt signature")
+        (Path(self.temp.name) / "inline-release").unlink()
+        checked = subprocess.run(client_check, cwd=self.temp.name, env=client_env, capture_output=True)
+        self.assertNotEqual(checked.returncode, 0)
+        GENERATOR.sign_release(dist, key_home, fingerprint)
         (dist / "Release").write_text("Origin: Tampered\nArchitectures: amd64\n")
         verify_home = Path(self.temp.name) / "tamper-check"
         verify_home.mkdir(mode=0o700)
