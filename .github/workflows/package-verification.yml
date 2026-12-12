@@ -1,5 +1,5 @@
 name: Package build and installed regressions
-run-name: Verify ${{ inputs.package }} on ${{ inputs.target_id }} at ${{ inputs.source_commit }}
+run-name: ${{ inputs.stage_on_success && 'Verify' || 'Verification only' }} ${{ inputs.package }} on ${{ inputs.target_id }} at ${{ inputs.source_commit }}
 
 on:
   workflow_dispatch:
@@ -18,6 +18,10 @@ on:
         description: Full commit SHA on the source branch declared for the selected package target
         type: string
         required: true
+      stage_on_success:
+        description: Authorize private staging and applicable publication after all checks pass on main
+        type: boolean
+        default: false
 
 permissions:
   contents: read
