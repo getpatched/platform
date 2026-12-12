@@ -2803,11 +2803,13 @@ async function githubFetch(url, options) {
 
 async function githubJson(response) {
   try { return await response.json(); }
-  catch {
-    const error = new Error("GitHub response body was unavailable or invalid");
-    error.githubStatus = 503;
-    throw error;
-  }
+  catch { throw githubBodyError(); }
+}
+
+function githubBodyError() {
+  const error = new Error("GitHub response body was unavailable or invalid");
+  error.githubStatus = 503;
+  return error;
 }
 
 async function githubHttpError(response, message, graphqlThrottled = false) {
@@ -3149,7 +3151,8 @@ async function assetReadback(env, release, name) {
     redirect: "follow",
   });
   if (!download.ok) throw await githubHttpError(download, `GitHub asset readback returned ${download.status}`);
-  return sha256Hex(await download.arrayBuffer());
+  const bytes = await download.arrayBuffer().catch(() => { throw githubBodyError(); });
+  return sha256Hex(bytes);
 }
 
 async function requireImmutableReleasesEnabled(env, repository) {

@@ -3103,6 +3103,8 @@ test("zero-hour package publication is authenticated and completes synchronously
   let releaseLookupThrottle = false;
   let malformedDraftList = false;
   let binaryUploadThrottle = false;
+  let brokenReadback = false;
+  let sourceFinalized = false;
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options = {}) => {
     const target = new URL(String(url));
@@ -3148,12 +3150,16 @@ test("zero-hour package publication is authenticated and completes synchronously
       const assets = [...publishedAssets.keys()].filter(name => name.endsWith(source ? ".dsc" : ".deb"))
         .map(name => ({ id: fakeAssetId(name), name, state: "uploaded", url: `https://api.github.com/assets/${name}` }));
       if (storedRelease[2]) return Response.json(assets);
-      const draft = !source && assets.length === 0;
+      if (source && options.method === "PATCH") sourceFinalized = true;
+      const draft = assets.length === 0 || (source && !sourceFinalized);
       return Response.json({ id, tag_name: source ? "getpatched-source/1.2.3" : "getpatched/1.2.3",
         draft, immutable: !draft, assets, upload_url: `https://uploads.github.com/repos/getpatched/packaging-libgit2/releases/${id}/assets{?name,label}` });
     }
     if (target.pathname.startsWith("/assets/")) {
       const asset = publishedAssets.get(decodeURIComponent(target.pathname.slice("/assets/".length)));
+      if (brokenReadback && target.pathname.endsWith(".dsc")) {
+        return new Response(new ReadableStream({ start(controller) { controller.error(new Error("synthetic-sensitive-marker")); } }));
+      }
       return asset ? new Response(asset) : new Response("missing", { status: 404 });
     }
     if (target.pathname.endsWith("/immutable-releases")) return Response.json({ enabled: true });
@@ -3197,6 +3203,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.equal(brokenDraftList.status, 503);
     assert.deepEqual(await brokenDraftList.json(), { error: "GitHub source publication check is temporarily unavailable" });
     malformedDraftList = false;
+    brokenReadback = true;
+    const readbackError = await requestPublication("publish-sources", replayToken);
+    assert.equal(readbackError.status, 503);
+    assert.deepEqual(await readbackError.json(), { error: "GitHub source publication check is temporarily unavailable" });
+    brokenReadback = false;
     const sourceResponse = await gateway.fetch(new Request("https://getpatched.dev/internal/releases/pilot/publish-sources", {
       method: "POST", headers: { authorization: `Bearer ${replayToken}` },
     }), { ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER });
@@ -3229,11 +3240,11 @@ test("zero-hour package publication is authenticated and completes synchronously
     assert.deepEqual(await response.json(), { id: "pilot", state: "public", source_release_tag: "getpatched-source/1.2.3", public_published_at: saved.public_published_at });
     assert.deepEqual(publishedAssets.get("libgit2.deb"), bytes);
     assert.equal(saved.state, "public");
-    assert.equal(jammyComparisons, 5);
+    assert.equal(jammyComparisons, 6);
     await publishOne({ ASSETS: assets, RELEASES: bucket, GITHUB_API: "https://api.github.com",
       GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER },
       "release-state/pilot.json", new Date(saved.public_published_at));
-    assert.equal(jammyComparisons, 6);
+    assert.equal(jammyComparisons, 7);
 
 
     const gatedRecord = { ...release, sponsor_delay_hours: 168, required_assets: [] };
