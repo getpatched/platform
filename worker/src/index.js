@@ -2652,26 +2652,29 @@ async function registerRelease(request, env) {
     try {
       await requireImmutableReleasesEnabled(env, record.repository);
       await requireSourceTagProtection(env, record.repository);
-    } catch {
+    } catch (error) {
+      if (error instanceof TypeError || error.githubStatus === 408 || error.githubStatus === 429 || error.githubRateLimited || error.githubStatus >= 500) {
+        throw requestError("GitHub release repository protection check is temporarily unavailable", 503);
+      }
       throw requestError("GitHub release repository protections could not be verified with the Worker release credential", 412);
     }
   }
   const verifiedRun = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   record.release_checks_passed = true;
   record.verification = verifiedRun;
-  if (existing) {
-    const current = existing.record;
-    const sameRelease = immutableReleaseDataMatches(current, record);
-    if (!sameRelease) return json({ error: "release id already exists with different immutable release data" }, 409);
-    const next = await updateState(env.RELEASES, key, (latest) => ({
+  if (!existing && await writeRecord(env.RELEASES, key, record, null)) {
+    return json({ id: record.id, state: record.state }, 201);
+  }
+  const next = await updateState(env.RELEASES, key, (latest) => {
+    if (!immutableReleaseDataMatches(latest, record)) {
+      throw requestError("release id already exists with different immutable release data", 409);
+    }
+    return {
       ...latest,
       ...(identity.type === "github-actions" ? { staging_run_ids: [...new Set([...(latest.staging_run_ids || []), ...(latest.staging_run_id ? [latest.staging_run_id] : []), identity.run_id])] } : {}),
-    }));
-    return json({ id: record.id, state: next.state, replay: true }, 200);
-  }
-  const saved = await writeRecord(env.RELEASES, key, record, null);
-  if (!saved) return json({ error: "release id already exists" }, 409);
-  return json({ id: record.id, state: record.state }, 201);
+    };
+  });
+  return json({ id: record.id, state: next.state, replay: true }, 200);
 }
 
 async function uploadReleaseAsset(request, env, id, name, kind = "binary") {
@@ -2751,7 +2754,13 @@ async function githubRequest(env, path, options = {}, purpose = "release") {
     ...options,
     headers: { ...githubHeaders(env, purpose), ...options.headers },
   });
-  if (!response.ok) throw new Error(`GitHub API returned ${response.status} for ${path}`);
+  if (!response.ok) {
+    const error = new Error(`GitHub API returned ${response.status} for ${path}`);
+    error.githubStatus = response.status;
+    error.githubRateLimited = response.status === 403 &&
+      (response.headers.get("x-ratelimit-remaining") === "0" || response.headers.has("retry-after"));
+    throw error;
+  }
   return response;
 }
 

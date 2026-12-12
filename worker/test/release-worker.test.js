@@ -2333,6 +2333,8 @@ test("release gate requires the named successful package job and exact tested so
   let immutablePolicy = { enabled: false };
   let immutableStatus = 403;
   let releaseTagStatus = 200;
+  let immutableNetworkFailure = false;
+  let immutableHeaders = {};
   const tagRuleset = {
     target: "tag", enforcement: "active", bypass_actors: [{ actor_id: 1 }],
     conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
@@ -2347,7 +2349,10 @@ test("release gate requires the named successful package job and exact tested so
     }
     calls.push(String(url));
     authorizations.set(String(url), options.headers?.authorization);
-    if (String(url).endsWith("/immutable-releases")) return Response.json(immutablePolicy, { status: immutableStatus });
+    if (String(url).endsWith("/immutable-releases")) {
+      if (immutableNetworkFailure) throw new TypeError("private upstream network details");
+      return Response.json(immutablePolicy, { status: immutableStatus, headers: immutableHeaders });
+    }
     if (String(url).includes("/rulesets?")) {
       return Response.json([{ id: 17, name: "Protect GetPatched source release tags", enforcement: "active" }]);
     }
@@ -2402,18 +2407,25 @@ test("release gate requires the named successful package job and exact tested so
       required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64) }],
       source_assets: [{ name: "libxml2.dsc", sha256: "b".repeat(64) }],
     };
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const keyId = "release-preflight-concurrency-oidc";
+    const jwk = { ...publicKey.export({ format: "jwk" }), kid: keyId, use: "sig", alg: "RS256" };
+    const githubFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => String(url).endsWith("/.well-known/jwks")
+      ? Response.json({ keys: [jwk] }) : githubFetch(url, options);
     const env = {
       RELEASES: new MemoryBucket(), ASSETS: { fetch: async () => Response.json(config) },
       GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only",
       RELEASE_ADMIN_TOKEN: "secret-test",
       GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
     };
-    const register = (id = registration.id) => gateway.fetch(new Request("https://worker.test/internal/releases", {
-      method: "POST", headers: { authorization: "Bearer secret-test" }, body: JSON.stringify({ ...registration, id }),
-    }), env);
+    const register = (id = registration.id, { authorization = "Bearer secret-test", ...changes } = {}) =>
+      gateway.fetch(new Request("https://worker.test/internal/releases", {
+        method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
+      }), env);
     releaseTagStatus = 403;
     const callsBeforePreflight = calls.length;
-    for (const [status, policy] of [[403, { message: "private upstream details" }], [200, { enabled: false }], [200, { enabled: true }]]) {
+    for (const [status, policy] of [[403, { message: "private upstream details" }], [404, {}], [200, { enabled: false }], [200, { enabled: true }]]) {
       immutableStatus = status;
       immutablePolicy = policy;
       const blocked = await register();
@@ -2426,6 +2438,20 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(env.RELEASES.entries.size, 0);
     assert.ok(calls.slice(callsBeforePreflight).every((path) => !path.includes("/git/ref/tags/")));
     tagRuleset.bypass_actors = [];
+    for (const status of [408, 429, 503]) {
+      immutableStatus = status;
+      const unavailable = await register();
+      assert.equal(unavailable.status, 503);
+      assert.deepEqual(await unavailable.json(), { error: "GitHub release repository protection check is temporarily unavailable" });
+    }
+    immutableStatus = 403;
+    immutableHeaders = { "x-ratelimit-remaining": "0" };
+    assert.equal((await register()).status, 503, "retry GitHub rate-limit 403 responses");
+    immutableHeaders = {};
+    immutableNetworkFailure = true;
+    assert.equal((await register()).status, 503);
+    immutableNetworkFailure = false;
+    immutableStatus = 200;
     assert.notEqual((await register()).status, 201, "repository protection checks do not replace provenance checks");
     assert.equal(env.RELEASES.entries.size, 0);
     releaseTagStatus = 200;
@@ -2448,6 +2474,32 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
     assert.equal(calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length, preflightCalls);
+
+    target.repository = { enabled: true };
+    immutableStatus = 200;
+    const concurrentId = "libxml2-concurrent";
+    const concurrentKey = `release-state/${concurrentId}.json`;
+    const runIds = [40210000001, 40210000002];
+    const signedAuthorization = (run_id) => `Bearer ${signedOidcToken(privateKey, { run_id: String(run_id) }, privateKey, keyId)}`;
+    const createGate = Promise.withResolvers();
+    const put = env.RELEASES.put.bind(env.RELEASES);
+    let creates = 0;
+    env.RELEASES.put = async (storageKey, body, options) => {
+      if (storageKey === concurrentKey && options.onlyIf.etagDoesNotMatch === "*") {
+        creates += 1;
+        if (creates === 2) createGate.resolve();
+        await createGate.promise;
+      }
+      return put(storageKey, body, options);
+    };
+    const concurrent = await Promise.all(runIds.map((id) => register(concurrentId, { authorization: signedAuthorization(id) })));
+    assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 201]);
+    assert.equal((await concurrent.find((response) => response.status === 200).json()).replay, true);
+    const concurrentRecord = await (await env.RELEASES.get(concurrentKey)).json();
+    assert.deepEqual([...concurrentRecord.staging_run_ids].sort(), runIds);
+    const conflict = await register(concurrentId, { required_assets: [{ name: "libxml2.deb", sha256: "c".repeat(64) }] });
+    assert.equal(conflict.status, 409);
+    assert.deepEqual(await (await env.RELEASES.get(concurrentKey)).json(), concurrentRecord);
 
     await assert.rejects(
       verifyPackageRun({ GITHUB_API: "https://api.github.com", GITHUB_ACTIONS_TOKEN: "actions-only", GITHUB_RELEASE_TOKEN: "release-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, "getpatched/packaging-libxml2", "b".repeat(40), "getpatched/1.2.3", 456, "ubuntu-focal-amd64", "getpatched/focal", "f".repeat(64)),
