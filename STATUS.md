@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+The public APT audit can require both provenance documents on a new immutable source release. It verifies their bytes and resolves the source tag to the reported recipe commit. All four existing public Ubuntu targets passed the audit for older releases. [Immutable provenance evidence](EVIDENCE.md#immutable-public-source-provenance--12-december-2026-utc)
+
 The public APT verifier checks the signed suite and architecture, and requires the clean client to use that exact authenticated snapshot. All four public Ubuntu targets passed installation and source retrieval again. [Signed snapshot verification](EVIDENCE.md#exact-signed-public-apt-snapshot--12-december-2026-utc)
 
 The snapshot workflow can continue to protected signing for suites whose public and early builds finish when another suite fails assembly. Main passed the regression checks and read-only inventory. Focal and Jammy remain current, and Focal libxml2 remains within its sponsor window. [Publisher and inventory evidence](EVIDENCE.md#snapshot-assembly-isolation--12-december-2026-utc)
