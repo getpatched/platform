@@ -1,0 +1,119 @@
+{
+  "checkedAt": "2026-12-12T02:01:39Z",
+  "deploymentRun": 48916126827,
+  "workerCommit": "69cb09b21b8ffd0ce64dac6ede59bef77b39d94c",
+  "anonymousGetResponses": [
+    {
+      "label": "focal",
+      "status": 200,
+      "sha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0",
+      "url": "https://repo.getpatched.dev/dists/focal/InRelease",
+      "redirects": 0
+    },
+    {
+      "label": "jammy",
+      "status": 200,
+      "sha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e",
+      "url": "https://repo.getpatched.dev/dists/jammy/InRelease",
+      "redirects": 0
+    },
+    {
+      "label": "bookworm",
+      "status": 503,
+      "sha256": "654e4a6368f8df39889ef9ea992ca4ccc4a5ebf28085dc3dc7071494316cb22f",
+      "url": "https://repo.getpatched.dev/dists/bookworm/InRelease",
+      "redirects": 0
+    },
+    {
+      "label": "trixie",
+      "status": 503,
+      "sha256": "654e4a6368f8df39889ef9ea992ca4ccc4a5ebf28085dc3dc7071494316cb22f",
+      "url": "https://repo.getpatched.dev/dists/trixie/InRelease",
+      "redirects": 0
+    },
+    {
+      "label": "isolated preview health",
+      "status": 200,
+      "sha256": "8c6bb0a133f05113b2e3124f37cf036f00c4f9d769f9c69a91f01e2d5ce41040",
+      "url": "https://preview.getpatched.dev/healthz",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 1",
+      "status": 404,
+      "sha256": "852b56fef4117018ee1ebeefcedcc9654a43250cb3e9942d84de13cc0aa31140",
+      "url": "https://repo.getpatched.dev/pool/main/l/libxml2/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 2",
+      "status": 401,
+      "sha256": "397beff8d2273b096ba2521bca6726df6e75099751179afa37df9f647e121a1b",
+      "url": "https://early.getpatched.dev/pool/main/l/libxml2/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 3",
+      "status": 401,
+      "sha256": "397beff8d2273b096ba2521bca6726df6e75099751179afa37df9f647e121a1b",
+      "url": "https://early.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 4",
+      "status": 401,
+      "sha256": "397beff8d2273b096ba2521bca6726df6e75099751179afa37df9f647e121a1b",
+      "url": "https://repo.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 5",
+      "status": 404,
+      "sha256": "7abcc8afa81c59bd28711ab1469cc89a58209ce098caba0b7c07abf41eb5d776",
+      "url": "https://github.com/getpatched/packaging-libxml2/releases/download/getpatched%2Fubuntu-focal-amd64%2F2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1/libxml2-utils_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 6",
+      "status": 404,
+      "sha256": "852b56fef4117018ee1ebeefcedcc9654a43250cb3e9942d84de13cc0aa31140",
+      "url": "https://repo.getpatched.dev/pool/main/l/libxml2/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 7",
+      "status": 401,
+      "sha256": "397beff8d2273b096ba2521bca6726df6e75099751179afa37df9f647e121a1b",
+      "url": "https://early.getpatched.dev/pool/main/l/libxml2/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 8",
+      "status": 401,
+      "sha256": "397beff8d2273b096ba2521bca6726df6e75099751179afa37df9f647e121a1b",
+      "url": "https://early.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 9",
+      "status": 401,
+      "sha256": "397beff8d2273b096ba2521bca6726df6e75099751179afa37df9f647e121a1b",
+      "url": "https://repo.getpatched.dev/early/releases/libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1/assets/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 10",
+      "status": 404,
+      "sha256": "5f1ec7129114e794cb86fe0e8ec41f3f4df1ae692868f7745a6e27a6c80c70f6",
+      "url": "https://github.com/getpatched/packaging-libxml2/releases/download/getpatched%2Fubuntu-focal-amd64%2F2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1/libxml2_2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1_amd64.deb",
+      "redirects": 0
+    },
+    {
+      "label": "anonymous gate 11",
+      "status": 404,
+      "sha256": "010563d2cfb8f1e87f700936ce59ee3a33364da46e3db41b0049227918ece74d",
+      "url": "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/getpatched%2Fubuntu-focal-amd64%2F2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1",
+      "redirects": 0
+    }
+  ]
+}
