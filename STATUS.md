@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Native snapshot schedule delivery — 12 December 2026 UTC
+
+- GitHub delivered a native snapshot run at 00:48:44 UTC, the first observed after the December 11 run at 03:55:10 UTC. All configured suite and channel combinations were unchanged, so signing and publication skipped normally. Continued schedule delivery and libxml2 promotion after its sponsor deadline still need verification. [Scheduled run](https://github.com/getpatched/platform/actions/runs/48908470864) · [Verification evidence](EVIDENCE.md#native-snapshot-schedule-delivery--12-december-2026-utc)
+
 ## Guarded snapshot recovery — 12 December 2026 UTC
 
 - The deployed Worker rejects publication from a superseded inventory pointer and requires the observed pointer ID and ETag for rollback. The protected same-ID recovery procedure repairs activation history after a partial commit. Fresh signing-job reruns can still fail after partial publication. [Recovery runbook](docs/operations-runbook.md#recovery-and-key-custody) · [Verification evidence](EVIDENCE.md#guarded-snapshot-recovery--12-december-2026-utc)
