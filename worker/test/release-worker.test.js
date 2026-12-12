@@ -2427,18 +2427,22 @@ test("release gate requires the named successful package job and exact tested so
 
     const config = JSON.parse(readFileSync(new URL("../../packages.json", import.meta.url), "utf8"));
     const target = config.targets["ubuntu-focal-amd64"];
+    const configuredBinaries = config.packages.libxml2.targets["ubuntu-focal-amd64"].binaryPackages;
+    const requiredAssets = configuredBinaries.map((name) => ({ name: `${name}_1.2.3_amd64.deb`, sha256: "a".repeat(64) }));
+    const sourceAssets = [{ name: "libxml2.dsc", sha256: "b".repeat(64) }];
     const registration = {
       id: "libxml2-registration", repository: "getpatched/packaging-libxml2",
       target_id: "ubuntu-focal-amd64", tag: "getpatched/1.2.3", source_commit: "b".repeat(40),
       platform_policy_sha256: policyDigest, verification_run_id: 456, sponsor_delay_hours: 168,
       early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2", public_contribution_spdx: "MIT",
-      required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64) }],
-      source_assets: [{ name: "libxml2.dsc", sha256: "b".repeat(64) }],
+      required_assets: requiredAssets,
+      source_assets: sourceAssets,
       vendor_apt: {
         observedAt: new Date().toISOString(), targetId: "ubuntu-focal-amd64", baseImage: target.baseImage,
         platformPolicySha256: policyDigest, vendorInReleaseSha256: { archive_focal_InRelease: "a".repeat(64) },
-        candidate: { source: "libxml2", version: "1.2.3", sourceCommit: "b".repeat(40), manifestSha256: "c".repeat(64) },
-        comparisons: config.packages.libxml2.targets["ubuntu-focal-amd64"].binaryPackages.map((binary) => ({
+        candidate: { source: "libxml2", version: "1.2.3", sourceCommit: "b".repeat(40), manifestSha256: "c".repeat(64),
+          binaryAssets: requiredAssets, sourceAssets },
+        comparisons: configuredBinaries.map((binary) => ({
           source: "libxml2", binary, configuredVersion: "1.2.3", highestVendorVersion: "1.2.2", ordering: "newer",
         })),
       },
@@ -2455,17 +2459,23 @@ test("release gate requires the named successful package job and exact tested so
       RELEASE_ADMIN_TOKEN: "secret-test",
       GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
     };
-    const register = (id = registration.id, { authorization = "Bearer secret-test", ...changes } = {}) =>
-      gateway.fetch(new Request("https://worker.test/internal/releases", {
+    const register = (id = registration.id, { authorization = "Bearer secret-test", replayOnly = false, ...changes } = {}) =>
+      gateway.fetch(new Request(`https://worker.test/internal/releases${replayOnly ? "/replay" : ""}`, {
         method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
       }), env);
     const vendor = registration.vendor_apt;
+    assert.equal((await register(registration.id, { replayOnly: true })).status, 404);
+    assert.equal(env.RELEASES.entries.size, 0);
     for (const invalid of [undefined, null, { ...vendor, platformPolicySha256: "f".repeat(64) },
       { ...vendor, targetId: "ubuntu-jammy-amd64" }, { ...vendor, vendorInReleaseSha256: {} },
       { ...vendor, observedAt: "2026-01-01T10:00:00Z" },
       { ...vendor, observedAt: new Date(Date.now() + 120_000).toISOString() },
       { ...vendor, candidate: { ...vendor.candidate, sourceCommit: "c".repeat(40) } },
       { ...vendor, candidate: { ...vendor.candidate, version: "1.2.4" } },
+      { ...vendor, candidate: { ...vendor.candidate, binaryAssets: [{ ...requiredAssets[0], sha256: "d".repeat(64) }, requiredAssets[1]] } },
+      { ...vendor, candidate: { ...vendor.candidate, sourceAssets: [{ ...sourceAssets[0], sha256: "d".repeat(64) }] } },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, highestVendorVersion: "1:1.0" })) },
+      { ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, highestVendorVersion: "1.2.3-0" })) },
       { ...vendor, comparisons: [] }, { ...vendor, comparisons: [vendor.comparisons[0], vendor.comparisons[0]] },
       ...["older", "equal", "missing"].map((ordering) => ({
         ...vendor, comparisons: vendor.comparisons.map((row) => ({ ...row, ordering })),
@@ -2476,6 +2486,10 @@ test("release gate requires the named successful package job and exact tested so
       assert.deepEqual(await denied.json(), { error: "new releases require a recent stock vendor APT report for the exact candidate" });
       assert.equal(env.RELEASES.entries.size, 0);
     }
+    const fewerBinaries = requiredAssets.slice(0, 1);
+    assert.equal((await register(registration.id, { required_assets: fewerBinaries,
+      vendor_apt: { ...vendor, candidate: { ...vendor.candidate, binaryAssets: fewerBinaries } },
+    })).status, 428, "a passing policy comparison must cover the exact registered binaries");
     releaseTagStatus = 403;
     const callsBeforePreflight = calls.length;
     for (const [status, policy] of [[403, { message: "private upstream details" }], [404, {}], [200, { enabled: false }], [200, { enabled: true }]]) {
@@ -2599,6 +2613,12 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(replay.status, 200, "a preflight-era run can replay the same immutable record");
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    const preparedReplay = await register(registration.id, { replayOnly: true, vendor_apt: undefined });
+    assert.equal(preparedReplay.status, 200);
+    assert.deepEqual(await preparedReplay.json(), { id: registration.id, state: "prepared", replay: true });
+    const conflictReplay = await register(registration.id, { replayOnly: true, vendor_apt: undefined, required_assets: fewerBinaries });
+    assert.equal(conflictReplay.status, 409);
+    assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
     actionsStatus = 503;
     const replayOutage = await register();
     assert.equal(replayOutage.status, 503);
@@ -2665,7 +2685,7 @@ test("release gate requires the named successful package job and exact tested so
     env.RELEASES.put = put;
     assert.equal((await register(concurrentId)).status, 200);
 
-    for (const [route, name] of [["assets", "libxml2.deb"], ["source-assets", "libxml2.dsc"]]) {
+    for (const [route, name] of [["assets", requiredAssets[0].name], ["source-assets", sourceAssets[0].name]]) {
       const upload = (run) => gateway.fetch(new Request(`https://worker.test/internal/releases/${concurrentId}/${route}/${name}`, {
         method: "PUT", headers: { authorization: signedAuthorization(run), "content-length": "1" }, body: "x",
       }), env);

@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "worker/src/index.js"
+      - "worker/src/debian-versions.js"
       - "worker/src/security-pages.js"
       - "worker/wrangler.jsonc"
       - "worker/package.json"

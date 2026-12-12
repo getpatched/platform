@@ -117,6 +117,7 @@ jobs:
           persist-credentials: false
       - name: Compare exact release binaries against signed vendor versions
         id: vendor-versions
+        continue-on-error: true
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           python3 -B staging-tooling/scripts/check-vendor-apt-versions.py \
@@ -140,4 +141,10 @@ jobs:
           SOURCE_DIRECTORY: ${{ runner.temp }}/candidate/source
           VERIFIED_PLATFORM_POLICY: ${{ github.workspace }}/packages.json
           VENDOR_APT_REPORT: ${{ runner.temp }}/vendor-apt-evidence
-        run: python3 staging-tooling/scripts/stage-release.py
+          VENDOR_APT_OUTCOME: ${{ steps.vendor-versions.outcome }}
+        run: |
+          case "$VENDOR_APT_OUTCOME" in
+            success) python3 staging-tooling/scripts/stage-release.py ;;
+            failure) python3 staging-tooling/scripts/stage-release.py --replay-only ;;
+            *) exit 1 ;;
+          esac

@@ -1,3 +1,4 @@
+import { compareDebianVersions } from "./debian-versions.js";
 import { handleSecurityPage, notFoundJson } from "./security-pages.js";
 
 const STATE_PREFIX = "release-state/";
@@ -2594,6 +2595,17 @@ async function verifyRecordedSourceTag(env, record) {
   return verifySignedSourceTag(env, record.repository, record.tag, record.source_commit, branch);
 }
 
+function vendorAssetListsMatch(reported, registered) {
+  if (!Array.isArray(reported) || reported.length !== registered.length) return false;
+  const assets = new Map(reported.map((asset) => [asset?.name, asset?.sha256]));
+  return registered.every((asset) => assets.get(asset.name) === asset.sha256);
+}
+
+function strictlyNewerDebianVersion(candidate, vendor) {
+  try { return compareDebianVersions(candidate, vendor) > 0; }
+  catch { return false; }
+}
+
 function requireVendorAptReport(report, record, packageTarget, targetProfile, now = Date.now()) {
   const candidate = report?.candidate;
   const packageKey = packageName(record.repository);
@@ -2603,21 +2615,28 @@ function requireVendorAptReport(report, record, packageTarget, targetProfile, no
   const indexes = Object.entries(report?.vendorInReleaseSha256 || {});
   const binaries = packageTarget.binaryPackages;
   const rows = report?.comparisons;
+  const binaryNames = record.required_assets.map((asset) => asset.name.split("_", 1)[0]);
+  const filenameVersion = version.split(":").at(-1);
   if (candidate?.source !== packageKey || candidate.version !== version || candidate.sourceCommit !== record.source_commit ||
       !/^[a-f0-9]{64}$/.test(candidate.manifestSha256 || "") || report.targetId !== record.target_id ||
       report.platformPolicySha256 !== record.platform_policy_sha256 || report.baseImage !== targetProfile.baseImage ||
       !Number.isFinite(observed) || observed > now + 60_000 || observed < now - 7_200_000 || !indexes.length ||
       indexes.some(([name, digest]) => !/^[A-Za-z0-9._%+-]+_InRelease$/.test(name) || !/^[a-f0-9]{64}$/.test(digest)) ||
-      !Array.isArray(binaries) || !Array.isArray(rows) || rows.length !== binaries.length ||
+      !vendorAssetListsMatch(candidate.binaryAssets, record.required_assets) ||
+      !vendorAssetListsMatch(candidate.sourceAssets, record.source_assets) ||
+      !Array.isArray(binaries) || binaryNames.length !== binaries.length || new Set(binaryNames).size !== binaries.length ||
+      record.required_assets.some((asset, index) => !binaries.includes(binaryNames[index]) ||
+        ![targetProfile.architecture, "all"].some((arch) => asset.name === `${binaryNames[index]}_${filenameVersion}_${arch}.deb`)) ||
+      !Array.isArray(rows) || rows.length !== binaries.length ||
       new Set(rows.map((row) => row?.binary)).size !== binaries.length ||
       rows.some((row) => row?.source !== packageKey || row.configuredVersion !== version || row.ordering !== "newer" ||
-        !binaries.includes(row.binary) || !/^[0-9][0-9A-Za-z.+:~_-]*$/.test(row.highestVendorVersion || ""))) {
+        !binaries.includes(row.binary) || !strictlyNewerDebianVersion(version, row.highestVendorVersion))) {
     throw requestError("new releases require a recent stock vendor APT report for the exact candidate", 428);
   }
   return report;
 }
 
-async function registerRelease(request, env) {
+async function registerRelease(request, env, { replayOnly = false } = {}) {
   const identity = await githubActionsIdentity(request, env);
   if (!identity || (identity.type !== "admin" && identity.workflow !== "private-staging")) {
     return json({ error: "unauthorized" }, 401);
@@ -2674,6 +2693,9 @@ async function registerRelease(request, env) {
   assertRelease(record);
   const key = stateKey(record.id);
   let existing = await readRecord(env.RELEASES, key);
+  if (!existing && replayOnly) {
+    throw requestError("no existing release can be replayed", 404);
+  }
   if (!existing) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);
@@ -3636,8 +3658,8 @@ export default {
       try { return await uploadReleaseAsset(request, env, id, name); }
       catch (error) { return releaseStorageError(error, "asset upload", 422); }
     }
-    if (request.method === "POST" && url.pathname === "/internal/releases") {
-      try { return await registerRelease(request, env); }
+    if (request.method === "POST" && ["/internal/releases", "/internal/releases/replay"].includes(url.pathname)) {
+      try { return await registerRelease(request, env, { replayOnly: url.pathname.endsWith("/replay") }); }
       catch (error) {
         return releaseGithubRetry(error, "release provenance check") || releaseStorageError(error, "registration", 400);
       }

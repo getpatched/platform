@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Upload only a hash-matched post-run rebuild to the authenticated release Worker."""
+import argparse
 import hashlib
 import importlib.util
 import json
@@ -140,7 +141,8 @@ def load_vendor_apt_report(directory, manifest, manifest_bytes):
     report = json.loads((Path(directory) / f"{manifest['targetId']}.json").read_text())
     expected = {"source": manifest["source"], "version": manifest["sourceVersion"],
                 "sourceCommit": manifest["sourceCommit"], "manifestSha256": hashlib.sha256(manifest_bytes).hexdigest()}
-    if (report.get("candidate") != expected or report.get("targetId") != manifest["targetId"]
+    if (any(report.get("candidate", {}).get(key) != value for key, value in expected.items())
+            or report.get("targetId") != manifest["targetId"]
             or report.get("platformPolicySha256") != manifest["platformPolicySha256"]):
         raise RuntimeError("stock APT report does not match the verified candidate manifest")
     return report
@@ -159,6 +161,9 @@ def publish_with_progress(endpoint, release_id, action, asset_count):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--replay-only", action="store_true", help="resume an existing immutable release without creating a record")
+    args = parser.parse_args()
     manifest_bytes = Path(os.environ["CANDIDATE_MANIFEST"]).read_bytes()
     manifest = json.loads(manifest_bytes)
     config = load_verified_policy(os.environ.get("VERIFIED_PLATFORM_POLICY", ROOT / "packages.json"), manifest)
@@ -218,12 +223,15 @@ def main():
         "early_binary_license_id": policy["releaseAccess"]["earlyBinaryLicenseId"],
         "public_contribution_spdx": policy["releaseAccess"]["publicContributionSpdx"],
         "verification_run_id": int(os.environ["VERIFICATION_RUN_ID"]),
-        "vendor_apt": load_vendor_apt_report(os.environ["VENDOR_APT_REPORT"], manifest, manifest_bytes),
         "required_assets": assets,
         "source_assets": [{"name": item["name"], "sha256": item["sha256"]} for item in source_asset_candidates],
     }
-    status, saved = call(endpoint + "/internal/releases", "POST", body=registration)
-    if status not in (200, 201) or not isinstance(saved, dict):
+    route = "/internal/releases/replay" if args.replay_only else "/internal/releases"
+    if not args.replay_only:
+        registration["vendor_apt"] = load_vendor_apt_report(os.environ["VENDOR_APT_REPORT"], manifest, manifest_bytes)
+    status, saved = call(endpoint + route, "POST", body=registration)
+    allowed_statuses = (200,) if args.replay_only else (200, 201)
+    if status not in allowed_statuses or not isinstance(saved, dict) or (args.replay_only and saved.get("replay") is not True):
         raise RuntimeError(f"release registration returned unexpected HTTP {status}")
     publication_state = saved.get("state")
     if saved.get("state") == "prepared":

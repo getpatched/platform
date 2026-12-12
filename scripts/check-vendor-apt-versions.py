@@ -35,6 +35,11 @@ def configured_rows(config, target_id, package_filter=None):
     return rows
 
 
+def candidate_assets(manifest, *groups):
+    return [{"name": item["name"], "sha256": item["sha256"]}
+            for group in groups for item in manifest[group]]
+
+
 def candidate_rows(config, manifest, policy_hash):
     target_id = manifest["targetId"]
     package = manifest["source"]
@@ -139,7 +144,9 @@ def main():
         manifest = json.loads(candidate_bytes)
         rows = candidate_rows(config, manifest, policy_hash)
         identity = {"source": manifest["source"], "version": manifest["sourceVersion"],
-                    "sourceCommit": manifest["sourceCommit"], "manifestSha256": sha256(candidate_bytes).hexdigest()}
+                    "sourceCommit": manifest["sourceCommit"], "manifestSha256": sha256(candidate_bytes).hexdigest(),
+                    "binaryAssets": candidate_assets(manifest, "packages"),
+                    "sourceAssets": candidate_assets(manifest, "sourceFiles", "provenanceFiles")}
         return 0 if audit_target(config, manifest["targetId"], args.output, policy_hash, rows, identity) else 1
     rows = configured_rows(config, args.target)
     return 0 if audit_target(config, args.target, args.output, policy_hash, rows) else 1
