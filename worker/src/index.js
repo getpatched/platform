@@ -465,18 +465,19 @@ async function listR2CleanupKeys(bucket, prefix) {
   let cursor;
   let pages = 0;
   do {
-    const page = await bucket.list({ prefix, cursor, limit: 1000 });
+    const remaining = 1000 - keys.length;
+    const page = await bucket.list({ prefix, cursor, limit: remaining });
     if (!page || !Array.isArray(page.objects) || typeof page.truncated !== "boolean") throw new Error("R2 returned an invalid cleanup listing");
+    if (page.objects.length > remaining) throw new Error("R2 cleanup listing exceeded its requested limit");
     for (const object of page.objects) {
       if (typeof object.key !== "string" || !object.key.startsWith(prefix)) throw new Error("R2 cleanup listing escaped its exact object prefix");
       keys.push(object.key);
     }
-    if (keys.length > 1000) throw new Error("cleanup object prefix exceeds the R2 delete batch safety limit");
     pages++;
     if (!page.truncated) return { keys, complete: true };
     if (typeof page.cursor !== "string" || !page.cursor || page.cursor === cursor) throw new Error("R2 cleanup listing returned an invalid cursor");
     cursor = page.cursor;
-  } while (cursor && pages < MAX_EXACT_CLEANUP_LIST_PAGES);
+  } while (cursor && pages < MAX_EXACT_CLEANUP_LIST_PAGES && keys.length < 1000);
   return { keys, complete: false };
 }
 
@@ -909,6 +910,9 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
     if (!snapshotCanRegister(body.id, target.suite, target.architecture)) {
       return json({ error: "snapshot build ID is outside the registration window" }, 409);
     }
+    if (await snapshotWasActivated(env, channel, target, body.id)) {
+      return json({ error: "snapshot build ID has already been activated" }, 409);
+    }
     await assertLease();
     const saved = await writeRecord(env.RELEASES, key, record, null);
     return saved ? json({ id: body.id, channel, files: files.length }, 201) : json({ error: "snapshot build id already exists" }, 409);
@@ -1006,6 +1010,17 @@ function snapshotHistoryKey(channel, suite = "focal", architecture = "amd64") {
   return target.suite === "focal" && target.architecture === "amd64"
     ? `repository-history/${channel}.json`
     : `repository-history/${channel}/${suite}/${architecture}.json`;
+}
+
+function snapshotHistoryHasId(history, id) {
+  return [history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id));
+}
+
+async function snapshotWasActivated(env, channel, target, id) {
+  const active = (await readRecord(env.RELEASES, repositoryCurrentKey(channel, target)))?.record;
+  if ([active?.id, active?.previous_id, active?.retiring_id].includes(id)) return true;
+  const history = (await readRecord(env.RELEASES, snapshotHistoryKey(channel, target.suite, target.architecture)))?.record;
+  return snapshotHistoryHasId(history, id);
 }
 
 async function reconcileSnapshotHistory(env, channel, target, active) {
@@ -1126,6 +1141,9 @@ async function saveRepositorySnapshot(env, channel, key, snapshot, body, assertL
   if (!snapshotCanRegister(body.id, snapshot.suite, snapshot.architecture) && !hasBinding) {
     return json({ error: "snapshot ID is outside the registration window" }, 409);
   }
+  if (await snapshotWasActivated(env, channel, snapshot, body.id)) {
+    return json({ error: "snapshot ID has already been activated" }, 409);
+  }
   await assertLease();
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);
   return saved ? json({ id: body.id, channel, files: snapshot.files.length }, 201) : json({ error: "snapshot id already exists" }, 409);
@@ -1150,7 +1168,7 @@ async function readSnapshotSigningState(request, env, channel, id) {
       return json({ error: "stored signed snapshot manifest is missing or invalid" }, 503);
     }
     if (active?.record.id === id) return json({ id, state: "active", active_pointer_etag: active.etag });
-    if ([history?.snapshot_ids, history?.completed_build_ids].some((ids) => Array.isArray(ids) && ids.includes(id))) {
+    if (snapshotHistoryHasId(history, id)) {
       return json({ id, state: "superseded" });
     }
     if (!snapshot || snapshot.retired === true) return json({ id, state: "unregistered" });

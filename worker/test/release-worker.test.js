@@ -2049,6 +2049,36 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     }
     assert.equal(bucket.entries.has(futureBuildKey), true, "legacy unsigned IDs remain immutable through their admission window");
     assert.equal(bucket.entries.get(futureSnapshotKey).value.retired, true, "pending retirement is completed without dropping the signed ID guard");
+
+    const oversizedId = buildIdAt(staleBuildAt, 301);
+    const oversizedRoot = `repository-snapshot-builds/public/${oversizedId}/`;
+    const isolated = new MemorySnapshotBucket();
+    const oversizedManifest = `repository-snapshot-builds/public/${oversizedId}.json`;
+    isolated.entries.set(oversizedManifest, { value: { id: oversizedId }, etag: "legacy" });
+    for (let file = 0; file < 1001; file++) isolated.blobs.set(`${oversizedRoot}historical-${file}`, { bytes: Buffer.from("x") });
+    for (const remaining of [1, 0]) {
+      const partial = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/target/retention", {
+        method: "POST", headers: { authorization: signerAuthorization },
+        body: JSON.stringify({ channels: ["public"], target_id: "ubuntu-focal-amd64" }),
+      }), { RELEASES: isolated });
+      assert.equal(partial.status, 200, await partial.clone().text());
+      assert.equal(isolated.blobs.size, remaining);
+      assert.equal(isolated.entries.has(oversizedManifest), Boolean(remaining), "manifest survives until all its objects are removed");
+    }
+
+    const completedId = buildIdAt(freshBuildAt, 208);
+    const history = bucket.entries.get("repository-history/public.json");
+    bucket.entries.set("repository-history/public.json", { ...history, value: { ...history.value, completed_build_ids: [completedId] } });
+    const builderAuthorization = `Bearer ${signedOidcToken(privateKey, { ...claims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
+    for (const [prefix, paths, authorization] of [
+      ["repository-snapshots", files, signerAuthorization], ["repository-snapshot-builds", buildFiles, builderAuthorization],
+    ]) {
+      const replay = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/${prefix}/public`, {
+        method: "POST", headers: { authorization }, body: JSON.stringify({ id: completedId, release_ids: ["pilot"], files: paths }),
+      }), env);
+      assert.equal(replay.status, 409);
+      assert.match((await replay.json()).error, /already been activated/);
+    }
   } finally { globalThis.fetch = originalFetch; }
 });
 
