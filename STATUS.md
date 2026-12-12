@@ -1,5 +1,10 @@
 # GetPatched implementation status
 
+## Snapshot storage retention — 12 December 2026 UTC
+
+- The deployed Worker can remove orphaned R2 objects left by expired signed and unsigned uploads after their manifests were removed. Retention uses separate, bounded target requests and preserves active snapshots, eligible rollback snapshots, and manifest records while their IDs remain admissible. [Worker PR](https://github.com/getpatched/platform/pull/253) · [Verification evidence](EVIDENCE.md#snapshot-storage-retention--12-december-2026-utc)
+- Public Focal and Jammy signed metadata was unchanged. All 11 anonymous libxml2 sponsor-window probes returned their expected denial. Live cleanup remains unverified. Authenticated sponsor installation is deferred pending an active sponsor account. Campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Resumable snapshot signing — 12 December 2026 UTC
 
 - The deployed Worker lets the protected signer resume partially published targets with their original signatures and recognize targets that already activated. Forward activation rechecks eligible releases and the guarded pointer. CI exercised recovery with isolated fixtures. [Signing recovery](https://github.com/getpatched/platform/pull/250) · [Verification evidence](EVIDENCE.md#resumable-snapshot-signing--12-december-2026-utc)
