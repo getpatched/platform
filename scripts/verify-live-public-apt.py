@@ -32,11 +32,52 @@ def run(command):
         raise RuntimeError(f"{command[0]} failed with status {exc.returncode}{detail}") from exc
 
 
-def fetch(url, destination):
-    run(["curl", "--fail", "--silent", "--show-error", "--location", "--max-redirs", "3",
-         "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
-         "--max-time", "180", "--retry", "5", "--retry-delay", "2",
-         "--output", str(destination), url])
+def fetch(url, destination, *, response_headers=None):
+    status_options = ["--fail", "--retry", "5", "--retry-delay", "2"] if response_headers is None else [
+        "--disable", "--dump-header", str(response_headers), "--write-out", "%{http_code}",
+    ]
+    return run(["curl", *status_options, "--silent", "--show-error", "--location", "--max-redirs", "3",
+                "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
+                "--max-time", "180",
+                "--output", str(destination), url]).stdout
+
+
+def fetch_github_release(api_url, destination, kind, tag):
+    headers = destination.with_suffix(".headers")
+    context = f"GitHub {kind} release {tag}"
+    try:
+        status = fetch(api_url, destination, response_headers=headers)
+    except RuntimeError as error:
+        raise RuntimeError(f"{context} lookup failed: {error}") from error
+    if status == "404":
+        raise RuntimeError(f"{context} is not available from the anonymous release API (HTTP 404)")
+    if status in {"403", "429"}:
+        # curl includes the headers of redirects in the file.
+        final_headers = headers.read_text(encoding="iso-8859-1").strip().rsplit("\n\n", 1)[-1]
+        fields = {name.lower(): value.strip() for line in final_headers.splitlines()[1:]
+                  for name, separator, value in [line.partition(":")] if separator}
+        remaining = fields.get("x-ratelimit-remaining")
+        retry_after = fields.get("retry-after", "")
+        try:
+            document = json.loads(destination.read_text())
+            message = document.get("message", "") if isinstance(document, dict) else ""
+        except ValueError:
+            message = ""
+        limited = isinstance(message, str) and "rate limit" in message.lower()
+        if status == "429" or remaining == "0" or retry_after or limited:
+            retry = ""
+            reset = fields.get("x-ratelimit-reset", "")
+            if retry_after.isascii() and retry_after.isdecimal():
+                retry = f"; Retry-After {retry_after} seconds"
+            elif remaining == "0" and reset.isascii() and reset.isdecimal():
+                retry = f"; X-RateLimit-Reset {reset} (UTC Unix time)"
+            raise RuntimeError(f"{context} lookup hit the anonymous GitHub API rate limit (HTTP {status}){retry}")
+    if status != "200":
+        raise RuntimeError(f"{context} lookup failed (HTTP {status})")
+    try:
+        return json.loads(destination.read_text())
+    except ValueError as error:
+        raise ValueError(f"{context} returned invalid JSON") from error
 
 
 def paragraphs(text):
@@ -302,8 +343,7 @@ def verify_promoted_release(source, target_id, version, evidence, deadline, temp
     ):
         tag = f"{prefix}/{target_id}/{version}"
         response = temporary / f"promotion-{kind}-release.json"
-        fetch(f"{repository}/{quote(tag, safe='')}", response)
-        release = json.loads(response.read_text())
+        release = fetch_github_release(f"{repository}/{quote(tag, safe='')}", response, kind, tag)
         if release["tag_name"] != tag or release["immutable"] is not True or release["draft"] is not False:
             raise ValueError(f"GitHub {kind} release is not the expected public immutable release")
         published = datetime.fromisoformat(release["published_at"])
@@ -338,8 +378,7 @@ def verify_public_release_assets(source, target_id, version, binaries, sources, 
         tag = f"{prefix}/{target_id}/{version}"
         api_url = f"{repository}/{quote(tag, safe='')}"
         response = temporary / f"public-{kind}-release.json"
-        fetch(api_url, response)
-        release = json.loads(response.read_text())
+        release = fetch_github_release(api_url, response, kind, tag)
         if release["tag_name"] != tag or release["immutable"] is not True or release["draft"] is not False:
             raise ValueError(f"GitHub {kind} release is not the expected public immutable release")
         expected = {asset["filename"]: (asset["size"], f"sha256:{asset['sha256']}") for asset in artifacts}

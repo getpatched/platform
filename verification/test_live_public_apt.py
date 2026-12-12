@@ -4,6 +4,7 @@ import importlib.util
 import json
 import lzma
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -157,7 +158,7 @@ class LivePublicAptMetadata(unittest.TestCase):
                              for index in indexes]
         binary_published = "2026-12-14T07:11:06Z"
 
-        def fake_fetch(url, path):
+        def fake_fetch(url, path, *, response_headers):
             prefix = "getpatched" if path.name.startswith("promotion-binary") else "getpatched-source"
             index = indexes[0 if prefix == "getpatched" else 1]
             path.write_text(json.dumps({
@@ -166,6 +167,7 @@ class LivePublicAptMetadata(unittest.TestCase):
                 "html_url": url, "assets": [{"name": name, "digest": f"sha256:{digest}"}
                                             for name, digest in index.items()],
             }))
+            return "200"
 
         with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
             args = (source, target_id, version, evidence, deadline, Path(temporary))
@@ -202,10 +204,11 @@ class LivePublicAptMetadata(unittest.TestCase):
         binary_record = {"tag_name": binary_tag, "immutable": True, "draft": False, "assets": [asset(binary)]}
         source_record = {"tag_name": source_tag, "immutable": True, "draft": False, "assets": [asset(source), *sidecars]}
 
-        def fake_fetch(url, path):
+        def fake_fetch(url, path, *, response_headers):
             record, tag = (binary_response, binary_tag) if path.name.startswith("public-binary") else (source_response, source_tag)
             self.assertEqual(url, "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe=""))
             path.write_text(json.dumps(record))
+            return "200"
 
         with tempfile.TemporaryDirectory() as temporary, patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
             args = ("libxml2", target_id, version, [binary], [source], Path(temporary))
@@ -227,6 +230,48 @@ class LivePublicAptMetadata(unittest.TestCase):
                 with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "signed APT index"):
                     source_response = dict(source_record, assets=[asset(source), *extra])
                     LIVE_APT.verify_public_release_assets(*args)
+
+    def test_release_lookup_distinguishes_rate_limits_missing_tags_and_transport_failure(self):
+        tag = "getpatched/ubuntu-focal-amd64/1.2.3+getpatched1"
+        url = "https://api.github.com/repos/getpatched/packaging-libxml2/releases/tags/" + LIVE_APT.quote(tag, safe="")
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "release.json"
+            for status, headers, message, expected in (
+                ("404", "", "Not Found", "is not available.*HTTP 404"),
+                ("403", "X-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: 1797083420", "", "rate limit.*1797083420"),
+                ("429", "Retry-After: 30", "", "rate limit.*Retry-After 30 seconds"),
+                ("403", "Retry-After: 10", "", "rate limit.*Retry-After 10 seconds"),
+                ("403", "X-RateLimit-Remaining: 5", "You have exceeded a secondary rate limit", "rate limit.*HTTP 403"),
+                ("403", "X-RateLimit-Remaining: 5", "Forbidden", "lookup failed \\(HTTP 403\\)"),
+                ("503", "", "", "lookup failed \\(HTTP 503\\)"),
+            ):
+                def fake_fetch(_url, path, *, response_headers):
+                    response_headers.write_bytes(
+                        ("HTTP/2 302\r\nX-RateLimit-Remaining: 0\r\n\r\n"
+                         f"HTTP/2 {status}\r\n{headers}\r\n\r\n").encode("ascii")
+                    )
+                    path.write_text(json.dumps({"message": message + " BODY_SENTINEL"}))
+                    return status
+
+                with self.subTest(status=status, headers=headers), patch.object(LIVE_APT, "fetch", side_effect=fake_fetch):
+                    with self.assertRaisesRegex(RuntimeError, re.escape(tag) + ".*" + expected) as caught:
+                        LIVE_APT.fetch_github_release(url, destination, "binary", tag)
+                    self.assertNotIn("BODY_SENTINEL", str(caught.exception))
+            with patch.object(LIVE_APT, "fetch", side_effect=RuntimeError("network unavailable")):
+                with self.assertRaisesRegex(RuntimeError, "source release.*lookup failed: network unavailable"):
+                    LIVE_APT.fetch_github_release(url, destination, "source", tag)
+
+    def test_only_apt_fetches_retry_and_fail_directly_on_http_errors(self):
+        with patch.object(LIVE_APT, "run") as run:
+            LIVE_APT.fetch("https://repo.getpatched.dev/dists/focal/InRelease", Path("InRelease"))
+            apt_command = run.call_args.args[0]
+            self.assertIn("--fail", apt_command)
+            self.assertIn("--retry", apt_command)
+            LIVE_APT.fetch("https://api.github.com/", Path("release.json"), response_headers=Path("release.headers"))
+            release_command = run.call_args.args[0]
+            self.assertEqual(release_command[:2], ["curl", "--disable"])
+            self.assertNotIn("--fail", release_command)
+            self.assertNotIn("--retry", release_command)
 
     def test_promotion_checkpoint_survives_apt_failure_and_is_cleared_on_retry(self):
         source, target_id = "libxml2", "ubuntu-focal-amd64"
