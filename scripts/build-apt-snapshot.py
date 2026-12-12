@@ -238,6 +238,7 @@ def register_unsigned_build(endpoint, channel, snapshot_id, release_ids, reposit
 
 def assemble_channel(endpoint, channel, work_root, *, suite="focal", architecture="amd64", force_refresh=False):
     validate_snapshot_target(suite, architecture)
+    inventory_started_at = dt.datetime.now(dt.timezone.utc)
     inventory = fetch_inventory(endpoint, channel, suite, architecture)
     releases = inventory["releases"]
     if channel == "public":
@@ -279,7 +280,7 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     if not re.fullmatch(r"[0-9]{1,20}", run_id):
         raise RuntimeError("GitHub Actions run identity is required for immutable snapshot ids")
-    snapshot_id = snapshot_id_prefix(suite, architecture) + dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S") + "-r" + run_id + "-" + channel
+    snapshot_id = snapshot_id_prefix(suite, architecture) + inventory_started_at.strftime("%Y%m%dT%H%M%S") + "-r" + run_id + "-" + channel
     count = register_unsigned_build(endpoint, channel, snapshot_id, release_ids, repository, suite, architecture)
     return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": False,
             "snapshot_build": snapshot_id, "release_count": len(release_ids), "index_count": len(result["indexes"]), "file_count": count}
