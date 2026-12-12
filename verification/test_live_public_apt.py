@@ -107,6 +107,9 @@ class LivePublicAptMetadata(unittest.TestCase):
                 with self.subTest(duplicate=duplicate), \
                      self.assertRaisesRegex(ValueError, "duplicate field"):
                     LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate + "\n", Path(temporary))
+            with self.assertRaisesRegex(ValueError, "checksum disagrees"):
+                conflicting = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.xz\n"
+                LIVE_APT.verify_signed_indexes("focal", "amd64", release + conflicting, Path(temporary))
             with self.assertRaisesRegex(ValueError, "repeats SHA512 entry"):
                 duplicate_sha512 = "SHA512:\n" + f" {'a' * 128} 12 main/source/Sources.xz\n" + f" {'b' * 128} 12 main/source/Sources.xz\n"
                 LIVE_APT.verify_signed_indexes("focal", "amd64", release + duplicate_sha512, Path(temporary))

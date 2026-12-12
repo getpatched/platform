@@ -134,6 +134,15 @@ def verify_file(url, destination, expected_sha256, expected_size):
     return {"url": url, "size": len(data), "sha256": actual}
 
 
+def verify_index_checksums(checksums, path, data):
+    for algorithm, entries in checksums.items():
+        if path not in entries:
+            continue
+        actual = hashlib.new(algorithm, data, usedforsecurity=False).hexdigest(), len(data)
+        if actual != entries[path]:
+            raise ValueError(f"signed index checksum disagrees for {path} ({algorithm})")
+
+
 def verify_signed_indexes(suite, architecture, release, directory):
     fields = control_fields(release.rstrip("\n"))
     expected = {"origin": "GetPatched", "label": "getpatched.dev", "suite": suite,
@@ -144,9 +153,11 @@ def verify_signed_indexes(suite, architecture, release, directory):
     if fields.get("acquire-by-hash") != "yes":
         raise ValueError("signed Release does not enable by-hash indexes")
     signed = signed_checksum_entries(fields, "sha256", 64)
-    for name, length in (("sha512", 128), ("sha1", 40), ("md5sum", 32)):
-        if name in fields:
-            signed_checksum_entries(fields, name, length)
+    other_checksums = {
+        algorithm: signed_checksum_entries(fields, name, length)
+        for algorithm, name, length in (("sha512", "sha512", 128), ("sha1", "sha1", 40), ("md5", "md5sum", 32))
+        if name in fields
+    }
     indexes = {}
     artifacts = []
     for base in (f"main/binary-{architecture}/Packages", "main/source/Sources"):
@@ -163,9 +174,12 @@ def verify_signed_indexes(suite, architecture, release, directory):
             destination = directory / relative.name
             url = f"{REPOSITORY}/dists/{suite}/{relative.parent}/by-hash/SHA256/{digest}"
             artifacts.append(verify_file(url, destination, digest, size) | {"path": variant})
-            raw = decompress(destination.read_bytes())
+            compressed = destination.read_bytes()
+            verify_index_checksums(other_checksums, variant, compressed)
+            raw = decompress(compressed)
             if (hashlib.sha256(raw).hexdigest(), len(raw)) != signed[base]:
                 raise ValueError(f"signed index formats disagree for {base}")
+            verify_index_checksums(other_checksums, base, raw)
             if variant == path:
                 indexes[path] = raw.decode("utf-8")
     return indexes, artifacts
