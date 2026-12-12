@@ -17,7 +17,7 @@ on:
         default: inventory
         options: [inventory, publish, rollback, prune]
       check_libxml2_public:
-        description: In inventory mode, check the exact recorded Focal libxml2 release against public inventory
+        description: In inventory mode, compare both Focal channels with the recorded libxml2 release and deadline
         type: boolean
         default: false
       rollback_channel:

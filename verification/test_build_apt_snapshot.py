@@ -1,5 +1,7 @@
 from contextlib import redirect_stdout
+from datetime import datetime, timedelta
 import hashlib
+from http.client import IncompleteRead
 import importlib.util
 import io
 import json
@@ -168,33 +170,103 @@ class SnapshotAssemblyContract(unittest.TestCase):
 
     def test_exact_libxml2_public_inventory_distinguishes_eligibility_from_active_snapshot(self):
         evidence = json.loads((ROOT / "evidence/production-apt-libxml2-sponsor-window-20261207.json").read_text())
+        deadline = datetime.fromisoformat(evidence["publicAfter"])
+        release_id = "libxml2-ubuntu-focal-amd64-2-9-10-dfsg-5ubuntu0-20-04-10-getpatched1"
         release = {
-            **release_record(), "id": "recorded-libxml2", "repository": "getpatched/packaging-libxml2",
+            **release_record(), "id": release_id, "repository": "getpatched/packaging-libxml2",
             "tag": f"getpatched/ubuntu-focal-amd64/{evidence['sourceVersion']}",
             "required_assets": [{"name": name, "sha256": digest}
                                 for name, digest in evidence["privateBinaryExpectedHashes"].items()],
             "source_assets": [{"name": name, "sha256": digest}
                               for name, digest in evidence["verifiedSourceHashes"].items()],
         }
-        active = {"id": "focal-20261214T073000-r123-public", "release_ids": ["recorded-libxml2"], "healthy": True}
+        active = {"id": "focal-20261214T073000-r123-public", "release_ids": [release_id], "healthy": True}
         for records, snapshot, expected in (
-            ([release_record()], active, "absent from public inventory"),
+            ([release_record()], None, "absent from public inventory"),
             ([release], None, "No healthy public snapshot"),
             ([release], {**active, "id": active["id"].replace("public", "early")}, "No healthy public snapshot"),
             ([release], {**active, "release_ids": ["different-release"]}, "active public snapshot omits it"),
             ([release], active, "is in the active public snapshot"),
         ):
             with self.subTest(expected=expected):
-                result = BUILD.libxml2_public_inventory_status({"releases": records, "active_snapshot": snapshot})
+                result = BUILD.libxml2_inventory_status({"releases": records, "active_snapshot": snapshot}, "public", deadline)
                 self.assertIn(expected, result)
                 self.assertNotIn(release["id"], result)
+        with self.assertRaisesRegex(ValueError, "identity differs"):
+            BUILD.libxml2_inventory_status({"releases": [{**release, "id": "aliased-libxml2"}],
+                                           "active_snapshot": active}, "public", deadline)
+        with self.assertRaisesRegex(ValueError, "without an eligible record"):
+            BUILD.libxml2_inventory_status({"releases": [release_record()], "active_snapshot": active}, "public", deadline)
         changed_binary = {**release["required_assets"][0], "sha256": "0" * 64}
         with self.assertRaisesRegex(ValueError, "digests differ"):
-            BUILD.libxml2_public_inventory_status({"releases": [{**release, "required_assets": [
+            BUILD.libxml2_inventory_status({"releases": [{**release, "required_assets": [
                 changed_binary, *release["required_assets"][1:],
-            ]}], "active_snapshot": active})
-        with self.assertRaisesRegex(ValueError, "ambiguous or nonpublic"):
-            BUILD.libxml2_public_inventory_status({"releases": [release, release], "active_snapshot": active})
+            ]}], "active_snapshot": active}, "public", deadline)
+        invalid_name = {**release["required_assets"][0], "name": 42}
+        with self.assertRaisesRegex(ValueError, "invalid required_assets"):
+            BUILD.libxml2_inventory_status({"releases": [{**release, "required_assets": [invalid_name]}],
+                                           "active_snapshot": active}, "public", deadline)
+        with self.assertRaisesRegex(ValueError, "ambiguous or unexpected"):
+            BUILD.libxml2_inventory_status({"releases": [release, release], "active_snapshot": active}, "public", deadline)
+
+        early = {**release, "state": "sponsor-period", "public_after": evidence["publicAfter"]}
+        early_snapshot = {**active, "id": active["id"].replace("public", "early")}
+        for record, checked_at, expected in (
+            (early, deadline - timedelta(microseconds=1), "within its sponsor window"),
+            (early, deadline, "due for promotion"),
+            ({**early, "state": "public"}, deadline, "marked public"),
+        ):
+            with self.subTest(expected=expected):
+                result = BUILD.libxml2_inventory_status({"releases": [record], "active_snapshot": early_snapshot},
+                                                        "early", checked_at)
+                self.assertIn(expected, result)
+                self.assertIn("is in the active early snapshot", result)
+                for private_detail in (record["id"], evidence["publicAfter"], *evidence["privateBinaryExpectedHashes"].values()):
+                    self.assertNotIn(private_detail, result)
+        changed = {**early, "public_after": (deadline + timedelta(seconds=1)).isoformat()}
+        with self.assertRaisesRegex(ValueError, "deadline differs"):
+            BUILD.libxml2_inventory_status({"releases": [changed], "active_snapshot": early_snapshot}, "early", deadline)
+        with self.assertRaisesRegex(ValueError, "public state before"):
+            BUILD.libxml2_inventory_status({"releases": [release], "active_snapshot": active}, "public",
+                                           deadline - timedelta(microseconds=1))
+
+    def test_exact_inventory_reports_early_when_public_check_fails(self):
+        empty = {"releases": [], "active_snapshot": None}
+        args = ["build-apt-snapshot.py", "--suite", "focal", "--channel", "both", "--inventory-only", "--check-libxml2-public"]
+        for scenario in ("mismatch", "truncated", "premature", "unreadable-evidence"):
+            read_fails = scenario == "truncated"
+            output = io.StringIO()
+            reads = [IncompleteRead(b"private upstream details") if read_fails else empty, empty]
+            checks = (["Early observation"] if read_fails
+                      else [ValueError("private candidate details"), "Early observation"])
+            if scenario == "premature":
+                checks[0] = BUILD.PrematurePublicInventory("It is in the active public snapshot. Public state before the recorded sponsor deadline.")
+            if scenario == "unreadable-evidence":
+                checks[0] = OSError("private file details")
+            with (
+                self.subTest(scenario=scenario), patch.object(sys, "argv", args),
+                patch.object(BUILD.PUBLISH, "validate_identity"),
+                patch.object(BUILD, "fetch_inventory", side_effect=reads) as fetch,
+                patch.object(BUILD, "libxml2_inventory_status", side_effect=checks),
+                patch.object(BUILD, "assemble_channel") as assemble, redirect_stdout(output),
+            ):
+                with self.assertRaisesRegex(SystemExit, "inventory verification failed for public"):
+                    BUILD.main()
+                self.assertEqual([call.args[1] for call in fetch.call_args_list], ["public", "early"])
+                self.assertIn("Early observation", output.getvalue())
+                self.assertNotIn("private", output.getvalue())
+                if scenario == "premature":
+                    self.assertIn("active public snapshot", output.getvalue())
+                    self.assertIn("Public state before the recorded sponsor deadline", output.getvalue())
+                assemble.assert_not_called()
+
+    def test_inventory_rejects_nonobject_gateway_payload(self):
+        with (
+            patch.object(BUILD, "request_headers", return_value={}),
+            patch.object(BUILD.PUBLISH, "open_without_redirect", return_value=io.BytesIO(b"[]")),
+            self.assertRaisesRegex(RuntimeError, "unexpected snapshot inventory identity"),
+        ):
+            BUILD.fetch_inventory("https://repo.getpatched.dev", "public")
 
     def test_inventory_status_accepts_legacy_records_without_source_assets(self):
         release = {**release_record(), "source_assets": []}
