@@ -1,5 +1,7 @@
 # GetPatched implementation status
 
+The snapshot builder now keeps every eligible binary revision in the signed index and leaves release provenance on the exact immutable GitHub source release. A disposable Debian Bookworm amd64 client verified both signature formats and installed and retrieved source for both test revisions. Production Ubuntu index hashes stayed unchanged. [Multiversion evidence](EVIDENCE.md#multiple-versions-in-signed-apt-snapshots--12-december-2026-utc)
+
 New release registrations now require exact-candidate version evidence from signed stock APT. The protected Worker deployment and all four public Ubuntu clean-client checks passed. Both production Ubuntu indexes kept the same hashes, and the 21:08 UTC read-only inventory confirmed that Focal libxml2 remains within its sponsor window. The two retained Debian Poppler candidates passed all 28 version comparisons. Debian publication remains disabled. [Registration and deployment evidence](EVIDENCE.md#stock-apt-check-at-release-registration--12-december-2026-utc)
 
 Curl has a protected Trixie amd64 source branch at the verified merge revision. Its first automatic push passed signed package installation and detached source retrieval. Enabling production release still requires Platform integration, qualification, and immutable GitHub releases. [Branch and live inventory evidence](EVIDENCE.md#curl-maintained-trixie-branch--12-december-2026-utc)
