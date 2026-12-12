@@ -20,6 +20,8 @@ The deployed release Worker now matches the c-ares recipe and Platform policy. F
 
 Verification-only workflow reports separate passing package checks from release eligibility. GitHub delivered 16 native snapshot workflow runs in the seven days through 12 December at 13:38 UTC. The longest observed gap was over 20 hours. [Verification-only evidence](EVIDENCE.md#verification-only-release-eligibility--12-december-2026-utc) · [Schedule evidence](EVIDENCE.md#native-snapshot-schedule-delivery-over-seven-days--12-december-2026-utc)
 
+The public verifier now distinguishes a missing release tag from rate limiting. The exact libxml2 binary tag returned anonymous HTTP 404 and the three source asset digests matched their recorded values. [Release lookup and sponsor evidence](EVIDENCE.md#github-release-lookup-diagnostics--12-december-2026-utc)
+
 The isolated preview verified both signature formats, installation, and source retrieval on clean Focal, Jammy, Bookworm, and Trixie amd64 clients. Only the harmless test package was used. Production Focal and Jammy index hashes matched the baseline, and Debian production publication remains disabled. [Preview evidence](EVIDENCE.md#signed-apt-preview-on-four-suites--12-december-2026-utc)
 
 Cloudflare now records failed scheduled Worker reconciliation as an exception. Native GitHub snapshot scheduling remains intermittent. The signed Ubuntu indexes retained their hashes and all pre-deadline anonymous sponsor checks passed. [Scheduled reconciliation evidence](EVIDENCE.md#cloudflare-scheduled-reconciliation-outcomes--12-december-2026-utc)
