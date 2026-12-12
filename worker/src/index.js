@@ -584,13 +584,11 @@ async function pruneRepositorySnapshotTarget(env, channel, suite, architecture, 
   }
   buildIds.sort((a, b) => (b.timestamp ?? -1) - (a.timestamp ?? -1) || b.id.localeCompare(a.id));
   const recentBuilds = buildIds.filter((build) => build.timestamp !== null && build.timestamp > now - SNAPSHOT_BUILD_RECOVERY_MS);
-  const retainedBuilds = new Set(recentBuilds.slice(0, 1).map(({ id }) => id));
-  for (const { id } of recentBuilds) {
-    const build = (await readRecord(env.RELEASES, snapshotBuildKey(channel, id)))?.record;
-    if (!build || !Object.hasOwn(build, "active_pointer_etag") ||
-        !snapshotBindingMatches(build.active_pointer_etag, active)) continue;
-    retainedBuilds.add(id);
-    if (allIds.has(id)) retainedIds.add(id);
+  const retainedBuilds = new Set(recentBuilds.map(({ id }) => id));
+  for (const id of allIds) {
+    if (id !== active?.record.retiring_id && (retainedBuilds.has(id) || snapshotCanRegister(id, suite, architecture, now))) {
+      retainedIds.add(id);
+    }
   }
   const expiredBuilds = buildIds.filter(({ id }) => !retainedBuilds.has(id)).sort((a, b) => (a.timestamp ?? -1) - (b.timestamp ?? -1) || a.id.localeCompare(b.id));
   const orphanedBuilds = [...unsigned.orphanCandidates].filter((id) => !unsigned.manifests.has(id)).sort();
@@ -890,6 +888,9 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
     const prior = await readRecord(env.RELEASES, key);
     if (prior && JSON.stringify({ ...prior.record, created_at: undefined }) === JSON.stringify({ ...record, created_at: undefined })) return json({ id: body.id, channel, replay: true }, 200);
     if (prior) return json({ error: "snapshot build id is immutable and already registered" }, 409);
+    if (await readRecord(env.RELEASES, snapshotKey(channel, body.id))) {
+      return json({ error: "snapshot build ID has already been signed" }, 409);
+    }
     if (!snapshotCanRegister(body.id, target.suite, target.architecture)) {
       return json({ error: "snapshot build ID is outside the registration window" }, 409);
     }
