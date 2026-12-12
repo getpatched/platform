@@ -78,6 +78,8 @@ Set `live_ubuntu_sources=true` to check the installation path in the public guid
 
 After a successful Worker deployment, the workflow runs the public APT client verifier for the published Focal libarchive, Focal libgit2, Focal Poppler, and Jammy libgit2 targets. Each job keeps the default Ubuntu archives and APT priorities, verifies the signed indexes and assets, installs the exact binaries, and retrieves the matching source. Update this matrix with release evidence when an immediately public target is published or retired. Continue using the separate promotion check above for the sponsor-first libxml2 candidate. Inspect the failed target’s retained artifact if the deployment smoke check fails.
 
+For a read-only audit of a published target, set `verify_release_assets=true` when dispatching **Verify public APT client**. This compares the binary and source filenames, sizes, and hashes in signed APT to the exact public immutable GitHub releases. The report lists any build and source provenance files attached to the source release. GitHub API access is required for this optional audit. Automatic post-deployment checks use the signed archive directly.
+
 Published pool assets redirect to their existing immutable GitHub release URLs from verified release records. Public asset requests do not consume the GitHub API quota. If signed metadata works while asset downloads fail, check the pool route and final GitHub response independently, then verify the exact package through the clean APT client.
 
 The verifier fetches the compressed indexes using the SHA-256 paths in signed metadata. `signed-index-verification.json` records the verified snapshot and index digests even if the requested package is absent or a later download fails.
