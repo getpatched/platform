@@ -214,8 +214,9 @@ def validate_release(release, suite="focal", architecture="amd64"):
     distribution = "ubuntu" if suite in ("focal", "jammy") else "debian"
     target = re.escape(f"{distribution}-{suite}-{architecture}")
     tag_pattern = rf"getpatched/(?:{target}/)?[A-Za-z0-9.+~-]+"
-    if (not isinstance(release, dict) or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", str(release.get("id", ""))) or
-            release.get("state") not in {"public", "sponsor-period"} or
+    if (not isinstance(release, dict) or not isinstance(release.get("id"), str) or
+            not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", release["id"]) or
+            release.get("state") not in ("public", "sponsor-period") or
             not re.fullmatch(r"getpatched/packaging-(?:libxml2|libarchive|libpng1\.6|libgit2|tiff|poppler|c-ares|brotli)", str(release.get("repository", ""))) or
             not re.fullmatch(tag_pattern, str(release.get("tag", ""))) or
             not re.fullmatch(r"[a-f0-9]{40}", str(release.get("source_commit", "")))):

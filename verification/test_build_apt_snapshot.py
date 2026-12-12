@@ -438,16 +438,18 @@ class SnapshotAssemblyContract(unittest.TestCase):
         self.assertIn("Snapshot assembly failed for focal: early download failed", diagnostics.getvalue())
 
     def test_malformed_worker_inventory_fails_only_the_affected_suite(self):
-        def fetch(_endpoint, channel, suite, _architecture):
-            releases = [None] if suite == "focal" and channel == "early" else []
-            return {"releases": releases, "active_snapshot": None}
+        for malformed in (None, dict(release_record(), state=[]), dict(release_record(), id=123)):
+            def fetch(_endpoint, channel, suite, _architecture):
+                releases = [malformed] if suite == "focal" and channel == "early" else []
+                return {"releases": releases, "active_snapshot": None}
 
-        with patch.object(BUILD, "fetch_inventory", side_effect=fetch) as inventory, \
-             redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as diagnostics:
-            result = BUILD.assemble_targets("https://repo.getpatched.dev")
-        self.assertEqual(result, ([], ["focal"]))
-        self.assertEqual(inventory.call_count, 8)
-        self.assertIn("invalid pilot package record", diagnostics.getvalue())
+            with self.subTest(malformed=malformed), \
+                 patch.object(BUILD, "fetch_inventory", side_effect=fetch) as inventory, \
+                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as diagnostics:
+                result = BUILD.assemble_targets("https://repo.getpatched.dev")
+                self.assertEqual(result, ([], ["focal"]))
+                self.assertEqual(inventory.call_count, 8)
+                self.assertIn("invalid pilot package record", diagnostics.getvalue())
 
     def test_workflow_build_with_no_changes_returns_no_signing_work(self):
         with patch.object(BUILD, "fetch_inventory", return_value={"releases": [], "active_snapshot": None}), \
