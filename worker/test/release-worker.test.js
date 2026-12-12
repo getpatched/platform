@@ -1291,13 +1291,10 @@ test("early package URLs continue anonymously through the immutable public relea
   };
   const bucket = new MemoryBucket({ "release-state/libxml2-1-2-3.json": record });
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    assert.equal(String(url), "https://api.github.com/repos/getpatched/packaging-libxml2/releases/901/assets");
-    return Response.json([{ name: "libxml2_1.2.3_amd64.deb", browser_download_url: "https://github.com/getpatched/packaging-libxml2/releases/download/getpatched/1.2.3/libxml2_1.2.3_amd64.deb" }]);
-  };
+  globalThis.fetch = async () => { throw new Error("asset routing must not call the GitHub API"); };
   try {
     const response = await gateway.fetch(new Request("https://early.getpatched.dev/early/releases/libxml2-1-2-3/assets/libxml2_1.2.3_amd64.deb"), {
-      RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only",
+      RELEASES: bucket,
     });
     assert.equal(response.status, 302);
     assert.equal(response.headers.get("location"), "https://github.com/getpatched/packaging-libxml2/releases/download/getpatched/1.2.3/libxml2_1.2.3_amd64.deb");
@@ -1316,18 +1313,9 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
   };
   const bucket = new MemoryBucket({ "release-state/libxml2-1-2-3.json": record });
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    const value = String(url);
-    if (value.endsWith("/releases/901/assets")) {
-      return Response.json([{ name: binaryName, browser_download_url: `https://github.com/getpatched/packaging-libxml2/releases/download/getpatched/1.2.3/${binaryName}` }]);
-    }
-    if (value.endsWith("/releases/902/assets")) {
-      return Response.json([{ name: sourceName, browser_download_url: `https://github.com/getpatched/packaging-libxml2/releases/download/getpatched-source/1.2.3/${sourceName}` }]);
-    }
-    throw new Error(`unexpected GitHub URL ${value}`);
-  };
+  globalThis.fetch = async () => { throw new Error("asset routing must not call the GitHub API"); };
   try {
-    const env = { RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" };
+    const env = { RELEASES: bucket };
     const binary = await gateway.fetch(new Request(`https://repo.getpatched.dev/pool/main/l/libxml2/${binaryName}`), env);
     assert.equal(binary.status, 302);
     assert.equal(binary.headers.get("location"), `https://github.com/getpatched/packaging-libxml2/releases/download/getpatched/1.2.3/${binaryName}`);
@@ -1386,7 +1374,7 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
       ...record, state: "public", public_release_id: 901,
     } });
     const afterPromotion = await gateway.fetch(new Request(`https://repo.getpatched.dev/pool/main/l/libxml2/${binaryName}`), {
-      RELEASES: promoted, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only",
+      RELEASES: promoted,
     });
     assert.equal(afterPromotion.status, 302);
     assert.equal(afterPromotion.headers.get("location"), `https://github.com/getpatched/packaging-libxml2/releases/download/getpatched/1.2.3/${binaryName}`);
@@ -1394,27 +1382,59 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("identical original source tarballs shared by successive releases resolve unambiguously", async () => {
+test("public pool URLs need no GitHub credentials and preserve release tag and filename encoding", async () => {
+  const version = "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1";
+  const binaryName = `libxml2_${version}_amd64.deb`;
+  const sourceName = `libxml2_${version}.dsc`;
+  const record = {
+    id: "libxml2-focal", state: "public", repository: "getpatched/packaging-libxml2",
+    tag: `getpatched/ubuntu-focal-amd64/${version}`, sponsor_delay_hours: 168,
+    public_release_id: 901, source_release_id: 902,
+    source_release_tag: `getpatched-source/ubuntu-focal-amd64/${version}`,
+    required_assets: [{ name: binaryName, sha256: "a".repeat(64), r2_key: "staging/libxml2/binary" }],
+    source_assets: [{ name: sourceName, sha256: "b".repeat(64), r2_key: "staging/libxml2/source" }],
+  };
+  const stateKey = "release-state/libxml2-focal.json";
+  const bucket = new MemoryBucket({ [stateKey]: record });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("asset routing must not call the GitHub API"); };
+  try {
+    const base = "https://repo.getpatched.dev/pool/main/l/libxml2/";
+    for (const [name, tag] of [[binaryName, "getpatched"], [sourceName, "getpatched-source"]]) {
+      const response = await gateway.fetch(new Request(base + encodeURIComponent(name), { method: "HEAD" }), { RELEASES: bucket });
+      assert.equal(response.status, 302);
+      assert.equal(response.headers.get("location"),
+        `https://github.com/getpatched/packaging-libxml2/releases/download/${tag}/ubuntu-focal-amd64/${encodeURIComponent(version)}/${encodeURIComponent(name)}`);
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    }
+    const mismatched = new MemoryBucket({ [stateKey]: { ...record, source_release_tag: "getpatched-source/other" } });
+    const response = await gateway.fetch(new Request(base + encodeURIComponent(sourceName)), { RELEASES: mismatched });
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get("location"), null);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("an earlier prepared release cannot shadow an identical published source tarball", async () => {
   const name = "libarchive_3.4.0.orig.tar.gz";
   const digest = "b".repeat(64);
   const records = [1, 2].map((revision) => ({
-    id: `libarchive-getpatched${revision}`, state: "public", repository: "getpatched/packaging-libarchive",
-    tag: `getpatched/3.4.0-2ubuntu1.5+getpatched${revision}`, source_release_id: 900 + revision, sponsor_delay_hours: 0,
+    id: `libarchive-getpatched${revision}`, state: revision === 1 ? "prepared" : "public",
+    repository: "getpatched/packaging-libarchive",
+    tag: `getpatched/3.4.0-2ubuntu1.5+getpatched${revision}`,
+    source_release_id: revision === 1 ? undefined : 902, sponsor_delay_hours: 0,
     required_assets: [{ name: `libarchive13_getpatched${revision}_amd64.deb`, sha256: "a".repeat(64), r2_key: `staging/libarchive-getpatched${revision}/binary` }],
     source_assets: [{ name, sha256: digest, r2_key: `staging/libarchive-getpatched${revision}/source` }],
   }));
   const bucket = new MemoryBucket(Object.fromEntries(records.map((record) => [`release-state/${record.id}.json`, record])));
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url) => {
-    const releaseId = String(url).match(/\/releases\/(\d+)\/assets$/)?.[1];
-    if (!["901", "902"].includes(releaseId)) throw new Error(`Unexpected GitHub request: ${String(url)}`);
-    return Response.json([{ name, browser_download_url: `https://github.com/getpatched/packaging-libarchive/releases/download/source/${name}` }]);
-  };
+  globalThis.fetch = async () => { throw new Error("asset routing must not call the GitHub API"); };
   try {
     const response = await gateway.fetch(new Request(`https://repo.getpatched.dev/pool/main/l/libarchive/${name}`), {
-      RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only",
+      RELEASES: bucket,
     });
     assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"),
+      `https://github.com/getpatched/packaging-libarchive/releases/download/getpatched-source/3.4.0-2ubuntu1.5%2Bgetpatched2/${name}`);
   } finally { globalThis.fetch = originalFetch; }
 });
 

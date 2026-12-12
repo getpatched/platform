@@ -1,5 +1,11 @@
 # GetPatched evidence index
 
+## Public APT pool dependency failure — 12 December 2026 UTC
+
+At 11:10 UTC both public Ubuntu `InRelease` hashes still matched the verified baseline. Separate verification authenticated `InRelease` and `Release.gpg` and both signed indexes on Focal and Jammy. At 11:13 UTC, a sample binary from each of the four published package and suite combinations returned HTTP 500 from the pool route. The response identified a GitHub HTTP 403 while the Worker listed assets on an existing public release. The diagnostic confirmed the Worker failed before redirecting the client. A separate GitHub CLI read at 11:09 UTC reported exhausted REST quota for its authenticated identity. The Worker's response did not include GitHub rate-limit headers, so its exact reason for the 403 is unconfirmed.
+
+The already-public immutable GitHub releases have stable tag-based download URLs. The Worker can redirect to those URLs using the stored release manifest and validated tag, without a GitHub API call on the public download path. Production signing and snapshot state do not need to change to restore access. A pre-deadline read confirmed the exact Focal libxml2 source release and all three hashes while the binary tag remained inaccessible. All 11 anonymous sponsor denial checks passed.
+
 ## Signed source retrieval in Package CI — 12 December 2026 UTC
 
 The shared workflow now builds a Debian source descriptor and packaging archive, indexes them with the pinned original archives, and uses an isolated target client to retrieve the exact candidate through signed APT. The client requires regular downloaded files, compares them with the build output, and retains their SHA-256 digests. The disposable repository, signing key, binaries, and source packages stay in the CI workspace. Independent review checked the exact merged tree and exercised an offline epoch-versioned fixture with a detached original signature. The fixture tests also rejected unsigned metadata, a wrong exact version, and changed archive bytes. [Shared tooling PR](https://github.com/getpatched/actions/pull/13) · [Hosted tooling checks](https://github.com/getpatched/actions/actions/runs/48961664562)
