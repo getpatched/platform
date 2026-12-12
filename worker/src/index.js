@@ -315,6 +315,13 @@ function snapshotBuildKey(channel, id) {
   return `repository-snapshot-builds/${channel}/${id}.json`;
 }
 
+async function snapshotPayloadExists(bucket, manifestKey) {
+  const prefix = `${manifestKey.slice(0, -5)}/`;
+  const page = await bucket.list({ prefix, limit: 1 });
+  if (!page || !Array.isArray(page.objects) || typeof page.truncated !== "boolean") throw new Error("R2 returned an invalid snapshot payload listing");
+  return page.objects.length > 0 || page.truncated;
+}
+
 function snapshotBuildFilePath(value, suite = "focal") {
   if (!Object.hasOwn(REPOSITORY_TARGETS, suite)) return false;
   const root = `dists/${suite}`;
@@ -926,6 +933,9 @@ async function registerRepositorySnapshotBuild(request, env, channel) {
     if (await snapshotWasActivated(env, channel, target, body.id)) {
       return json({ error: "snapshot build ID has already been activated" }, 409);
     }
+    if (await snapshotPayloadExists(env.RELEASES, key) || await snapshotPayloadExists(env.RELEASES, snapshotKey(channel, body.id))) {
+      return json({ error: "snapshot build ID has existing payloads without a manifest" }, 409);
+    }
     await assertLease();
     const saved = await writeRecord(env.RELEASES, key, record, null);
     return saved ? json({ id: body.id, channel, files: files.length }, 201) : json({ error: "snapshot build id already exists" }, 409);
@@ -1140,7 +1150,8 @@ async function validateSnapshotSignatureFiles(signatureFiles, files, suite) {
 
 async function saveRepositorySnapshot(env, channel, key, snapshot, body, assertLease) {
   const prior = await readRecord(env.RELEASES, key);
-  const binding = prior?.record ?? (await readRecord(env.RELEASES, snapshotBuildKey(channel, body.id)))?.record;
+  const buildKey = snapshotBuildKey(channel, body.id);
+  const binding = prior?.record ?? (await readRecord(env.RELEASES, buildKey))?.record;
   const hasBinding = Boolean(binding && Object.hasOwn(binding, "active_pointer_etag"));
   if ((snapshot.signature_files || Object.hasOwn(body, "active_pointer_etag")) &&
       (!hasBinding || !Object.hasOwn(body, "active_pointer_etag") || body.active_pointer_etag !== binding.active_pointer_etag)) {
@@ -1156,6 +1167,9 @@ async function saveRepositorySnapshot(env, channel, key, snapshot, body, assertL
   }
   if (await snapshotWasActivated(env, channel, snapshot, body.id)) {
     return json({ error: "snapshot ID has already been activated" }, 409);
+  }
+  if (await snapshotPayloadExists(env.RELEASES, key) || (!binding && await snapshotPayloadExists(env.RELEASES, buildKey))) {
+    return json({ error: "snapshot ID has existing payloads without a manifest" }, 409);
   }
   await assertLease();
   const saved = await writeRecord(env.RELEASES, key, snapshot, null);

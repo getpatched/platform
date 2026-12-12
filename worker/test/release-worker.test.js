@@ -2079,14 +2079,18 @@ test("protected retention keeps the active snapshot and five rollback snapshots 
     const history = bucket.entries.get("repository-history/public.json");
     bucket.entries.set("repository-history/public.json", { ...history, value: { ...history.value, completed_build_ids: [completedId] } });
     const builderAuthorization = `Bearer ${signedOidcToken(privateKey, { ...claims, environment: "getpatched-index-build" }, privateKey, keyId)}`;
+    const manifestlessId = buildIdAt(Date.now() + 4 * 60_000, 209);
+    bucket.blobs.set(`repository-snapshots/public/${manifestlessId}/${files[0].path}`, { bytes: Buffer.from("x") });
     for (const [prefix, paths, authorization] of [
       ["repository-snapshots", files, signerAuthorization], ["repository-snapshot-builds", buildFiles, builderAuthorization],
     ]) {
-      const replay = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/${prefix}/public`, {
-        method: "POST", headers: { authorization }, body: JSON.stringify({ id: completedId, release_ids: ["pilot"], files: paths }),
-      }), env);
-      assert.equal(replay.status, 409);
-      assert.match((await replay.json()).error, /already been activated/);
+      for (const [id, reason] of [[completedId, /already been activated/], [manifestlessId, /existing payloads without a manifest/]]) {
+        const replay = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/${prefix}/public`, {
+          method: "POST", headers: { authorization }, body: JSON.stringify({ id, release_ids: ["pilot"], files: paths }),
+        }), env);
+        assert.equal(replay.status, 409);
+        assert.match((await replay.json()).error, reason);
+      }
     }
   } finally { globalThis.fetch = originalFetch; }
 });
