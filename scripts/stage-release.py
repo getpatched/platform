@@ -61,7 +61,8 @@ def call(endpoint, method, body=None, path=None):
                         "release repository preflight failed: check immutable releases and the Worker release credential's "
                         "repository scope and Administration read permission. Confirm the source-tag ruleset exposes an "
                         "empty bypass_actors list to that credential and any existing source-release tag points to "
-                        "the verified commit. See docs/operations-runbook.md"
+                        "the verified commit. If the named ruleset restricts tag creation, the exact source tag must "
+                        "already exist. See docs/operations-runbook.md"
                     ) from None
                 if error.code == 503 and method == "POST" and endpoint.endswith("/internal/releases"):
                     retry_after = error.headers.get("retry-after", "") if error.headers else ""
@@ -69,7 +70,7 @@ def call(endpoint, method, body=None, path=None):
                         rate_limit_delay = max(60, rate_limit_delay * 2, int(retry_after))
                         delay = max(delay, rate_limit_delay)
                         if delay > 120 or attempt == 4:
-                            raise RuntimeError(f"GitHub rate limited release registration. Retry in at least {delay} seconds") from None
+                            raise RuntimeError(f"GitHub asked to pause release registration. Retry in at least {delay} seconds") from None
                 if error.code not in (429, 500, 502, 503, 504) or attempt == 4:
                     raise RuntimeError(f"private staging request returned HTTP {error.code}") from None
         except (urllib.error.URLError, TimeoutError) as error:

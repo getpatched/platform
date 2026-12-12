@@ -2333,6 +2333,7 @@ test("release gate requires the named successful package job and exact tested so
   let immutablePolicy = { enabled: false };
   let immutableStatus = 403;
   let releaseTagStatus = 200;
+  let actionsStatus = 200;
   let immutableNetworkFailure = false;
   let immutableHeaders = {};
   let immutableOverride;
@@ -2362,6 +2363,7 @@ test("release gate requires the named successful package job and exact tested so
     }
     if (String(url).endsWith("/rulesets/17")) return Response.json(tagRuleset);
     if (String(url).endsWith("/actions/runs/456")) {
+      if (actionsStatus !== 200) return Response.json({ message: "private upstream details" }, { status: actionsStatus, headers: { "retry-after": "75" } });
       return Response.json({
         id: 456, event: "workflow_dispatch", conclusion: "success", head_branch: "main",
         path: ".github/workflows/package-verification.yml",
@@ -2471,6 +2473,13 @@ test("release gate requires the named successful package job and exact tested so
     immutableNetworkFailure = true;
     assert.equal((await register()).status, 503);
     immutableNetworkFailure = false;
+    immutableStatus = 503;
+    immutableHeaders = { "retry-after": "75" };
+    const outage = await register();
+    assert.equal(outage.status, 503);
+    assert.equal(outage.headers.get("retry-after"), "75");
+    assert.deepEqual(await outage.json(), { error: "GitHub release repository protection check is temporarily unavailable" });
+    immutableHeaders = {};
     immutableStatus = 200;
     assert.notEqual((await register()).status, 201, "repository protection checks do not replace provenance checks");
     assert.equal(env.RELEASES.entries.size, 0);
@@ -2486,6 +2495,13 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(sourceTagThrottled.headers.get("retry-after"), "60");
     assert.equal(env.RELEASES.entries.size, 0);
     sourceReleaseTagStatus = 200;
+    releaseTagStatus = 429;
+    const provenanceThrottle = await register();
+    assert.equal(provenanceThrottle.status, 503);
+    assert.equal(provenanceThrottle.headers.get("retry-after"), "60");
+    assert.deepEqual(await provenanceThrottle.json(), { error: "GitHub rate limited the release provenance check" });
+    assert.equal(env.RELEASES.entries.size, 0);
+    releaseTagStatus = 200;
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
     sourceReleaseCommit = "f".repeat(40);
@@ -2509,6 +2525,13 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(replay.status, 200);
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    actionsStatus = 503;
+    const replayOutage = await register();
+    assert.equal(replayOutage.status, 503);
+    assert.equal(replayOutage.headers.get("retry-after"), "75");
+    assert.deepEqual(await replayOutage.json(), { error: "GitHub release provenance check is temporarily unavailable" });
+    assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
+    actionsStatus = 200;
     assert.equal(calls.filter((path) => path.includes("/immutable-releases") || path.includes("/rulesets")).length, preflightCalls);
 
     target.repository = { enabled: true };

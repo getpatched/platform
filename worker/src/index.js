@@ -2553,7 +2553,7 @@ async function verifySignedSourceTag(env, repository, tag, sourceCommit, sourceB
     variables: { owner, name, oid: object.sha },
   });
   const signerResponse = await githubGraphqlRequest(env, signerRequest);
-  if (!signerResponse.ok) throw new Error(`GitHub signer lookup returned ${signerResponse.status}`);
+  if (!signerResponse.ok) throw await githubHttpError(signerResponse, `GitHub signer lookup returned ${signerResponse.status}`);
   const signerPayload = await signerResponse.json();
   if (signerPayload.errors?.length) throw new Error("GitHub signer lookup failed");
   const signedTag = signerPayload.data?.repository?.object;
@@ -2658,15 +2658,9 @@ async function registerRelease(request, env) {
       }
     } catch (error) {
       existing = await readRecord(env.RELEASES, key);
-      if (!existing && error.githubRetryAfter !== undefined) {
-        const response = json({ error: "GitHub rate limited the release repository protection check" }, 503);
-        response.headers.set("retry-after", String(error.githubRetryAfter));
-        return response;
-      }
       if (!existing) {
-        if (error instanceof TypeError || error.githubStatus === 408 || error.githubStatus >= 500) {
-          throw requestError("GitHub release repository protection check is temporarily unavailable", 503);
-        }
+        const retry = registrationGithubRetry(error, "release repository protection check");
+        if (retry) return retry;
         throw requestError("GitHub release repository protections could not be verified with the Worker release credential", 412);
       }
     }
@@ -2687,6 +2681,19 @@ async function registerRelease(request, env) {
     };
   });
   return json({ id: record.id, state: next.state, replay: true }, 200);
+}
+
+function registrationGithubRetry(error, operation) {
+  if (error.githubRetryAfter !== undefined) {
+    const message = error.githubRateLimited ? `GitHub rate limited the ${operation}` : `GitHub ${operation} is temporarily unavailable`;
+    const response = json({ error: message }, 503);
+    response.headers.set("retry-after", String(error.githubRetryAfter));
+    return response;
+  }
+  if (error.githubStatus === 408 || error.githubStatus >= 500 || error.githubNetworkFailure) {
+    return json({ error: `GitHub ${operation} is temporarily unavailable` }, 503);
+  }
+  return null;
 }
 
 async function uploadReleaseAsset(request, env, id, name, kind = "binary") {
@@ -2762,7 +2769,7 @@ function githubHeaders(env, purpose) {
 }
 
 async function githubRequest(env, path, options = {}, purpose = "release") {
-  const response = await fetch(`${env.GITHUB_API}${path}`, {
+  const response = await githubFetch(`${env.GITHUB_API}${path}`, {
     ...options,
     headers: { ...githubHeaders(env, purpose), ...options.headers },
   });
@@ -2770,19 +2777,32 @@ async function githubRequest(env, path, options = {}, purpose = "release") {
   return response;
 }
 
+async function githubFetch(url, options) {
+  try { return await fetch(url, options); }
+  catch {
+    const error = new Error("GitHub request failed");
+    error.githubNetworkFailure = true;
+    throw error;
+  }
+}
+
 async function githubHttpError(response, message) {
   const error = new Error(message);
   error.githubStatus = response.status;
+  const retryAfter = response.headers.get("retry-after") || "";
+  const retryDate = retryAfter && !/^\d+$/.test(retryAfter) ? Date.parse(retryAfter) : NaN;
+  const explicit = /^\d{1,9}$/.test(retryAfter) ? Number(retryAfter)
+    : Number.isFinite(retryDate) ? Math.ceil((retryDate - Date.now()) / 1000) : 0;
+  if ((response.status === 408 || response.status >= 500) && explicit > 0) {
+    error.githubRetryAfter = explicit;
+  }
   if (response.status === 403 || response.status === 429) {
     const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
-    const retryAfter = response.headers.get("retry-after") || "";
     if (response.status === 429 || exhausted || retryAfter ||
         /rate limit/i.test((await response.json().catch(() => null))?.message ?? "")) {
       const reset = exhausted ? Number(response.headers.get("x-ratelimit-reset")) : 0;
-      const retryDate = retryAfter && !/^\d+$/.test(retryAfter) ? Date.parse(retryAfter) : NaN;
-      const explicit = /^\d{1,9}$/.test(retryAfter) ? Number(retryAfter)
-        : Number.isFinite(retryDate) ? Math.ceil((retryDate - Date.now()) / 1000) : 0;
       const resetDelay = Number.isSafeInteger(reset) ? reset - Math.floor(Date.now() / 1000) : 0;
+      error.githubRateLimited = true;
       error.githubRetryAfter = Math.max(explicit, resetDelay, 0) || 60;
     }
   }
@@ -2794,13 +2814,13 @@ async function githubGraphqlRequest(env, body, purpose = "release") {
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     let response;
     try {
-      response = await fetch(`${env.GITHUB_API}/graphql`, {
+      response = await githubFetch(`${env.GITHUB_API}/graphql`, {
         method: "POST",
         headers: { ...githubHeaders(env, purpose), "content-type": "application/json" },
         body,
       });
-    } catch {
-      if (attempt === maxAttempts - 1) throw new Error("GitHub GraphQL request failed after transient retries");
+    } catch (error) {
+      if (attempt === maxAttempts - 1 || !error.githubNetworkFailure) throw error;
       await new Promise((resolve) => setTimeout(resolve, 200 * (attempt + 1)));
       continue;
     }
@@ -2812,6 +2832,7 @@ async function githubGraphqlRequest(env, body, purpose = "release") {
     const retryAfterMs = retryAfterSeconds !== null
       ? retryAfterSeconds * 1000
       : Number.isFinite(retryAfterDate) ? Math.max(0, retryAfterDate - Date.now()) : 0;
+    if (response.status === 429 && (retryAfterMs === 0 || response.headers.get("x-ratelimit-remaining") === "0")) return response;
     if (retryAfterMs > 2000) return response;
     const delayMs = Math.min(2000, Math.max(200 * (attempt + 1), retryAfterMs));
     await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -2933,7 +2954,7 @@ async function requireSourceTagProtection(env, repository) {
 async function verifySourceReleaseTag(env, record, required) {
   const tagName = sourceReleaseTag(record);
   const tagPath = tagName.split("/").map(encodeURIComponent).join("/");
-  const response = await fetch(`${env.GITHUB_API}/repos/${record.repository}/git/ref/tags/${tagPath}`, {
+  const response = await githubFetch(`${env.GITHUB_API}/repos/${record.repository}/git/ref/tags/${tagPath}`, {
     headers: githubHeaders(env, "release"),
   });
   if (response.status === 404 && !required) return false;
@@ -3555,7 +3576,9 @@ export default {
     }
     if (request.method === "POST" && url.pathname === "/internal/releases") {
       try { return await registerRelease(request, env); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
+      catch (error) {
+        return registrationGithubRetry(error, "release provenance check") || json({ error: String(error.message || error) }, error.status || 400);
+      }
     }
     if (url.pathname.startsWith("/api/")) {
       if (url.pathname.endsWith(".json")) return notFoundJson(request);
