@@ -125,6 +125,7 @@ class PreviewAptContract(unittest.TestCase):
         config = json.loads((ROOT / "packages.json").read_text())
         for target in config["targets"].values():
             self.assertIn(f"suite: {target['codename']}\n            image: {target['baseImage']}", verify_job)
+        self.assertRegex(verify_job, r"apt-get install [^\n]*\bgpgv\b")
         self.assertIn("environment: getpatched-apt-preview", verify_job)
         self.assertNotIn("old-releases.ubuntu.com", verify_job)
         self.assertNotIn("sed -i", verify_job)

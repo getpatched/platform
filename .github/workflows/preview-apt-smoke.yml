@@ -142,7 +142,7 @@ jobs:
       - name: Install clean-client verification tools
         run: |
           apt-get update --error-on=any
-          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends ca-certificates curl dpkg-dev gnupg
+          DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends ca-certificates curl dpkg-dev gnupg gpgv
       - name: Verify preview key, signature, package installation, and source retrieval
         shell: bash
         run: |
