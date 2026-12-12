@@ -2765,25 +2765,27 @@ async function githubRequest(env, path, options = {}, purpose = "release") {
     ...options,
     headers: { ...githubHeaders(env, purpose), ...options.headers },
   });
-  if (!response.ok) {
-    const error = new Error(`GitHub API returned ${response.status} for ${path}`);
-    error.githubStatus = response.status;
-    if (response.status === 403 || response.status === 429) {
-      const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
-      const retryAfter = response.headers.get("retry-after") || "";
-      if (response.status === 429 || exhausted || retryAfter ||
-          /rate limit/i.test((await response.json().catch(() => null))?.message ?? "")) {
-        const reset = exhausted ? Number(response.headers.get("x-ratelimit-reset")) : 0;
-        const retryDate = retryAfter && !/^\d+$/.test(retryAfter) ? Date.parse(retryAfter) : NaN;
-        const explicit = /^\d{1,9}$/.test(retryAfter) ? Number(retryAfter)
-          : Number.isFinite(retryDate) ? Math.ceil((retryDate - Date.now()) / 1000) : 0;
-        const resetDelay = Number.isSafeInteger(reset) ? reset - Math.floor(Date.now() / 1000) : 0;
-        error.githubRetryAfter = Math.max(explicit, resetDelay, 0) || 60;
-      }
-    }
-    throw error;
-  }
+  if (!response.ok) throw await githubHttpError(response, `GitHub API returned ${response.status} for ${path}`);
   return response;
+}
+
+async function githubHttpError(response, message) {
+  const error = new Error(message);
+  error.githubStatus = response.status;
+  if (response.status === 403 || response.status === 429) {
+    const exhausted = response.headers.get("x-ratelimit-remaining") === "0";
+    const retryAfter = response.headers.get("retry-after") || "";
+    if (response.status === 429 || exhausted || retryAfter ||
+        /rate limit/i.test((await response.json().catch(() => null))?.message ?? "")) {
+      const reset = exhausted ? Number(response.headers.get("x-ratelimit-reset")) : 0;
+      const retryDate = retryAfter && !/^\d+$/.test(retryAfter) ? Date.parse(retryAfter) : NaN;
+      const explicit = /^\d{1,9}$/.test(retryAfter) ? Number(retryAfter)
+        : Number.isFinite(retryDate) ? Math.ceil((retryDate - Date.now()) / 1000) : 0;
+      const resetDelay = Number.isSafeInteger(reset) ? reset - Math.floor(Date.now() / 1000) : 0;
+      error.githubRetryAfter = Math.max(explicit, resetDelay, 0) || 60;
+    }
+  }
+  return error;
 }
 
 async function githubGraphqlRequest(env, body, purpose = "release") {
@@ -2934,7 +2936,7 @@ async function verifySourceReleaseTag(env, record, required) {
     headers: githubHeaders(env, "release"),
   });
   if (response.status === 404 && !required) return false;
-  if (!response.ok) throw new Error(`source release tag lookup returned ${response.status}`);
+  if (!response.ok) throw await githubHttpError(response, `source release tag lookup returned ${response.status}`);
   const ref = await response.json();
   let object = ref.object;
   for (let depth = 0; object?.type === "tag" && depth < 5; depth += 1) {

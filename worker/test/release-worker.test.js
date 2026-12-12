@@ -2336,7 +2336,7 @@ test("release gate requires the named successful package job and exact tested so
   let immutableNetworkFailure = false;
   let immutableHeaders = {};
   let immutableOverride;
-  let sourceReleaseTagExists = false;
+  let sourceReleaseTagStatus = 404;
   const tagRuleset = {
     target: "tag", enforcement: "active", bypass_actors: [{ actor_id: 1 }],
     conditions: { ref_name: { include: ["refs/tags/getpatched-source/*", "refs/tags/getpatched-source/**/*"], exclude: [] } },
@@ -2374,9 +2374,9 @@ test("release gate requires the named successful package job and exact tested so
       return Response.json({ jobs: [{ id: 9, name: "package (libxml2)", run_attempt: 2, conclusion: "success" }] });
     }
     if (String(url).endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
-      return sourceReleaseTagExists
+      return sourceReleaseTagStatus === 200
         ? Response.json({ ref: "refs/tags/getpatched-source/1.2.3", object: { type: "commit", sha: "b".repeat(40) } })
-        : Response.json({}, { status: 404 });
+        : Response.json({}, { status: sourceReleaseTagStatus });
     }
     if (String(url).endsWith("/git/ref/tags/getpatched/1.2.3")) {
       return Response.json({ ref: "refs/tags/getpatched/1.2.3", object: { type: "tag", sha: "d".repeat(40) } }, { status: releaseTagStatus });
@@ -2477,7 +2477,14 @@ test("release gate requires the named successful package job and exact tested so
     tagRuleset.rules.push({ type: "creation" });
     assert.equal((await register()).status, 412, "a required source tag that cannot be created blocks registration");
     assert.equal(env.RELEASES.entries.size, 0);
-    sourceReleaseTagExists = true;
+    sourceReleaseTagStatus = 503;
+    assert.equal((await register()).status, 503);
+    sourceReleaseTagStatus = 429;
+    const sourceTagThrottled = await register();
+    assert.equal(sourceTagThrottled.status, 503);
+    assert.equal(sourceTagThrottled.headers.get("retry-after"), "60");
+    assert.equal(env.RELEASES.entries.size, 0);
+    sourceReleaseTagStatus = 200;
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
     assert.equal(authorizations.get("https://api.github.com/repos/getpatched/packaging-libxml2/immutable-releases"), "Bearer release-only");
