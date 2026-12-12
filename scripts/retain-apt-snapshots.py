@@ -28,6 +28,10 @@ def retain(endpoint, channels):
                        "deleted_builds", "pending_builds", "deleted_objects")
         if (not isinstance(counts, dict) or any(type(counts.get(name)) is not int or counts[name] < 0 for name in count_names)):
             raise RuntimeError(f"Worker returned invalid retention counts for {channel}")
+        orphan_counts = ("swept_orphan_prefixes", "pending_orphan_prefixes")
+        if any(name in counts for name in orphan_counts) and any(
+                type(counts.get(name)) is not int or counts[name] < 0 for name in orphan_counts):
+            raise RuntimeError(f"Worker returned invalid orphan cleanup counts for {channel}")
     if result.get("rollback_snapshots_kept_per_channel") != 5:
         raise RuntimeError("Worker returned an unexpected rollback retention policy")
     return result
@@ -44,6 +48,8 @@ def main():
     for channel in channels:
         counts = result["channels"][channel]
         print(f"{channel}: kept {counts['retained_snapshots']} snapshots and {counts['retained_builds']} recent builds; removed {counts['deleted_snapshots']} snapshots and {counts['deleted_builds']} stale builds; pending {counts['pending_snapshots']} snapshots and {counts['pending_builds']} builds")
+        if "swept_orphan_prefixes" in counts:
+            print(f"{channel}: swept {counts['swept_orphan_prefixes']} orphaned prefixes; pending {counts['pending_orphan_prefixes']}")
 
 
 if __name__ == "__main__":
