@@ -92,7 +92,7 @@ jobs:
           GETPATCHED_PREVIEW_SIGNING_KEY_ARMORED: ${{ secrets.GETPATCHED_PREVIEW_SIGNING_KEY_ARMORED }}
           GETPATCHED_PREVIEW_SIGNING_FINGERPRINT: ${{ vars.GETPATCHED_PREVIEW_SIGNING_FINGERPRINT }}
         run: python3 scripts/sign-preview-apt.py --repository preview-repository
-      - name: Upload immutable preview files, then atomically activate signed metadata
+      - name: Upload preview files before either signature format
         id: upload
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.GETPATCHED_PREVIEW_R2_ACCESS_KEY_ID }}
@@ -105,8 +105,10 @@ jobs:
           test -n "$GETPATCHED_PREVIEW_R2_ENDPOINT"
           bucket="s3://getpatched-apt-preview"
           repository_prefix="$bucket/runs/${GITHUB_RUN_ID}/${GITHUB_RUN_ATTEMPT}"
-          aws s3 cp preview-repository/ "$repository_prefix/" --recursive --exclude 'dists/*/InRelease' --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
+          aws s3 cp preview-repository/ "$repository_prefix/" --recursive \
+            --exclude 'dists/*/InRelease' --exclude 'dists/*/Release.gpg' --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
           for suite in focal jammy bookworm trixie; do
+            aws s3 cp "preview-repository/dists/$suite/Release.gpg" "$repository_prefix/dists/$suite/Release.gpg" --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
             aws s3 cp "preview-repository/dists/$suite/InRelease" "$repository_prefix/dists/$suite/InRelease" --endpoint-url "$GETPATCHED_PREVIEW_R2_ENDPOINT"
           done
           printf 'repository_base=https://preview.getpatched.dev/runs/%s/%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
