@@ -65,3 +65,52 @@ class RecipeDirectory(unittest.TestCase):
         patch["kind"] = "build-compatibility"
         with self.assertRaises(ValueError):
             patch_summary(dict(**patch, cves=["CVE-2026-1234"]), lambda path: b"content")
+
+    def test_preferred_branch_replaces_default_but_keeps_other_patch_bytes(self):
+        import hashlib
+        import tempfile
+        from recipe_directory import git, inventory
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "packaging-example"
+            repo.mkdir()
+            git(repo, "init", "-q", "-b", "main")
+            key = "debian-bookworm-amd64"
+            profile = json.loads((ROOT / "packages.json").read_text())["targets"][key]
+            path = "targets/debian/bookworm-amd64.json"
+
+            def write(name, data):
+                dest = repo / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(json.dumps(data))
+
+            write("package-manifest.json", dict(
+                schemaVersion=3, project={"repository": "getpatched/packaging-example"},
+                package={"source": "example"}, patchMetadata="patches/metadata.json",
+                targets=[dict(id=key, file=path)]))
+            write(".github/workflows/package-ci.yml", {})
+            write(path, dict(id=key, base=dict(**profile, release="12"), patches=["fix"],
+                             source={"version": "1"}, supportedSourceVersions=["1"],
+                             packageVersion="1+getpatched1", releaseSerial=1))
+
+            def revision(content):
+                digest = hashlib.sha256(content).hexdigest()
+                write("patches/metadata.json", {"patches": [dict(
+                    id="fix", kind="security", file="fix.patch", title="Example",
+                    cves=["CVE-2026-1234"], sha256=digest, appliesTo=[dict(target=key, sourceVersion="1")])]})
+                (repo / "patches/fix.patch").write_bytes(content)
+                git(repo, "add", ".")
+                git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "commit", "-q", "--no-gpg-sign", "-m", "fixture")
+                return digest
+
+            old = revision(b"original")
+            fallback, = inventory(repo, "main", {key: profile})
+            self.assertEqual(fallback["branch"], "main")
+            git(repo, "checkout", "-q", "-b", profile["sourceBranch"])
+            new = revision(b"updated")
+            current, history = inventory(repo, "main", {key: profile})
+            self.assertEqual(current["branch"], profile["sourceBranch"])
+            self.assertEqual(current["patches"][0]["sha256"], new)
+            self.assertEqual(history["state"], "unselected")
+            self.assertEqual(history["patches"][0]["sha256"], old)
+            self.assertEqual(history["patches"][0]["commit"], fallback["commit"])
