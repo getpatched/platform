@@ -1,5 +1,11 @@
 # GetPatched implementation status
 
+## Libarchive builds on maintained branches — 12 December 2026 UTC
+
+Package CI now starts on pushes to `getpatched/focal` and `getpatched/debian-trixie`. The automatic runs on both merge commits passed the Ubuntu Focal and Debian Trixie amd64 builds, tests, and temporary signed installs. The weekly schedule still checks source and dependency drift. [Focal push run](https://github.com/getpatched/packaging-libarchive/actions/runs/48933169440) · [Trixie push run](https://github.com/getpatched/packaging-libarchive/actions/runs/48933168491)
+
+The 04:51 UTC read-only inventory found three public Focal releases and one public Jammy release with current snapshots. The recorded Focal libxml2 release was still absent from public inventory ahead of its 14 December deadline. Signing and publication skipped. [Inventory run](https://github.com/getpatched/platform/actions/runs/48932977330)
+
 ## PackageKit upstream and installed checks — 12 December 2026 UTC
 
 PackageKit's Debian Trixie amd64 CI now requires all 11 upstream GLib cases and seven APT backend cases. The offline client installed three exact binaries through a temporary signed APT repository, and the rebuilt PackageKit backend found the expected installed version in the local APT cache. This is a CI-only vendor baseline. [Merged PackageKit PR](https://github.com/getpatched/packaging-packagekit/pull/4) · [Hosted CI](https://github.com/getpatched/packaging-packagekit/actions/runs/48931736573)

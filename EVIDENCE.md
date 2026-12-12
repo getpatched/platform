@@ -1,5 +1,16 @@
 # GetPatched evidence index
 
+## Libarchive builds on maintained branches — 12 December 2026 UTC
+
+The two independently reviewed PRs added branch-filtered `push` triggers to the existing Package CI, with read-only permissions. Each merge tree matches its reviewed branch tree. GitHub then delivered a push run for each exact merge commit. Both runs passed both targets, with source and build-input checks, native build tests, offline signed-package installation, installed compatibility checks, and paired scans. The four build-input reports match the push SHAs, target versions, and toolchain inventory hashes. Each target has four pinned source assets and two test-installed binaries. [Focal PR](https://github.com/getpatched/packaging-libarchive/pull/27) · [Trixie PR](https://github.com/getpatched/packaging-libarchive/pull/28)
+
+| Branch | Tested merge commit | Focal amd64 version | Trixie amd64 version | Hosted run |
+| --- | --- | --- | --- | --- |
+| `getpatched/focal` | `5b2d35930e6711c4bd7d60a695649478ba0090d8` | `3.4.0-2ubuntu1.5+getpatched1` | `3.7.4-4+deb13u1+getpatched1` | [48933169440](https://github.com/getpatched/packaging-libarchive/actions/runs/48933169440) |
+| `getpatched/debian-trixie` | `78ff36fe65e720e6f7fd672e56973309903b29e2` | `3.4.0-2ubuntu1.5+getpatched1` | `3.7.4-4+deb13u1+getpatched1` | [48933168491](https://github.com/getpatched/packaging-libarchive/actions/runs/48933168491) |
+
+These are package-repository CI runs. The production Focal and Jammy `InRelease` hashes matched the prior baseline, preview health passed, and the early Focal index returned HTTP 401 anonymously. The 04:51 UTC authenticated inventory found current public and early Focal and Jammy snapshots. The recorded Focal libxml2 release was absent from public inventory, and signing and publication skipped. [Read-only inventory](https://github.com/getpatched/platform/actions/runs/48932977330)
+
 ## PackageKit upstream and installed checks — 12 December 2026 UTC
 
 PackageKit's CI rebuilt Trixie amd64 `1.3.1-1+deb13u1+getpatched1` from the exact Debian `1.3.1-1+deb13u1` source. The upstream result checked the GLib and APT backend Meson logs for 11 and seven successful cases, respectively. Debian's daemon test configuration remains disabled. The offline signed-APT install verified all three selected binaries. The installed `packagekit-direct` command searched the local APT cache through its APT backend and returned the exact installed version and architecture. The build-input report records three pinned source assets and a matching builder-inventory SHA-256. Paired scans reported zero differences. The independently reviewed, tested, and merged trees matched. No release or production APT publication ran. [PackageKit PR](https://github.com/getpatched/packaging-packagekit/pull/4) · [Hosted run and artifacts](https://github.com/getpatched/packaging-packagekit/actions/runs/48931736573#artifacts)
