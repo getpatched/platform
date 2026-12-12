@@ -44,11 +44,21 @@ class Handoff(unittest.TestCase):
         self.assertEqual(candidate["source_commit"], SHA)
         self.assertEqual(candidate["package"], "poppler")
         args = dispatch_args(candidate)
-        self.assertIn("stage_on_success=false", args)
-        self.assertIn("source_commit=" + SHA, args)
-        self.assertIn("getpatched/platform", args)
-        self.assertIn("main", args)
-        self.assertNotIn("stage_on_success=true", args)
+        self.assertEqual(args, [
+            "gh", "workflow", "run", "package-verification.yml", "--repo", "getpatched/platform",
+            "--ref", "main", "-f", "package=poppler", "-f", "target_id=" + TARGET,
+            "-f", "source_commit=" + SHA, "-f", "stage_on_success=false",
+        ])
+
+    def test_default_cli_never_dispatches(self):
+        import runpy
+        from unittest.mock import patch
+        argv = ["recipe_handoff.py", "--run-url", URL, "--target", TARGET]
+        with patch.object(sys, "argv", argv), patch("builtins.print"), \
+                patch("subprocess.check_output", side_effect=lambda cmd: json.dumps(self.api(cmd[-1]))), \
+                patch("subprocess.run") as dispatch:
+            runpy.run_path(str(ROOT / "scripts/recipe_handoff.py"), run_name="__main__")
+            dispatch.assert_not_called()
 
     def test_rejects_wrong_repository_ref_event_target_or_old_evidence(self):
         for key, value in (("id", 321), ("event", "pull_request"), ("head_sha", "main"),
