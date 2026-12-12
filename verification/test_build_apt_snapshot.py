@@ -196,6 +196,10 @@ class SnapshotAssemblyContract(unittest.TestCase):
             BUILD.libxml2_inventory_status({"releases": [{**release, "required_assets": [
                 changed_binary, *release["required_assets"][1:],
             ]}], "active_snapshot": active}, "public", deadline)
+        invalid_name = {**release["required_assets"][0], "name": 42}
+        with self.assertRaisesRegex(ValueError, "invalid required_assets"):
+            BUILD.libxml2_inventory_status({"releases": [{**release, "required_assets": [invalid_name]}],
+                                           "active_snapshot": active}, "public", deadline)
         with self.assertRaisesRegex(ValueError, "ambiguous or unexpected"):
             BUILD.libxml2_inventory_status({"releases": [release, release], "active_snapshot": active}, "public", deadline)
 
@@ -223,7 +227,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
     def test_exact_inventory_reports_early_when_public_check_fails(self):
         empty = {"releases": [], "active_snapshot": None}
         args = ["build-apt-snapshot.py", "--suite", "focal", "--channel", "both", "--inventory-only", "--check-libxml2-public"]
-        for scenario in ("mismatch", "truncated", "premature"):
+        for scenario in ("mismatch", "truncated", "premature", "unreadable-evidence"):
             read_fails = scenario == "truncated"
             output = io.StringIO()
             reads = [IncompleteRead(b"private upstream details") if read_fails else empty, empty]
@@ -231,6 +235,8 @@ class SnapshotAssemblyContract(unittest.TestCase):
                       else [ValueError("private candidate details"), "Early observation"])
             if scenario == "premature":
                 checks[0] = BUILD.PrematurePublicInventory("It is in the active public snapshot. Public state before the recorded sponsor deadline.")
+            if scenario == "unreadable-evidence":
+                checks[0] = OSError("private file details")
             with (
                 self.subTest(scenario=scenario), patch.object(sys, "argv", args),
                 patch.object(BUILD.PUBLISH, "validate_identity"),

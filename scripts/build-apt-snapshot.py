@@ -217,7 +217,8 @@ def validate_release(release, suite="focal", architecture="amd64"):
             raise ValueError(f"release inventory has no {field}")
         names = set()
         for asset in assets:
-            if (not isinstance(asset, dict) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+~-]*", str(asset.get("name", ""))) or
+            if (not isinstance(asset, dict) or not isinstance(asset.get("name"), str)
+                    or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+~-]*", asset["name"]) or
                     not re.fullmatch(r"[a-f0-9]{64}", str(asset.get("sha256", ""))) or asset["name"] in names):
                 raise ValueError(f"release inventory has an invalid {field} entry")
             names.add(asset["name"])
@@ -430,7 +431,7 @@ def main():
                 except PrematurePublicInventory as error:
                     print(error)
                     failures.append(channel)
-                except ValueError:
+                except (OSError, KeyError, TypeError, ValueError):
                     print(f"Exact {channel} Focal libxml2 inventory did not match the recorded release or deadline.")
                     failures.append(channel)
             if channel == "early":
