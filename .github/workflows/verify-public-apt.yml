@@ -12,7 +12,7 @@ on:
         description: Configured target (source and public access are validated against policy)
         type: choice
         required: true
-        options: [ubuntu-focal-amd64, ubuntu-jammy-amd64]
+        options: [ubuntu-focal-amd64, ubuntu-jammy-amd64, debian-bookworm-amd64, debian-trixie-amd64]
       verify_promotion:
         description: Verify the recorded libxml2 sponsor promotion after its deadline
         type: boolean
@@ -22,7 +22,11 @@ on:
         type: boolean
         default: false
       live_ubuntu_sources:
-        description: Use the clean Ubuntu image's default archives and APT priorities
+        description: Legacy alias for live_vendor_sources
+        type: boolean
+        default: false
+      live_vendor_sources:
+        description: Use the clean target image's default archives and APT priorities
         type: boolean
         default: false
   workflow_call:
@@ -44,7 +48,11 @@ on:
         type: boolean
         default: false
       live_ubuntu_sources:
-        description: Use the clean Ubuntu image's default archives and APT priorities
+        description: Legacy alias for live_vendor_sources
+        type: boolean
+        default: false
+      live_vendor_sources:
+        description: Use the clean target image's default archives and APT priorities
         type: boolean
         default: false
       artifact_prefix:
@@ -74,7 +82,7 @@ jobs:
           TARGET_ID: ${{ inputs.target_id }}
           VERIFY_PROMOTION: ${{ inputs.verify_promotion }}
           VERIFY_RELEASE_ASSETS: ${{ inputs.verify_release_assets }}
-          LIVE_UBUNTU_SOURCES: ${{ inputs.live_ubuntu_sources }}
+          LIVE_VENDOR_SOURCES: ${{ inputs.live_vendor_sources || inputs.live_ubuntu_sources }}
         shell: bash
         run: |
           args=(--source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt")
@@ -84,8 +92,8 @@ jobs:
           if [[ "$VERIFY_RELEASE_ASSETS" == true ]]; then
             args+=(--verify-release-assets)
           fi
-          if [[ "$LIVE_UBUNTU_SOURCES" == true ]]; then
-            args+=(--live-ubuntu-sources)
+          if [[ "$LIVE_VENDOR_SOURCES" == true ]]; then
+            args+=(--live-vendor-sources)
           fi
           python3 scripts/verify-live-public-apt.py "${args[@]}"
 
@@ -93,7 +101,7 @@ jobs:
         env:
           SOURCE: ${{ inputs.source }}
           TARGET_ID: ${{ inputs.target_id }}
-          LIVE_UBUNTU_SOURCES: ${{ inputs.live_ubuntu_sources }}
+          LIVE_VENDOR_SOURCES: ${{ inputs.live_vendor_sources || inputs.live_ubuntu_sources }}
         shell: bash
         run: |
           set -euo pipefail
@@ -126,7 +134,7 @@ jobs:
             --env GETPATCHED_VERSION="$version" \
             --env GETPATCHED_BINARY_PACKAGES="$binary_packages" \
             --env GETPATCHED_SUITE="$suite" \
-            --env GETPATCHED_LIVE_UBUNTU_SOURCES="$LIVE_UBUNTU_SOURCES" \
+            --env GETPATCHED_LIVE_VENDOR_SOURCES="$LIVE_VENDOR_SOURCES" \
             --mount "type=bind,source=$GITHUB_WORKSPACE/scripts/verify-live-public-apt-client.sh,target=/tmp/verify-live-public-apt-client.sh,readonly" \
           --entrypoint /bin/bash "$TARGET_IMAGE" -euo pipefail /tmp/verify-live-public-apt-client.sh \
           2>&1 | sed -u -E 's#([hH][tT][tT][pP][sS]?://[^[:space:]?]+)[?][^[:space:]]*#\1?[redacted]#g' \

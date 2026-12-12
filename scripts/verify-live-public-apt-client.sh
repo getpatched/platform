@@ -7,8 +7,9 @@ export LC_ALL=C
 mkdir -p /etc/ssl/certs
 cp /tmp/getpatched-runner-ca.crt /etc/ssl/certs/ca-certificates.crt
 chmod 0644 /etc/ssl/certs/ca-certificates.crt
-live_ubuntu_sources="${GETPATCHED_LIVE_UBUNTU_SOURCES:-false}"
-if [[ "$live_ubuntu_sources" == true ]]; then
+printf 'Acquire::https::CAInfo "/etc/ssl/certs/ca-certificates.crt";\n' > /etc/apt/apt.conf.d/99getpatched-ca
+live_vendor_sources="${GETPATCHED_LIVE_VENDOR_SOURCES:-${GETPATCHED_LIVE_UBUNTU_SOURCES:-false}}"
+if [[ "$live_vendor_sources" == true ]]; then
   cp /tmp/getpatched-sources.list /etc/apt/sources.list.d/getpatched.list
   required_priority=
   apt-get update --error-on=any
@@ -55,7 +56,7 @@ for package in "${packages[@]}"; do
 done
 
 install_options=(--yes --no-remove -o APT::Get::allow-downgrades=false)
-if [[ "$live_ubuntu_sources" == true ]]; then
+if [[ "$live_vendor_sources" == true ]]; then
   for package_version in "${package_versions[@]}"; do
     apt-get --simulate install "${install_options[@]}" "$package_version"
   done
@@ -79,7 +80,7 @@ while IFS=$'\t' read -r package filename expected_size expected_sha256; do
   deb_files+=("./$filename")
 done < /evidence/binary-artifacts.tsv
 test "${#deb_files[@]}" -eq "${#packages[@]}"
-if [[ "$live_ubuntu_sources" == true ]]; then
+if [[ "$live_vendor_sources" == true ]]; then
   apt-get --no-download install "${archive_cache[@]}" "${install_options[@]}" "${package_versions[@]}"
 else
   apt-get install "${install_options[@]}" --no-install-recommends "${deb_files[@]}"
@@ -92,7 +93,7 @@ for package in "${packages[@]}"; do
     | grep -Fx "installed $GETPATCHED_VERSION"
 done
 
-if [[ "$live_ubuntu_sources" == true ]]; then
+if [[ "$live_vendor_sources" == true ]]; then
   apt-get install "${install_options[@]}" --no-install-recommends dpkg-dev
 fi
 mkdir -m 1777 /tmp/getpatched-source
