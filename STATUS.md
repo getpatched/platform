@@ -1,5 +1,11 @@
 # GetPatched implementation status
 
+## Public APT with default Ubuntu archives — 12 December 2026 UTC
+
+Clean amd64 clients using stock Ubuntu archives and default APT priorities installed all 18 published binaries and retrieved their 13 matching source files across Focal libarchive, Focal libgit2, Focal Poppler, and Jammy libgit2. Both production `InRelease` hashes matched their previous values, the isolated preview remained healthy, and anonymous access to the early Focal index returned HTTP 401. No production artifacts were published. [Public APT guide and runs](docs/public-apt.md) · [Verification evidence](EVIDENCE.md#clean-clients-with-default-ubuntu-archives--12-december-2026-utc)
+
+Native snapshot delivery is still intermittent. Libxml2’s earliest public release time remains **14 December 2026 at 07:11:05.031 UTC**. The live transition is pending and active-sponsor installation remains deferred. Campaign counts are **0 merged, 1 ready, 0 downstream patches left to prepare**. [Latest native snapshot](https://github.com/getpatched/platform/actions/runs/48908470864) · [Sponsor window record](evidence/production-apt-libxml2-sponsor-window-20261207.json) · [Armada PR #235](https://github.com/armadaplatform/armada/pull/235)
+
 ## Snapshot schedule outcome — 12 December 2026 UTC
 
 The read-only schedule diagnostic now checks successful publisher completion as well as native event delivery. Its 04:11 UTC manual run identified missing schedule delivery. The most recent native run was still the successful 00:48:44 UTC run, and the diagnostic itself had received no schedule-origin run. [Diagnostic PR](https://github.com/getpatched/platform/pull/271) · [Manual run](https://github.com/getpatched/platform/actions/runs/48929345773) · [Latest native snapshot](https://github.com/getpatched/platform/actions/runs/48908470864)
