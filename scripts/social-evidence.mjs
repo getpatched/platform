@@ -1,6 +1,19 @@
 import { isDeepStrictEqual } from "node:util";
 
+export function targetFile(manifest, source, target) {
+  const file = "targets/" + target.replace("-", "/") + ".json";
+  const matches = manifest.targets.filter(ref => ref.id === target);
+  if (manifest.schemaVersion !== 3 || manifest.package.source !== source ||
+      manifest.project.repository !== "getpatched/packaging-" + source ||
+      manifest.patchMetadata !== "patches/metadata.json" ||
+      matches.length !== 1 || matches[0].file !== file) throw Error("Unexpected release manifest");
+  return file;
+}
+
 export function checkSelection(spec, metadata, expected, wholePackage) {
+  if (spec.schemaVersion !== 2 || ![1, 2, 3].includes(metadata.schemaVersion) ||
+      !Array.isArray(spec.patches) || !spec.patches.length || !Array.isArray(spec.buildPatches ?? []))
+    throw Error("Invalid release schema");
   const selected = [...spec.patches, ...(spec.buildPatches || [])];
   const byId = new Map(metadata.patches.map(p => [p.id, p]));
   const ids = expected.map(p => p.id);

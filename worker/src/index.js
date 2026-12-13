@@ -3724,7 +3724,7 @@ async function communityEvidence(env, publicOnly = false) {
             !configured.binaryPackages.length || !configured.binaryPackages.every(name =>
               record.required_assets.some(asset => asset.name === name + "_" + check.version + "_" + target.architecture + ".deb" ||
                 asset.name === name + "_" + check.version + "_all.deb"))) continue;
-        const cves = candidate.cves.filter(cve => configured.targetCves.includes(cve));
+        const cves = publicOnly ? configured.targetCves : candidate.cves.filter(cve => configured.targetCves.includes(cve));
         const advisoryPackages = Object.fromEntries(cves.map(cve => [cve, configured.advisoryPackagesByCve
           ? configured.advisoryPackagesByCve[cve] : configured.advisoryPackages ?? configured.binaryPackages]));
         const policySha256 = communityPolicyDigest(record);
@@ -3747,7 +3747,8 @@ async function communityEvidence(env, publicOnly = false) {
   }
   if (publicOnly) {
     const verified = new Set(releases.map(r => r.source + "/" + r.target));
-    const missing = data.checks.filter(c => c.listed && !verified.has(c.source + "/" + c.target));
+    const missing = data.checks.filter(c => c.listed && !verified.has(c.source + "/" + c.target))
+      .map(c => ({ ...c, cves: policy.packages[c.source].targets[c.target].targetCves }));
     return { catalogue, releases, missing };
   }
   return json({ releases });

@@ -13,7 +13,8 @@ export function mediaGroups(catalogue, releases, rejected = [], missing = []) {
   const packages = new Map(catalogue.packages.map(p => [p.source, p.targets]));
   const blockedSources = new Set(), blockedCves = new Set();
   const incomplete = new Set();
-  for (const { source, target } of missing) {
+  for (const { source, target, cves = [] } of missing) {
+    for (const id of cves) blockedCves.add(id);
     rejected.push({ source, target });
     incomplete.add(source);
     const record = packages.get(source)?.[target];

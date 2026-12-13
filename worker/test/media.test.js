@@ -1,5 +1,5 @@
 import { handleSecurityPage } from "../src/security-pages.js";
-import { checkSelection, processPending } from "../../scripts/social-evidence.mjs";
+import { targetFile, checkSelection, processPending } from "../../scripts/social-evidence.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -40,6 +40,11 @@ test("the same patch on two packages and two targets retains all evidence withou
   const incomplete = structuredClone(catalogue);
   incomplete.packages[0].targets[second] = { ...record, patches: [] };
   const missingPatch = [];
+  const omitted = { ...proof, target: second,
+    advisoryPackages: { ...proof.advisoryPackages, "CVE-2026-53584": ["binary"] } };
+  const mismatch = [];
+  assert.deepEqual(await plan(catalogue, [proof, omitted], mismatch), []);
+  assert.deepEqual(mismatch, [{ source:"first", target:second }]);
   const filtered = await plan(incomplete, releases, missingPatch);
   assert.deepEqual(missingPatch, [{ source:"first", target:second }]);
   assert.ok(!filtered.some(i => i.scope === "vulnerability"));
@@ -99,21 +104,21 @@ test("one immutable ZIP backs the five images, with range reads and paged discov
 });
 
 test("release metadata binds each selected patch ID to its exact file and claims", () => {
-  const spec = { patches: ["one", "two"] };
+  const spec = { schemaVersion: 2, patches: ["one", "two"] };
   const patches = spec.patches.map((id, i) => ({
     id, title: id, file: id + ".patch", sha256: String(i).repeat(64),
     cves: ["CVE-2026-1234" + i], kind: "security",
   }));
   const [a, b] = patches;
-  checkSelection(spec, { patches }, patches, true);
-  checkSelection(spec, { patches }, [a], false);
+  checkSelection(spec, { schemaVersion: 3, patches }, patches, true);
+  checkSelection(spec, { schemaVersion: 3, patches }, [a], false);
   for (const fields of [{ file: b.file, sha256: b.sha256 }, { kind: "build-compatibility" },
     { cves: b.cves }, { title: b.title }, { sha256: b.sha256 }]) {
-    assert.throws(() => checkSelection(spec, { patches }, [{ ...a, ...fields }], false), /release metadata/);
+    assert.throws(() => checkSelection(spec, { schemaVersion: 3, patches }, [{ ...a, ...fields }], false), /release metadata/);
   }
-  assert.throws(() => checkSelection(spec, { patches: [a, b, a] }, patches, true), /Duplicate/);
-  assert.throws(() => checkSelection(spec, { patches }, [a, a], true), /Duplicate/);
-  assert.throws(() => checkSelection(spec, { patches }, [a], true), /Incomplete/);
+  assert.throws(() => checkSelection(spec, { schemaVersion: 3, patches: [a, b, a] }, patches, true), /Duplicate/);
+  assert.throws(() => checkSelection(spec, { schemaVersion: 3, patches }, [a, a], true), /Duplicate/);
+  assert.throws(() => checkSelection(spec, { schemaVersion: 3, patches }, [a], true), /Incomplete/);
 });
 
 test("a bad release or layout cannot block other verified records", async () => {
@@ -132,4 +137,15 @@ test("a bad release or layout cannot block other verified records", async () => 
   assert.deepEqual(failures.map(f => f.path), ["bad", "wide"]);
   assert.deepEqual(verified, ["wide", "good"]);
   assert.deepEqual(rendered, [["good", "dark"]]);
+});
+
+test("pinned manifest selects a single matching source, target and metadata file", () => {
+  const ref = { id: "ubuntu-focal-amd64", file: "targets/ubuntu/focal-amd64.json" };
+  const manifest = { schemaVersion: 3, package: { source: "demo" },
+    project: { repository: "getpatched/packaging-demo" }, patchMetadata: "patches/metadata.json", targets: [ref] };
+  assert.equal(targetFile(manifest, "demo", ref.id), ref.file);
+  for (const change of [{targets: []}, {targets: [ref,ref]}, {patchMetadata: "other.json"},
+    {targets: [{...ref, file:"other.json"}]}, {package: {source:"other"}}, {project: {repository:"other"}}]) {
+    assert.throws(() => targetFile({...manifest, ...change}, "demo", ref.id), /manifest/);
+  }
 });

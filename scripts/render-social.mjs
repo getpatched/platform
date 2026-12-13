@@ -1,4 +1,4 @@
-import { checkSelection, processPending } from "./social-evidence.mjs";
+import { targetFile, checkSelection, processPending } from "./social-evidence.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -27,10 +27,11 @@ async function verify(item) {
     if (!/^[a-z0-9][a-z0-9.+-]+$/.test(source) || !/^[a-z0-9-]+$/.test(target) || !/^[a-f0-9]{40}$/.test(commit))
       throw Error("Invalid source identity");
     const base = "https://raw.githubusercontent.com/getpatched/packaging-" + source + "/" + commit + "/";
-    const spec = await readJson(base + "targets/" + target.replace("-", "/") + ".json");
+    const manifest = await readJson(base + "package-manifest.json");
+    const spec = await readJson(base + targetFile(manifest, source, target));
     if (spec.packageVersion !== version || spec.id !== target || spec.status === "ci-baseline")
       throw Error("Source revision does not match public target");
-    const metadata = await readJson(base + "patches/metadata.json");
+    const metadata = await readJson(base + manifest.patchMetadata);
     const expected = item.patches.filter(p => p.source === source && p.target === target);
     checkSelection(spec, metadata, expected, item.scope === "package");
     for (const patch of expected) {
