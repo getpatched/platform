@@ -49,7 +49,7 @@ function reviewLink(item) {
     return `<a class="verification-link review" href="${link}"><span class="verified-check" aria-hidden="true">✓</span>${label}<small>${label === "Released" ? "Security verified · " : ""}Platform checks passed ↗</small></a>`;
   }
   const refs = r.vendorReferences?.length ? `<small>Matching upstream source · ${escapeHtml(r.vendorReferences.join(" and "))}</small>` : "";
-  return `<a class="verification-link review pending" href="${link}">${label}<small>Security pending · ${escapeHtml(r.pending.join(", "))} ↗</small>${refs}</a>`;
+  return `<a class="verification-link review pending" href="${link}">${label}<small>Baseline inconclusive · ${escapeHtml(r.pending.join(", "))} ↗</small><small>Candidate security checks did not run.</small>${refs}</a>`;
 }
 
 function packageRow(item) {

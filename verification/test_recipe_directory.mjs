@@ -131,6 +131,7 @@ test("reviewed builds, security outcomes and release evidence stay distinct", as
   assert.match(ui.overview(), /12 of 13 reviewed targets passed security checks.*1 build validated/);
   ui.search("build validated");
   assert.match(ui.html(), /libpng1.6.*Build validated.*CVE-2025-65018.*Debian Bullseye.*Ubuntu Jammy/s);
+  assert.match(ui.html(), /Baseline inconclusive · CVE-2025-65018.*Candidate security checks did not run/s);
   assert.doesNotMatch(ui.html(), /Security verified|Released|Published|\/releases/);
   ui.search("tiff");
   assert.match(ui.html(), /Development.*Security verified/s);
