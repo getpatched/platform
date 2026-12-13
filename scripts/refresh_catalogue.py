@@ -7,8 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from recipe_directory import ROOT, check_version
-from package_recipe import patch_applies_to_version
+from recipe_directory import ROOT, check_version, check_scope
 
 
 def load(name):
@@ -84,20 +83,8 @@ def validate(rows, catalogue, previous, removed=()):
         for patch in row["patches"]:
             if not all(isinstance(patch[k], str) and patch[k] for k in ("title", "id", "file")):
                 raise ValueError("Invalid patch metadata")
-            for key in ("appliesTo", "investigated"):
-                if not isinstance(patch.get(key, []), list) or any(
-                        not isinstance(a, dict) or not isinstance(a.get("target"), str)
-                        or not isinstance(a.get("sourceVersion", ""), str) for a in patch.get(key, [])):
-                    raise ValueError("Invalid patch scope")
-                for entry in patch.get(key, []):
-                    if not entry["target"] or (key == "investigated" and "sourceVersion" not in entry):
-                        raise ValueError("Missing investigated target or version")
-                    patch_applies_to_version(entry, entry["target"], "1")
-                    versions = ([entry["sourceVersion"]] if "sourceVersion" in entry else
-                                [entry["sourceVersionRange"][k] for k in ("minimum", "maximum")
-                                 if k in entry["sourceVersionRange"]])
-                    for version in versions:
-                        check_version(version, f"{version}+getpatched1")
+            check_scope(patch.get("appliesTo", []))
+            check_scope(patch.get("investigated", []), investigated=True)
 
 
 if __name__ == "__main__":

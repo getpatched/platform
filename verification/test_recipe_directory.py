@@ -53,6 +53,10 @@ class RecipeDirectory(unittest.TestCase):
         patch["appliesTo"][0]["sourceVersion"] = "2"
         with self.assertRaisesRegex(ValueError, "invalid patch"):
             collect_target(*args, lambda path: b"content")
+        patch["appliesTo"] = [dict(target=target["id"], sourceVersionRange=dict(
+            maximum="bad/version", maximumInclusive=True))]
+        with self.assertRaisesRegex(ValueError, "Invalid source version"):
+            collect_target(*args, lambda path: b"content")
         target["status"] = "ci-baseline"
         with self.assertRaisesRegex(ValueError, "inconsistent patch"):
             collect_target(*args, lambda path: b"content")

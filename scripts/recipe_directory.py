@@ -31,12 +31,36 @@ def patch_summary(p, read):
     return {k: p[k] for k in ("id", "file", "title", "kind", "sha256")} | {"cves": cves}
 
 
-def check_version(base, version):
+def check_source_version(base):
     epoch, upstream, revision = debian_version_parts(base)
     if (not base.isascii() or epoch > 2147483647 or not re.fullmatch(r"[0-9][0-9A-Za-z.+~:-]*", upstream)
-            or not re.fullmatch(r"[0-9A-Za-z.+~]+", revision) or not isinstance(version, str)
+            or not re.fullmatch(r"[0-9A-Za-z.+~]+", revision)):
+        raise ValueError("Invalid source version")
+
+
+def check_version(base, version):
+    check_source_version(base)
+    if (not isinstance(version, str)
             or not re.fullmatch(re.escape(base) + r"\+getpatched[1-9][0-9]*", version)):
         raise ValueError("Invalid package version or release serial")
+
+
+def check_scope(entries, *, investigated=False):
+    if not isinstance(entries, list):
+        raise ValueError("Invalid patch scope list")
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("target"), str) or not entry["target"]:
+            raise ValueError("Invalid patch scope target")
+        if "sourceVersion" in entry:
+            check_source_version(entry["sourceVersion"])
+        elif investigated or not isinstance(entry.get("sourceVersionRange"), dict):
+            raise ValueError("Missing version in patch scope")
+        else:
+            bounds = entry["sourceVersionRange"]
+            for field in ("minimum", "maximum"):
+                if field in bounds:
+                    check_source_version(bounds[field])
+        patch_applies_to_version(entry, entry["target"], "1")
 
 
 def collect_target(source, profile, branch, commit, target, metadata, read):
@@ -51,6 +75,8 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
             or any(not isinstance(items, list) or not all(isinstance(i, str) and i for i in items)
                    for items in selections)):
         raise ValueError(f"{source} {key}: invalid supported versions or patch lists")
+    for item in supported:
+        check_source_version(item)
     if (type(target["releaseSerial"]) is not int or target["releaseSerial"] < 1
             or any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
             or base["release"] != profile["releaseVersion"]
@@ -68,6 +94,7 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
     patches = []
     for name in selected:
         p = records[name]
+        check_scope(p["appliesTo"])
         kind = "security" if name in target["patches"] else "build-compatibility"
         if p["kind"] != kind or sum(patch_applies_to_version(a, key, version) for a in p["appliesTo"]) != 1:
             raise ValueError(f"{source} {key}: invalid patch {name}")
@@ -102,6 +129,8 @@ def inventory(repo, default, profiles):
         for patch in metadata["patches"]:
             summary = patch_summary(patch, read)
             scope = patch.get("appliesTo", [])
+            check_scope(scope)
+            check_scope(patch.get("investigatedTargets", []), investigated=True)
             investigated = [dict(target=t["target"], sourceVersion=t["sourceVersion"])
                             for t in patch.get("investigatedTargets", [])]
             files.setdefault(summary["sha256"], dict(**summary, commit=commit,
