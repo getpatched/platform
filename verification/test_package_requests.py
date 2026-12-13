@@ -105,7 +105,14 @@ class Requests(unittest.TestCase):
             self.process()
         with patch.dict(self.config, candidateStatus="development-verified-sponsor-flow-pending"), self.assertRaises(ValueError):
             self.process()
+        for env in [{"REPOSITORY_ENABLED": "false"}, {"GITHUB_SHA": SHA},
+                    {"APPROVED_TAG_OBJECT": "getpatched/packaging-libgit2@" + TIP}]:
+            with patch.dict(os.environ, env), self.assertRaises(ValueError):
+                self.process()
+        with patch.dict(self.recipe, releaseAccess={}), self.assertRaises(ValueError):
+            self.process()
         dispatch.assert_not_called()
+        self.process()
         self.process()
         dispatch.assert_called_once()
         self.assertEqual(dispatch.call_args.args[0][-1], "stage_on_success=true")
