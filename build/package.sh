@@ -22,7 +22,7 @@ dpkg-source --before-build .
 dpkg-source -b .
 export DEB_BUILD_OPTIONS='check parallel=1'
 if [[ -f /test-assets/test-data.tar.gz ]]; then
-    python3 -I /fixture_data.py
+    python3 -I /fixture_data.py "$target"
 fi
 dpkg-buildpackage -b -us -uc -j1
 config="/recipe/ci/$target/upstream-tests.json"
