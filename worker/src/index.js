@@ -416,7 +416,7 @@ async function snapshotEligibilityError(env, channel, releaseIds, now = Date.now
     if ((release.target_id || "ubuntu-focal-amd64") !== target.targetId) return `release does not match the ${suite}/${architecture} repository target: ${id}`;
     const allowed = channel === "public" ? release.state === "public" :
       release.state === "public" || (release.state === "sponsor-period" && release.sponsor_publication_complete === true && Number.isFinite(Date.parse(release.public_after)));
-    if (!allowed || release.release_checks_passed !== true) return `release is not eligible for the ${channel} repository snapshot: ${id}`;
+    if (!allowed || !eligibleForPublication(release)) return `release is not eligible for the ${channel} repository snapshot: ${id}`;
   }
   return null;
 }
@@ -784,7 +784,7 @@ async function snapshotInventoryRecords(env, channel, target) {
       if (!record || !["public", "sponsor-period"].includes(record.state)) continue;
       if ((record.target_id || "ubuntu-focal-amd64") !== target.targetId) continue;
       try { assertRelease(record); } catch { throw requestError("stored release state failed validation", 503); }
-      if (record.release_checks_passed !== true || (channel === "public" && record.state !== "public")) continue;
+      if (!eligibleForPublication(record) || (channel === "public" && record.state !== "public")) continue;
       if (channel === "early" && record.state === "sponsor-period" &&
           (record.sponsor_publication_complete !== true || !Number.isFinite(Date.parse(record.public_after)))) continue;
       releases.push(record);
@@ -879,7 +879,7 @@ async function readSnapshotReleaseAsset(request, env, channel, id, name) {
   if (!loaded) return json({ error: "release not found" }, 404);
   const record = loaded.record;
   try { assertRelease(record); } catch { return json({ error: "stored release state failed validation" }, 503); }
-  const eligible = record.release_checks_passed === true && (channel === "public" ? record.state === "public" :
+  const eligible = eligibleForPublication(record) && (channel === "public" ? record.state === "public" :
     record.state === "public" || (record.state === "sponsor-period" && record.sponsor_publication_complete === true && Number.isFinite(Date.parse(record.public_after))));
   if (!eligible) return json({ error: "release is not eligible for the requested repository channel" }, 409);
   if (record.state !== "sponsor-period") return json({ error: "private snapshot export is only available for gated releases" }, 409);
@@ -1351,7 +1351,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     for (const releaseId of previous.release_ids) {
       if (snapshot.release_ids.includes(releaseId)) continue;
       const release = (await readRecord(env.RELEASES, stateKey(releaseId)))?.record;
-      if (!release || release.state === "sponsor-period") {
+      if (!release || (release.state === "sponsor-period" && release.verification?.package_tests_verified === true)) {
         return json({ error: `early snapshot would remove private sponsor release: ${releaseId}` }, 409);
       }
     }
@@ -2171,7 +2171,7 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
     assertRelease(release);
     return redirectPublicReleaseAsset(release, release.tag, asset);
   }
-  if (release.state !== "sponsor-period" || release.sponsor_delay_hours !== 168 || release.sponsor_publication_complete !== true ||
+  if (!eligibleForPublication(release) || release.state !== "sponsor-period" || release.sponsor_delay_hours !== 168 || release.sponsor_publication_complete !== true ||
       !Number.isFinite(Date.parse(release.public_after))) {
     return json({ error: "sponsor release is unavailable" }, 404);
   }
@@ -2263,11 +2263,18 @@ async function servePoolAsset(request, env, path, channel) {
   return serveEarlyAsset(request, env, match.id, match.name, new Date(), channel);
 }
 
+// Keep public release audits and retries intact. Every first publication
+// or promotion requires current package test evidence.
+function eligibleForPublication(record) {
+  return record.release_checks_passed === true &&
+    (record.state === "public" || record.verification?.package_tests_verified === true);
+}
+
 async function startSponsorPublication(env, key, id, clock = () => new Date()) {
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) throw requestError("release not found", 404);
   const record = loaded.record;
-  if (record.sponsor_delay_hours !== 168 || record.release_checks_passed !== true) {
+  if (record.sponsor_delay_hours !== 168 || !eligibleForPublication(record)) {
     throw requestError("release is not eligible for sponsor publication", 409);
   }
   if (record.state === "sponsor-period" && record.sponsor_publication_complete === true && !record.sponsor_clock_pending) {
@@ -2286,7 +2293,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
     }
     pending = await updateSnapshotInventory(env, target, ["early"], key, "sponsor-period", (current) => {
       if (current.state === "sponsor-period" && current.sponsor_publication_complete === true) return current;
-      if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || current.release_checks_passed !== true ||
+      if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || !eligibleForPublication(current) ||
           !Number.isSafeInteger(current.source_release_id)) {
         throw requestError("release state changed before sponsor publication", 409);
       }
@@ -2355,7 +2362,7 @@ async function publishImmediateRelease(request, env, id, now = new Date()) {
   if (!loaded) return json({ error: "release not found" }, 404);
   const record = loaded.record;
   if (!stagingRunAuthorized(record, identity)) return json({ error: "OIDC run identity does not match staged release" }, 403);
-  if (record.sponsor_delay_hours !== 0 || record.release_checks_passed !== true) {
+  if (record.sponsor_delay_hours !== 0 || !eligibleForPublication(record)) {
     return json({ error: "release is not eligible for immediate public publication" }, 409);
   }
   if (!["prepared", "public"].includes(record.state)) return json({ error: "release is not ready for public publication" }, 409);
@@ -2392,7 +2399,7 @@ async function publishSourcesForRecord(env, key, id, now) {
     await resetAuditProgress(env, record, "audit-source", record.source_release_id);
     return record;
   }
-  if (!record.release_checks_passed || !["prepared", "sponsor-period", "public"].includes(record.state)) {
+  if (!eligibleForPublication(record) || !["prepared", "sponsor-period", "public"].includes(record.state)) {
     throw requestError("source release is not eligible for publication", 409);
   }
   if (!Array.isArray(record.source_assets) || record.source_assets.length === 0) throw requestError("verified Debian source assets are required", 409);
@@ -2522,8 +2529,11 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   const jobsResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}/jobs?per_page=100`, {}, "actions");
   const jobs = await githubJson(jobsResponse);
   const requiredJob = `package (${packageName(repository)})`;
-  const job = jobs.jobs?.find((candidate) => candidate.name === requiredJob && candidate.run_attempt === run.run_attempt);
+  const matching = jobs.jobs?.filter((candidate) => candidate.name === requiredJob && candidate.run_attempt === run.run_attempt);
+  const job = matching?.length === 1 ? matching[0] : null;
   if (!job || job.conclusion !== "success") throw new Error(`required verification job did not pass: ${requiredJob}`);
+  const steps = job.steps?.filter((step) => step.name === "Verify candidate package test evidence");
+  const tested = steps?.length === 1 && steps[0].conclusion === "success";
   await verifySignedSourceTag(env, repository, tag, sourceCommit, sourceBranch);
   return {
     run_id: run.id,
@@ -2532,6 +2542,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
     completed_at: run.updated_at,
     job_name: job.name,
     job_id: job.id,
+    package_tests_verified: tested,
     platform_policy_sha256: platformPolicySha256,
     policy,
   };
@@ -2703,6 +2714,9 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   if (!existing && replayOnly) {
     throw requestError("no existing release can be replayed", 404);
   }
+  if (!existing && identity.type !== "github-actions") {
+    throw requestError("new releases require protected private staging", 403);
+  }
   if (!existing) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);
@@ -2725,6 +2739,7 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   }
   const { policy: verifiedPolicy, ...verifiedRun } = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   if (!existing) {
+    if (!verifiedRun.package_tests_verified) throw requestError("new releases require verified candidate package tests", 428);
     record.vendor_apt = requireVendorAptReport(body.vendor_apt, record,
       verifiedPolicy.packages?.[packageKey]?.targets?.[record.target_id], verifiedPolicy.targets?.[record.target_id]);
   }
@@ -3360,7 +3375,7 @@ async function publishOneUnlocked(env, key, now) {
     await resetAuditProgress(env, record, "audit-source", record.source_release_id);
     return;
   }
-  if (!record.release_checks_passed) return;
+  if (!eligibleForPublication(record)) return;
   const sponsorDeadline = record.state === "sponsor-period" && !record.sponsor_clock_pending
     ? parseSponsorDeadline(record.public_after) : null;
   if (!Number.isSafeInteger(record.source_release_id)) {
@@ -3415,7 +3430,7 @@ async function reconcileScheduledRelease(env, now = new Date()) {
 }
 
 function dueForReconciliation(record, now) {
-  if (!record.release_checks_passed) return false;
+  if (!eligibleForPublication(record)) return false;
   if (record.state === "prepared") return true;
   if (record.state !== "sponsor-period") return false;
   if (record.sponsor_clock_pending) return true;
