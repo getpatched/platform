@@ -230,6 +230,17 @@ function recordShell({ title, description, canonical, body, preview }) {
 </html>`;
 }
 
+// Keep the catalogue's badge and regression decisions. Only the matching
+// release description and evidence link come from the live public proof.
+function displayedTargets(record, preview) {
+  return record.targets.map(target => {
+    const build = preview?.item.builds.find(b => b.source === target.source &&
+      b.target === target.id && b.version === target.packageVersion);
+    return build ? { ...target, releaseStatus: "Published in the public signed APT repository",
+      verification: "https://github.com/getpatched/platform/actions/runs/" + build.run } : target;
+  });
+}
+
 function targetList(targets) {
   if (!targets.length) return '<p class="record-muted">No supported package target is listed.</p>';
   return `<ul class="record-targets">${targets.map((target) => `<li>
@@ -295,7 +306,7 @@ function vulnerabilityPage(record, origin, preview) {
     <h1>${escapeHtml(record.id)}</h1>
     <p class="record-summary">${escapeHtml(record.summary)}</p>
     <div class="record-status-row">${badge}<span>${record.patched ? "A GetPatched fix is verified for every listed target." : hasPatchedTarget ? "A fix is verified for some listed targets; remaining targets are still unverified." : "No verified GetPatched fix is listed."}</span></div>
-    <section class="record-section" aria-labelledby="affected-title"><h2 id="affected-title">Affected package targets</h2>${targetList(record.targets)}</section>
+    <section class="record-section" aria-labelledby="affected-title"><h2 id="affected-title">Affected package targets</h2>${targetList(displayedTargets(record, preview))}</section>
     <section class="record-section" aria-labelledby="patch-title"><h2 id="patch-title">GetPatched patches</h2>${patches}</section>
     <section class="record-section record-reference" aria-labelledby="reference-title"><h2 id="reference-title">References</h2><p>${externalLink(record.advisoryUrl, "Official security advisory")}</p><p><a href="${escapeHtml(`/vulnerabilities/${record.slug}.json`)}">Machine-readable vulnerability record <code>.json</code></a></p></section>`;
   return recordShell({
@@ -315,7 +326,7 @@ function patchPage(record, origin, preview) {
   const tests = record.tests.length
     ? `<div class="record-test-list">${record.tests.map((test) => `<article><h3>${escapeHtml(test.id)}</h3><dl><dt>Baseline expectation</dt><dd>${escapeHtml(test.baselineExpectation || "Not specified")}</dd><dt>Patched expectation</dt><dd>${escapeHtml(test.patchedExpectation || "Not specified")}</dd></dl></article>`).join("")}</div>`
     : '<p class="record-muted">No regression test is listed.</p>';
-  const targets = record.targets.map((target) => `<li><strong>${escapeHtml(target.source || "Package")} · ${escapeHtml(target.displayName)}</strong><span>Source ${escapeHtml(target.sourceVersion || "not listed")} → GetPatched ${escapeHtml(target.packageVersion || "not released")}</span><small>${target.patched ? "Security patch verified for this target" : record.kind === "security" ? "Security patch not verified for this target" : "Security badge not applicable"} · ${escapeHtml(target.releaseStatus || target.status || "Release status not listed")}</small>${target.verification ? externalLink(target.verification, "Hosted verification evidence") : ""}</li>`).join("");
+  const targets = displayedTargets(record, preview).map((target) => `<li><strong>${escapeHtml(target.source || "Package")} · ${escapeHtml(target.displayName)}</strong><span>Source ${escapeHtml(target.sourceVersion || "not listed")} → GetPatched ${escapeHtml(target.packageVersion || "not released")}</span><small>${target.patched ? "Security patch verified for this target" : record.kind === "security" ? "Security patch not verified for this target" : "Security badge not applicable"} · ${escapeHtml(target.releaseStatus || target.status || "Release status not listed")}</small>${target.verification ? externalLink(target.verification, "Hosted verification evidence") : ""}</li>`).join("");
   const upstreamLabel = record.upstream
     ? `${record.upstream.repository || "Upstream"}${record.upstream.commit ? ` · ${record.upstream.commit.slice(0, 12)}` : ""}`
     : "Not applicable";

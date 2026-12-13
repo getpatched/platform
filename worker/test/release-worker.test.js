@@ -4317,6 +4317,11 @@ test("community evidence requires the exact active release and never returns pri
     bucket.assets.set(key, {etag:"test",size:5, bytes:Buffer.from("image"), customMetadata:{ranges:'{"x":{"offset":0,"length":5}}'}});
     const html = await (await get(path + "?theme=dark")).text();
     assert.match(html, /og:image.*social\/dark\/facebook.png/);
+    if (item.scope === "vulnerability") {
+      assert.match(html, /Published in the public signed APT repository/);
+      assert.match(html, /platform\/actions\/runs\/123"/);
+      assert.doesNotMatch(html, /Sponsor window started/);
+    }
     if (item.scope === "package") assert.doesNotMatch(html, /href="\/packages\/libxml2\/patches/);
     assert.equal((await get(path + "/social/light/x.png")).status, 404);
     assert.equal((await get(path + "/social/other/x.png")).status, 404);

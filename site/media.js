@@ -24,7 +24,8 @@ function render() {
   image.hidden = false;
   image.src = base + filename;
   byId("png").href = image.src;
-  byId("png").download = [current.name, theme, filename].join("-");
+  const parts = current.path.split("/").slice(2);
+  byId("png").download = [parts[0], ...parts.slice(2), theme, filename].join("-");
   byId("page").href = current.path + "?theme=" + theme;
   byId("kit").href = base + "kit.zip";
   byId("network").value = ({instagram:"instagram",square:"instagram",facebook:"linkedin"})[format.value] || "x";
