@@ -4,7 +4,9 @@
 
 This update supersedes the earlier rollout totals below. See [retained evidence](EVIDENCE.md#package-verification-update--13-december-2026-utc).
 
-Both maintained Debian Poppler branches and main passed after merge. Isolated Platform verification passed for Bookworm and Trixie, bringing the release-policy total to **12 of 13**. Both Debian targets still have publication disabled. The Focal libpng1.6 candidate remains blocked on the installed CVE-2025-65018 baseline. [The package README](https://github.com/getpatched/packaging-libpng1.6/pull/27) records the distinction between the vendor advisory and the outstanding proof.
+Both maintained Debian Poppler branches and main passed after merge. Isolated Platform verification passed for Bookworm and Trixie, bringing the release-policy total to **12 of 13**. Both Debian targets still have publication disabled.
+
+The [Focal libpng1.6 retry](EVIDENCE.md#focal-libpng16) stopped at the installed original package. Only CVE-2026-22801 reproduced. CVE-2026-22695 passed its expected clean baseline. CVE-2025-65018 remains unconfirmed, so the patched installation remains unverified. Publication stays blocked. GitHub immutable releases also remain disabled for this recipe.
 
 **34 of 34 package branches merged**, **63 of 63 regular PR build jobs passed**, covering **27 of 27 distinct combinations**. The four additional curl profiles passed on both branches. The final [testing guide](https://github.com/getpatched/docs/blob/fdf218804ac16238d4417c144f6236c45a34592f/guides/testing.md) documents this distinction. Curl remains outside Platform release policy. Its reviewed test applicability expires on 13 March 2027. Review sooner if any inputs change.
 

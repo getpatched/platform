@@ -1,0 +1,48 @@
+{
+  "job": "https://github.com/getpatched/platform/actions/runs/49126999586/job/151121093827",
+  "platformCommit": "c97b7ec48715fc7cf9a5edce18fa1321e858bce6",
+  "stageOnSuccess": false,
+  "artifactId": 16681980799,
+  "artifactSha256": "0d754ef121bad6771c2364790eb82375e6e0622fa57866b3ca94273db0f372a6",
+  "filesSha256": {
+    "baseline-regression.json": "73c014cbc3df3603da7fd902beb0002b810a97fec1f36d4ab5296c5dcc1bdd40",
+    "build-toolchain.tsv": "8201181fc453dbbe019d1ecb30db5e853bf96a8364fc819d19f7c28b0a708a47",
+    "package-policy.json": "6422ba58585653cb5edf42d297334f49c9ea9c8efcf3197390450009e6169131",
+    "source-provenance.json": "0b983ebec145f8dd19e8295b59c0d2877123c85ea1dccfec6417b82ecb2ab118"
+  },
+  "provenance": {
+    "source": "libpng1.6",
+    "targetId": "ubuntu-focal-amd64",
+    "baseVersion": "1.6.37-2",
+    "packageVersion": "1.6.37-2+getpatched1",
+    "recipeCommit": "a53f7908a8ab6c5450b40a0f49d42e5befaf9584",
+    "recipeManifestSha256": "dc672c2f78f45c85d7168db4f3ee786130c5f6d5686723e1c8210b9bf02d80e1",
+    "patchMetadataSha256": "221b67beef4d239dcb203fcd25e32bea766ff3952b234d3134f0a1c0a08f7b2c",
+    "platformPolicySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6"
+  },
+  "baseline": {
+    "installedVersion": "1.6.37-2",
+    "expectedVersion": "1.6.37-2",
+    "architecture": "amd64",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "passed": false,
+    "checks": [
+      {
+        "cve": "CVE-2025-65018",
+        "passed": false,
+        "timedOut": false
+      },
+      {
+        "cve": "CVE-2026-22801",
+        "passed": true,
+        "timedOut": false
+      },
+      {
+        "cve": "CVE-2026-22695",
+        "passed": true,
+        "timedOut": false
+      }
+    ]
+  },
+  "patchedRegression": "not-run"
+}
