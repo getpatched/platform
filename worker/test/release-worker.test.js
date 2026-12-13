@@ -4119,6 +4119,12 @@ test("only the public directory workflow updates website data and cannot sign or
       assert.deepEqual([...head.headers], [...(await get(path)).headers]);
       assert.equal(head.body, null);
     }
+    const stored = env.RELEASES.entries.get("website/recipe-directory-v1.json").value;
+    const saved = stored.checks;
+    delete stored.checks;
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+    assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
+    stored.checks = saved;
     const observed = xml(await (await get("catalogue.json")).json());
     assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
     assert.equal(observed.publicIndex.listed, true);

@@ -3499,20 +3499,34 @@ async function directoryCompatible(env, rows, digest, catalogue) {
   return rows.every(row => row.state === "unselected" || Object.hasOwn(catalogue.targets, row.target));
 }
 
+function validDirectory({ rows, checks, policy }) {
+  return !(!/^[a-f0-9]{64}$/.test(policy) || !Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
+      rows.some(row => !row || typeof row.source !== "string" ||
+        (row.state === "unselected" ? row.target !== null : !/^[a-f0-9]{40}$/.test(row.commit)) ||
+        (row.state !== "unselected" && (
+        ![row.baseVersion, row.version, row.commit, row.target].every(value => typeof value === "string" && value) ||
+        !/^(?:[0-9]+:)?[0-9][0-9A-Za-z.+~:-]*$/.test(row.baseVersion) ||
+        !row.version.startsWith(row.baseVersion) || !/^\+getpatched[1-9][0-9]*$/.test(row.version.slice(row.baseVersion.length)))) ||
+        !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) ||
+        row.patches.some(p => !p || typeof p.title !== "string" || typeof p.id !== "string" ||
+          typeof p.file !== "string" || !/^[a-f0-9]{64}$/.test(p.sha256) ||
+          !["security", "build-compatibility"].includes(p.kind) || !Array.isArray(p.cves) ||
+          (p.kind === "security") !== !!p.cves.length ||
+          p.cves.some(c => typeof c !== "string" || !/^CVE-[0-9]{4}-[0-9]{4,}$/.test(c)) ||
+          (row.state === "unselected" && (!/^[a-f0-9]{40}$/.test(p.commit) ||
+            ![p.appliesTo, p.investigated].every(list => Array.isArray(list) && list.every(entry =>
+              typeof entry?.target === "string" && typeof (entry.sourceVersion ?? "") === "string"))))) ||
+         (row.state === "baseline") !== !row.patches.length ||
+        !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
+      checks.some(check => !check || ![check.source, check.target, check.version].every(v => typeof v === "string" && v) ||
+        typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease)));
+}
+
 async function refreshDirectory(request, env) {
   const identity = await githubActionsIdentity(request, env, true);
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
   const { rows, checks, policy } = await readBoundedJson(request, 8 * 1024 * 1024);
-  if (!/^[a-f0-9]{64}$/.test(policy) || !Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
-      rows.some(row => (row.state !== "unselected" && (
-        ![row.baseVersion, row.version, row.commit, row.target].every(value => typeof value === "string" && value) ||
-        !/^(?:[0-9]+:)?[0-9][0-9A-Za-z.+~:-]*$/.test(row.baseVersion) ||
-        !row.version.startsWith(row.baseVersion) || !/^\+getpatched[1-9][0-9]*$/.test(row.version.slice(row.baseVersion.length)))) ||
-        !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) || (row.state === "baseline") !== !row.patches.length ||
-        !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
-      checks.some(check => typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
-    return json({ error: "invalid directory" }, 400);
-  }
+  if (!validDirectory({ rows, checks, policy })) return json({ error: "invalid directory" }, 400);
   if (!await directoryCompatible(env, rows, policy)) return json({ error: "directory deployment mismatch" }, 409);
   const last = await readRecord(env.RELEASES, DIRECTORY_KEY);
   const keys = new Set(rows.filter(r => r.target).map(r => r.source + "/" + r.target));
@@ -3536,7 +3550,9 @@ async function refreshDirectory(request, env) {
 async function directoryData(env, catalogue) {
   try {
     const data = (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record;
-    return data && await directoryCompatible(env, data.rows, data.policy, catalogue) ? data : null;
+    return data && Number.isSafeInteger(data.run) && Number.isSafeInteger(data.attempt) &&
+      typeof data.updated === "string" && Number.isFinite(Date.parse(data.updated)) &&
+      validDirectory(data) && await directoryCompatible(env, data.rows, data.policy, catalogue) ? data : null;
   }
   catch { return null; } // The bundled directory stays available during storage outages.
 }

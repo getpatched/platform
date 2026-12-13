@@ -95,6 +95,9 @@ def inventory(repo, default, profiles):
                 or manifest["patchMetadata"] != "patches/metadata.json"):
             raise ValueError(f"Unexpected manifest for {source}")
         metadata = json.loads(read("patches/metadata.json"))
+        if (type(metadata.get("schemaVersion")) is not int or metadata["schemaVersion"] not in (1, 2, 3)
+                or not isinstance(metadata.get("patches"), list)):
+            raise ValueError(f"Unexpected patch schema for {source}")
         read(".github/workflows/package-ci.yml")
         for patch in metadata["patches"]:
             summary = patch_summary(patch, read)
@@ -112,7 +115,7 @@ def inventory(repo, default, profiles):
                 continue
             path = f'targets/{profile["distribution"].lower()}/{profile["codename"]}-{profile["architecture"]}.json'
             target = json.loads(read(path))
-            if ref["file"] != path or target["id"] != key or key in targets:
+            if target.get("schemaVersion") != 2 or ref["file"] != path or target["id"] != key or key in targets:
                 raise ValueError(f"Ambiguous target {source} {key}")
             targets[key] = collect_target(source, profile, branch, commit, target, metadata, read)
     if not targets or set(targets) != declared:

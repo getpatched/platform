@@ -93,13 +93,13 @@ class RecipeDirectory(unittest.TestCase):
                 package={"source": "example"}, patchMetadata="patches/metadata.json",
                 targets=[dict(id=key, file=path)]))
             write(".github/workflows/package-ci.yml", {})
-            write(path, dict(id=key, base=dict(**profile, release="12"), patches=["fix"],
+            write(path, dict(schemaVersion=2, id=key, base=dict(**profile, release="12"), patches=["fix"],
                              source={"version": "1"}, supportedSourceVersions=["1"],
                              packageVersion="1+getpatched1", releaseSerial=1))
 
             def revision(content):
                 digest = hashlib.sha256(content).hexdigest()
-                write("patches/metadata.json", {"patches": [dict(
+                write("patches/metadata.json", {"schemaVersion": 3, "patches": [dict(
                     id="fix", kind="security", file="fix.patch", title="Example",
                     cves=["CVE-2026-1234"], sha256=digest, appliesTo=[dict(target=key, sourceVersion="1")])]})
                 (repo / "patches/fix.patch").write_bytes(content)
@@ -119,3 +119,8 @@ class RecipeDirectory(unittest.TestCase):
             self.assertEqual(history["state"], "unselected")
             self.assertEqual(history["patches"][0]["sha256"], old)
             self.assertEqual(history["patches"][0]["commit"], fallback["commit"])
+            invalid = json.loads((repo / path).read_text())
+            write(path, dict(invalid, schemaVersion=99))
+            revision(b"invalid")
+            with self.assertRaises(ValueError):
+                inventory(repo, "main", {key: profile})
