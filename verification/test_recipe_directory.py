@@ -43,10 +43,19 @@ class RecipeDirectory(unittest.TestCase):
                      appliesTo=[dict(target=target["id"], sourceVersion="1")])
         args = ("example", profile, "main", "a" * 40, target, {"patches": [patch]})
         self.assertEqual(collect_target(*args, lambda path: b"content")["state"], "recipe")
+        for bad in ["12", {"1": True}, [], ["1", "1"], [1], ["11"]]:
+            with self.assertRaises(ValueError):
+                collect_target(source="example", profile=profile, branch="main", commit="a" * 40,
+                               target=dict(target, supportedSourceVersions=bad), metadata=args[-1],
+                               read=lambda path: b"content")
         with self.assertRaisesRegex(ValueError, "Invalid patch file"):
             collect_target(*args, lambda path: b"modified")
         patch["appliesTo"][0]["sourceVersion"] = "2"
         with self.assertRaisesRegex(ValueError, "invalid patch"):
+            collect_target(*args, lambda path: b"content")
+        patch["appliesTo"] = [dict(target=target["id"], sourceVersionRange=dict(
+            maximum="bad/version", maximumInclusive=True))]
+        with self.assertRaisesRegex(ValueError, "Invalid source version"):
             collect_target(*args, lambda path: b"content")
         target["status"] = "ci-baseline"
         with self.assertRaisesRegex(ValueError, "inconsistent patch"):
@@ -88,13 +97,13 @@ class RecipeDirectory(unittest.TestCase):
                 package={"source": "example"}, patchMetadata="patches/metadata.json",
                 targets=[dict(id=key, file=path)]))
             write(".github/workflows/package-ci.yml", {})
-            write(path, dict(id=key, base=dict(**profile, release="12"), patches=["fix"],
+            write(path, dict(schemaVersion=2, id=key, base=dict(**profile, release="12"), patches=["fix"],
                              source={"version": "1"}, supportedSourceVersions=["1"],
                              packageVersion="1+getpatched1", releaseSerial=1))
 
             def revision(content):
                 digest = hashlib.sha256(content).hexdigest()
-                write("patches/metadata.json", {"patches": [dict(
+                write("patches/metadata.json", {"schemaVersion": 3, "patches": [dict(
                     id="fix", kind="security", file="fix.patch", title="Example",
                     cves=["CVE-2026-1234"], sha256=digest, appliesTo=[dict(target=key, sourceVersion="1")])]})
                 (repo / "patches/fix.patch").write_bytes(content)
@@ -114,3 +123,15 @@ class RecipeDirectory(unittest.TestCase):
             self.assertEqual(history["state"], "unselected")
             self.assertEqual(history["patches"][0]["sha256"], old)
             self.assertEqual(history["patches"][0]["commit"], fallback["commit"])
+            invalid = json.loads((repo / path).read_text())
+            write(path, dict(invalid, schemaVersion=99))
+            revision(b"invalid")
+            with self.assertRaises(ValueError):
+                inventory(repo, "main", {key: profile})
+            manifest = json.loads((repo / "package-manifest.json").read_text())
+            write("package-manifest.json", dict(manifest, targets=[]))
+            revision(b"removed")
+            with self.assertRaises(ValueError):
+                inventory(repo, "main", {key: profile}, ["other/" + key])
+            archived, = inventory(repo, "main", {key: profile}, ["example/" + key])
+            self.assertEqual(archived["state"], "unselected")

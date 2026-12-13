@@ -30,7 +30,8 @@ function packageRow(item) {
       ${patchLinks || `<a href="${escapeHtml(item.patchUrl)}">Patch ↗</a>`}
       <a href="${escapeHtml(item.testsUrl)}">Tests ↗</a>
       <a href="${escapeHtml(item.releasesUrl)}">Releases ↗</a>
-      <span class="release-status">${escapeHtml(item.releaseStatus)}</span>
+      <span class="release-status">At last release review · ${escapeHtml(item.releaseStatus)}</span>
+      ${Number.isSafeInteger(item.publicIndex?.run) && Number.isSafeInteger(item.publicIndex.attempt) ? `<a href="https://github.com/getpatched/platform/actions/runs/${item.publicIndex.run}/attempts/${item.publicIndex.attempt}">${item.publicIndex.listed ? "Listed in" : "Absent from"} signed public APT indexes · Refreshed ${escapeHtml(item.publicIndex.checked.slice(0, 16).replace("T", " ") + " UTC")} ↗</a>` : ""}
       ${item.snapshot ? `<span class="recipe-caption">Current recipe</span>${recipeLinks(item.snapshot)}` : ""}
     </nav></td>
   </tr>`;
