@@ -1,5 +1,17 @@
 # GetPatched implementation status
 
+## Package verification update · 13 December 2026 UTC
+
+This update supersedes the earlier rollout totals below. See [retained evidence](EVIDENCE.md#package-verification-update--13-december-2026-utc).
+
+Both maintained Debian Poppler branches and main passed after merge. Isolated Platform verification passed for Bookworm and Trixie, bringing the release-policy total to **12 of 13**. Both Debian targets still have publication disabled. The Focal libpng1.6 candidate remains blocked on the installed CVE-2025-65018 baseline. [The package README](https://github.com/getpatched/packaging-libpng1.6/pull/27) records the distinction between the vendor advisory and the outstanding proof.
+
+**34 of 34 package branches merged**, **63 of 63 regular PR build jobs passed**, covering **27 of 27 distinct combinations**. The four additional curl profiles passed on both branches. The final [testing guide](https://github.com/getpatched/docs/blob/fdf218804ac16238d4417c144f6236c45a34592f/guides/testing.md) documents this distinction. Curl remains outside Platform release policy. Its reviewed test applicability expires on 13 March 2027. Review sooner if any inputs change.
+
+The four public Ubuntu targets remain separate from this work. Focal and Jammy signed metadata hashes matched the earlier checks. Both Debian endpoints still returned HTTP 503. Keep the Focal libxml2 sponsor hold and [Worker PR 370](https://github.com/getpatched/platform/pull/370) pending verified promotion and protected inventory. Active sponsor access was not tested. No production publication or deployment in this update.
+
+Downstream campaign · **0 merged, 1 ready, 0 patches left to prepare**. [Armada PR 235](https://github.com/armadaplatform/armada/pull/235) was open and clean. No new downstream outreach.
+
 ## Paired source checks · 13 December 2026 UTC
 
 [Public CI](https://github.com/getpatched/actions/pull/21), [template](https://github.com/getpatched/packaging-template/pull/4), [handbook](https://github.com/getpatched/docs/pull/5) and [diagnostic retries](https://github.com/getpatched/actions/pull/22) merged. Package workflows generated from the template schedule weekly default-branch builds and drift checks. The first manual retry confirmed that Trixie Poppler still fails the original signer assertion and Focal libpng1.6 still lacks baseline confirmation. See the [paired results](EVIDENCE.md#paired-source-evidence--13-december-2026-utc) and [machine-readable reports](evidence/paired-tests-20261213.json).

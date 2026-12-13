@@ -1,5 +1,55 @@
 # GetPatched evidence index
 
+## Package verification update · 13 December 2026 UTC
+
+The [retained results](evidence/verification-update-20261213.json) distinguish the package pushes, isolated Platform checks and public-client evidence. Earlier entries below preserve the investigation history.
+
+### Poppler
+
+[Shared fixture handling](https://github.com/getpatched/actions/pull/24) and the [Platform pin](https://github.com/getpatched/platform/pull/379) keep the original GPG signer assertion. Only the Trixie test copy changes. The loader replaces unsigned private padding with whitespace, retaining the 566-byte signature and both signed ranges. The original PDF SHA-256 is `086c4a90f8a5e15c0ac0e327565eee7c0b771c742d37a14a6e4adc28eaa3adf6`. The adjusted copy is `562ca68a5284efc252ddf1fa594e1312f36923c20a4c2b6e33b272c667e73775`. A separate disposable stock Trixie client rejected the original, verified the adjusted copy and rejected a changed signed byte.
+
+| Branch | Recipe review | PR tests | Push tests |
+| --- | --- | --- | --- |
+| Debian Bookworm | [38](https://github.com/getpatched/packaging-poppler/pull/38) | [3/3](https://github.com/getpatched/packaging-poppler/actions/runs/49101206802) | [3/3](https://github.com/getpatched/packaging-poppler/actions/runs/49102806770) |
+| Debian Trixie | [39](https://github.com/getpatched/packaging-poppler/pull/39) | [3/3](https://github.com/getpatched/packaging-poppler/actions/runs/49101208340) | [3/3](https://github.com/getpatched/packaging-poppler/actions/runs/49102785164) |
+| Main | [41](https://github.com/getpatched/packaging-poppler/pull/41) | [3/3](https://github.com/getpatched/packaging-poppler/actions/runs/49101205086) | [3/3](https://github.com/getpatched/packaging-poppler/actions/runs/49103457667) |
+
+The Trixie run reported 71 of 71 with the original GPG assertion. All nine push archives matched their GitHub digests. The evidence includes four additional suites, signed repository and source retrieval checks, installed smoke and compatibility tests, and paired scanning.
+
+[Bookworm](https://github.com/getpatched/platform/actions/runs/49104520706) and [Trixie](https://github.com/getpatched/platform/actions/runs/49104513972) independently passed Platform verification. Each report matched the maintained commit, candidate version and 14 installed package hashes. Both included autopkgtest, baseline and patched regressions checked again by the scanner, signed metadata, by-hash and source retrieval. Each recorded `releaseEligible=false` because publication is disabled.
+
+### Focal libpng1.6
+
+[Package CI](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49104933903) passed after the [status update](https://github.com/getpatched/packaging-libpng1.6/pull/27). [Canonical](https://ubuntu.com/security/CVE-2025-65018) lists a later Focal fix than the pinned public source. The [installed retry](https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400058) verified version `1.6.37-2` and passed two of three expectations. CVE-2025-65018 remains unconfirmed. Keep the candidate blocked until independent exact-package evidence establishes the difference and full verification passes.
+
+### Curl on Trixie amd64
+
+[Offline setup](https://github.com/getpatched/actions/pull/25) builds isolated SRP and HTTP/3 servers from pinned sources. [Shared checks](https://github.com/getpatched/actions/pull/26) bind the [exact prerequisites and case IDs](https://github.com/getpatched/actions/blob/aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4/scripts/curl-trixie.json) to the descriptor, versions and profiles through 13 March 2027. Other targets keep their existing rules. A [diagnostic run](https://github.com/getpatched/packaging-curl/actions/runs/49103727082/job/151047506563) exposed four Debian GnuTLS client failures. An independent check of `libgnutls30t64 3.8.9-3+deb13u4` returned `GNUTLS_E_UNIMPLEMENTED_FEATURE` despite the exported SRP symbols. The harness requires that exact result before excluding the four cases on GnuTLS. OpenSSL passed all four. This changes test detection only. The selected curl packages use OpenSSL.
+
+| Branch | Recipe review | PR tests | Push tests |
+| --- | --- | --- | --- |
+| Debian Trixie | [16](https://github.com/getpatched/packaging-curl/pull/16) | [Passed](https://github.com/getpatched/packaging-curl/actions/runs/49109421549) | [Passed](https://github.com/getpatched/packaging-curl/actions/runs/49111668103) |
+| Main | [17](https://github.com/getpatched/packaging-curl/pull/17) | [Passed](https://github.com/getpatched/packaging-curl/actions/runs/49109418835) | [Passed on attempt 2](https://github.com/getpatched/packaging-curl/actions/runs/49111676516/attempts/2) |
+
+The [initial main push](https://github.com/getpatched/packaging-curl/actions/runs/49111676516/job/151072703002) failed when a certificate diagnostic split the pass marker for case 3000 during Docker replay. The full retry passed. [PR 18](https://github.com/getpatched/packaging-curl/pull/18) and [PR 19](https://github.com/getpatched/packaging-curl/pull/19) then serialized both streams without dropping diagnostics. Both [maintained](https://github.com/getpatched/packaging-curl/actions/runs/49115938838) and [main](https://github.com/getpatched/packaging-curl/actions/runs/49115946929) pushes passed. The retained evidence includes the original and follow-up revisions.
+
+Both branches ran native OpenSSL (1,722) and GnuTLS (1,715) passes, all 18 follow-up cases, signed temporary APT installation, source retrieval, CLI smoke and SDK compatibility tests and paired scans. Each additional profile accounted for 1,850 IDs in both phases. All applicable cases passed in both phases without lost passes. GitHub archive digests and toolchain hashes were checked against the retained evidence.
+
+| Profile | Baseline passes | Patched passes | Excluded per phase |
+| --- | ---: | ---: | ---: |
+| OpenSSL with HTTP/3 | 1,722 | 1,722 | 128 |
+| GnuTLS with HTTP/3 | 1,715 | 1,715 | 135 |
+| Direct IPv4 | 1,476 | 1,476 | 374 |
+| Debug, memory tracking and HTTP/3 | 1,816 | 1,816 | 34 |
+
+Across profiles **1,824 distinct IDs passed**. The remaining 26 had no applicable profile. They include 14 upstream-disabled cases, six Schannel cases, two Windows Unicode cases, two ECH cases, one DNS override case and one legacy OpenSSL engine case. These are excluded from pass counts. The paired phases use the same test timing and harness setup. Only the patched phase receives the backport. Test 445 requires a proxy and passes in proxy-enabled profiles.
+
+The [weekly diagnostic update](https://github.com/getpatched/actions/pull/27) pins the maintained recipes and their matching tooling. The [first run](https://github.com/getpatched/actions/actions/runs/49111916581) and the [updated pin](https://github.com/getpatched/actions/pull/28) retain the separate libpng gate. In the [manual diagnostic run](https://github.com/getpatched/actions/actions/runs/49116125139), the metadata job, Poppler and all five curl jobs passed. The libpng installed baseline remained the only failed job. The overall run therefore failed as expected. The diagnostic has no publication authority.
+
+### Public state
+
+Rechecked anonymous InRelease responses. Focal and Jammy remained byte-identical to [the earlier metadata](evidence/worker-retention-live-20261212.json). Bookworm and Trixie returned HTTP 503. The four earlier public Ubuntu verification runs installed 18 binaries and retrieved 13 source files. This update adds no live Debian or sponsor-access claim.
+
 ## Paired source evidence · 13 December 2026 UTC
 
 [Shared checks](https://github.com/getpatched/actions/pull/21) and the [onboarding pin](https://github.com/getpatched/platform/pull/377) merged. [Template CI](https://github.com/getpatched/packaging-template/actions/runs/49092345202/job/151011495476) ran the exact Jammy libgit2 `invasive` CTest registration in each source phase. Each passed once. The generated recipe selects no security fix. This exercises the comparison machinery at suite level. [Template main](https://github.com/getpatched/packaging-template/actions/runs/49092995206) and [handbook main](https://github.com/getpatched/docs/actions/runs/49093002733) passed. Enrolled release pins remain unchanged.
