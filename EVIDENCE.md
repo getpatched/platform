@@ -38,6 +38,14 @@ The inventory reported three current public Focal records and one Jammy record. 
 
 After a successful Jammy client check, the [KLayout packaging rule](https://github.com/KLayout/klayout/blob/ec5e3e21cfe716bdf0900e75b0f1ec3f7794c8d6/scripts/makedeb.sh) still declared `libgit2-1.1`, but the [workflow](https://github.com/KLayout/klayout/blob/ec5e3e21cfe716bdf0900e75b0f1ec3f7794c8d6/.github/workflows/build.yml) did not establish a matching Jammy amd64 install and safe fetch. A GitHub code search for the repository host with that binary produced no qualifying match. No new downstream PR. [Armada #235](https://github.com/armadaplatform/armada/pull/235) remained open and clean. Campaign counts were **0 merged, 1 ready, 0 patches left to prepare**.
 
+### Protected dispatch credential check
+
+On 13 December 2026 UTC the main-only Platform build environment received a 30-day credential scoped to Platform with Actions read/write and Metadata read. No tag approval was configured at the organization, repository or environment level. The [queue dry run](https://github.com/getpatched/platform/actions/runs/49048575860) skipped the previously dispatched Jammy request. That run did not exercise the credential.
+
+[PR #362](https://github.com/getpatched/platform/pull/362) added a fixed, manual check. [Main quality](https://github.com/getpatched/platform/actions/runs/49048894289) passed 334 Python, 94 Worker, seven catalogue and two account tests. At commit `2a8144c071f77804a56a5fcad1ddd9adf6fe9cfc` the [protected dispatch](https://github.com/getpatched/platform/actions/runs/49048896194) returned the [public APT client run](https://github.com/getpatched/platform/actions/runs/49048906753). The clean Jammy amd64 client verified signed metadata and immutable release assets, installed `libgit2-1.1` and `libgit2-dev` at `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1`, then fetched, checked and extracted the three source files. Evidence artifact `live-public-apt-libgit2-49048906753-1` had SHA-256 `8271365161088c88a710b5d00c4fb4fff97bd66b28f75e6be56966ac508033fb`.
+
+The Focal and Jammy InRelease hashes remained as recorded above. No new staging or snapshot run appeared during the check. Workflow dispatch access is verified. Release dispatch, downstream staging and promotion through a package request remain untested. [Rotate and repeat the check](docs/package-requests.md#check-dispatch-access-after-rotation) by 11 January 2027 UTC before the 12 January expiry.
+
 ## Website rollout and package verification handoff — 12 December 2026 UTC
 
 [Directory PR](https://github.com/getpatched/platform/pull/356) · [Main quality](https://github.com/getpatched/platform/actions/runs/49038024372) · [Deployment and four public APT clients](https://github.com/getpatched/platform/actions/runs/49038024336)
