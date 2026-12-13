@@ -2537,6 +2537,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   await verifySignedSourceTag(env, repository, tag, sourceCommit, sourceBranch);
   return {
     run_id: run.id,
+    run_attempt: run.run_attempt,
     run_url: run.html_url,
     head_sha: run.head_sha,
     completed_at: run.updated_at,
@@ -2739,6 +2740,10 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   }
   const { policy: verifiedPolicy, ...verifiedRun } = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   if (!existing) {
+    if (!Number.isSafeInteger(body.verification_run_attempt) || body.verification_run_attempt < 1 ||
+        verifiedRun.run_id !== body.verification_run_id || verifiedRun.run_attempt !== body.verification_run_attempt) {
+      throw requestError("candidate verification attempt must match the successful run", 428);
+    }
     if (!verifiedRun.package_tests_verified) throw requestError("new releases require verified candidate package tests", 428);
     record.vendor_apt = requireVendorAptReport(body.vendor_apt, record,
       verifiedPolicy.packages?.[packageKey]?.targets?.[record.target_id], verifiedPolicy.targets?.[record.target_id]);

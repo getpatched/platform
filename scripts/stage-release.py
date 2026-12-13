@@ -223,6 +223,7 @@ def main():
         "early_binary_license_id": policy["releaseAccess"]["earlyBinaryLicenseId"],
         "public_contribution_spdx": policy["releaseAccess"]["publicContributionSpdx"],
         "verification_run_id": int(os.environ["VERIFICATION_RUN_ID"]),
+        "verification_run_attempt": int(os.environ["VERIFICATION_RUN_ATTEMPT"]),
         "required_assets": assets,
         "source_assets": [{"name": item["name"], "sha256": item["sha256"]} for item in source_asset_candidates],
     }

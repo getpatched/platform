@@ -2454,7 +2454,7 @@ test("release gate requires the named successful package job and exact tested so
     const registration = {
       id: "libxml2-registration", repository: "getpatched/packaging-libxml2",
       target_id: "ubuntu-focal-amd64", tag: "getpatched/1.2.3", source_commit: "b".repeat(40),
-      platform_policy_sha256: policyDigest, verification_run_id: 456, sponsor_delay_hours: 168,
+      platform_policy_sha256: policyDigest, verification_run_id: 456, verification_run_attempt: 2, sponsor_delay_hours: 168,
       early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2", public_contribution_spdx: "MIT",
       required_assets: requiredAssets,
       source_assets: sourceAssets,
@@ -2592,6 +2592,12 @@ test("release gate requires the named successful package job and exact tested so
     });
     assert.equal(adminCreate.status, 403);
     assert.equal(env.RELEASES.entries.size, 0);
+    // Attempt 2 has passed. Never bind artifacts downloaded for attempt 1 to its job.
+    for (const attempt of [undefined, 1, "2", 0, 3]) {
+      const stale = await register(registration.id, { verification_run_attempt: attempt });
+      assert.equal(stale.status, 428);
+      assert.match((await stale.json()).error, /verification attempt/);
+    }
     for (const steps of [undefined, [], [evidenceStep, evidenceStep], [{ ...evidenceStep, conclusion: "skipped" }]]) {
       evidenceSteps = steps;
       const legacy = await register();
@@ -2648,6 +2654,7 @@ test("release gate requires the named successful package job and exact tested so
       assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
       assert.equal(env.RELEASES.entries.size, 1);
     }
+    assert.equal(originalRecord.verification.run_attempt, 2);
     assert.equal(originalRecord.verification.package_tests_verified, true);
     evidenceSteps = undefined;
     const replay = await register(registration.id, { authorization: "Bearer secret-test", vendor_apt: undefined });
