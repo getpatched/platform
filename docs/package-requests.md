@@ -1,5 +1,11 @@
 # Package-owned requests
 
+For community suggestions use [getpatched/requests](https://github.com/getpatched/requests). That queue publishes a public JSON feed on GitHub Pages for [requests](https://getpatched.dev/requests) and the [roadmap](https://getpatched.dev/roadmap). Its issue labels and votes confer no build or release authority. See [triage and evidence linking](https://github.com/getpatched/requests#triage).
+
+The read-only [community evidence endpoint](https://getpatched.dev/api/community-evidence) matches the protected directory to active APT snapshots. It reports the exact version, CVEs, verified recipe commit and Platform run. Public entries require the signed index observation to match the active InRelease hash. Early entries require healthy active early metadata and an unexpired recorded sponsor window. The queue checks the linked verification run and rejects release observations older than 24 hours. An absent observation does not establish a release. Refresh from Platform main using the [directory workflow](https://github.com/getpatched/platform/actions/workflows/recipe-directory.yml), then run the [community sync](https://github.com/getpatched/requests/actions/workflows/sync.yml). Directory refresh can also start normal reconciliation of independently authorized package requests.
+
+## Maintainer workflow
+
 [Reconcile package requests](https://github.com/getpatched/platform/actions/workflows/package-requests.yml) reads the protected default branch of each public package in `packages.json`. It requests an hourly run and listens for successful direct recipe directory refreshes. The [workflow chain limit](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run) can suppress events after long release chains. The hourly trigger is independent. Manual dispatch defaults to checking only. GitHub may delay scheduled events. Run it on Platform main with `dispatch=true` to process the same queue immediately.
 
 ## Request a verification

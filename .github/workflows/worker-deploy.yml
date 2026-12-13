@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
-          for path in / /account; do
+          for path in / /account /requests /roadmap; do
             curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 2 --max-time 20 \
               --output "$response_file" "https://getpatched.dev${path}"
             grep -q 'GetPatched' "$response_file"

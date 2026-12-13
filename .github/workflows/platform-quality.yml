@@ -114,7 +114,7 @@ jobs:
       - name: Check catalogue JavaScript syntax
         run: node --check site/catalogue.js
       - name: Check public recipe directory behavior
-        run: node --test verification/test_recipe_directory.mjs
+        run: node --test verification/test_recipe_directory.mjs verification/test_community.mjs
       - name: Check sponsor account interface behavior
         run: |
           node --test verification/test_site_account_ui.mjs

@@ -1,5 +1,9 @@
 # GetPatched implementation status
 
+## Community intake · 13 December 2026 UTC
+
+[Public requests](https://github.com/getpatched/requests) collect package, public CVE and target suggestions. [Platform PR 364](https://github.com/getpatched/platform/pull/364) adds the queue, roadmap and catalogue links. Community requests have no authority over the [package-owned release process](docs/package-requests.md). A maintainer links each request to reviewed work before the site can show verified progress.
+
 ## Package-owned requests and live catalogue · 13 December 2026 UTC
 
 The [catalogue](https://getpatched.dev/#catalogue) refreshes from 17 public repositories. It shows 31 records and distinguishes historical release reviews from dated signed-index observations. A read-only inventory triggered a refresh and an automatic request check. The [package-owned Jammy libgit2 request](https://github.com/getpatched/packaging-libgit2/pull/32) started one successful verification. Both an in-progress repeat and a post-completion repeat skipped it. Four clean Ubuntu amd64 clients installed 18 binaries and retrieved 13 source files. All matched immutable public assets. Production index hashes stayed unchanged.

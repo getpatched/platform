@@ -656,3 +656,26 @@ tr[data-state] .version-cell code + small, tr[data-state] .cve-cell small + a { 
 tr[data-state] .cve-cell a { color: var(--blue); text-decoration-color: currentColor; }
 tr[data-state] .cve-cell small { overflow-wrap: anywhere; }
 .recipe-caption { grid-column: 1 / -1; margin-top: 5px; color: var(--muted); font: 10px var(--mono); }
+
+.request-button { display: inline-flex; gap: 18px; align-items: center; padding: 10px 16px; background: var(--action-fill); color: var(--action-ink); text-decoration: none; font-size: 13px; font-weight: 600; border-radius: 3px; white-space: nowrap; }
+.request-button:hover { color: var(--action-ink); background: var(--action-hover); }
+.section-heading .scope-inline { margin-right: auto; }
+@media (max-width: 930px) {
+  .site-header .github-link { display: none; }
+  .site-header { gap: 14px; }
+  .site-header nav { gap: 14px; }
+}
+@media (max-width: 760px) {
+  .site-header nav { flex-basis: 100%; }
+  .site-header .theme-toggle span { display: none; }
+  .section-heading { display: flex; flex-wrap: wrap; gap: 12px; padding-block: 14px; }
+}
+@media (max-width: 390px) {
+  .site-header { gap: 7px; padding-inline: 12px; }
+  .site-header .wordmark { font-size: 19px; }
+  .site-header nav { gap: 6px; }
+}
+.site-footer div { flex-wrap: wrap; }
+@media (min-width: 761px) and (max-width: 960px) {
+  .catalogue-controls { grid-template-columns: minmax(0, 1fr); }
+}
