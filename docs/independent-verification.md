@@ -38,7 +38,9 @@ must inspect the evidence and its applicability before accepting a change.
 | Existing checks | Require the full successful verification-only workflow, native and installed tests, paired scans, signed test repository and source retrieval. For enrolled targets retain the shared installed-runtime and binary matching requirements. |
 | Acceptance | Require independent review, passing CI and no active hold. Keep release eligibility and signed public-index status separate. |
 
-The scanner runs the pair again when scanning the candidate. Only the final
+Both scans must use the same archived verification feed. Compare its SHA-256
+and each phase's package inventory digest with the raw scan and the advisory
+comparison. The scanner runs the pair again when scanning the candidate. Only the final
 scanner pair remains in the archive. The earlier scan is bound to the same image
 IDs and has its own file digest. Do not claim to have replayed missing raw reports.
 The [installed-runtime checks](../scripts/installed_runtime.py) establish which

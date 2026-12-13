@@ -67,13 +67,17 @@ def confirm_pair(row, policy, images, primary, scanner):
             "Original and candidate checked different CVE cases")
 
 
-def confirm_scans(row, policy_hash, target, images, hashes, links, scans):
+def confirm_scans(row, policy_hash, target, images, hashes, links, scans, feed, statuses):
     """The final scanner pass retains both installed reports for the same image pair."""
     targets = set(target["targetCves"])
     required = {(cve, name) for cve, names in target["advisoryPackagesByCve"].items() for name in names}
     for step, phase in (("before", "baseline"), ("after", "patched")):
         link = links[step]
         scan = json.loads(scans[step])
+        require(feed and statuses[step]
+                and digest(feed) == scan["advisoryFeedSha256"] == links["verificationFeedSha256"] == links["feedSha256"]
+                and digest(statuses[step]) == scan["statusFileSha256"] == link["statusSha256"],
+                "Scanner inputs differ from the archived feed or package inventory")
         version = row["baseVersion"] if step == "before" else row["version"]
         versions = scan.get("scannedPackageVersions")
         findings = scan.get("findings")
@@ -169,7 +173,9 @@ def collect(row, archive, source, policy, target, pin):
     def hashes(files):
         return {key: digest(data) for key, data in files.items()}
 
-    confirm_scans(row, policy_hash, target, images, hashes(scanner), links, scans)
+    feed = raw(row["source"] + "-verification-advisory-osv")
+    statuses = {step: archive.read(f"{row['source']}-getpatched-status-{step}.txt") for step in scans}
+    confirm_scans(row, policy_hash, target, images, hashes(scanner), links, scans, feed, statuses)
     return dict(record, decision="confirmed", images=images,
                 primary=dict(id=original["verificationId"], **hashes(primary)),
                 scanner=dict(id=parsed[1]["baseline"]["verificationId"], **hashes(scanner)), scans=hashes(scans))

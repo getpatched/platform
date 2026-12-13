@@ -60,6 +60,9 @@ class IndependentEvidence(unittest.TestCase):
         target = dict(self.policy, targetCves=[cve], advisoryPackages=["sample-bin"],
                       advisoryPackagesByCve={cve: ["sample-bin"]})
         docs, links = {}, {}
+        feed = b"reviewed feed"
+        statuses = dict(before=b"original inventory", after=b"candidate inventory")
+        links["feedSha256"] = links["verificationFeedSha256"] = hashlib.sha256(feed).hexdigest()
         for step, phase in (("before", "baseline"), ("after", "patched")):
             findings = [dict(id="CVE-2025-99999", package="other", version="9")]
             if step == "before":
@@ -67,20 +70,29 @@ class IndependentEvidence(unittest.TestCase):
             docs[step] = dict(imageId=self.images[phase], regressionImageIds=self.images,
                               scanner="getpatched-dpkg-osv/1", release="focal",
                               advisoryFeedMode="candidate-verification-only",
+                              advisoryFeedSha256=links["feedSha256"],
+                              statusFileSha256=hashlib.sha256(statuses[step]).hexdigest(),
                               scannedPackageVersions={"sample-bin": "1" if step == "before" else "2", "other": "9"},
                               findings=findings, findingsById=sorted(f["id"] for f in findings),
                               regressionVerifiedCandidate=[dict(source="sample", targetId=self.row["target"])],
                               regressionReportSha256=hashes if step == "after" else dict(hashes, baseline="e"*64),
                               architecture="amd64", targetId=self.row["target"], packagePolicySha256="f"*64)
             links[step] = dict(imageId=self.images[phase], targetFindingIds=self.row["checkedCves"] if step == "before" else [],
+                               statusSha256=docs[step]["statusFileSha256"],
                                reportSha256=hashlib.sha256(json.dumps(docs[step]).encode()).hexdigest())
 
-        def confirm():
+        def confirm(advisories=feed, inventories=statuses):
             scans = {name: json.dumps(doc).encode() for name, doc in docs.items()}
-            confirm_scans(self.row, "f"*64, target, self.images, hashes, links, scans)
+            confirm_scans(self.row, "f"*64, target, self.images, hashes, links, scans, advisories, inventories)
 
         confirm()
+        with self.assertRaises(ValueError):
+            confirm(advisories=b"changed feed")
+        with self.assertRaises(ValueError):
+            confirm(inventories=dict(statuses, before=statuses["after"]))
         for step, bad in [
+            ("after", {"advisoryFeedSha256": "0"*64}),
+            ("before", {"statusFileSha256": "0"*64}),
             ("before", {"findings": [dict(id=cve, package="wrong", version="1")], "findingsById": [cve]}),
             ("before", {"findingsById": []}),
             ("after", {"scannedPackageVersions": {"sample-bin": "1"}}),
@@ -166,3 +178,12 @@ class IndependentEvidence(unittest.TestCase):
         held["followUpAssessments"]["CVE-2026-22695"]["regressionTestId"] += "-changed"
         with self.assertRaisesRegex(ValueError, "scope"):
             validate(snapshot, policy=policy)
+
+    def test_summary_lists_holds_even_outside_the_current_catalogue(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from verification_status import summary
+        output = StringIO()
+        with redirect_stdout(output):
+            summary({"targets": []}, {"targets": []})
+        self.assertIn("HOLD libpng1.6 ubuntu-focal-amd64", output.getvalue())

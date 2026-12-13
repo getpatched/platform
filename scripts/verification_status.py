@@ -209,11 +209,11 @@ def summary(snapshot, records):
     confirmed = sum(r["decision"] == "confirmed" for r in records["targets"])
     print(f"{confirmed}/{len(records['targets'])} independently confirmed in reviewed evidence.")
     locked = holds()
+    for key, entry in locked.items():
+        print("HOLD", *key, entry["reason"])
     for row in snapshot["targets"]:
         key = row["source"], row["target"], row["commit"]
-        if key in locked:
-            print("HOLD", *key, locked[key]["reason"])
-        elif row["conclusion"] != "success":
+        if key not in locked and row["conclusion"] != "success":
             print("INCOMPLETE", *key, "Review baseline evidence before any retry.")
     print("Reporting only. See docs/independent-verification.md before dispatch.")
 
