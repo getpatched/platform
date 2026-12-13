@@ -64,7 +64,7 @@ export function mediaGroups(catalogue, releases) {
     const reference = cve ? subject : scope === "package" ? count(ids.length, "patch") :
       references.length > 2 ? count(references.length, "CVE") : references.join(" / ") || "Build compatibility";
     const titles = distinct(patches.map(p => p.title));
-    const title = scope === "package" ? count(references.length, "CVE") + " covered on " + count(targets.length, "target") :
+    const title = scope === "package" ? count(references.length, "distinct CVE") + " across " + count(targets.length, "target") :
       titles.length === 1 ? titles[0] : "Security fixes for " + subject;
     const platform = builds.length === 1 ? builds[0].platform : count(systems.length, "OS release") + " / " + count(builds.length, "build");
     const detail = builds.length === 1 ? builds[0].version : systems.length <= 2 ? systems.join(" + ") : count(targets.length, "target");

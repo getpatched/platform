@@ -67,3 +67,5 @@ jobs:
           name: public-images-${{ github.run_id }}
           path: ${{ runner.temp }}/kits
       - run: python3 -B scripts/upload-social.py "$RUNNER_TEMP/kits"
+      - name: Report incomplete refresh after uploading verified kits
+        run: test "$(cat "$RUNNER_TEMP/kits/failures.txt")" = 0

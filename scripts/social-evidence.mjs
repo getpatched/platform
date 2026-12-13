@@ -18,3 +18,23 @@ export function checkSelection(spec, metadata, expected, wholePackage) {
     }
   }
 }
+
+export async function processPending(items, themes, verify, render) {
+  let total = 0;
+  const failures = [];
+  for (const item of items) {
+    try {
+      if (!/^[a-f0-9]{64}$/.test(item.key)) throw Error("Invalid media key");
+      const pending = themes.filter(t => !item.themes.includes(t));
+      if (!pending.length) continue;
+      await verify(item);
+      for (const theme of pending) {
+        await render(item, theme);
+        total++;
+      }
+    } catch (error) {
+      failures.push({ path: item.path, error: error.message });
+    }
+  }
+  return { total, failures };
+}

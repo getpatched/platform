@@ -1,3 +1,4 @@
+import { checkSelection, processPending } from "../../scripts/social-evidence.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -71,8 +72,6 @@ test("one immutable ZIP backs the five images, with range reads and paged discov
   assert.ok(bytes.includes("evidence.json"));
 });
 
-import { checkSelection } from "../../scripts/social-evidence.mjs";
-
 test("release metadata binds each selected patch ID to its exact file and claims", () => {
   const spec = { patches: ["one", "two"] };
   const patches = spec.patches.map((id, i) => ({
@@ -89,4 +88,22 @@ test("release metadata binds each selected patch ID to its exact file and claims
   assert.throws(() => checkSelection(spec, { patches: [a, b, a] }, patches, true), /Duplicate/);
   assert.throws(() => checkSelection(spec, { patches }, [a, a], true), /Duplicate/);
   assert.throws(() => checkSelection(spec, { patches }, [a], true), /Incomplete/);
+});
+
+test("a bad release or layout cannot block other verified records", async () => {
+  const items = ["bad", "wide", "good", "ready"].map((path, i) => ({
+    path, key: String(i).repeat(64), themes: [[], [], ["light"], ["light", "dark"]][i],
+  }));
+  const verified = [], rendered = [];
+  const { total, failures } = await processPending(items, ["light", "dark"], async item => {
+    if (item.path === "bad") throw Error("Invalid digest");
+    verified.push(item.path);
+  }, async (item, theme) => {
+    if (item.path === "wide") throw Error("Title overflow");
+    rendered.push([item.path, theme]);
+  });
+  assert.equal(total, 1);
+  assert.deepEqual(failures.map(f => f.path), ["bad", "wide"]);
+  assert.deepEqual(verified, ["wide", "good"]);
+  assert.deepEqual(rendered, [["good", "dark"]]);
 });

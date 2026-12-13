@@ -1,4 +1,4 @@
-import { checkSelection } from "./social-evidence.mjs";
+import { checkSelection, processPending } from "./social-evidence.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -45,20 +45,15 @@ async function verify(item) {
 }
 
 await mkdir(output, { recursive: true });
-let total = 0;
-for (const item of items) {
-  if (!/^[a-f0-9]{64}$/.test(item.key)) throw Error("Invalid media key");
-  const pending = themes.filter(t => !item.themes.includes(t));
-  if (!pending.length) continue;
-  await verify(item);
-  for (const theme of pending) {
-    const images = {};
-    for (const name of Object.keys(sizes)) {
-      images[name] = post(item.record, name, item.art, 1, theme).toBuffer("image/png").toString("base64");
-    }
-    await writeFile(output + "/" + item.key + "-" + theme + ".json", JSON.stringify(images));
-    total++;
+const { total, failures } = await processPending(items, themes, verify, async (item, theme) => {
+  const images = {};
+  for (const name of Object.keys(sizes)) {
+    images[name] = post(item.record, name, item.art, 1, theme).toBuffer("image/png").toString("base64");
   }
-}
+  await writeFile(output + "/" + item.key + "-" + theme + ".json", JSON.stringify(images));
+});
 await writeFile(output + "/count.txt", String(total));
+await writeFile(output + "/failures.txt", String(failures.length));
 console.log("Rendered", total, "new kits across", items.length, "public records");
+for (const failure of failures) console.error("Skipped record", JSON.stringify(failure));
+if (failures.length && !total) throw Error("No pending kits succeeded");
