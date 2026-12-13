@@ -1,5 +1,27 @@
 # GetPatched evidence index
 
+## Strict package retest · 13 December 2026 UTC
+
+### Poppler · Debian Trixie amd64
+
+The [native failure](https://github.com/getpatched/packaging-poppler/actions/runs/49082988321/job/150982064417) is the empty signer name at `check_signature_basics.cpp:311`. The current [upstream PGP test](https://gitlab.freedesktop.org/poppler/poppler/-/blob/master/qt6/tests/check_signature_basics_pgp.cpp) still requires the signer, hash algorithm, public key and valid signature. The [fixture history](https://gitlab.freedesktop.org/poppler/test/-/commits/master/unittestcases/some-text-pgp_signed.pdf) returned only the original commit `91ee031c882634c36f2f0f2f14eb6646dd542fb9`. [Poppler MR 1818](https://gitlab.freedesktop.org/poppler/poppler/-/merge_requests/1818) was open and changes how new signatures are padded.
+
+A disposable amd64 client used the pinned Trixie image and signed 30 October 2026 archive. The test PDF and key matched the pinned corpus and Poppler source respectively. With the embedded public key fingerprint `8514067B1F1F5DF4E79DE0801A30765DF1F0D3ED` imported, stock `pdfsig -backend GPG` reported an empty signer, unknown hash and invalid document. The signed ranges matched the upstream test. A separate [detached verification](#poppler-openpgp-compatibility--11-december-2026) rejected packet type 61. The current stable and security indexes still selected `poppler-utils 25.03.0-5+deb13u4` and `gpg 2.4.7-21+deb13u1+b5`. Require a reviewed compatible upstream fixture or verification fix, then rerun the full matrices. Keep the existing signature assertion and original evidence intact.
+
+### libpng1.6 · Ubuntu Focal amd64
+
+The [verified package push](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/attempts/1) resolved to `a53f7908a8ab6c5450b40a0f49d42e5befaf9584`. Its [verification-only rerun](https://github.com/getpatched/platform/actions/runs/49086076388) on Platform `9aa656c` reproduced the [previous baseline verdict](https://github.com/getpatched/platform/actions/runs/49071090944). The artifact ZIP matched GitHub’s SHA-256 `deb1ec1d099a8400fc372416873b0cbf34766d82ade36186dc44245a662865f8`. Source provenance, runner digest, package version and all three check outcomes matched.
+
+The installed `1.6.37-2` returned `result=within-output-buffer` for CVE-2025-65018. The two other baseline checks passed. [Ubuntu lists a later Focal fix](https://ubuntu.com/security/CVE-2025-65018), so this result cannot establish that the baseline is unaffected. Require independently validated baseline evidence for this exact version. Candidate verification stopped and [private staging skipped](https://github.com/getpatched/platform/actions/runs/49086259520).
+
+### curl · Debian Trixie amd64
+
+[An earlier native failure](https://github.com/getpatched/packaging-curl/actions/runs/49083624569/job/150984019477) showed four HTTP 200 responses followed by eviction of the newest connection. [The connection pool](https://github.com/curl/curl/blob/curl-8_14_1/lib/conncache.c) compares idle ages in milliseconds. The [test-only recipe patch](https://github.com/getpatched/packaging-curl/blob/58b709a7dd68172834ec97c90137c60eb83a3229/patches/test1510-distinct-idle-times.patch) spaces loopback requests by 5 ms to avoid ties. All four expected connection messages and the original timeout are unchanged. The [supplemental suite](https://github.com/getpatched/packaging-curl/blob/58b709a7dd68172834ec97c90137c60eb83a3229/ci/debian-trixie-amd64/upstream.sh) requires one explicit pass per case per backend, including test 1510.
+
+Disposable amd64 checks used the signed pinned Trixie snapshot and current stable and security sources. Both versions of `nghttp2-proxy` (`1.64.0-1.1+deb13u1` and `1.64.0-1.1+deb13u2`) reported `nghttpx nghttp2/1.64.0` without the [HTTP/3 capability curl requires](https://github.com/curl/curl/blob/curl-8_14_1/tests/runtests.pl#L317-L325). Neither `gnutls-bin 3.8.9-3+deb13u4` installation listed SRP in `gnutls-serv -l`. Those missing server capabilities are separate from the mutually exclusive build features. No aggregate skips, ignored failures or missing results have been approved.
+
+Test 1510 passed all eight native executions across [the initial main run](https://github.com/getpatched/packaging-curl/actions/runs/49085837331), [initial Trixie run](https://github.com/getpatched/packaging-curl/actions/runs/49085838042) and both final runs. Each final job passed 9 of 9 supplemental cases on each backend, including an explicit pass for 1510. [Main](https://github.com/getpatched/packaging-curl/actions/runs/49086170857) and [Trixie](https://github.com/getpatched/packaging-curl/actions/runs/49086175024) each reported 1,715 OpenSSL passes and 135 skips, then 1,712 GnuTLS passes and 138 skips. The [counts and skip reasons](evidence/curl-cache-20261213.json) supersede earlier curl outcomes. Neither PR reached installed checks or paired scans. Keep both blocked pending real server support and a reviewed coverage plan for platform-specific and disabled tests.
+
 ## Package follow-up · 13 December 2026 UTC
 
 The [follow-up record](evidence/package-recheck-20261213.json) updates five open PRs from the [06:21 branch record](evidence/package-checks-20261213.json). Keep the 29 merged outcomes from that record. Count each branch and target once, regardless of retries. The separate TIFF repair updates an existing target.

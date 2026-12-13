@@ -1,0 +1,159 @@
+{
+  "scope": "13 December 2026 UTC, curl PR jobs only. Counts are OpenSSL then GnuTLS. The first pair used OpenSSL alone for the supplemental suite. All jobs failed at upstream evidence. No installation, scan or release evidence.",
+  "runs": [
+    {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49085838042",
+      "head": "b399a7cbebb4ea18293a2e8f8f1ebf16cb209e8f",
+      "job": "https://github.com/getpatched/packaging-curl/actions/runs/49085838042/job/150990982825",
+      "outcome": "failure",
+      "skipCountsAcrossBothBuilds": {
+        "curl lacks Debug support": 188,
+        "configured as DISABLED": 28,
+        "curl lacks Schannel support": 12,
+        "no gnutls-serv (with SRP support)": 8,
+        "curl has IDN support": 6,
+        "curl lacks TrackMemory support": 6,
+        "curl lacks ECH support": 4,
+        "curl lacks nghttpx-h3 support": 4,
+        "curl has IPv6 support": 2,
+        "curl has proxy support": 2,
+        "curl has threaded-resolver support": 2,
+        "curl lacks override-dns support": 2,
+        "curl lacks Unicode support": 2,
+        "failed starting HTTP/3 server": 2,
+        "openssl engine not supported": 1,
+        "curl lacks OpenSSL support": 3,
+        "CURLOPT_CAINFO_BLOB is not supported": 1
+      },
+      "nativePassed": [
+        1715,
+        1712
+      ],
+      "nativeSkipped": [
+        135,
+        138
+      ],
+      "native1510Passed": 2,
+      "supplementalPassed": [
+        9
+      ],
+      "explicit1510Passed": 1
+    },
+    {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49085837331",
+      "head": "b5c016337b78581a0ea13bd93bf8bc3dd5a93674",
+      "job": "https://github.com/getpatched/packaging-curl/actions/runs/49085837331/job/150991004969",
+      "outcome": "failure",
+      "skipCountsAcrossBothBuilds": {
+        "curl lacks Debug support": 188,
+        "configured as DISABLED": 28,
+        "curl lacks Schannel support": 12,
+        "no gnutls-serv (with SRP support)": 8,
+        "curl has IDN support": 6,
+        "curl lacks TrackMemory support": 6,
+        "curl lacks ECH support": 4,
+        "curl lacks nghttpx-h3 support": 4,
+        "curl has IPv6 support": 2,
+        "curl has proxy support": 2,
+        "curl has threaded-resolver support": 2,
+        "curl lacks override-dns support": 2,
+        "curl lacks Unicode support": 2,
+        "failed starting HTTP/3 server": 2,
+        "openssl engine not supported": 1,
+        "curl lacks OpenSSL support": 3,
+        "CURLOPT_CAINFO_BLOB is not supported": 1
+      },
+      "nativePassed": [
+        1715,
+        1712
+      ],
+      "nativeSkipped": [
+        135,
+        138
+      ],
+      "native1510Passed": 2,
+      "supplementalPassed": [
+        9
+      ],
+      "explicit1510Passed": 1
+    },
+    {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49086175024",
+      "head": "9f8a93802980f81f330db57102fc2d892bda7f92",
+      "job": "https://github.com/getpatched/packaging-curl/actions/runs/49086175024/job/150992047071",
+      "outcome": "failure",
+      "skipCountsAcrossBothBuilds": {
+        "curl lacks Debug support": 188,
+        "configured as DISABLED": 28,
+        "curl lacks Schannel support": 12,
+        "no gnutls-serv (with SRP support)": 8,
+        "curl has IDN support": 6,
+        "curl lacks TrackMemory support": 6,
+        "curl lacks ECH support": 4,
+        "curl lacks nghttpx-h3 support": 4,
+        "curl has IPv6 support": 2,
+        "curl has proxy support": 2,
+        "curl has threaded-resolver support": 2,
+        "curl lacks override-dns support": 2,
+        "curl lacks Unicode support": 2,
+        "failed starting HTTP/3 server": 2,
+        "openssl engine not supported": 1,
+        "curl lacks OpenSSL support": 3,
+        "CURLOPT_CAINFO_BLOB is not supported": 1
+      },
+      "nativePassed": [
+        1715,
+        1712
+      ],
+      "nativeSkipped": [
+        135,
+        138
+      ],
+      "native1510Passed": 2,
+      "supplementalPassed": [
+        9,
+        9
+      ],
+      "explicit1510Passed": 2
+    },
+    {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49086170857",
+      "head": "58b709a7dd68172834ec97c90137c60eb83a3229",
+      "job": "https://github.com/getpatched/packaging-curl/actions/runs/49086170857/job/150992043652",
+      "outcome": "failure",
+      "skipCountsAcrossBothBuilds": {
+        "curl lacks Debug support": 188,
+        "configured as DISABLED": 28,
+        "curl lacks Schannel support": 12,
+        "no gnutls-serv (with SRP support)": 8,
+        "curl has IDN support": 6,
+        "curl lacks TrackMemory support": 6,
+        "curl lacks ECH support": 4,
+        "curl lacks nghttpx-h3 support": 4,
+        "curl has IPv6 support": 2,
+        "curl has proxy support": 2,
+        "curl has threaded-resolver support": 2,
+        "curl lacks override-dns support": 2,
+        "curl lacks Unicode support": 2,
+        "failed starting HTTP/3 server": 2,
+        "openssl engine not supported": 1,
+        "curl lacks OpenSSL support": 3,
+        "CURLOPT_CAINFO_BLOB is not supported": 1
+      },
+      "nativePassed": [
+        1715,
+        1712
+      ],
+      "nativeSkipped": [
+        135,
+        138
+      ],
+      "native1510Passed": 2,
+      "supplementalPassed": [
+        9,
+        9
+      ],
+      "explicit1510Passed": 2
+    }
+  ]
+}

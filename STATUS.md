@@ -2,11 +2,11 @@
 
 ## Package follow-up · 13 December 2026 UTC
 
-The latest [hosted results](EVIDENCE.md#package-follow-up--13-december-2026-utc) supersede the 06:21 counts below. Across the original 34 package branches, **29 merged**. **58 of 63** PR matrix jobs passed, covering **25 of 27** distinct package and target combinations. See the [five refreshed PRs and public client evidence](evidence/package-recheck-20261213.json).
+The [hosted results](EVIDENCE.md#package-follow-up--13-december-2026-utc) supersede the 06:21 counts below. Across the original 34 package branches, **29 merged**. **58 of 63** PR matrix jobs passed, covering **25 of 27** distinct package and target combinations. See the [five refreshed PRs and public client evidence](evidence/package-recheck-20261213.json).
 
 - Bookworm TIFF now passes isolated verification, bringing the release-policy total to **10 of 13** across the latest available results. It lacks release approval. Focal libpng1.6 still lacks baseline confirmation.
 - Bookworm Poppler passed 61 of 61 native tests on all three branches. Trixie’s OpenPGP assertion blocks all three PRs, so both Debian targets still lack a qualifying push.
-- Both curl PRs recovered the SSH tests. Feature skips, an HTTP/3 service failure and an ignored connection-cache failure still block the builds.
+- Both curl PRs recovered the SSH tests. The [strict retest](EVIDENCE.md#strict-package-retest--13-december-2026-utc) also passed the connection-cache case on both TLS backends. Both PRs remain blocked by 135 OpenSSL and 138 GnuTLS skips per branch. The stock Trixie Poppler check and the Focal libpng baseline rerun confirmed their existing blockers.
 
 Four public Ubuntu clients installed 18 binaries and retrieved 13 source files. The signed index hashes remained unchanged. Debian production remains disabled. Keep [Worker PR 370](https://github.com/getpatched/platform/pull/370) on hold through verified public promotion of Focal libxml2 and protected inventory checks. Sponsor login testing is deferred. The downstream campaign remains **0 merged, 1 ready, 0 patches left to prepare**. [Armada PR 235](https://github.com/armadaplatform/armada/pull/235) was open and mergeable at 08:02 UTC.
 
