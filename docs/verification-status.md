@@ -130,7 +130,7 @@ Reviewers must verify the decision and linked PR. No such decision exists for Fo
    [snapshot](../site/verification-status.json), identity,
    evidence hashes and catalogue changes. The generator reads archives without
    extracting or executing them. Ordinary CI checks the committed snapshot offline.
-4. Run `python3 -B -m unittest discover -s verification -p test_verification_status.py`
+4. Run `python3 -B -m unittest verification.test_verification_status verification.test_independent_evidence`
    and `node --test verification/test_recipe_directory.mjs`. Update STATUS and
    EVIDENCE, obtain fresh independent review and wait for CI. Site changes deploy
    on merge. Check the public summary, held row and dated index links. Clean up
