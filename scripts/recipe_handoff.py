@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})"
                      r"(?:/attempts/([1-9][0-9]{0,8}))?")
 PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
-TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
+TOOLING = "72cb4bfc106a695a1966d47ad6279c37e08434e5"
+PREVIOUS_TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -47,7 +48,10 @@ def resolve(policy, url, target, api=github):
         raise ValueError("Expected successful public Package CI push on the configured source branch")
     if requested_attempt and int(requested_attempt) != attempt:
         raise ValueError("Requested CI attempt is no longer current")
-    if not any(w.get("path") == PACKAGE_CI + TOOLING and w.get("sha") == TOOLING
+    # Only the Debian Poppler branches have migrated to pre-build test fixtures.
+    tooling = (TOOLING if source == "poppler" and target in ("debian-bookworm-amd64", "debian-trixie-amd64")
+               else PREVIOUS_TOOLING)
+    if not any(w.get("path") == PACKAGE_CI + tooling and w.get("sha") == tooling
                for w in run.get("referenced_workflows") or []):
         raise ValueError("Expected reviewed shared Package CI workflow revision")
     jobs = api(f"{endpoint}/attempts/{attempt}/jobs?per_page=100")["jobs"]
@@ -58,7 +62,7 @@ def resolve(policy, url, target, api=github):
                 or job["run_id"] != int(run_id) or job["head_sha"] != commit):
             raise ValueError(f"Wrong attempt, commit or conclusion for {name}")
         if name == build:
-            for step in ("Build, test and install", f"Require upstream and installed test evidence ({TOOLING})",
+            for step in ("Build, test and install", f"Require upstream and installed test evidence ({tooling})",
                          "Validate required build evidence", "Upload verified build inputs"):
                 if one(job["steps"], step)["conclusion"] != "success":
                     raise ValueError(f"Required step did not pass: {step}")
