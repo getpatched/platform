@@ -8,6 +8,46 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class RecipeDirectory(unittest.TestCase):
+    def test_template_and_uninitialized_copies_do_not_become_packages(self):
+        import subprocess
+        import tempfile
+        from recipe_directory import generate, git
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "packaging-example"
+            repo.mkdir()
+            git(repo, "init", "-q", "-b", "main")
+
+            def commit():
+                git(repo, "add", ".")
+                git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                    "commit", "-q", "--no-gpg-sign", "-m", "fixture")
+
+            marker = repo / ".getpatched-template"
+            marker.write_text("getpatched/packaging-template/v1\n")
+            commit()
+            listing = "packaging-template main\npackaging-example main"
+            with self.assertRaisesRegex(ValueError, "Empty public inventory"):
+                generate(root, listing, False)
+            git(repo, "branch", "getpatched/jammy")
+            with self.assertRaises(subprocess.CalledProcessError):
+                generate(root, listing, False)
+            git(repo, "branch", "-d", "getpatched/jammy")
+            marker.write_text("unexpected")
+            commit()
+            with self.assertRaises(subprocess.CalledProcessError):
+                generate(root, listing, False)
+            marker.write_text("getpatched/packaging-template/v1\n")
+            commit()
+            repo = repo.rename(root / "packaging-libgit2")
+            with self.assertRaises(subprocess.CalledProcessError):
+                generate(root, "packaging-libgit2 main", False)
+            repo = repo.rename(root / "packaging-example")
+            (repo / "package-manifest.json").write_text("invalid")
+            commit()
+            with self.assertRaises(json.JSONDecodeError):
+                generate(root, listing, False)
+
     def test_public_snapshot(self):
         rows = json.loads((ROOT / "site/recipes.json").read_text())
         by_key = {(row["source"], row["target"]): row for row in rows}
@@ -113,6 +153,9 @@ class RecipeDirectory(unittest.TestCase):
                 return digest
 
             old = revision(b"original")
+            from recipe_directory import generate
+            snapshot = generate(Path(tmp), "packaging-template main\npackaging-example main", False)
+            self.assertEqual([row["source"] for row in json.loads(snapshot)], ["example"])
             fallback, = inventory(repo, "main", {key: profile})
             self.assertEqual(fallback["branch"], "main")
             git(repo, "checkout", "-q", "-b", profile["sourceBranch"])
