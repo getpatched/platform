@@ -22,6 +22,15 @@ The Trixie run reported 71 of 71 with the original GPG assertion. All nine push 
 
 [Package CI](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49104933903) passed after the [status update](https://github.com/getpatched/packaging-libpng1.6/pull/27). [Canonical](https://ubuntu.com/security/CVE-2025-65018) lists a later Focal fix than the pinned public source. The [installed retry](https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400058) verified version `1.6.37-2` and passed two of three expectations.
 
+[Package CI on the maintained Focal branch](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427) tested the same recipe commit as Platform. It recorded 32 Automake tests, no approved skips, and passing installed smoke and compatibility checks for `1.6.37-2+getpatched1`. All three retrieved source file hashes matched the temporary signed APT repository report. Paired scanning reported no new findings. These checks cover routine package use. They do not establish that the backport fixes the targeted CVEs.
+
+Both downloaded archives matched GitHub’s SHA-256 digests for attempt 1.
+
+| Package CI artifact | SHA-256 |
+| --- | --- |
+| [Test results](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/artifacts/16657915569) | `5f8ad5b06075d676fdf0f3f506f72317257cb92134134dc9c3d0db4921fc4f5a` |
+| [Build inputs](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/artifacts/16657960397) | `3a401c88d3d5850c35339a8905f032ef200ff3bd87a5352e4272fcdb71aac016` |
+
 The [verification-only rerun](https://github.com/getpatched/platform/actions/runs/49126999586/job/151121093827) stopped at the same installed baseline on Focal amd64. The [report summary and hashes](evidence/libpng-focal-49126999586.json) identify the archive and each file. The downloaded archive matched GitHub’s SHA-256. The recipe manifest and patch metadata matched [the maintained commit](https://github.com/getpatched/packaging-libpng1.6/tree/a53f7908a8ab6c5450b40a0f49d42e5befaf9584). The policy and verifier matched [the Platform commit](https://github.com/getpatched/platform/tree/c97b7ec48715fc7cf9a5edce18fa1321e858bce6). No check timed out.
 
 | Check on installed `1.6.37-2` | Required baseline | Observed |
@@ -32,7 +41,9 @@ The [verification-only rerun](https://github.com/getpatched/platform/actions/run
 
 The two passing checks describe the original package only. The run did not reach installed regression testing of `1.6.37-2+getpatched1`. It neither established that the original is unaffected by CVE-2025-65018 nor verified the fix. Staging was off.
 
-Before retrying, obtain an independently reviewed regression check with evidence for the exact Focal amd64 packages as described in the [recipe hold](https://github.com/getpatched/packaging-libpng1.6/blob/8ac87b711daa22cab168ded667cb27bfee288049/README.md#focal-verification-hold--13-december-2026). Require full verification before release. Separately, a read-only GitHub check at 15:23 UTC found immutable releases disabled on the package repository. That setting blocks staging and had no bearing on the baseline result.
+Before retrying, obtain an independently reviewed regression check with evidence for the exact Focal amd64 packages as described in the [recipe hold](https://github.com/getpatched/packaging-libpng1.6/blob/8ac87b711daa22cab168ded667cb27bfee288049/README.md#focal-verification-hold--13-december-2026). Require full verification before release.
+
+**Repository protection.** The 15:23 UTC check found immutable releases disabled. After independent review, we enabled them for `getpatched/packaging-libpng1.6` only. The [repository setting](https://api.github.com/repos/getpatched/packaging-libpng1.6/immutable-releases) returned `enabled=true` and `enforced_by_owner=false` at 15:33 UTC (administrator access required). The [source-tag ruleset](https://github.com/getpatched/packaging-libpng1.6/rules/28934622) and [required CI ruleset](https://github.com/getpatched/packaging-libpng1.6/rules/27374488) remained active with empty bypass lists. There were zero tags and zero releases before and after the change. This setting protects future releases. It does not approve the candidate or change the baseline result.
 
 ### Curl on Trixie amd64
 
