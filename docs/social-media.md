@@ -4,7 +4,7 @@ The [media library](https://getpatched.dev/media) offers editorial downloads. No
 
 ## Paths
 
-Append `/social/{theme}/{file}` to one of these paths. Themes are `light` and `dark`. Files are `x.png`, `facebook.png`, `square.png`, `instagram.png`, `tiktok.png` and `kit.zip`. The Facebook layout also fits LinkedIn previews. TikTok output is a static photo. Use `?theme=dark` on the HTML page to choose the dark Open Graph and X image. Light is the default.
+Append `/social/{theme}/{file}` to one of these paths. Themes are `light` and `dark`. Files are `x.png`, `facebook.png`, `square.png`, `instagram.png`, `tiktok.png` and `kit.zip`. The Facebook layout also fits LinkedIn previews. TikTok output is a static photo. Use `?theme=dark` on the HTML page to choose the dark Open Graph and X image. Light is the default. Unversioned file URLs follow the latest verified release. Library downloads and preview images include `?v={key}` to prevent mixing captions and artwork from different releases. A stale key returns 404 after cache expiry.
 
 | Scope | Example |
 | --- | --- |

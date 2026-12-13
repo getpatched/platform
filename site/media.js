@@ -22,12 +22,12 @@ function render() {
   byId("feedback").textContent = "";
   byId("missing").hidden = true;
   image.hidden = false;
-  image.src = base + filename;
+  image.src = base + filename + "?v=" + current.key;
   byId("png").href = image.src;
   const parts = current.path.split("/").slice(2);
   byId("png").download = [parts[0], ...parts.slice(2), theme, filename].join("-");
   byId("page").href = current.path + "?theme=" + theme;
-  byId("kit").href = base + "kit.zip";
+  byId("kit").href = base + "kit.zip?v=" + current.key;
   byId("network").value = ({instagram:"instagram",square:"instagram",facebook:"linkedin"})[format.value] || "x";
   draft();
   history.replaceState(null, "", "?" + new URLSearchParams({record:current.path, theme, format:format.value}));

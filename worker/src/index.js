@@ -3791,7 +3791,11 @@ async function serveMedia(request, url, env) {
   const items = await currentMedia(env);
   const item = items.find(i => i.path === (route ? route[1] : path));
   if (!item) return notFoundJson(request);
-  if (route) return download(env.RELEASES, item, route[2], route[3], head);
+  if (route) {
+    const versions = url.searchParams.getAll("v");
+    if (versions.length && (versions.length !== 1 || versions[0] !== item.key)) return notFoundJson(request);
+    return download(env.RELEASES, item, route[2], route[3], head);
+  }
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
   const ready = (await available(env.RELEASES, items)).filter(i => i.themes.length);
   const page = ready.find(i => i.path === path);

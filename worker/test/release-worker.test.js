@@ -4333,6 +4333,12 @@ test("community evidence requires the exact active release and never returns pri
     assert.equal((await get(path + "/social/dark/other.png")).status, 404);
     assert.equal((await get(path + "/social/dark/kit.zip")).headers.get("content-type"), "application/zip");
     assert.equal(await (await get(path + "/social/dark/x.png")).text(), "image");
+    for (const file of ["x.png", "kit.zip"]) {
+      const mediaPath = path + "/social/dark/" + file;
+      assert.equal((await get(mediaPath + "?v=" + item.key)).status, 200);
+      assert.equal((await get(mediaPath + "?v=" + "0".repeat(64))).status, 404);
+      assert.equal((await get(mediaPath + "?v=" + item.key + "&v=old")).status, 404);
+    }
     const head = await gateway.fetch(new Request("https://getpatched.dev/" + path + "/social/dark/x.png", {method:"HEAD"}), env);
     assert.equal(head.status,200);
     assert.equal(head.body,null);

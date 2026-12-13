@@ -477,7 +477,7 @@ export function mediaPage(item, theme, method, ready) {
     preview, title, canonical: link, description: record.title,
     body: `<p class="record-eyebrow">Public APT / ${scope}</p><h1>${escapeHtml(title)}</h1>
       <p class="record-summary">${escapeHtml(record.title)}</p>
-      ${preview ? `<a href="/media?record=${encodeURIComponent(item.path)}&amp;theme=${theme}"><img style="width:100%" src="${item.path}/social/${theme}/facebook.png" alt="${escapeHtml(item.alt)}"></a>` : ""}
+      ${preview ? `<a href="/media?record=${encodeURIComponent(item.path)}&amp;theme=${theme}"><img style="width:100%" src="${item.path}/social/${theme}/facebook.png?v=${item.key}" alt="${escapeHtml(item.alt)}"></a>` : ""}
       <section class="record-section"><h2>Public builds</h2><ul class="record-targets">${targetList}</ul></section>
       <section class="record-section"><h2>Selected patches</h2><ul class="record-links">${patchList}</ul></section>`,
   }), 200, method);
