@@ -4279,7 +4279,9 @@ test("community evidence requires the exact active release and never returns pri
   }
   bucket.entries.get("release-state/pilot.json").value = published;
   assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
-  const media = await kits();
+  assert.deepEqual(await kits(), []);
+  const media = (await (await get("api/media?render=1")).json()).candidates;
+  assert.ok(media.every(item => !item.captions));
   assert.equal(media.length, 5);
   assert.ok(media.every(item => item.builds[0].commit === commit && !item.themes.length));
   assert.ok(!JSON.stringify(media).includes("staging/private"));
@@ -4308,8 +4310,10 @@ test("community evidence requires the exact active release and never returns pri
   } finally { globalThis.fetch = old; }
   for (const item of media) {
     const path = item.path.slice(1);
+    if (item.scope !== "vulnerability") assert.equal((await get(path)).status, 404);
     assert.doesNotMatch(await (await get(path)).text(), /og:image/);
     const key = "website/media/v1/" + item.key + "/dark.zip";
+    bucket.entries.set(key, {etag:"test"});
     bucket.assets.set(key, {etag:"test",size:5, bytes:Buffer.from("image"), customMetadata:{ranges:'{"x":{"offset":0,"length":5}}'}});
     assert.match(await (await get(path + "?theme=dark")).text(), /og:image.*social\/dark\/facebook.png/);
     assert.equal((await get(path + "/social/light/x.png")).status, 404);
@@ -4321,6 +4325,7 @@ test("community evidence requires the exact active release and never returns pri
     assert.equal(head.status,200);
     assert.equal(head.body,null);
   }
+  assert.equal((await kits()).length, media.length);
   assert.equal((await get("vulnerabilities/CVE-2025-49794/social/dark/x.png")).status,200);
   assert.match(await (await get("patches/cve-2025-49794-49796?theme=dark")).text(),/twitter:image/);
   const legacy = { ...published, platform_policy_sha256:undefined,

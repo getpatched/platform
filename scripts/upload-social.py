@@ -28,6 +28,7 @@ def upload(folder):
     if len(files) != int((folder / "count.txt").read_text()):
         raise RuntimeError("Incomplete render artifact")
     expires = 0
+    stale = 0
     for path in files:
         match = re.fullmatch(r"([a-f0-9]{64})-(light|dark)\.json", path.name)
         if not match or path.is_symlink() or path.stat().st_size > 10 * 1024 * 1024:
@@ -45,10 +46,16 @@ def upload(folder):
                         raise RuntimeError("Unexpected media response")
                 break
             except urllib.error.URLError as error:
+                if getattr(error, "code", None) == 409:
+                    stale += 1
+                    print(f"Skipped stale media key {path.stem}")
+                    break
                 if attempt == 3 or getattr(error, "code", 503) not in (429, 500, 502, 503, 504):
                     raise
                 time.sleep(2 ** attempt)
-    print(f"Processed {len(files)} public media kits")
+    print(f"Processed {len(files) - stale} public media kits")
+    if stale:
+        raise RuntimeError(f"{stale} stale kits skipped. Refresh the media plan.")
 
 
 if __name__ == "__main__":

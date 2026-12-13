@@ -13,7 +13,7 @@ Append `/social/{theme}/{file}` to one of these paths. Themes are `light` and `d
 | One patch in that source | `/packages/libgit2/patches/cve-2026-53584-focal` |
 | Exact patch and userspace | `/packages/libgit2/patches/cve-2026-53584-focal/ubuntu-focal-amd64` |
 
-For example, [download a dark X card](https://getpatched.dev/vulnerabilities/CVE-2026-53584/social/dark/x.png) or [a light kit](https://getpatched.dev/packages/libgit2/social/light/kit.zip). Older unambiguous `/patches/{slug}` pages retain their existing records and use the package-qualified preview. The [JSON directory](https://getpatched.dev/api/media) lists public records, builds, patch digests, workflow run IDs, captions and ready themes. Each ZIP contains PNGs, alt text, three draft captions and `evidence.json`. Review claims, links, cropping and channel limits before sharing.
+For example, [download a dark X card](https://getpatched.dev/vulnerabilities/CVE-2026-53584/social/dark/x.png) or [a light kit](https://getpatched.dev/packages/libgit2/social/light/kit.zip). Older unambiguous `/patches/{slug}` pages retain their existing records and use the package-qualified preview. The [JSON directory](https://getpatched.dev/api/media) lists public records, builds, patch digests, workflow run IDs, captions and ready themes. The render job reads public candidates separately at `/api/media?render=1`. Candidates still need release commit verification. Only records with a stored kit appear in the library and on the new package pages. Each ZIP contains PNGs, alt text, three draft captions and `evidence.json`. Review claims, links, cropping and channel limits before sharing.
 
 ## Operation
 

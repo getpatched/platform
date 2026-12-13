@@ -3774,16 +3774,21 @@ async function serveMedia(request, url, env) {
   const path = normalizedMediaPath(url.pathname);
   if (path === "/api/media") {
     const items = await available(env.RELEASES, await currentMedia(env));
-    return json({ renderer, items });
+    if (url.searchParams.get("render") === "1") {
+      const candidates = items.map(({ key, path, scope, builds, patches, record, art, themes }) =>
+        ({ key, path, scope, builds, patches, record, art, themes }));
+      return json({ renderer, candidates });
+    }
+    return json({ renderer, items: items.filter(item => item.themes.length) });
   }
   const route = path.match(/^(.+)\/social\/(light|dark)\/((?:facebook|x|instagram|square|tiktok)\.png|kit\.zip)$/);
-  if (path.includes("/social/") && !route) return notFoundJson(request);
   const items = await currentMedia(env);
   const item = items.find(i => i.path === (route ? route[1] : path));
   if (!item) return notFoundJson(request);
   if (route) return download(env.RELEASES, item, route[2], route[3], head);
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
   const ready = await hasTheme(env.RELEASES, item, theme);
+  if (!ready && !await hasTheme(env.RELEASES, item, theme === "dark" ? "light" : "dark")) return notFoundJson(request);
   return mediaPage({ ...item, themes: ready ? [theme] : [] }, theme, request.method);
 }
 

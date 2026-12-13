@@ -12,7 +12,7 @@ async function get(url) {
   if (!response.ok) throw Error("Public input returned " + response.status + " for " + url);
   return response;
 }
-const { items, renderer: expected } = await (await get(origin + "/api/media")).json();
+const { candidates: items, renderer: expected } = await (await get(origin + "/api/media?render=1")).json();
 if (renderer !== expected) throw Error("Media deployment and artwork pin differ");
 const verified = new Set();
 const documents = new Map();
