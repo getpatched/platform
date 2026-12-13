@@ -2,9 +2,15 @@
 
 ## Package checks · 13 December 2026 UTC
 
-The [shared workflow](https://github.com/getpatched/actions/pull/17), [package starter](https://github.com/getpatched/packaging-template/pull/1) and [handbook](https://github.com/getpatched/docs/pull/2) merged. The rollout covers 34 branches across 17 public repositories. The 63 matrix entries include repeated targets and represent 27 distinct combinations. Passing recipe validation alone does not establish a successful build. Debian Poppler failed native tests and curl has historical ignored failures. Keep both blocked until fresh evidence clears all gates.
+The [shared workflow](https://github.com/getpatched/actions/pull/17), [package starter](https://github.com/getpatched/packaging-template/pull/1) and [handbook](https://github.com/getpatched/docs/pull/2) merged. The rollout covers 34 branches across 17 public repositories. The 63 matrix entries include repeated targets and represent 27 distinct combinations. Passing recipe validation alone does not establish a successful build.
 
 [Platform 369](https://github.com/getpatched/platform/pull/369) checks approved requests, upstream evidence and installed consumers during verification and staging. The stricter Worker is a separate deployment on [hold](docs/operations-runbook.md#release-test-evidence-and-cancellation) to preserve existing early access. No publication is included in this work.
+
+### Hosted results at 06:21 UTC
+
+29 of 34 package PRs merged. 55 of 63 matrix jobs passed, covering 24 of 27 distinct package and target combinations. Both curl branches stopped on unapproved skips. Three Poppler branches stopped on missing Debian test data. Focal Poppler passed its package checks. We verified 52 target reports across 29 post-merge runs.
+
+Of the 11 Platform runs with staging disabled, 9 passed and 2 failed. Focal libpng failed baseline verification. Bookworm TIFF needs a reviewed expected stack signature and a successful rerun. The two Debian Poppler targets still need a passing push with the new checks. See the [run evidence](EVIDENCE.md#package-test-results--13-december-2026-utc) and [branch results](evidence/package-checks-20261213.json). Keep [Worker PR 370](https://github.com/getpatched/platform/pull/370) in draft pending verified promotion and protected inventory.
 
 ## Community intake · 13 December 2026 UTC
 

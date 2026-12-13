@@ -1,0 +1,1577 @@
+{
+  "dateUtc": "2026-12-13",
+  "scope": "Package CI and isolated Platform verification. Each digest identifies a package-build-inputs ZIP. Platform sha256 entries identify locally tested binaries, including test dependencies. No release authorization.",
+  "toolingCommit": "e2f2ea3c995fb909b73d7bb643177315bf058798",
+  "branches": [
+    {
+      "package": "apache2",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-apache2/pull/9",
+      "head": "94d6255d64dc6fa9665566db022a415cab43fea1",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-apache2/actions/runs/49068642544/job/150937701399"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "749fdd297bfa110d064843c080ba762bf865b7ad",
+        "run": "https://github.com/getpatched/packaging-apache2/actions/runs/49069524493/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:ad5134ace1ffa7702df1cf53171d0bc31119a4291545830494025397d7cb8b85",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-apache2/actions/runs/49069524493/job/150939960862",
+            "observed": 1,
+            "version": "2.4.72-1~deb13u1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "bind9",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-bind9/pull/9",
+      "head": "89041b18e94ca26cda34ced1a4b37ad3ab77e5b0",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-bind9/actions/runs/49068650588/job/150937464441"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "9732dcb0b74acec71d173693b1364a6e6e4da09f",
+        "run": "https://github.com/getpatched/packaging-bind9/actions/runs/49069724031/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:6125097e8189ef4f664c7dc29697c8d923b6fff6f4f78ff33860790cafafec37",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-bind9/actions/runs/49069724031/job/150941103888",
+            "observed": 3,
+            "version": "1:9.20.30-1~deb13u1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "brotli",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-brotli/pull/14",
+      "head": "256e1e0df7bec2dc833e8a7263eb179b72be435b",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-brotli/actions/runs/49068583138/job/150937583490"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "2c44ab25d986c140d8bf3ec81023fd22606aec39",
+        "run": "https://github.com/getpatched/packaging-brotli/actions/runs/49069532778/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:7618da4eec4b6d7ba3efcd3f0975d8e14bcdeed533f17eaa5214703ada360197",
+            "distro": [
+              "python3 PASS"
+            ],
+            "format": "ctest",
+            "job": "https://github.com/getpatched/packaging-brotli/actions/runs/49069532778/job/150940025266",
+            "observed": 70,
+            "version": "1.0.7-6ubuntu0.1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "c-ares",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-c-ares/pull/25",
+      "head": "715c49210831cf44f5bb4dd9d23a36c67441a543",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-c-ares/actions/runs/49068587107/job/150937837133"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "6b7d3f17faf8a555c0fa00a84ceef4b7f6dd0d78",
+        "run": "https://github.com/getpatched/packaging-c-ares/actions/runs/49069539714/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:d22ccf1469a166a89912e30a40efdd1153523dc467f4f5c957d3b7e0be54e3e4",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-c-ares/actions/runs/49069539714/job/150939982892",
+            "observed": 3,
+            "version": "1.15.0-1ubuntu0.5+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "curl",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-curl/pull/16",
+      "head": "546a8a58236707c71c18d663426c9cd2b478c404",
+      "state": "FAILURE",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49068626235/job/150937831741"
+        }
+      ]
+    },
+    {
+      "package": "curl",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-curl/pull/17",
+      "head": "215aed1227374cae6d7875cd81b78b9c12ed5d43",
+      "state": "FAILURE",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49068633565/job/150939445304"
+        }
+      ]
+    },
+    {
+      "package": "expat",
+      "branch": "getpatched/debian-bookworm",
+      "pullRequest": "https://github.com/getpatched/packaging-expat/pull/34",
+      "head": "ee700d1db6ca18f9eea17e6edbdde14294636906",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-expat/actions/runs/49068593723/job/150938027988"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-expat/actions/runs/49068593723/job/150938027955"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "ab9bed8d8a5ece29795fb2dd544e2d6b07e202bf",
+        "run": "https://github.com/getpatched/packaging-expat/actions/runs/49070574602/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:1bcc09a1e4c3cb12fae5ca8c1f613b28c2ca20355a1bb0175447e42a5cc76fd4",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-expat/actions/runs/49070574602/job/150943060467",
+            "observed": 1,
+            "version": "2.5.0-1+deb12u5+getpatched2"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:227d2965af2ff658304200dbe86b99c8d55fa7cd7aca651e5eb7002284a993aa",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-expat/actions/runs/49070574602/job/150943060458",
+            "observed": 1,
+            "version": "2.9.0-1~deb13u1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "expat",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-expat/pull/35",
+      "head": "54411090673ef65a4d9a761c3fe9a79935a07fb9",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-expat/actions/runs/49068597092/job/150938073409"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-expat/actions/runs/49068597092/job/150938073335"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "42afa4ebae2c0f7aecc93b5ab3708d5e8517c946",
+        "run": "https://github.com/getpatched/packaging-expat/actions/runs/49070688305/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:57e71d2f60118a2c4aacc4226b71af7a4037acdf907ba271d5069d18902b807b",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-expat/actions/runs/49070688305/job/150944005133",
+            "observed": 1,
+            "version": "2.5.0-1+deb12u5+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:b98fc6dadb1caa9cd2a8654612d0584d627a85f99aa5ed2780f0e29ea27265d5",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-expat/actions/runs/49070688305/job/150944005127",
+            "observed": 1,
+            "version": "2.9.0-1~deb13u1+getpatched2"
+          }
+        }
+      }
+    },
+    {
+      "package": "expat",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-expat/pull/36",
+      "head": "2d9680fd8cf0d3333da30375e2d6e2c0f32d8e29",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-expat/actions/runs/49068602889/job/150939451789"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-expat/actions/runs/49068602889/job/150939451817"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "911d87b96aebcfcf3601eff51e6d73d08e580f5d",
+        "run": "https://github.com/getpatched/packaging-expat/actions/runs/49070695503/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:00368d440a82e97d4ac78c19eb2140ddce15e7908f7cb76a5d3952ed3e42394c",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-expat/actions/runs/49070695503/job/150944172913",
+            "observed": 1,
+            "version": "2.5.0-1+deb12u5+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:2d1c569d8526aea92a76e39ca06e744735a272aea0d2c44318b535b12cce0768",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-expat/actions/runs/49070695503/job/150944172928",
+            "observed": 1,
+            "version": "2.9.0-1~deb13u1+getpatched2"
+          }
+        }
+      }
+    },
+    {
+      "package": "ffmpeg",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-ffmpeg/pull/9",
+      "head": "5448b5a3f8005231820152e667e7408e4a764e54",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-ffmpeg/actions/runs/49068643519/job/150937632873"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "a747b74808b92a4fb755ef33ef1e235cae5a092f",
+        "run": "https://github.com/getpatched/packaging-ffmpeg/actions/runs/49072133572/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:7a682d0218b0b5a079d223d651058abbeb7884ec16b4b05a870cbc3858784254",
+            "distro": [],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-ffmpeg/actions/runs/49072133572/job/150947945141",
+            "observed": 1631,
+            "version": "7:7.1.6-0+deb13u1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "imagemagick",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-imagemagick/pull/16",
+      "head": "4841f75b1762f7659cb3252d40889547a2dab049",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-imagemagick/actions/runs/49068624642/job/150937548564"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "a13bf17f22d9dcf5c519a6b1b4fcf478012215fd",
+        "run": "https://github.com/getpatched/packaging-imagemagick/actions/runs/49071688770/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:9a81ee77cdd42c7b5efe5e0bd2f16a63c0c728ab022fab984ca6144b7c38d354",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-imagemagick/actions/runs/49071688770/job/150946560611",
+            "observed": 174,
+            "version": "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2"
+          }
+        }
+      }
+    },
+    {
+      "package": "libarchive",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-libarchive/pull/35",
+      "head": "b889c9465089eebc18c908c4f1d8931d56111fe6",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49068519662/job/150936452003"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49068519662/job/150936452007"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "dd981c23bc28e7b09b054a7261dfef3a62602c86",
+        "run": "https://github.com/getpatched/packaging-libarchive/actions/runs/49069142774/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:8b04340bec6ef0f904c04efe0842fa89d84a2f67e8c812f8684608e1b453e695",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49069142774/job/150938910492",
+            "observed": 5,
+            "version": "3.7.4-4+deb13u1+getpatched1"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:ed8efe433ad35874c3ad4321783b88445ffd76f1fec7e7308e2b7a72e40e3681",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49069142774/job/150938910493",
+            "observed": 4,
+            "version": "3.4.0-2ubuntu1.5+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libarchive",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-libarchive/pull/36",
+      "head": "3cd1428e8da51008b04aec229e41e5af24678461",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49068526540/job/150936475093"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49068526540/job/150936475099"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "fcce1fb247d1d15f30d90aee49f7caefdabdc7bd",
+        "run": "https://github.com/getpatched/packaging-libarchive/actions/runs/49069190099/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:4b7d01de5aee92147fe2f729dd7dd4a9cb52008f08719e7bd6f75b0d8efa90cb",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49069190099/job/150939403624",
+            "observed": 5,
+            "version": "3.7.4-4+deb13u1+getpatched1"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:17f3c06b61ffa56b7ed8b584ed7cce35fd44c14dca4d747afbcc76b65fc69977",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-libarchive/actions/runs/49069190099/job/150939403608",
+            "observed": 4,
+            "version": "3.4.0-2ubuntu1.5+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libgit2",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-libgit2/pull/33",
+      "head": "c2e1800dc86f79db029520bf3626ed6d4a6bfe96",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49068566780/job/150936707529"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "56c79275aad6f5435f3d25d01303458adfc41936",
+        "run": "https://github.com/getpatched/packaging-libgit2/actions/runs/49069464540/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:7e64e169046efff8854e2dfb3a8e8225e3a6bf530229b9c4f9d778f6bb549083",
+            "distro": [
+              "libgit2_test PASS"
+            ],
+            "format": "ctest",
+            "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49069464540/job/150939450936",
+            "observed": 2,
+            "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libgit2",
+      "branch": "getpatched/jammy",
+      "pullRequest": "https://github.com/getpatched/packaging-libgit2/pull/34",
+      "head": "7f114347c4c9e77cb4a64ec8883a022ea0c297e7",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49068574540/job/150937540185"
+        },
+        {
+          "target": "ubuntu-jammy-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49068574540/job/150937540184"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "987e15c041f08c444ad48683d2ca45a1a4a971c7",
+        "run": "https://github.com/getpatched/packaging-libgit2/actions/runs/49069547381/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:910c18e1e49cc4eb26becfeb3e41893359f7b995e131747285c2da772d6d52f6",
+            "distro": [
+              "libgit2_test PASS"
+            ],
+            "format": "ctest",
+            "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49069547381/job/150941567460",
+            "observed": 2,
+            "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1"
+          },
+          "ubuntu-jammy-amd64": {
+            "digest": "sha256:e7b50a249b069016cb3a2f830d9a13d2a71ba74c5295c566c01f0bc9569f70a3",
+            "distro": [
+              "libgit2_test PASS"
+            ],
+            "format": "ctest",
+            "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49069547381/job/150941567459",
+            "observed": 1,
+            "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libgit2",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-libgit2/pull/35",
+      "head": "f70f0ebd3fd10c453cab3dedde5cd43cf07d8d68",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49068576158/job/150937547359"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "e0c2e3db85e0f40f2c042d8da5b126d6022724d3",
+        "run": "https://github.com/getpatched/packaging-libgit2/actions/runs/49070276255/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:eff730163711fe7f16172fbd5078ba0035a4b455702fe203710618aae6d40c4d",
+            "distro": [],
+            "format": "ctest",
+            "job": "https://github.com/getpatched/packaging-libgit2/actions/runs/49070276255/job/150942218037",
+            "observed": 2,
+            "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libpng1.6",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-libpng1.6/pull/25",
+      "head": "1e60aa2e49fdbde392e90a85790d27f664226344",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49068528285/job/150936498759"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "a53f7908a8ab6c5450b40a0f49d42e5befaf9584",
+        "run": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:3a401c88d3d5850c35339a8905f032ef200ff3bd87a5352e4272fcdb71aac016",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/job/150938119255",
+            "observed": 32,
+            "version": "1.6.37-2+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libpng1.6",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-libpng1.6/pull/26",
+      "head": "5dc18bc46082e6aec2523018649fdcc78cf3d754",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49068534667/job/150936537024"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "431278fe6748871c2722232b4cc01ca07cda11df",
+        "run": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069730380/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:72fb2efd2518da5180d54c5af2916e295c875f7215014b8417e70a192ea4aaab",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069730380/job/150940459382",
+            "observed": 32,
+            "version": "1.6.37-2+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libxml2",
+      "branch": "getpatched/debian-bookworm",
+      "pullRequest": "https://github.com/getpatched/packaging-libxml2/pull/52",
+      "head": "dc6e89e04d4f8253b11f2fa91eec78271b2d07c8",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068511054/job/150936427744"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068511054/job/150936427716"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068511054/job/150936427699"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "2db0612d222b4d0000be91e47575491e8fafd445",
+        "run": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069817193/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:b5bb101ee43a21c2535487d68fc8cdffee6d0165e76be144d2418eb21e088989",
+            "distro": [
+              "build PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069817193/job/150942716766",
+            "observed": 3,
+            "version": "2.9.14+dfsg-1.3~deb12u6+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:4ce81318011d34f8edcbef18c35e0f1cc8b78338669abddc83d8e10b4754430e",
+            "distro": [
+              "build PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069817193/job/150942716728",
+            "observed": 3,
+            "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched1"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:bd97476d819a272760b5c979ddc2aaeb18eafbe2ae5dfb441fa298e47c00e82f",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069817193/job/150942716735",
+            "observed": 3,
+            "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libxml2",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-libxml2/pull/51",
+      "head": "3f89ab09787ec21903deef08e37c40d0d30cd8d9",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068510765/job/150936419436"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068510765/job/150936419386"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068510765/job/150936419407"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "e01dc1e67b3070101a3d6914dab4d35904dcb837",
+        "run": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069738385/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:38b16df3e7a6c597c8ac60e49538c72ee5e19ec9c64798d84fae0d891e3bda76",
+            "distro": [
+              "build PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069738385/job/150942569891",
+            "observed": 3,
+            "version": "2.9.14+dfsg-1.3~deb12u6+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:cad4f16b0a90f3cc1322113239cba8b62d7e81f33b2b40484a7d4c812e272240",
+            "distro": [
+              "build PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069738385/job/150942569937",
+            "observed": 3,
+            "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched4"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:cd8400b2639e54650e512a6dd9802362521d3163b39ee509e8b101eb9f260e04",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49069738385/job/150942569904",
+            "observed": 3,
+            "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "libxml2",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-libxml2/pull/53",
+      "head": "402a1ba139c53a7d6aed33b48252fcc4c0427a24",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068518578/job/150936456214"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068518578/job/150936456203"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49068518578/job/150936456215"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "1b0552658155570df4cb7a42c6f91d1acbca5ec8",
+        "run": "https://github.com/getpatched/packaging-libxml2/actions/runs/49070516839/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:75eb413cf24325f421ababd9aeab8b57054db404ec32046662d0d94a819d522d",
+            "distro": [
+              "build PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49070516839/job/150943773262",
+            "observed": 3,
+            "version": "2.9.14+dfsg-1.3~deb12u6+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:5e013fbad2d1830286df460cec87ba16691ad2a55c0fce7d71a4967587b487b1",
+            "distro": [
+              "build PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49070516839/job/150943773258",
+            "observed": 3,
+            "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched1"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:7bd040e3691211e843bd9fe793f9cf5a598f70aa3ebd7cd967912c380b9dc526",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-libxml2/actions/runs/49070516839/job/150943773230",
+            "observed": 3,
+            "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "openssh",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-openssh/pull/9",
+      "head": "c431645856a882d1c3c9645bdafc4bd8ee7e41d6",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-openssh/actions/runs/49068635576/job/150937798045"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "b00e9ef4eee157ef230acc4dddbeefbfad0fd51e",
+        "run": "https://github.com/getpatched/packaging-openssh/actions/runs/49069746079/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:9fcd55ea0e3cd38c8abac7e385c993902709404c7ba55dccf4cb631183635735",
+            "distro": [],
+            "format": "openssh",
+            "job": "https://github.com/getpatched/packaging-openssh/actions/runs/49069746079/job/150941569983",
+            "observed": 410,
+            "version": "1:10.0p1-7+deb13u4+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "packagekit",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-packagekit/pull/9",
+      "head": "bb10848113dfadbd1c29605d029040f77c1282fa",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-packagekit/actions/runs/49068652039/job/150937430240"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "65b1362908c0e5a58b372b1f087c0c972932d611",
+        "run": "https://github.com/getpatched/packaging-packagekit/actions/runs/49069472762/attempts/1",
+        "targets": {
+          "debian-trixie-amd64": {
+            "digest": "sha256:56602a197a7a6eb696b1b3c8b43115f54954fcf1cec9c32f184dd952acafa3ca",
+            "distro": [],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-packagekit/actions/runs/49069472762/job/150939498465",
+            "observed": 1,
+            "version": "1.3.1-1+deb13u1+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "poppler",
+      "branch": "getpatched/debian-bookworm",
+      "pullRequest": "https://github.com/getpatched/packaging-poppler/pull/38",
+      "head": "c6cde2d9a82ba7550aae846b865add37108b6491",
+      "state": "FAILURE",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068552288/job/150936565678"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068552288/job/150936565702"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068552288/job/150936565688"
+        }
+      ]
+    },
+    {
+      "package": "poppler",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-poppler/pull/39",
+      "head": "a629413cefe82d6a0f26cc7d8c4780db61c4e995",
+      "state": "FAILURE",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068557475/job/150936597277"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068557475/job/150936597217"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068557475/job/150936597206"
+        }
+      ]
+    },
+    {
+      "package": "poppler",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-poppler/pull/40",
+      "head": "614a1f078c1a07cdec4e078db3819a94bfa47c8b",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068559434/job/150936643571"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "d525116497dbc48961015a776cf3ff98ea819f15",
+        "run": "https://github.com/getpatched/packaging-poppler/actions/runs/49070283407/attempts/1",
+        "targets": {
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:eea300bd13669ea30f7b7ced58b8fa2e813bc81c5a47b7398b12f45549fc5a66",
+            "distro": [
+              "cpp PASS"
+            ],
+            "format": "commands",
+            "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49070283407/job/150942442302",
+            "observed": 5,
+            "version": "0.86.1-0ubuntu1.7+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "poppler",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-poppler/pull/41",
+      "head": "d1e2f13495d96c8c0f9fc354182ce9245a519127",
+      "state": "FAILURE",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068565047/job/150936690759"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068565047/job/150936690776"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "FAILURE",
+          "job": "https://github.com/getpatched/packaging-poppler/actions/runs/49068565047/job/150936690779"
+        }
+      ]
+    },
+    {
+      "package": "python-msgpack",
+      "branch": "getpatched/debian-bookworm",
+      "pullRequest": "https://github.com/getpatched/packaging-python-msgpack/pull/30",
+      "head": "21942db8f28c4be395ade5664d3e815f5835d61e",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49068607513/job/150937428925"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49068607513/job/150937428873"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "f6aaaae1c8cd86bfdbe4bec4dff6dc31c50d5235",
+        "run": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069752583/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:d9c0d88faa5d6b3a2529d176c6d7babcde89e71b4449f9df8c13f5c94fafc9c5",
+            "distro": [
+              "python3              PASS (superficial)"
+            ],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069752583/job/150941301868",
+            "observed": 117,
+            "version": "1.0.3-2+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:88442340bd88260710e1f0606e0651663b75ecf4d08b9cec84da1cf3718efc9a",
+            "distro": [
+              "python3              PASS (superficial)"
+            ],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069752583/job/150941301940",
+            "observed": 117,
+            "version": "1.0.3-3+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "python-msgpack",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-python-msgpack/pull/31",
+      "head": "2d2e435a85abf0ba98364bb1327fd86f2fba2e60",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49068614349/job/150938187402"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49068614349/job/150938187392"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "0777c39080b56ae34a09df955ae13682c5d08f7f",
+        "run": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069759109/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:1bcdb9d059ddebb67f8a01e94da40d46f878ec33d60dcc89cd252dcebc587e9b",
+            "distro": [
+              "python3              PASS (superficial)"
+            ],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069759109/job/150941522837",
+            "observed": 117,
+            "version": "1.0.3-2+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:58a1c9cef49ef9ea46712818afbb5d3c8853ebcd2fcd6846c35d989e67dc8f07",
+            "distro": [
+              "python3              PASS (superficial)"
+            ],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069759109/job/150941522808",
+            "observed": 117,
+            "version": "1.0.3-3+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "python-msgpack",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-python-msgpack/pull/32",
+      "head": "759ff1743c6ff7e40e8e9173d3f0ef1907d7a0f2",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49068616495/job/150938221723"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49068616495/job/150938221735"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "c3ecb92801cb2c9ba6899c6261aa743de7266253",
+        "run": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069825585/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:4e7544fd253e1960feba0d8ab951b6bdd57e62f9d15783497f98ab28129f4116",
+            "distro": [
+              "python3              PASS (superficial)"
+            ],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069825585/job/150941629607",
+            "observed": 117,
+            "version": "1.0.3-2+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:26be6c0d106591e397e96bb01af76ecf20478391c83a1fce6949c9c006be02fb",
+            "distro": [
+              "python3              PASS (superficial)"
+            ],
+            "format": "junit",
+            "job": "https://github.com/getpatched/packaging-python-msgpack/actions/runs/49069825585/job/150941629551",
+            "observed": 117,
+            "version": "1.0.3-3+getpatched1"
+          }
+        }
+      }
+    },
+    {
+      "package": "tiff",
+      "branch": "getpatched/debian-bookworm",
+      "pullRequest": "https://github.com/getpatched/packaging-tiff/pull/44",
+      "head": "b595a4050b4a9749d344ca199d5e3c3db99e13fc",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068535904/job/150936528225"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068535904/job/150936528237"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068535904/job/150936528262"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "35c46b3cd5bd4d8402c776f1bdad19cbd97b05d5",
+        "run": "https://github.com/getpatched/packaging-tiff/actions/runs/49069765576/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:c937aeae84aad1d3afd3ea1b3b76446bfedd70547f0ffd8b5d95de21f225166d",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069765576/job/150941405265",
+            "observed": 99,
+            "version": "4.5.0-6+deb12u5+getpatched1"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:c0b953e4f8860ba5542f31ff1d5a832a372ff9898ee59975b13789866c971777",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069765576/job/150941405230",
+            "observed": 107,
+            "version": "4.7.0-3+deb13u3+getpatched3"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:48357b56f57f43467a0335453bf7c9f304a024ba7e00092242684a62e4a2012b",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069765576/job/150941405234",
+            "observed": 89,
+            "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
+          }
+        }
+      }
+    },
+    {
+      "package": "tiff",
+      "branch": "getpatched/debian-trixie",
+      "pullRequest": "https://github.com/getpatched/packaging-tiff/pull/45",
+      "head": "9b30b792ed5f3e604e4116b0d9afb92b22a2c302",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068542862/job/150936519519"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068542862/job/150936519531"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068542862/job/150936519521"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+        "run": "https://github.com/getpatched/packaging-tiff/actions/runs/49069771248/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:5d59bd0af1c1b7b76d75c328cd3ee6c3c21108ad0d8f4cb36f1738335d400f22",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069771248/job/150941456779",
+            "observed": 99,
+            "version": "4.5.0-6+deb12u4+getpatched3"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:a08260288d340f609456216475c53594f97cf248b842fa2c4aba3439aeaab674",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069771248/job/150941456809",
+            "observed": 107,
+            "version": "4.7.0-3+deb13u3+getpatched3"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:e95038bda33ebd51f9f7155eefebfc696bad7fce888eb8ecd9b5de7b9675189d",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069771248/job/150941456800",
+            "observed": 89,
+            "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
+          }
+        }
+      }
+    },
+    {
+      "package": "tiff",
+      "branch": "getpatched/focal",
+      "pullRequest": "https://github.com/getpatched/packaging-tiff/pull/46",
+      "head": "d3aaa5e24eab0ef79f07662cbe49adc0901e4da4",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068543697/job/150936533904"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068543697/job/150936533688"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068543697/job/150936533704"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+        "run": "https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:145b7bb50f03de288a703fe4536205c62c8f31ea9c0976893bd7ba1c7ec4c683",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/job/150941850306",
+            "observed": 99,
+            "version": "4.5.0-6+deb12u4+getpatched2"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:40176742a53c2100e9c43506379771ea1c773d92774ac31bc3e0c8994df285be",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/job/150941850303",
+            "observed": 107,
+            "version": "4.7.0-3+deb13u3+getpatched2"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:48eb96f66f2681b51a474cdac2d538b168816e110b40cea25573481dc6de7652",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/job/150941850344",
+            "observed": 89,
+            "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
+          }
+        }
+      }
+    },
+    {
+      "package": "tiff",
+      "branch": "main",
+      "pullRequest": "https://github.com/getpatched/packaging-tiff/pull/47",
+      "head": "507dc16b82cd38ad3387a1443df08ae58f3dd44c",
+      "state": "merged",
+      "builds": [
+        {
+          "target": "ubuntu-focal-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068550982/job/150936560738"
+        },
+        {
+          "target": "debian-bookworm-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068550982/job/150936560707"
+        },
+        {
+          "target": "debian-trixie-amd64",
+          "conclusion": "SUCCESS",
+          "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49068550982/job/150936560723"
+        }
+      ],
+      "verifiedPush": {
+        "commit": "bf123f5f6345150bb83396f1455bc4bd4dae3718",
+        "run": "https://github.com/getpatched/packaging-tiff/actions/runs/49070291067/attempts/1",
+        "targets": {
+          "debian-bookworm-amd64": {
+            "digest": "sha256:52977d6d07615746a5eff650b91352f675663483f9ffdc513aecafaaf334183c",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49070291067/job/150943738310",
+            "observed": 99,
+            "version": "4.5.0-6+deb12u4+getpatched3"
+          },
+          "debian-trixie-amd64": {
+            "digest": "sha256:c914ca4915a03b497a94829ab851761d8aacd4fbd3c81eddc76d13d5c6accdf1",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49070291067/job/150943738355",
+            "observed": 107,
+            "version": "4.7.0-3+deb13u3+getpatched3"
+          },
+          "ubuntu-focal-amd64": {
+            "digest": "sha256:b07d32877239d4460b862de5a6e9bfc109e51efdd9d707bda93bb0e6430b77ea",
+            "distro": [],
+            "format": "automake",
+            "job": "https://github.com/getpatched/packaging-tiff/actions/runs/49070291067/job/150943738362",
+            "observed": 89,
+            "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
+          }
+        }
+      }
+    }
+  ],
+  "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+  "verificationOnly": [
+    {
+      "source": "brotli",
+      "target": "ubuntu-focal-amd64",
+      "commit": "2c44ab25d986c140d8bf3ec81023fd22606aec39",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071872235",
+      "result": "success",
+      "version": "1.0.7-6ubuntu0.1+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility",
+        "autopkgtest"
+      ],
+      "sha256": {
+        "brotli_1.0.7-6ubuntu0.1+getpatched1_amd64.deb": "f921a36c98aa015d3d92b6c21a51c0a75ebf8a54079656fc88257ff423d65c2c",
+        "libbrotli-dev_1.0.7-6ubuntu0.1+getpatched1_amd64.deb": "be358ba0fb6056d46b6bc24934bd457e134ba7f4e2d6942e223a794a6454ae2f",
+        "libbrotli1_1.0.7-6ubuntu0.1+getpatched1_amd64.deb": "28afa8ce40265b77ab66e4be8811115714a3db14b958ec28f29220bbbca068e8",
+        "python3-brotli_1.0.7-6ubuntu0.1+getpatched1_amd64.deb": "5bb38284707387878b129ba621872eecd6c419bf7da7d70a490a3e600041957e"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "ctest",
+        "minimum": 70,
+        "observed": 70,
+        "positiveSuites": [],
+        "source": "brotli",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "1.0.7-6ubuntu0.1+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "c-ares",
+      "target": "ubuntu-focal-amd64",
+      "commit": "6b7d3f17faf8a555c0fa00a84ceef4b7f6dd0d78",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071867690",
+      "result": "success",
+      "version": "1.15.0-1ubuntu0.5+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility"
+      ],
+      "sha256": {
+        "libc-ares-dev_1.15.0-1ubuntu0.5+getpatched1_amd64.deb": "1bca4e280b0c908029450d01b219e359d1611f930bdc26056cd0c5eed8bbff77",
+        "libc-ares2_1.15.0-1ubuntu0.5+getpatched1_amd64.deb": "2259f8a836dd8ec6e1e0a483509f6ed18d63d59a1915f32caa86642624fc6f5a"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "commands",
+        "minimum": 3,
+        "observed": 3,
+        "positiveSuites": [
+          "c-ares library initialization"
+        ],
+        "requiredSuites": [
+          "c-ares library initialization"
+        ],
+        "source": "c-ares",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "1.15.0-1ubuntu0.5+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "tiff",
+      "target": "debian-trixie-amd64",
+      "commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071861821",
+      "result": "success",
+      "version": "4.7.0-3+deb13u3+getpatched3",
+      "installed": [
+        "smoke",
+        "compatibility"
+      ],
+      "sha256": {
+        "libtiff-dev_4.7.0-3+deb13u3+getpatched3_amd64.deb": "31c5601f0f7055add2ae13f407e93c555b019afe3b9a91cdcecda141946cde17",
+        "libtiff-tools_4.7.0-3+deb13u3+getpatched3_amd64.deb": "096b55380bf4c4c2e40712358a0bd950d93d6ce03c606302ca96228871385a40",
+        "libtiff6_4.7.0-3+deb13u3+getpatched3_amd64.deb": "37cb20fbb8b8bb60bd2a43d8257359ea91d2c6af42b863b398a969c2528fff75",
+        "libtiffxx6_4.7.0-3+deb13u3+getpatched3_amd64.deb": "e34caa27793a65c6f891faa0c7ddfa4085e0d223d89b86ab6e1fdb2486b90333"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "automake",
+        "minimum": 107,
+        "observed": 107,
+        "positiveSuites": [],
+        "source": "tiff",
+        "targetId": "debian-trixie-amd64",
+        "version": "4.7.0-3+deb13u3+getpatched3"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "tiff",
+      "target": "debian-bookworm-amd64",
+      "commit": "35c46b3cd5bd4d8402c776f1bdad19cbd97b05d5",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071857619",
+      "result": "failure",
+      "baselineVersion": "4.5.0-6+deb12u5",
+      "failedBaselineChecks": [
+        "CVE-2025-61144"
+      ]
+    },
+    {
+      "source": "tiff",
+      "target": "ubuntu-focal-amd64",
+      "commit": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071853680",
+      "result": "success",
+      "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+      "installed": [
+        "smoke",
+        "compatibility"
+      ],
+      "sha256": {
+        "libtiff-dev_4.1.0+git191117-2ubuntu0.20.04.14+getpatched2_amd64.deb": "c8a2dba4bd8c98952c8a1f4ccf06daaa0bd40fb3733fb451589c551f8e0a644a",
+        "libtiff-tools_4.1.0+git191117-2ubuntu0.20.04.14+getpatched2_amd64.deb": "39720cbb61167ac421c9166cb0360f263d3f61714e10d65f96b08d73d6679553",
+        "libtiff5_4.1.0+git191117-2ubuntu0.20.04.14+getpatched2_amd64.deb": "03bf0f146cccf3875c726e2d660a998f8a94a7950d865b2f43b48b259df53152",
+        "libtiffxx5_4.1.0+git191117-2ubuntu0.20.04.14+getpatched2_amd64.deb": "36942e7587b25cb49cd7a7f226e0de97f78df5a5eb01fab134e38201db9035d6"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "automake",
+        "minimum": 89,
+        "observed": 89,
+        "positiveSuites": [],
+        "source": "tiff",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "commit": "d525116497dbc48961015a776cf3ff98ea819f15",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071849521",
+      "result": "success",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility",
+        "autopkgtest"
+      ],
+      "sha256": {
+        "gir1.2-poppler-0.18_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "08902abc23f102f3bb13a48b295390b29f4fe7c5c9344bb4de1ea8b02da84b74",
+        "libpoppler-cpp-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "0a39cb32bee3747cdf09f9862657c616fe8aafd0d893ecd03e17dbb59ec7e7f1",
+        "libpoppler-cpp0v5_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "1cd56aa1401f7adf91d7a775b3e7767ef4e3a66bec587af9de48c5aa4607a62b",
+        "libpoppler-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "71cb54080733274f2ef762d60f70c05e20660720c3a189c42a770e714200ee8c",
+        "libpoppler-glib-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "34cc9e0666577e43da55139f9ca13c0ad3e0cf3232a663c87d0b640bbf0cc98d",
+        "libpoppler-glib-doc_0.86.1-0ubuntu1.7+getpatched1_all.deb": "83f9e06b23f01ea7ef65517320e7f08bd5518d9514e50c2317c76d569504a10f",
+        "libpoppler-glib8_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "5de5188be85561fe4560a0a2947308048afe8c915b4abc4e12cf469149899331",
+        "libpoppler-private-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "9b46d7e2b6045f7ab26815cb959131bc31f994391f619a45966144e3dde3d79f",
+        "libpoppler-qt5-1_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "f24b3cb3a57ff3881de4acee3be729b0615757f0ccd971570752be7c33701755",
+        "libpoppler-qt5-dev_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "353ea9605c2b41b3ea30e740c80fb2d471a9b9c50717cc7dfc1f4893ad62f68c",
+        "libpoppler97_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "6fb38cc3bb99bd4f682583158d2e3021903c78c4f12088c0f40c9482671c8d57",
+        "poppler-utils_0.86.1-0ubuntu1.7+getpatched1_amd64.deb": "536b0f63a28792f0097fa238e85a7dd04dca3fbe551c63342c7fbc865ec38022"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "commands",
+        "minimum": 5,
+        "observed": 5,
+        "positiveSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "requiredSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "source": "poppler",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "0.86.1-0ubuntu1.7+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "commit": "1b0552658155570df4cb7a42c6f91d1acbca5ec8",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071845398",
+      "result": "success",
+      "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility"
+      ],
+      "sha256": {
+        "libxml2-utils_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1_amd64.deb": "085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034",
+        "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1_amd64.deb": "3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "commands",
+        "minimum": 3,
+        "observed": 3,
+        "positiveSuites": [
+          "libxml2 character unit tests",
+          "libxml2 dictionary unit tests"
+        ],
+        "requiredSuites": [
+          "libxml2 character unit tests",
+          "libxml2 dictionary unit tests"
+        ],
+        "source": "libxml2",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "commit": "fcce1fb247d1d15f30d90aee49f7caefdabdc7bd",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071376760",
+      "result": "success",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility"
+      ],
+      "sha256": {
+        "libarchive-dev_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "1f8de6580eb6e7b90a54045aa71f03b3848a8016c63b3bfea7496f0d3ecdb70a",
+        "libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4",
+        "libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "automake",
+        "minimum": 4,
+        "observed": 4,
+        "positiveSuites": [],
+        "source": "libarchive",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "3.4.0-2ubuntu1.5+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "commit": "987e15c041f08c444ad48683d2ca45a1a4a971c7",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071372995",
+      "result": "success",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility",
+        "autopkgtest"
+      ],
+      "sha256": {
+        "libgit2-1.1_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb": "2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23",
+        "libgit2-dev_1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1_amd64.deb": "a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "ctest",
+        "minimum": 1,
+        "observed": 1,
+        "positiveSuites": [],
+        "source": "libgit2",
+        "targetId": "ubuntu-jammy-amd64",
+        "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "commit": "56c79275aad6f5435f3d25d01303458adfc41936",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071095964",
+      "result": "success",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility",
+        "autopkgtest"
+      ],
+      "sha256": {
+        "libgit2-28_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb": "a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320",
+        "libgit2-dev_0.28.4+dfsg.1-2ubuntu0.1+getpatched1_amd64.deb": "85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe"
+      },
+      "upstream": {
+        "approvedSkips": [],
+        "format": "ctest",
+        "minimum": 1,
+        "observed": 2,
+        "positiveSuites": [],
+        "source": "libgit2",
+        "targetId": "ubuntu-focal-amd64",
+        "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1"
+      },
+      "releaseEligible": false
+    },
+    {
+      "source": "libpng1.6",
+      "target": "ubuntu-focal-amd64",
+      "commit": "a53f7908a8ab6c5450b40a0f49d42e5befaf9584",
+      "run": "https://github.com/getpatched/platform/actions/runs/49071090944",
+      "result": "failure",
+      "baselineVersion": "1.6.37-2",
+      "failedBaselineChecks": [
+        "CVE-2025-65018"
+      ]
+    }
+  ],
+  "skippedStaging": [
+    "https://github.com/getpatched/platform/actions/runs/49073438306",
+    "https://github.com/getpatched/platform/actions/runs/49072480505",
+    "https://github.com/getpatched/platform/actions/runs/49072456180",
+    "https://github.com/getpatched/platform/actions/runs/49072381356",
+    "https://github.com/getpatched/platform/actions/runs/49072337683",
+    "https://github.com/getpatched/platform/actions/runs/49072271050",
+    "https://github.com/getpatched/platform/actions/runs/49072110858",
+    "https://github.com/getpatched/platform/actions/runs/49072086155",
+    "https://github.com/getpatched/platform/actions/runs/49071972933",
+    "https://github.com/getpatched/platform/actions/runs/49071653345",
+    "https://github.com/getpatched/platform/actions/runs/49071249196"
+  ]
+}
