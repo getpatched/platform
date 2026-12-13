@@ -102,6 +102,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertIn("target=/test-assets,readonly", script)
         self.assertIn("target=/fixture_data.py,readonly", script)
         build = (ROOT / "build/package.sh").read_text()
+        self.assertIn('python3 -I /fixture_data.py "$target"', build)
         self.assertLess(build.index("dpkg-source -b"), build.index("/fixture_data.py"))
         self.assertLess(build.index("/fixture_data.py"), build.index("dpkg-buildpackage"))
 

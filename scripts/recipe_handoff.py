@@ -13,7 +13,7 @@ RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9
 PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
 # New baseline recipes only. Enrollment requires a separate target-specific review.
 BASELINE_TOOLING = "20dc96a00b1464032d004d745e774549a4730728"
-TOOLING = "634a9768e50b6794b70cf7acf8585cf96acb6060"
+TOOLING = "48d581a498b3b174ac10feb9079562f602d015db"
 PREVIOUS_TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
 SHA = re.compile(r"[0-9a-f]{40}")
 
