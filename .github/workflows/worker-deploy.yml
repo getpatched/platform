@@ -8,6 +8,7 @@ on:
       - "worker/src/index.js"
       - "worker/src/debian-versions.js"
       - "worker/src/security-pages.js"
+      - "worker/src/media*.js"
       - "worker/wrangler.jsonc"
       - "worker/package.json"
       - "site/**"
@@ -83,12 +84,12 @@ jobs:
           set -euo pipefail
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
-          for path in / /account /requests /roadmap; do
+          for path in / /account /requests /roadmap /media; do
             curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 2 --max-time 20 \
               --output "$response_file" "https://getpatched.dev${path}"
             grep -q 'GetPatched' "$response_file"
           done
-          for attempt in {1..9}; do
+          for _ in {1..9}; do
             if curl --fail --silent --show-error --max-time 20 --output "$response_file" \
                 "https://getpatched.dev/packages.json" && cmp -s packages.json "$response_file"; then
               exit 0

@@ -185,7 +185,7 @@ function externalLink(url, label) {
   return `<a href="${escapeHtml(url)}" rel="noopener noreferrer">${escapeHtml(label)} <span aria-hidden="true">↗</span></a>`;
 }
 
-function recordShell({ title, description, canonical, body }) {
+function recordShell({ title, description, canonical, body, preview }) {
   const safeTitle = escapeHtml(title);
   const safeDescription = escapeHtml(description);
   return `<!doctype html>
@@ -196,6 +196,19 @@ function recordShell({ title, description, canonical, body }) {
     <meta name="theme-color" content="#fffefa">
     <meta name="description" content="${safeDescription}">
     <link rel="canonical" href="${escapeHtml(canonical)}">
+    ${preview ? `<meta property="og:type" content="article">
+    <meta property="og:url" content="${escapeHtml(canonical)}?theme=${preview.theme}">
+    <meta property="og:title" content="${safeTitle} — GetPatched">
+    <meta property="og:description" content="${safeDescription}">
+    <meta property="og:image" content="${escapeHtml(preview.item.link)}/social/${preview.theme}/facebook.png?v=${preview.item.key}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="${escapeHtml(preview.item.alt)}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="${safeTitle} — GetPatched">
+    <meta name="twitter:description" content="${safeDescription}">
+    <meta name="twitter:image" content="${escapeHtml(preview.item.link)}/social/${preview.theme}/x.png?v=${preview.item.key}">
+    <meta name="twitter:image:alt" content="${escapeHtml(preview.item.alt)}">` : ""}
     <title>${safeTitle} — GetPatched</title>
     <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/styles.css">
@@ -211,7 +224,7 @@ function recordShell({ title, description, canonical, body }) {
       <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.8 8.8 0 1 0 20.2 15.4Z"/></svg><span>Dark mode</span></button>
       <a class="github-link" href="https://github.com/getpatched" aria-label="GetPatched on GitHub">GitHub <span aria-hidden="true">↗</span></a>
     </header>
-    <main class="record-main" id="record">${body}</main>
+    <main class="record-main" id="record">${body}${preview ? `<p><a href="/media?record=${encodeURIComponent(preview.item.path)}&amp;theme=${preview.theme}">Download social images and captions ↗</a></p>` : ""}</main>
     <footer class="record-footer"><a href="/">GetPatched</a><span>Upstream packages remain under their original licenses. GetPatched patch metadata describes our maintenance work.</span></footer>
   </body>
 </html>`;
@@ -270,7 +283,7 @@ function patchJson(record, origin) {
   };
 }
 
-function vulnerabilityPage(record, origin) {
+function vulnerabilityPage(record, origin, preview) {
   const hasPatchedTarget = record.targets.some((target) => target.patched === true);
   const badge = record.patched
     ? `<img class="record-badge" src="/vulnerabilities/${escapeHtml(record.slug)}/badge.svg" alt="Patched">`
@@ -288,12 +301,13 @@ function vulnerabilityPage(record, origin) {
   return recordShell({
     title: record.id,
     description: record.summary,
+    preview,
     canonical: `${origin}/vulnerabilities/${record.slug}`,
     body,
   });
 }
 
-function patchPage(record, origin) {
+function patchPage(record, origin, preview) {
   const hasPatchedTarget = record.targets.some((target) => target.patched === true);
   const cves = record.vulnerabilities.length
     ? `<ul class="record-links">${record.vulnerabilities.map((vulnerability) => `<li><a href="${escapeHtml(vulnerability.url)}">${escapeHtml(vulnerability.id)} <span aria-hidden="true">→</span></a><span>Vulnerability record</span></li>`).join("")}</ul>`
@@ -317,6 +331,7 @@ function patchPage(record, origin) {
   return recordShell({
     title: record.title,
     description: record.description,
+    preview,
     canonical: `${origin}/patches/${record.slug}`,
     body,
   });
@@ -344,9 +359,9 @@ function notFoundPage(method) {
   return htmlResponse(body, 404, method, "no-store");
 }
 
-export async function handleSecurityPage(request, env) {
+export async function handleSecurityPage(request, env, preview = async () => null) {
   const url = new URL(request.url);
-  const pathname = url.pathname;
+  const pathname = url.pathname.replace(/^\/vulnerabilities\/CVE-(?=\d)/, "/vulnerabilities/cve-");
   const isVulnerabilityPath = pathname.startsWith("/vulnerabilities/");
   const isPatchPath = pathname.startsWith("/patches/");
   if (!isVulnerabilityPath && !isPatchPath) return null;
@@ -391,7 +406,7 @@ export async function handleSecurityPage(request, env) {
       : notFoundPage(method);
     return format === "json"
       ? jsonResponse(vulnerabilityJson(record, origin), 200, method)
-      : htmlResponse(vulnerabilityPage(record, origin), 200, method);
+      : htmlResponse(vulnerabilityPage(record, origin, await preview(pathname)), 200, method);
   }
 
   const record = records.patches.get(slug);
@@ -401,10 +416,35 @@ export async function handleSecurityPage(request, env) {
     : notFoundPage(method);
   return format === "json"
     ? jsonResponse(patchJson(record, origin), 200, method)
-    : htmlResponse(patchPage(record, origin), 200, method);
+    : htmlResponse(patchPage(record, origin, await preview(pathname)), 200, method);
 }
 
 export function notFoundJson(request) {
   const method = request.method.toUpperCase();
   return jsonResponse({ error: "not_found" }, 404, method, "no-store");
+}
+
+export function mediaPage(item, theme, method) {
+  const { name, record, builds, patches, link, scope } = item;
+  const preview = item.themes.includes(theme) ? { item, theme } : null;
+  const targetList = builds.map(b => `<li><strong>${escapeHtml(b.platform)}</strong>
+    <code>${escapeHtml(b.version)}</code>
+    <a href="https://github.com/getpatched/packaging-${b.source}/tree/${b.commit}">Release source</a>
+    <a href="https://github.com/getpatched/platform/actions/runs/${b.run}">Verification run ↗</a></li>`).join("");
+  const patchList = patches.map(p => {
+    const build = builds.find(b => b.target === p.target && b.source === p.source);
+    const path = `/packages/${p.source}/patches/${p.slug}`;
+    return `<li><a href="${path}">${escapeHtml(p.title)}</a> · <a href="${path}/${p.target}">${escapeHtml(build.platform)}</a>
+      · <a href="https://github.com/getpatched/packaging-${p.source}/blob/${build.commit}/patches/${p.file}">View patch ↗</a>
+      ${p.cves.map(cve => `<a href="/vulnerabilities/${cve.toLowerCase()}">${cve}</a>`).join(" ")}</li>`;
+  }).join("");
+  const title = scope === "package" ? name : name + " · " + record.reference + (scope === "target" ? " · " + record.platform : "");
+  return htmlResponse(recordShell({
+    preview, title, canonical: link, description: record.title,
+    body: `<p class="record-eyebrow">Public APT / ${scope}</p><h1>${escapeHtml(title)}</h1>
+      <p class="record-summary">${escapeHtml(record.title)}</p>
+      ${preview ? `<a href="/media?record=${encodeURIComponent(item.path)}&amp;theme=${theme}"><img style="width:100%" src="${item.path}/social/${theme}/facebook.png" alt="${escapeHtml(item.alt)}"></a>` : ""}
+      <section class="record-section"><h2>Public builds</h2><ul class="record-targets">${targetList}</ul></section>
+      <section class="record-section"><h2>Selected patches</h2><ul class="record-links">${patchList}</ul></section>`,
+  }), 200, method);
 }

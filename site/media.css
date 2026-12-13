@@ -1,0 +1,43 @@
+#studio { max-width: 1280px; padding-block: 48px; }
+#studio [hidden] { display: none; }
+.media-intro, #studio footer, .actions, .choices { display: flex; justify-content: space-between; gap: 18px; align-items: center; flex-wrap: wrap; }
+.media-intro { margin-bottom: 34px; }
+.media-intro .eyebrow { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+.media-intro h1 { margin: 0 0 10px; font-size: clamp(42px,5vw,68px); }
+.media-intro h1 span { color: var(--orange); }
+.media-intro .lede { max-width: 690px; }
+#studio a, #studio button { font: 650 15px var(--sans); text-underline-offset: 4px; }
+#studio button { padding: 6px 0; cursor: pointer; border: 0; background: transparent; color: var(--ink); text-decoration: underline; }
+#studio a:hover, #studio button:hover { color: var(--orange); }
+#workspace, #drafts { display: grid; grid-template-columns: minmax(290px, 30%) minmax(0, 1fr); gap: clamp(22px, 4vw, 60px); border-top: 1px solid var(--line-dark); padding-block: 32px; }
+#studio label, #studio legend { display: block; font-size: 14px; font-weight: 650; }
+#studio select, #studio textarea { display: block; width: 100%; margin-top: 8px; padding: 12px; font: 500 16px var(--sans); line-height: 1.4; color: var(--ink); background: var(--paper-raised); border: 1px solid var(--line-dark); border-radius: 4px; }
+.controls > label, .controls fieldset { margin: 0 0 20px; }
+.controls fieldset { padding: 0; border: 0; }
+.choices { margin-top: 8px; gap: 10px; }
+#studio .choices label { flex: 1; cursor: pointer; border: 1px solid var(--line-dark); border-radius: 4px; padding: 12px 8px; display: flex; align-items: center; gap: 8px; }
+#studio .choices label:has(:checked) { border-color: var(--ink); background: var(--surface-muted); }
+.choices input { accent-color: var(--ink); }
+#studio .cta { display: block; padding: 15px; background: var(--ink); text-align: center; color: var(--paper); text-decoration: none; border-radius: 4px; }
+#studio .cta:hover { text-decoration: underline; }
+.controls p, #drafts p, #feedback { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: var(--copy-secondary); }
+.stage { display: grid; place-items: center; height: clamp(385px, 39vw, 500px); padding: 22px; background: var(--surface-muted); background-image: radial-gradient(var(--line-dark) 0.8px, transparent 0.9px); background-size: 10px 10px; }
+#image { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.actions { margin-top: 12px; justify-content: start; column-gap: 24px; }
+.actions a:last-of-type { margin-left: auto; }
+#studio textarea { resize: vertical; font: 15px/1.5 var(--mono); margin-top: 14px; }
+#drafts h2 { margin-bottom: 8px; }
+#studio footer { border-top: 1px solid var(--line); padding-top: 20px; }
+@media (max-width: 760px) {
+  #studio { padding-block: 27px; }
+  .media-intro { margin-bottom: 20px; }
+  #workspace, #drafts { grid-template-columns: minmax(0,1fr); padding-block: 20px; gap: 14px; }
+  .controls > label, .controls fieldset { margin-bottom: 12px; }
+  .stage { height: min(94vw,420px); padding: 12px; }
+  .actions { gap: 10px 16px; }
+  .actions a:last-of-type { margin-left: 0; }
+}
+
+#studio h1, #studio h2 { font-weight: 700; letter-spacing: -.05em; }
+#feedback, #studio .controls { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 760px) { .stage:has(img[src*="x.png"]), .stage:has(img[src*="facebook.png"]) { height: 56vw; } }

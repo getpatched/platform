@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { plan, available, objectKey, sizes, renderer } from "../src/media.js";
+import { uploadKit, download } from "../src/media-storage.js";
+
+test("the same patch on two packages and two targets retains all evidence without double counting", async () => {
+  const catalogue = JSON.parse(readFileSync(new URL("../../site/catalogue.json", import.meta.url)));
+  const target = "ubuntu-focal-amd64", second = "ubuntu-jammy-amd64";
+  const record = catalogue.packages.find(p => p.source === "libxml2").targets[target];
+  const proof = { source: "first", target, version: record.version, commit: "a".repeat(40),
+    run: 42, channel: "public", advisoryPackages: Object.fromEntries(record.cves.map(id => [id, ["binary"]])) };
+  catalogue.packages = ["first", "second"].map(source => ({source, targets: {[target]:record,[second]:record}}));
+  const releases = [proof,{...proof,target:second},{...proof,source:"second"}];
+  const items = await plan(catalogue, releases);
+  const cve = items.find(item => item.scope === "vulnerability");
+  assert.equal(cve.summary, "2 packages · 2 targets · 3 builds");
+  assert.equal(items.filter(item=>item.scope === "vulnerability").length, 2);
+  assert.equal(items.filter(item=>item.scope === "target").length, 3);
+  assert.equal(items.filter(item=>item.scope === "patch").length, 2);
+  assert.equal(new Set(items.map(item=>item.key)).size,items.length);
+  assert.deepEqual(await plan(catalogue, [{...proof,channel:"early"}]), []);
+  await assert.rejects(plan(catalogue,[proof,proof]));
+  await assert.rejects(plan(catalogue,[{...proof,version:"wrong"}]));
+  await assert.rejects(plan(catalogue,[{...proof,advisoryPackages:{}}]));
+  assert.notEqual((await plan(catalogue,[{...proof,run:43}]))[0].key,items[0].key);
+  assert.match(readFileSync(new URL("../../.github/workflows/social-media.yml",import.meta.url),"utf8"), new RegExp(renderer));
+});
+
+test("one immutable ZIP backs the five images, with range reads and paged discovery", async () => {
+  const item = { key: "a".repeat(64), captions: {x:"Public build"}, alt: "Illustration" };
+  let saved;
+  const bucket = {
+    async put(key, bytes, options) {
+      assert.equal(key,objectKey(item.key,"light"));
+      assert.deepEqual(options.onlyIf,{etagDoesNotMatch:"*"});
+      if (saved) return null;
+      saved = { bytes, etag:"v1",size:bytes.length,customMetadata:options.customMetadata };
+      return saved;
+    },
+    async head() { return saved; },
+    async get(key,{range}) {
+      return {...saved,body:range ? saved.bytes.slice(range.offset,range.offset+range.length) : saved.bytes};
+    },
+    async list({cursor}) {
+      return cursor ? { objects: [{key:objectKey(item.key,"light")}] } : {objects:[],truncated:true,cursor:"next"};
+    }
+  };
+  const images = {};
+  for (const [key,[w,h]] of Object.entries(sizes)) {
+    const data = Buffer.alloc(60);
+    data.write("89504e470d0a1a0a",0,"hex");
+    data.writeUInt32BE(w,16);
+    data.writeUInt32BE(h,20);
+    data.write("49454e44ae426082",52,"hex");
+    images[key] = data.toString("base64");
+  }
+  assert.equal((await uploadKit(bucket,item,"light",{...images,x:images.square})).status,400);
+  assert.equal((await uploadKit(bucket,item,"light",images)).status,201);
+  assert.equal((await uploadKit(bucket,item,"light",images)).status,204);
+  assert.deepEqual((await available(bucket,[item]))[0].themes,["light"]);
+  for (const [key,base64] of Object.entries(images)) {
+    const response = await download(bucket,item,"light",key+".png",false);
+    assert.equal(Buffer.from(await response.arrayBuffer()).toString("base64"),base64);
+  }
+  const bytes = Buffer.from(saved.bytes);
+  assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);
+  assert.ok(bytes.includes("evidence.json"));
+});

@@ -4253,6 +4253,9 @@ test("community evidence requires the exact active release and never returns pri
     advisoryPackages: Object.fromEntries(config.packages.libxml2.targets[target].targetCves.map(cve =>
       [cve, ["libxml2","libxml2-utils"]])) };
   assert.deepEqual(result[0], { ...expected, channel:"early", until });
+  const kits = async () => (await (await get("api/media")).json()).items;
+  assert.deepEqual(await kits(), []);
+  assert.equal((await get("packages/libxml2/social/dark/x.png")).status, 404);
   for (const change of [{source_release_id:0}, {source_release_tag:"wrong"}, {source_assets:[]}, {tag:"getpatched/wrong"}, {sponsor_clock_pending:true}, {release_checks_passed:false},
     {public_after:new Date(start).toISOString()}, {verification:undefined}, {platform_policy_sha256:"c".repeat(64)}, {required_assets:record.required_assets.slice(1)}]) {
     bucket.entries.get("release-state/pilot.json").value = { ...record, ...change };
@@ -4276,6 +4279,50 @@ test("community evidence requires the exact active release and never returns pri
   }
   bucket.entries.get("release-state/pilot.json").value = published;
   assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
+  const media = await kits();
+  assert.equal(media.length, 5);
+  assert.ok(media.every(item => item.builds[0].commit === commit && !item.themes.length));
+  assert.ok(!JSON.stringify(media).includes("staging/private"));
+  const cve = media.find(item => item.path === "/vulnerabilities/cve-2025-49794");
+  const url = "https://getpatched.dev/internal/media/" + cve.key + "/dark";
+  const send = auth => new Request(url, { method: "PUT", headers: { authorization: auth }, body: "{}" });
+  assert.equal((await gateway.fetch(send("Bearer admin"), { ...env, RELEASE_ADMIN_TOKEN: "admin" })).status, 401);
+  const old = globalThis.fetch;
+  try {
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    const kid = "art-only";
+    globalThis.fetch = async () => Response.json({ keys: [{ ...publicKey.export({format:"jwk"}), kid, use:"sig" }] });
+    const claims = { workflow_ref: "getpatched/platform/.github/workflows/social-media.yml@refs/heads/main",
+      environment: "getpatched-index-build", event_name: "workflow_dispatch", aud: "getpatched-social-media" };
+    const token = change => "Bearer " + signedOidcToken(privateKey, { ...claims, ...change }, privateKey, kid);
+    const auth = token({});
+    assert.equal(await githubActionsIdentity(send(auth), env), null);
+    assert.equal(await githubActionsIdentity(send(auth), env, true), null);
+    for (const change of [{aud:"getpatched-release-gateway"}, {environment:"getpatched-signing"}, {event_name:"pull_request"},
+      {ref:"refs/heads/other"}, {workflow_ref:"getpatched/platform/.github/workflows/recipe-directory.yml@refs/heads/main"}])
+      assert.equal((await gateway.fetch(send(token(change)), env)).status, 401);
+    assert.equal((await gateway.fetch(send(auth), env)).status, 400);
+    bucket.entries.get("release-state/pilot.json").value = { ...published, public_after: until };
+    assert.equal((await gateway.fetch(send(auth), env)).status, 409);
+    bucket.entries.get("release-state/pilot.json").value = published;
+  } finally { globalThis.fetch = old; }
+  for (const item of media) {
+    const path = item.path.slice(1);
+    assert.doesNotMatch(await (await get(path)).text(), /og:image/);
+    const key = "website/media/v1/" + item.key + "/dark.zip";
+    bucket.assets.set(key, {etag:"test",size:5, bytes:Buffer.from("image"), customMetadata:{ranges:'{"x":{"offset":0,"length":5}}'}});
+    assert.match(await (await get(path + "?theme=dark")).text(), /og:image.*social\/dark\/facebook.png/);
+    assert.equal((await get(path + "/social/light/x.png")).status, 404);
+    assert.equal((await get(path + "/social/other/x.png")).status, 404);
+    assert.equal((await get(path + "/social/dark/other.png")).status, 404);
+    assert.equal((await get(path + "/social/dark/kit.zip")).headers.get("content-type"), "application/zip");
+    assert.equal(await (await get(path + "/social/dark/x.png")).text(), "image");
+    const head = await gateway.fetch(new Request("https://getpatched.dev/" + path + "/social/dark/x.png", {method:"HEAD"}), env);
+    assert.equal(head.status,200);
+    assert.equal(head.body,null);
+  }
+  assert.equal((await get("vulnerabilities/CVE-2025-49794/social/dark/x.png")).status,200);
+  assert.match(await (await get("patches/cve-2025-49794-49796?theme=dark")).text(),/twitter:image/);
   const legacy = { ...published, platform_policy_sha256:undefined,
     verification:{run_id:47762757510, head_sha:"16d2562cdd2dfdb56ed46100a8af1b5a4d960e67"} };
   bucket.entries.get("release-state/pilot.json").value = legacy;
@@ -4290,4 +4337,5 @@ test("community evidence requires the exact active release and never returns pri
   bucket.entries.get("release-state/pilot.json").value = published;
   bucket.entries.get("repository-current/public.json").value.inventory_pending = { state:"public" };
   assert.deepEqual(await proof(), []);
+  assert.equal((await get("packages/libxml2/social/dark/kit.zip")).status, 404);
 });
