@@ -306,7 +306,8 @@ function vulnerabilityPage(record, origin, preview) {
       const target = targets.find(t => t.source === patch.source && t.id === patch.target &&
         t.packageVersion === build?.version);
       if (!build || !target) continue;
-      target.patched = true;
+      const original = record.targets.find(t => t.source === patch.source && t.id === patch.target);
+      if (hasVerifiedRun(original) && !record.patches.some(p => p.slug === patch.slug)) target.patched = true;
       if (!record.patches.some(p => p.slug === patch.slug)) links.push({
         title: patch.source + " · " + target.displayName + " · " + patch.title,
         kind: "Release patch",

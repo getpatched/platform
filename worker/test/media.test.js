@@ -27,6 +27,13 @@ test("the same patch on two packages and two targets retains all evidence withou
   assert.match(html, /packaging-second\/blob\/a{40}\/patches/);
   assert.match(html, /Partial target coverage/);
   assert.equal((html.match(/Fix verified for this target/g) || []).length, 3);
+  const saved = record.verification;
+  record.verification = null;
+  const unverified = await (await page(cve.path)).text();
+  assert.match(unverified, /No verified patch/);
+  assert.doesNotMatch(unverified, /Fix verified for this target|verified for every listed target/);
+  assert.match(unverified, /packaging-first\/blob/);
+  record.verification = saved;
   assert.equal((await page("/patches/" + record.patches[0].slug)).status, 404);
   assert.equal((await (await page(cve.path + ".json")).json()).patched, false);
   assert.equal(cve.summary, "2 packages · 2 targets · 3 builds");
