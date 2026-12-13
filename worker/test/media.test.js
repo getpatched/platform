@@ -1,3 +1,4 @@
+import { handleSecurityPage } from "../src/security-pages.js";
 import { checkSelection, processPending } from "../../scripts/social-evidence.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,6 +19,16 @@ test("the same patch on two packages and two targets retains all evidence withou
   for (const theme of ["light", "dark"]) {
     for (const text of Object.values(cve.captions[theme])) assert.ok(text.includes(cve.link + "?theme=" + theme));
   }
+  const page = path => handleSecurityPage(new Request("https://getpatched.dev" + path),
+    { ASSETS: { fetch: () => Response.json(catalogue) } },
+    async () => ({ item: cve, theme: "dark", ready: true, verified: true }));
+  const html = await (await page(cve.path)).text();
+  assert.match(html, /packaging-first\/blob\/a{40}\/patches/);
+  assert.match(html, /packaging-second\/blob\/a{40}\/patches/);
+  assert.match(html, /Partial target coverage/);
+  assert.equal((html.match(/Fix verified for this target/g) || []).length, 3);
+  assert.equal((await page("/patches/" + record.patches[0].slug)).status, 404);
+  assert.equal((await (await page(cve.path + ".json")).json()).patched, false);
   assert.equal(cve.summary, "2 packages · 2 targets · 3 builds");
   assert.equal(items.filter(item=>item.scope === "vulnerability").length, 2);
   assert.equal(items.filter(item=>item.scope === "target").length, 3);

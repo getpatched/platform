@@ -295,18 +295,38 @@ function patchJson(record, origin) {
 }
 
 function vulnerabilityPage(record, origin, preview) {
-  const hasPatchedTarget = record.targets.some((target) => target.patched === true);
+  // A global slug can be ambiguous. A verified kit identifies each source,
+  // release commit and target, so link those exact files without changing badges.
+  const targets = displayedTargets(record, preview);
+  const links = [...record.patches];
+  if (preview?.verified) {
+    for (const patch of preview.item.patches) {
+      if (patch.kind !== "security" || !patch.cves.includes(record.id)) continue;
+      const build = preview.item.builds.find(b => b.source === patch.source && b.target === patch.target);
+      const target = targets.find(t => t.source === patch.source && t.id === patch.target &&
+        t.packageVersion === build?.version);
+      if (!build || !target) continue;
+      target.patched = true;
+      if (!record.patches.some(p => p.slug === patch.slug)) links.push({
+        title: patch.source + " · " + target.displayName + " · " + patch.title,
+        kind: "Release patch",
+        url: `https://github.com/getpatched/packaging-${patch.source}/blob/${build.commit}/patches/${patch.file}`,
+      });
+    }
+  }
+  const hasPatchedTarget = targets.some(target => target.patched);
+  const complete = hasPatchedTarget && targets.every(target => target.patched);
   const badge = record.patched
     ? `<img class="record-badge" src="/vulnerabilities/${escapeHtml(record.slug)}/badge.svg" alt="Patched">`
-    : `<span class="record-status ${hasPatchedTarget ? "record-status-partial" : "record-status-empty"}">${hasPatchedTarget ? "Partial target coverage" : "No verified patch"}</span>`;
-  const patches = record.patches.length
-    ? `<ul class="record-links">${record.patches.map((patch) => `<li><a href="${escapeHtml(patch.url)}">${escapeHtml(patch.title)} <span aria-hidden="true">→</span></a><span>${escapeHtml(patch.kind)}</span></li>`).join("")}</ul>`
+    : `<span class="record-status ${hasPatchedTarget ? "record-status-partial" : "record-status-empty"}">${complete ? "Verified public builds" : hasPatchedTarget ? "Partial target coverage" : "No verified patch"}</span>`;
+  const patches = links.length
+    ? `<ul class="record-links">${links.map((patch) => `<li><a href="${escapeHtml(patch.url)}">${escapeHtml(patch.title)} <span aria-hidden="true">→</span></a><span>${escapeHtml(patch.kind)}</span></li>`).join("")}</ul>`
     : '<p class="record-muted">No GetPatched patch is listed for this vulnerability.</p>';
   const body = `<p class="record-eyebrow">VULNERABILITY · ${escapeHtml(record.ubuntuPriority ? `UBUNTU PRIORITY ${record.ubuntuPriority.toUpperCase()}` : "SECURITY TRACKER")}</p>
     <h1>${escapeHtml(record.id)}</h1>
     <p class="record-summary">${escapeHtml(record.summary)}</p>
-    <div class="record-status-row">${badge}<span>${record.patched ? "A GetPatched fix is verified for every listed target." : hasPatchedTarget ? "A fix is verified for some listed targets; remaining targets are still unverified." : "No verified GetPatched fix is listed."}</span></div>
-    <section class="record-section" aria-labelledby="affected-title"><h2 id="affected-title">Affected package targets</h2>${targetList(displayedTargets(record, preview))}</section>
+    <div class="record-status-row">${badge}<span>${complete ? "A GetPatched fix is verified for every listed target." : hasPatchedTarget ? "A fix is verified for some listed targets; remaining targets are still unverified." : "No verified GetPatched fix is listed."}</span></div>
+    <section class="record-section" aria-labelledby="affected-title"><h2 id="affected-title">Affected package targets</h2>${targetList(targets)}</section>
     <section class="record-section" aria-labelledby="patch-title"><h2 id="patch-title">GetPatched patches</h2>${patches}</section>
     <section class="record-section record-reference" aria-labelledby="reference-title"><h2 id="reference-title">References</h2><p>${externalLink(record.advisoryUrl, "Official security advisory")}</p><p><a href="${escapeHtml(`/vulnerabilities/${record.slug}.json`)}">Machine-readable vulnerability record <code>.json</code></a></p></section>`;
   return recordShell({

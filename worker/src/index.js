@@ -3807,7 +3807,8 @@ async function previewFor(env, path, theme) {
     if (matches.length !== 1) return null;
     const [item] = matches;
     const ready = await hasTheme(env.RELEASES, item, theme);
-    return { item, theme, ready };
+    const verified = ready || await hasTheme(env.RELEASES, item, theme === "dark" ? "light" : "dark");
+    return { item, theme, ready, verified };
   } catch { return null; }
 }
 
