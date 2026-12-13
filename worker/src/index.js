@@ -3546,12 +3546,28 @@ function validDirectory({ rows, checks, policy }) {
         typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease)));
 }
 
+function validStoredDirectory(data) {
+  return data && Number.isSafeInteger(data.run) && data.run > 0 &&
+    Number.isSafeInteger(data.attempt) && data.attempt > 0 &&
+    typeof data.updated === "string" && Number.isFinite(Date.parse(data.updated)) &&
+    validDirectory(data);
+}
+
 async function refreshDirectory(request, env) {
   const identity = await githubActionsIdentity(request, env, true);
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
   const { rows, checks, policy } = await readBoundedJson(request, 8 * 1024 * 1024);
   if (!validDirectory({ rows, checks, policy })) return json({ error: "invalid directory" }, 400);
-  const last = await readRecord(env.RELEASES, DIRECTORY_KEY);
+  let last;
+  try {
+    last = await readRecord(env.RELEASES, DIRECTORY_KEY);
+    if (last && (!last.etag || !validStoredDirectory(last.record))) {
+      return json({ error: "directory history needs recovery" }, 409);
+    }
+  } catch (error) {
+    if (error instanceof SyntaxError) return json({ error: "unreadable directory history" }, 409);
+    throw error;
+  }
   if (!await directoryCompatible(env, { rows, checks, policy }, null, last?.record.rows)) {
     return json({ error: "directory deployment mismatch" }, 409);
   }
@@ -3567,9 +3583,7 @@ async function refreshDirectory(request, env) {
 async function directoryData(env, catalogue) {
   try {
     const data = (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record;
-    return data && Number.isSafeInteger(data.run) && Number.isSafeInteger(data.attempt) &&
-      typeof data.updated === "string" && Number.isFinite(Date.parse(data.updated)) &&
-      validDirectory(data) && await directoryCompatible(env, data, catalogue) ? data : null;
+    return validStoredDirectory(data) && await directoryCompatible(env, data, catalogue) ? data : null;
   }
   catch { return null; } // The bundled directory stays available during storage outages.
 }

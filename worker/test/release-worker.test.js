@@ -4124,6 +4124,16 @@ test("only the public directory workflow updates website data and cannot sign or
       assert.equal(head.body, null);
     }
     const stored = env.RELEASES.entries.get("website/recipe-directory-v1.json").value;
+    const key = "website/recipe-directory-v1.json";
+    const originalEntry = env.RELEASES.entries.get(key);
+    for (const bad of [{}, { ...stored, run: undefined }, { ...stored, attempt: 0 }, { ...stored, rows: undefined }]) {
+      const broken = { value: bad, etag: "prior" };
+      env.RELEASES.entries.set(key, broken);
+      assert.equal((await post({ run_attempt: 2 })).status, 409);
+      assert.equal(env.RELEASES.entries.get(key), broken);
+      assert.equal(env.RELEASES.entries.get(key).etag, "prior");
+    }
+    env.RELEASES.entries.set(key, originalEntry);
     const saved = stored.checks;
     delete stored.checks;
     assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
