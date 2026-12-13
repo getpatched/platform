@@ -60,6 +60,22 @@ class ReleaseCandidateOutput(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "clean checkout"):
                 BUILD_PACKAGE.load_test_policy(ROOT)
 
+    def test_upstream_gate_on_every_build(self):
+        script = SCRIPT.read_text()
+        self.assertIn('recipe_path(output, "upstream-junit.xml")', script)
+        self.assertIn("\n            summary = evidence.verify(output)", script)
+        self.assertLess(script.index("summary = evidence.verify(output)"), script.index('"release-eligibility.json"'))
+        build = (ROOT / "build/package.sh").read_text()
+        self.assertLess(build.index("dpkg-buildpackage"), build.index("python3 /upstream_tests.py"))
+        self.assertIn('bash -euo pipefail "$hook"', build)
+        self.assertIn("test -s /reports/upstream-junit.xml", build)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "ci" / TARGET_ID
+            folder.mkdir(parents=True)
+            (folder / "dependencies.txt").write_text("cmake g++")
+            self.assertEqual(BUILD_PACKAGE.hook_dependencies(root, TARGET_ID, upstream=True), ["cmake", "g++"])
+
     def test_candidate_hook_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

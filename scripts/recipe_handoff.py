@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})"
                      r"(?:/attempts/([1-9][0-9]{0,8}))?")
 PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
-TOOLING = "dfff46d084037a80ce81aa8078a46a67d0b8fa7c"
+TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
 SHA = re.compile(r"[0-9a-f]{40}")
 
 

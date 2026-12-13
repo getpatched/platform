@@ -108,7 +108,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: getpatched/actions
-          ref: dfff46d084037a80ce81aa8078a46a67d0b8fa7c
+          ref: e2f2ea3c995fb909b73d7bb643177315bf058798
           path: evidence-tooling
           persist-credentials: false
       - name: Check out the exact packaging source

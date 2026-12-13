@@ -10,7 +10,7 @@ from recipe_handoff import resolve, dispatch_args
 URL = "https://github.com/getpatched/packaging-poppler/actions/runs/123"
 TARGET = "debian-bookworm-amd64"
 SHA = "a" * 40
-TOOLING = "dfff46d084037a80ce81aa8078a46a67d0b8fa7c"
+TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
 SHARED = "getpatched/actions/.github/workflows/package-ci.yml@"
 
 

@@ -22,6 +22,20 @@ dpkg-source --before-build .
 dpkg-source -b .
 export DEB_BUILD_OPTIONS='check parallel=1'
 dpkg-buildpackage -b -us -uc -j1
+config="/recipe/ci/$target/upstream-tests.json"
+hook="/recipe/ci/$target/upstream.sh"
+if [[ -f "$config" || -f "$hook" ]]; then
+    dpkg-source --before-build .
+    mkdir -p /reports
+    if [[ -f "$config" ]]; then
+        python3 /upstream_tests.py --config "$config" --report /reports/upstream-junit.xml
+    else
+        bash -euo pipefail "$hook"
+    fi
+    test -s /reports/upstream-junit.xml
+    test ! -L /reports/upstream-junit.xml
+    cp /reports/upstream-junit.xml /output/
+fi
 cp /build/*.buildinfo /output/
 dpkg -i /build/*.deb
 python3 /verification/regression.py --recipe /recipe --policy /output/package-policy.json --phase patched --output /output/patched-regression.json

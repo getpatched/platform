@@ -192,7 +192,12 @@ def load_test_policy(root):
                    capture_output=True, text=True).stdout.strip()):
         raise RuntimeError("Expected a clean checkout of getpatched/actions at " + TOOLING)
     sys.path.insert(0, str(root / "scripts"))
-    from suite_policy import Evidence, plan
+    previous = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        from suite_policy import Evidence, plan
+    finally:
+        sys.dont_write_bytecode = previous
     return Evidence, plan
 
 
@@ -218,11 +223,12 @@ def checked_run(command, evidence, timeout):
         print(f"\n::{token}::", flush=True)
 
 
-def hook_dependencies(source, target):
+def hook_dependencies(source, target, upstream=False):
     dependencies = set()
-    for hook in ("smoke", "compatibility"):
-        recipe_path(source, f"ci/{target}/{hook}.sh")
-        path = f"ci/{target}/{hook}-dependencies.txt"
+    for prefix in ([""] if upstream else ["smoke-", "compatibility-"]):
+        if prefix:
+            recipe_path(source, f"ci/{target}/{prefix[:-1]}.sh")
+        path = f"ci/{target}/{prefix}dependencies.txt"
         if (source / path).exists() or (source / path).is_symlink():
             dependencies.update(recipe_path(source, path).read_text().split())
     if any(not re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", item) for item in dependencies):
@@ -414,6 +420,7 @@ def main():
                 "--build-arg", "EXPECTED_VERSION=" + policy["baseVersion"],
                 "--build-arg", "BINARY_PACKAGES=" + " ".join(policy["binaryPackages"]),
                 "--build-arg", "BUILDER_PACKAGES=" + " ".join(policy["builderPackages"]),
+                "--build-arg", "TEST_DEPENDENCIES=" + " ".join(hook_dependencies(source, policy["targetId"], upstream=True)),
                 str(ROOT),
             ], timeout=2700)
             built = True
@@ -432,10 +439,13 @@ def main():
                 "--mount", "type=bind,source=" + str(output / "package-policy.json") + ",target=/package-policy.json,readonly",
                 "--mount", "type=bind,source=" + str(provenance_path) + ",target=/source-provenance.json,readonly",
                 "--mount", "type=bind,source=" + str(output) + ",target=/output",
+                "--mount", "type=bind,source=" + str(ROOT / "evidence-tooling/scripts/upstream_tests.py") + ",target=/upstream_tests.py,readonly",
                 name, "bash", "/recipe.sh", str(os.getuid()), str(os.getgid()),
             ], evidence, timeout=2400)
-            if selected_tests["format"] not in ("commands", "junit"):
-                evidence.verify(output)
+            if selected_tests["format"] in ("commands", "junit"):
+                recipe_path(output, "upstream-junit.xml")
+            summary = evidence.verify(output)
+            (output / "upstream-evidence.json").write_text(json.dumps(summary, sort_keys=True) + "\n")
             result = {"source": package, "version": policy["version"], "sourceCommit": commit, "targetId": policy["targetId"], "baseImage": profile["baseImage"], "scannerImage": scanner["image"], "runnerCaBundleSource": ca_bundle_source, "runnerCaBundleSha256": ca_bundle_sha256, "builderImageId": builder, "toolchainInventory": "build-toolchain.tsv", "publication": "none; binary outputs remained inside the disposable container"}
             snapshot_field = "archiveSnapshots" if "archiveSnapshots" in profile else "archiveSnapshot"
             result[snapshot_field] = profile[snapshot_field]
