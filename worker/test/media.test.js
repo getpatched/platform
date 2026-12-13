@@ -118,6 +118,10 @@ test("release metadata binds each selected patch ID to its exact file and claims
     cves: ["CVE-2026-1234" + i], kind: "security",
   }));
   const [a, b] = patches;
+  const shared = { schemaVersion: 3, patches: [a, { ...b, cves: a.cves }] };
+  assert.throws(() => checkSelection(spec, shared, [a], false, a.cves[0]), /Incomplete CVE/);
+  checkSelection(spec, shared, shared.patches, false, a.cves[0]);
+  checkSelection(spec, { schemaVersion: 3, patches }, [a], false, a.cves[0]);
   checkSelection(spec, { schemaVersion: 3, patches }, patches, true);
   checkSelection(spec, { schemaVersion: 3, patches }, [a], false);
   for (const fields of [{ file: b.file, sha256: b.sha256 }, { kind: "build-compatibility" },

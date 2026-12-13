@@ -10,7 +10,7 @@ export function targetFile(manifest, source, target) {
   return file;
 }
 
-export function checkSelection(spec, metadata, expected, wholePackage) {
+export function checkSelection(spec, metadata, expected, wholePackage, cve) {
   if (spec.schemaVersion !== 2 || ![1, 2, 3].includes(metadata.schemaVersion) ||
       !Array.isArray(spec.patches) || !spec.patches.length || !Array.isArray(spec.buildPatches ?? []))
     throw Error("Invalid release schema");
@@ -20,6 +20,11 @@ export function checkSelection(spec, metadata, expected, wholePackage) {
   if (new Set(selected).size !== selected.length || byId.size !== metadata.patches.length ||
       new Set(ids).size !== ids.length) throw Error("Duplicate patch ID");
   if (!ids.length || (wholePackage && ids.length !== selected.length)) throw Error("Incomplete package patch set");
+  if (selected.some(id => !byId.has(id))) throw Error("Missing selected patch metadata");
+  if (cve !== undefined) {
+    const required = spec.patches.filter(id => byId.get(id).cves.includes(cve));
+    if (!isDeepStrictEqual(required.sort(), ids.sort())) throw Error("Incomplete CVE patch set");
+  }
   for (const patch of expected) {
     const pinned = byId.get(patch.id);
     const kind = spec.patches.includes(patch.id) ? "security" : "build-compatibility";

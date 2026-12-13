@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { renderer, themes, sizes } from "../worker/src/media.js";
 
-const { post } = await import(new URL("scripts/design.mjs", pathToFileURL(process.argv[2] + "/")));
+const { post, loadImage } = await import(new URL("scripts/design.mjs", pathToFileURL(process.argv[2] + "/")));
 const output = process.argv[3];
 const origin = "https://getpatched.dev";
 async function get(url) {
@@ -33,7 +33,8 @@ async function verify(item) {
       throw Error("Source revision does not match public target");
     const metadata = await readJson(base + manifest.patchMetadata);
     const expected = item.patches.filter(p => p.source === source && p.target === target);
-    checkSelection(spec, metadata, expected, item.scope === "package");
+    checkSelection(spec, metadata, expected, item.scope === "package",
+      item.scope === "vulnerability" ? item.path.split("/").pop().toUpperCase() : undefined);
     for (const patch of expected) {
       const url = base + "patches/" + patch.file;
       const key = url + "@" + patch.sha256;
@@ -49,7 +50,10 @@ await mkdir(output, { recursive: true });
 const { total, failures } = await processPending(items, themes, verify, async (item, theme) => {
   const images = {};
   for (const name of Object.keys(sizes)) {
-    images[name] = post(item.record, name, item.art, 1, theme).toBuffer("image/png").toString("base64");
+    const png = post(item.record, name, item.art, 1, theme).toBuffer("image/png");
+    const decoded = await loadImage(png);
+    if (decoded.width !== sizes[name][0] || decoded.height !== sizes[name][1]) throw Error("Invalid rendered image");
+    images[name] = png.toString("base64");
   }
   await writeFile(output + "/" + item.key + "-" + theme + ".json", JSON.stringify(images));
 });
