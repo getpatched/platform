@@ -3523,6 +3523,19 @@ async function directoryCompatible(env, { rows, checks, policy }, catalogue, pre
   return Array.isArray(removed) && missing.every(r => removed.includes(key(r)));
 }
 
+function validPatchScope(entry, allowRange) {
+  if (typeof entry?.target !== "string" || !entry.target) return false;
+  if ("sourceVersion" in entry) {
+    return typeof entry.sourceVersion === "string" && !!entry.sourceVersion && !("sourceVersionRange" in entry);
+  }
+  const range = entry.sourceVersionRange;
+  if (!allowRange || !range || !(range.minimum || range.maximum)) return false;
+  return ["minimum", "maximum"].every(bound => !(bound in range) ||
+    (typeof range[bound] === "string" && range[bound] && typeof range[bound + "Inclusive"] === "boolean")) &&
+    (!(range.minimum && range.maximum) || compareDebianVersions(range.minimum, range.maximum) < 0 ||
+      (compareDebianVersions(range.minimum, range.maximum) === 0 && range.minimumInclusive && range.maximumInclusive));
+}
+
 function validDirectory({ rows, checks, policy }) {
   return !(!/^[a-f0-9]{64}$/.test(policy) || !Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
       rows.some(row => !row || typeof row.source !== "string" ||
@@ -3538,8 +3551,8 @@ function validDirectory({ rows, checks, policy }) {
           (p.kind === "security") !== !!p.cves.length ||
           p.cves.some(c => typeof c !== "string" || !/^CVE-[0-9]{4}-[0-9]{4,}$/.test(c)) ||
           (row.state === "unselected" && (!/^[a-f0-9]{40}$/.test(p.commit) ||
-            ![p.appliesTo, p.investigated].every(list => Array.isArray(list) && list.every(entry =>
-              typeof entry?.target === "string" && typeof (entry.sourceVersion ?? "") === "string"))))) ||
+            ![p.appliesTo, p.investigated].every((list, i) => Array.isArray(list) && list.every(entry =>
+              validPatchScope(entry, i === 0)))))) ||
          (row.state === "baseline") !== !row.patches.length ||
         !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
       checks.some(check => !check || ![check.source, check.target, check.version].every(v => typeof v === "string" && v) ||
@@ -3596,7 +3609,7 @@ async function applyAvailability(catalogue, env) {
     for (const [id, target] of Object.entries(pkg.targets)) {
       const check = checks.get(pkg.source + "/" + id);
       if (!check || check.version !== target.version) continue;
-      target.publicIndex = { listed: check.listed, sha256: check.inRelease, checked: data.updated, run: data.run };
+      target.publicIndex = { listed: check.listed, sha256: check.inRelease, checked: data.updated, run: data.run, attempt: data.attempt };
     }
   }
   return catalogue;
@@ -3620,6 +3633,7 @@ export default {
         if (data) {
           const response = json(data.rows);
           response.headers.set("x-getpatched-directory-run", String(data.run));
+          response.headers.set("x-getpatched-directory-attempt", String(data.attempt));
           return respond(response);
         }
       }

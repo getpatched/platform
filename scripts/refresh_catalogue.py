@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 
 from recipe_directory import ROOT, check_version
+from package_recipe import patch_applies_to_version
 
 
 def load(name):
@@ -88,6 +89,15 @@ def validate(rows, catalogue, previous, removed=()):
                         not isinstance(a, dict) or not isinstance(a.get("target"), str)
                         or not isinstance(a.get("sourceVersion", ""), str) for a in patch.get(key, [])):
                     raise ValueError("Invalid patch scope")
+                for entry in patch.get(key, []):
+                    if not entry["target"] or (key == "investigated" and "sourceVersion" not in entry):
+                        raise ValueError("Missing investigated target or version")
+                    patch_applies_to_version(entry, entry["target"], "1")
+                    versions = ([entry["sourceVersion"]] if "sourceVersion" in entry else
+                                [entry["sourceVersionRange"][k] for k in ("minimum", "maximum")
+                                 if k in entry["sourceVersionRange"]])
+                    for version in versions:
+                        check_version(version, f"{version}+getpatched1")
 
 
 if __name__ == "__main__":

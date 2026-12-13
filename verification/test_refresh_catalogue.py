@@ -34,6 +34,11 @@ class PublicAvailability(unittest.TestCase):
                         dict(baseline, version=baseline["baseVersion"] + "+getpatchedFalse")]:
             with self.assertRaises(ValueError):
                 validate([invalid], catalogue, [])
+        historical = next(row for row in rows if row["state"] == "unselected")
+        for key in ("appliesTo", "investigated"):
+            bad = dict(historical["patches"][0], **{key: [{"target": "example"}]})
+            with self.assertRaises((ValueError, RuntimeError)):
+                validate([dict(historical, patches=[bad])], catalogue, [])
         for partial in [[], rows[1:], rows + rows]:
             with self.assertRaises(ValueError):
                 validate(partial, catalogue, rows)
