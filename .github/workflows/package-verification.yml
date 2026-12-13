@@ -66,6 +66,7 @@ jobs:
           source_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
           echo "source_branch=$source_branch" >> "$GITHUB_OUTPUT"
   release-approval:
+    needs: resolve-target
     if: inputs.stage_on_success && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

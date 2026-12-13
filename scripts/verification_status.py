@@ -126,6 +126,12 @@ def partial(row, pin, originals, baseline):
             row["level"] = "vendor-corroborated"
 
 
+def required_scope(pin):
+    policy = json.loads((ROOT / "packages.json").read_text())
+    target = policy["packages"][pin["source"]]["targets"][pin["target"]]
+    return set(target["targetCves"]) | set(target.get("followUpAssessments", {}))
+
+
 def extract(pin, archive):
     require(digest(archive.read_bytes()) == pin["sha256"], "Unexpected evidence archive")
     row = {k: pin[k] for k in ("source", "target", "commit", "run", "artifact", "sha256", "conclusion")}
@@ -148,13 +154,37 @@ def extract(pin, archive):
                 and policy["baseVersion"] == row["baseVersion"] and row["target"].endswith("-" + policy["architecture"])
                 and cves == {c for p in src["patches"] for c in p["cves"]}, "Mismatched recipe")
         baseline = read("baseline-regression")
-        scope = {c["cve"] for c in baseline["checks"] if "cve" in c}
-        require(cves and cves <= scope, "Missing baseline coverage")
+        scope = required_scope(pin)
+        require(cves and cves <= scope and scope == {c["cve"] for c in baseline["checks"] if "cve" in c},
+                "Missing baseline coverage")
+        row["checkedCves"] = sorted(scope)
         if pin["conclusion"] == "success":
             verify_success(read, row, scope)
             row["level"] = "security-verified"
         else:
             partial(row, pin, [f for f in src["sourceFiles"] if f["role"] == "upstream-source"], baseline)
+    return row
+
+
+def reuse(pin, previous):
+    """Carry forward only an exact pin from a separate, trusted reviewed checkout."""
+    pins = json.loads((previous / PINS.relative_to(ROOT)).read_text())
+    snapshot = json.loads((previous / OUTPUT.relative_to(ROOT)).read_text())
+    require(pins.count(pin) == 1 and snapshot["schemaVersion"] == 1
+            and len(snapshot["targets"]) == len(pins), "New or changed review requires its archive")
+    row = snapshot["targets"][pins.index(pin)]
+    if "comparison" in pin:
+        report = Path("evidence") / pin["comparison"]
+        files = [report, report.parent / json.loads((ROOT / report).read_text())["comparedWith"]["file"]]
+        if "references" in pin:
+            directory = Path("evidence/vendor-references") / pin["references"]
+            manifest = directory / "references.json"
+            files.append(manifest)
+            files.extend(directory / entry["file"] for entry in json.loads((ROOT / manifest).read_text()))
+            if "vendorReview" in pin:
+                files.append(directory / pin["vendorReview"])
+        require(all((previous / path).read_bytes() == (ROOT / path).read_bytes() for path in files),
+                "Partial evidence changed")
     return row
 
 
@@ -169,6 +199,7 @@ def validate(snapshot):
                 and re.fullmatch("[a-f0-9]{40}", row["commit"]) and re.fullmatch("[a-f0-9]{64}", row["sha256"])
                 and row["patches"] and all(re.fullmatch("[a-f0-9]{64}", p) for p in row["patches"]), "Invalid pin")
         hold = locked.get((row["source"], row["target"], row["commit"]))
+        require(row["checkedCves"] == sorted(required_scope(pin)), "Changed verification scope")
         if pin["conclusion"] == "success":
             require(not hold and row["level"] == "security-verified" and "pending" not in row, "Invalid pass")
         else:
@@ -180,9 +211,15 @@ def validate(snapshot):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--archives", type=Path, required=True, help="Directory of RUN.zip files")
+    cli.add_argument("--reuse-from", type=Path, help="Clean checkout of a previously reviewed Platform revision")
     args = cli.parse_args()
-    result = {"schemaVersion": 1, "targets": [
-        extract(pin, args.archives / f"{pin['run']}.zip") for pin in json.loads(PINS.read_text())
-    ]}
+    if args.reuse_from and args.reuse_from.resolve() == ROOT:
+        cli.error("--reuse-from needs a separate reviewed checkout")
+    result = {"schemaVersion": 1, "targets": []}
+    for pin in json.loads(PINS.read_text()):
+        archive = args.archives / f"{pin['run']}.zip"
+        row = (reuse(pin, args.reuse_from) if args.reuse_from and not archive.exists()
+               else extract(pin, archive))
+        result["targets"].append(row)
     validate(result)
     OUTPUT.write_text(json.dumps(result, indent=2) + "\n")

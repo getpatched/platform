@@ -14,6 +14,9 @@
       "patches": [
         "44209e642d901a6d7a554cd12743bd88614f5574754c54a7f9b9ea13a721d87a"
       ],
+      "checkedCves": [
+        "CVE-2026-111497"
+      ],
       "level": "security-verified"
     },
     {
@@ -28,6 +31,9 @@
       "version": "1.15.0-1ubuntu0.5+getpatched1",
       "patches": [
         "6bc711a379a0dc567551da0f3a98dce7f73c969dbc56af179c71376ca384e1e4"
+      ],
+      "checkedCves": [
+        "CVE-2026-69184"
       ],
       "level": "security-verified"
     },
@@ -44,6 +50,9 @@
       "patches": [
         "c28af7bc479260c9147b56b70216f3fead4f3aeeb5e7358e09b25449357a9d48",
         "0efbd115dbd3912108e7cf7f9286cdf50de4c4e223b5d893ac5c0c2b932ed2c3"
+      ],
+      "checkedCves": [
+        "CVE-2026-4111"
       ],
       "level": "security-verified"
     },
@@ -62,6 +71,11 @@
         "2063f9e1442d693a738acffa7ac9a491daa71b2f2fd322e18e96954c24dcac0c",
         "58d26adfe51215153e369416241dcfcfd100da1c52b9a9c71b0e65b0f23ee677"
       ],
+      "checkedCves": [
+        "CVE-2026-53584",
+        "CVE-2026-53585",
+        "CVE-2026-53586"
+      ],
       "level": "security-verified"
     },
     {
@@ -79,6 +93,11 @@
         "9eeb848206ad722884f4ec71389a7fc95eae77a9b2c1ffe4f74e90ab91507414",
         "94e8fb4eea04e5a22cf544f94679d3628168780094100b7c08373a56619c25a1"
       ],
+      "checkedCves": [
+        "CVE-2026-53584",
+        "CVE-2026-53585",
+        "CVE-2026-53586"
+      ],
       "level": "security-verified"
     },
     {
@@ -93,6 +112,10 @@
       "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
       "patches": [
         "4ad0454ea7c0dcab6de5519b84ef49d84b849924c7717a215481a0f9f7632f73"
+      ],
+      "checkedCves": [
+        "CVE-2025-49794",
+        "CVE-2025-49796"
       ],
       "level": "security-verified"
     },
@@ -109,6 +132,9 @@
       "patches": [
         "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
       ],
+      "checkedCves": [
+        "CVE-2026-107705"
+      ],
       "level": "security-verified"
     },
     {
@@ -123,6 +149,9 @@
       "version": "25.03.0-5+deb13u4+getpatched1",
       "patches": [
         "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
+      ],
+      "checkedCves": [
+        "CVE-2026-107705"
       ],
       "level": "security-verified"
     },
@@ -139,6 +168,9 @@
       "patches": [
         "2488d5d4b331a37d07ca60e2c0ccc7a6e4f3272cd7052ff00d4ba4462d9e1b72"
       ],
+      "checkedCves": [
+        "CVE-2025-52885"
+      ],
       "level": "security-verified"
     },
     {
@@ -153,6 +185,9 @@
       "version": "4.5.0-6+deb12u5+getpatched1",
       "patches": [
         "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3"
+      ],
+      "checkedCves": [
+        "CVE-2025-61144"
       ],
       "level": "security-verified"
     },
@@ -170,6 +205,10 @@
         "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
         "92ee9a37eff6d6366627a3a2939824f10d2c539aba2964ef777b5fd061d93926"
       ],
+      "checkedCves": [
+        "CVE-2025-61144",
+        "CVE-2026-52490"
+      ],
       "level": "security-verified"
     },
     {
@@ -184,6 +223,9 @@
       "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
       "patches": [
         "f669281532d1da467e40e9a31581b26450cdeedf63dc245b54f923a57ab2bfc2"
+      ],
+      "checkedCves": [
+        "CVE-2025-61144"
       ],
       "level": "security-verified"
     },
@@ -200,6 +242,11 @@
       "patches": [
         "6d530e960b4f4ed73034f12a20d505be9b545b4e917d83a09c6c50b74ac91ea4",
         "6ced9ef3fdbefaeb45c8cd272ab75152c22fa2345e040e65d229de75de0413a5"
+      ],
+      "checkedCves": [
+        "CVE-2025-65018",
+        "CVE-2026-22695",
+        "CVE-2026-22801"
       ],
       "level": "build-validated",
       "pending": [

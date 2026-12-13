@@ -149,6 +149,7 @@ test("reviewed builds, security outcomes and release evidence stay distinct", as
 
 test("stale, invalid or missing snapshots cannot promote candidates", async () => {
   for (const change of [r => r.commit = "f".repeat(40), r => r.patches.reverse(),
+                        r => r.patches[0].cves.push("CVE-2025-12345"),
                         r => r.baseVersion += "1", r => r.version += "1"]) {
     const recipes = JSON.parse(asset("recipes.json"));
     const row = recipes.find(r => r.source === "libpng1.6" && r.state === "recipe");
@@ -162,7 +163,9 @@ test("stale, invalid or missing snapshots cannot promote candidates", async () =
   }
   const bad = JSON.parse(asset("verification-status.json"));
   bad.targets.find(r => r.source === "libpng1.6").level = "security-verified";
-  for (const status of [null, bad, { schemaVersion: 1, targets: [null] }]) {
+  const missingScope = JSON.parse(asset("verification-status.json"));
+  delete missingScope.targets.find(r => r.source === "libpng1.6").checkedCves;
+  for (const status of [null, bad, missingScope, { schemaVersion: 1, targets: [null] }]) {
     const ui = await boot(undefined, undefined, status);
     assert.equal(ui.partial(), false);
     assert.match(ui.html(), /Published in the public signed APT repository/);
@@ -170,4 +173,18 @@ test("stale, invalid or missing snapshots cannot promote candidates", async () =
     assert.match(ui.html(), /Candidate/);
     assert.doesNotMatch(ui.html(), /Build validated|Security verified/);
   }
+});
+
+test("a new policy-backed commit cannot inherit earlier verification", async () => {
+  const recipes = JSON.parse(asset("recipes.json"));
+  const recipe = recipes.find(r => r.source === "brotli" && r.state === "recipe");
+  recipe.commit = "d".repeat(40);
+  const ui = await boot(recipes);
+  ui.search("brotli");
+  assert.match(ui.overview(), /11 of 13.*1 awaiting a current match/);
+  assert.match(ui.html(), /Earlier policy review/);
+  ui.select("recipe");
+  assert.match(ui.html(), /Candidate/);
+  assert.ok(ui.html().includes("/blob/" + recipe.commit + "/"));
+  assert.doesNotMatch(ui.html(), /Hosted verification passed|Security verified|Released|Published/);
 });

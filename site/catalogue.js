@@ -20,11 +20,14 @@ function reviewFor(recipe, snapshot) {
   if (matches.length !== 1 || r.commit !== recipe.commit || r.baseVersion !== recipe.baseVersion ||
       r.version !== recipe.version || !Array.isArray(r.patches) || r.patches.length !== recipe.patches.length ||
       !recipe.patches.every((patch, i) => patch.sha256 === r.patches[i]) ||
+      !Array.isArray(r.checkedCves) || !r.checkedCves.length ||
+      !r.checkedCves.every(id => typeof id === "string" && /^CVE-\d{4}-\d{4,}$/.test(id)) ||
+      !recipe.patches.every(patch => patch.cves.every(id => r.checkedCves.includes(id))) ||
       !Number.isSafeInteger(r.run) || r.run <= 0 || !Number.isSafeInteger(r.artifact) || r.artifact <= 0 ||
       !/^[a-f0-9]{64}$/.test(r.sha256)) return;
   if (r.level === "security-verified") return r.conclusion === "success" && !("pending" in r) ? r : undefined;
   if (["build-validated", "vendor-corroborated"].includes(r.level) && r.conclusion === "failure" &&
-      Array.isArray(r.pending) && r.pending.length && r.pending.every(id => /^CVE-\d{4}-\d{4,}$/.test(id)) &&
+      Array.isArray(r.pending) && r.pending.length && r.pending.every(id => r.checkedCves.includes(id)) &&
       (r.vendorReferences === undefined || (Array.isArray(r.vendorReferences) &&
         r.vendorReferences.every(name => typeof name === "string")))) return r;
 }
@@ -56,7 +59,7 @@ function packageRow(item) {
     ? `<span class="policy-dot policy-sponsor"></span><span class="policy-main">Sponsor first</span><span class="policy-detail">Any active individual GitHub Sponsors tier, no minimum · public ${escapeHtml(item.delayHours)} hours later</span><small>Private and commercial use; no redistribution of official early binaries</small>`
     : `<span class="policy-dot policy-public"></span><span class="policy-main">Public immediately</span><span class="policy-detail">After release checks pass</span>`;
   const checks = item.review ? reviewLink(item) : item.verification
-    ? `<a class="verification-link" href="${escapeHtml(item.verification)}"><span class="verified-check" aria-hidden="true">✓</span>Hosted verification passed<small>Build, CVE scans, regressions and signed APT client ↗</small></a>`
+    ? `<a class="verification-link review" href="${escapeHtml(item.verification)}">Earlier policy review<small>Hosted verification passed ↗</small></a>`
     : `<span class="verification-pending">Verification pending<small>Hosted build, CVE scans, installed regressions and signed-client checks required</small></span>`;
   return `<tr data-source="${escapeHtml(item.source)}">
     <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)} source package</small></th>
@@ -139,11 +142,12 @@ function addRecipes(recipes, catalogue, snapshot) {
     const candidate = candidates.get(recipe.source + "/" + recipe.target);
     const review = reviewFor(recipe, snapshot);
     const targetPath = target && ["targets", target.distribution.toLowerCase(), target.codename + "-" + target.architecture + ".json"].map(encodeURIComponent).join("/");
-    if (candidate && recipe.state === "recipe" && candidate.version === recipe.version &&
+    if (candidate && review?.level === "security-verified" && candidate.baseVersion === recipe.baseVersion &&
+        candidate.version === recipe.version &&
         Array.isArray(candidate.patches) && candidate.patches.length === recipe.patches.length &&
         candidate.patches.every((patch, i) => patch.sha256 === recipe.patches[i].sha256)) {
       candidate.snapshot = { source: recipe.source, commit: recipe.commit, targetPath };
-      if (candidate.baseVersion === recipe.baseVersion) candidate.review = review;
+      candidate.review = review;
       continue;
     }
     const row = {

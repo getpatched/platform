@@ -23,6 +23,7 @@ class RetryPolicy(unittest.TestCase):
             self.assertIn("stage_on_success=false", dispatch_args({**candidate, **change}))
         workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
         self.assertIn("scripts/verification_hold.py", workflow.split("  release-approval:")[0])
+        self.assertIn("needs: resolve-target", workflow.split("  release-approval:")[1].split("  package:")[0])
         result = subprocess.run([sys.executable, "-B", ROOT / "scripts/verification_hold.py",
                                  "libpng1.6", TARGET, COMMIT], capture_output=True, text=True)
         self.assertNotEqual(0, result.returncode)
@@ -102,3 +103,26 @@ class Maturity(unittest.TestCase):
         held.update(level="security-verified")
         with self.assertRaises(ValueError):
             validate(snapshot)
+
+    def test_follow_up_is_required_even_if_all_reports_omit_it(self):
+        from verification_status import required_scope
+        pin = dict(source="libpng1.6", target=TARGET)
+        scope = required_scope(pin)
+        self.assertEqual(scope, {"CVE-2025-65018", "CVE-2026-22695", "CVE-2026-22801"})
+        from verification_status import check_verdicts
+        checks = [dict(cve=c, passed=True) for c in scope if c != "CVE-2026-22695"]
+        reports = [dict(phase="baseline", installedVersion="1", expectedVersion="1",
+                        passed=True, verificationId=name, checks=checks) for name in ("one", "two")]
+        with self.assertRaises(ValueError):
+            check_verdicts(reports, "baseline", "1", scope)
+
+    def test_expired_archives_allow_only_exact_reviewed_rows(self):
+        from verification_status import OUTPUT, PINS, reuse
+        pins = json.loads(PINS.read_text())
+        rows = json.loads(OUTPUT.read_text())["targets"]
+        pin = pins[0]
+        self.assertEqual(reuse(pin, ROOT), rows[0])
+        for change in (dict(commit="0"*40), dict(target="new"), dict(run=5),
+                       dict(sha256="0"*64), dict(references="new")):
+            with self.assertRaises(ValueError):
+                reuse(dict(pin, **change), ROOT)

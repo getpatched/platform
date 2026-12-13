@@ -113,8 +113,15 @@ Reviewers must verify the decision and linked PR. No such decision exists for Fo
    `gh api "repos/getpatched/platform/actions/artifacts/$artifact/zip" > "$archive_dir/$run.zip"`.
    Check the artifact belongs to the named run. If expired, use a retained copy
    matching the digest. Never manufacture a pass or rerun a held target to refresh
-   a download. Keep unchanged reviews when their raw archives are unavailable.
+   a download.
 3. Run `python3 -B scripts/verification_status.py --archives "$archive_dir"`.
+   If some archives have expired, add `--reuse-from /path/to/clean-base`
+   pointing to a separate clean checkout of the last reviewed Platform commit.
+   Verify that checkout against the trusted merged revision before reuse.
+   Missing ZIPs can only carry forward existing rows with identical review pins,
+   unchanged required CVE coverage and unchanged supporting comparison files.
+   This preserves an existing review without claiming a fresh verification.
+   A new or changed review needs its archive. A present ZIP must match its digest.
    Review the resulting [snapshot](../site/verification-status.json), identity,
    evidence hashes and catalogue changes. The generator reads archives without
    extracting or executing them. Ordinary CI checks the committed snapshot offline.
