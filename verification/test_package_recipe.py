@@ -182,6 +182,36 @@ class PackageRecipeContract(unittest.TestCase):
         self.assertEqual(recipe["policy"]["patches"], ["cve-2026-4111"])
         self.assertEqual(recipe["policy"]["buildPatches"], ["test-zstd-size-tolerance"])
 
+    def test_shared_source_provenance_matches_full_recipe(self):
+        recipe = RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
+        downloaded = [{key: item[key] for key in ("name", "bytes", "sha256")}
+                      for item in [recipe["descriptor"], *recipe["sourceFiles"]]]
+        args = self.root, recipe, "a" * 40, "b" * 64, downloaded
+        source = self.target["source"]
+        expected = {
+            "schemaVersion": 1, "source": "libarchive", "targetId": "ubuntu-focal-amd64",
+            "baseVersion": source["version"], "packageVersion": self.target["packageVersion"],
+            "releaseSerial": 1, "recipeCommit": "a" * 40,
+            "recipeManifestSha256": digest((self.root / "package-manifest.json").read_bytes()),
+            "patchMetadataSha256": digest((self.root / "patches/metadata.json").read_bytes()),
+            "platformPolicySha256": "b" * 64,
+            "sourcePublication": source["publication"], "sourcePublishedAt": source["publishedAt"],
+            "sourceDescriptor": source["descriptor"], "sourceFiles": source["files"],
+            "downloadedSources": downloaded, "signatureVerification": source["signatureVerification"],
+            "patches": [
+                {"id": "cve-2026-4111", "kind": "security", "file": "fix.patch",
+                 "sha256": digest(self.patch_bytes), "cves": self.metadata["patches"][0]["cves"],
+                 "upstream": self.metadata["patches"][0]["upstream"], "sourceVersion": source["version"]},
+                {"id": "test-zstd-size-tolerance", "kind": "build-compatibility", "file": "build-test.patch",
+                 "sha256": digest(self.build_patch_bytes), "cves": [], "upstream": None,
+                 "sourceVersion": source["version"]},
+            ],
+        }
+        for assets in ([], [{"name": "sample"}]):
+            record = RECIPE.build_source_provenance(*args, assets)
+            fixture = {**expected, "testAssets": assets} if assets else expected
+            self.assertEqual(json.dumps(record, indent=2), json.dumps(fixture, indent=2))
+
     def test_public_recipe_can_omit_sponsor_binary_terms(self):
         self.manifest["licensing"]["earlyBinaryLicenseId"] = None
         self.manifest["licensing"]["earlyBinaryTermsFile"] = None
