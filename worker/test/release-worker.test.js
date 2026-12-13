@@ -4204,3 +4204,59 @@ test("dynamic catalogue keeps JSON errors and bodyless HEAD responses on asset f
     }
   }
 });
+
+test("community evidence requires the exact active release and never returns private assets", async () => {
+  const get = path => gateway.fetch(new Request("https://getpatched.dev/" + path), env);
+  const proof = async () => (await (await get("api/community-evidence")).json()).releases;
+  const policyFile = readFileSync(new URL("../../packages.json", import.meta.url));
+  const policy = createHash("sha256").update(policyFile).digest("hex");
+  const config = JSON.parse(policyFile);
+  const rows = JSON.parse(readFileSync(new URL("../../site/recipes.json", import.meta.url)));
+  const target = "ubuntu-focal-amd64";
+  const version = config.packages.libxml2.targets[target].packageVersion;
+  const commit = "b".repeat(40);
+  const start = Date.now() - 60000;
+  const until = new Date(start + 168 * 3600000).toISOString();
+  const record = { id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2",
+    target_id: target, tag: "getpatched/" + target + "/" + version, verification: { run_id: 123 },
+    release_checks_passed: true, source_commit: commit, sponsor_delay_hours: 168, sponsor_publication_complete: true,
+    sponsor_published_at: new Date(start).toISOString(), public_after: until,
+    required_assets: [{ name: "private.deb", r2_key: "staging/private", sha256: "a".repeat(64) }] };
+  const bucket = new MemoryAssetBucket(record);
+  const env = { RELEASES: bucket, ASSETS: { fetch: req => req.url.endsWith("/packages.json")
+    ? new Response(policyFile) : new Response(readFileSync(new URL("../../site" + new URL(req.url).pathname, import.meta.url))) } };
+  assert.equal((await get("packages")).headers.get("location"), "https://getpatched.dev/#catalogue");
+  assert.equal((await get("api/community-evidence")).status, 503);
+  const updated = new Date().toISOString();
+  function directory(listed, hash = "a".repeat(64)) {
+    const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
+      .filter(([id]) => config.targets[id].repository.enabled)
+      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed, inRelease:hash})));
+    const checksum = createHash("sha256").update(JSON.stringify([10,1,updated,rows,checks,policy])).digest("hex");
+    bucket.entries.set("website/recipe-directory-v1.json", { value: { run:10, attempt:1, updated, rows, checks, policy, checksum } });
+  }
+  directory(false);
+  assert.deepEqual(await proof(), []);
+  const id = installHealthyEarlySnapshot(bucket);
+  const result = await proof();
+  assert.equal(result.length, 1);
+  const expected = { source:"libxml2", version, target, commit, run:123, checked:updated,
+    cves: JSON.parse(readFileSync(new URL("../../site/catalogue.json",import.meta.url))).packages.find(p=>p.source==="libxml2").targets[target].cves };
+  assert.deepEqual(result[0], { ...expected, channel:"early", until });
+  for (const change of [{tag:"getpatched/wrong"}, {sponsor_clock_pending:true}, {release_checks_passed:false},
+    {public_after:new Date(start).toISOString()}, {verification:undefined}]) {
+    bucket.entries.get("release-state/pilot.json").value = { ...record, ...change };
+    assert.deepEqual(await proof(), []);
+  }
+  const pointer = "focal-20261025T120000-r1-public";
+  const manifest = bucket.entries.get("repository-snapshots/early/" + id + ".json").value;
+  bucket.entries.set("repository-current/public.json", { etag:"public", value:{ id:pointer } });
+  bucket.entries.set("repository-snapshots/public/" + pointer + ".json", { value:{ ...manifest, id:pointer, channel:"public" } });
+  bucket.entries.get("release-state/pilot.json").value = { ...record, state:"public" };
+  directory(true);
+  assert.deepEqual(await proof(), []);
+  directory(true, manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256);
+  assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
+  bucket.entries.get("repository-current/public.json").value.inventory_pending = { state:"public" };
+  assert.deepEqual(await proof(), []);
+});

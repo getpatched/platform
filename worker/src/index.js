@@ -3632,6 +3632,60 @@ async function applyAvailability(catalogue, env) {
   return catalogue;
 }
 
+// Expose only the public verification identity for an exact, active catalogue version.
+// Community issues never reach this handler. No credentials or private asset paths leave it.
+async function communityEvidence(env) {
+  const catalogue = await (await env.ASSETS.fetch(new Request("https://getpatched.dev/catalogue.json"))).json();
+  const data = await directoryData(env, catalogue);
+  if (!data) return json({ error: "directory unavailable" }, 503);
+  const releases = [];
+  const now = Date.now();
+  for (const [id, profile] of Object.entries(catalogue.targets)) {
+    const target = repositoryTarget(profile.codename, profile.architecture);
+    if (target.targetId !== id) continue;
+    for (const channel of ["public", "early"]) {
+      const checks = data.checks.filter(c => c.target === id && c.listed === (channel === "public"));
+      if (!checks.length) continue;
+      const key = repositoryCurrentKey(channel, target);
+      const pointer = await readRecord(env.RELEASES, key);
+      if (!pointer?.etag || pointer.record.inventory_pending) continue;
+      const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, pointer.record.id)))?.record;
+      if (!snapshot || snapshot.id !== pointer.record.id || snapshot.channel !== channel ||
+          (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) continue;
+      const inRelease = snapshot.files.find(f => f.path === "dists/" + target.suite + "/InRelease");
+      if (channel === "public" && inRelease?.sha256 !== checks[0].inRelease) continue;
+      if (channel === "early" && !(await activeSnapshotHealth(env, channel, snapshot.id, target.suite, target.architecture))?.healthy) continue;
+      const matches = [];
+      for (const releaseId of snapshot.release_ids) {
+        const record = (await readRecord(env.RELEASES, stateKey(releaseId)))?.record;
+        if (!record || record.id !== releaseId || record.release_checks_passed !== true ||
+            record.state !== (channel === "public" ? "public" : "sponsor-period") ||
+            record.target_id !== id || !/^[0-9a-f]{40}$/.test(record.source_commit) ||
+            !Number.isSafeInteger(record.verification?.run_id) || record.verification.run_id <= 0) continue;
+        assertRelease(record);
+        const check = checks.find(c => record.repository === "getpatched/packaging-" + c.source &&
+          record.tag === "getpatched/" + id + "/" + c.version);
+        if (!check) continue;
+        const candidate = catalogue.packages.find(pkg => pkg.source === check.source)?.targets[id];
+        if (!candidate || candidate.version !== check.version || !Array.isArray(candidate.cves)) continue;
+        const proof = { source: check.source, target: id, version: check.version, cves: candidate.cves,
+          channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
+        if (channel === "early") {
+          if (!record.sponsor_publication_complete || record.sponsor_clock_pending ||
+              record.sponsor_delay_hours !== 168 || !record.sponsor_published_at || !record.public_after) continue;
+          const start = parseUtc(record.sponsor_published_at).getTime();
+          const until = parseUtc(record.public_after).getTime();
+          if (start > now || until <= now || until - start !== 168 * 3600000) continue;
+          proof.until = new Date(until).toISOString();
+        }
+        matches.push(proof);
+      }
+      if ((await readRecord(env.RELEASES, key))?.etag === pointer.etag) releases.push(...matches);
+    }
+  }
+  return json({ releases });
+}
+
 export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
@@ -3645,6 +3699,13 @@ export default {
     }
     if (url.hostname === "getpatched.dev" && ["GET", "HEAD"].includes(request.method)) {
       const respond = response => request.method === "HEAD" ? new Response(null, response) : response;
+      if (url.pathname === "/packages") {
+        return Response.redirect("https://getpatched.dev/" + url.search + "#catalogue", 302);
+      }
+      if (url.pathname === "/api/community-evidence") {
+        try { return respond(await communityEvidence(env)); }
+        catch { return respond(json({ error: "community evidence unavailable" }, 503)); }
+      }
       if (url.pathname === "/recipes.json") {
         const data = await directoryData(env);
         if (data) {

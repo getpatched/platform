@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fffefa">
+    <meta name="description" content="Search before opening a request. Vote with a thumbs-up on the original GitHub issue and subscribe there for updates.">
+    <title>Package requests — GetPatched</title>
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/community.css">
+    <script type="module" src="/theme.js"></script>
+    <script type="module" src="/community.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#queue">Skip to package requests</a>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="GetPatched home"><img class="brand-mark" src="/brand-mark.svg" alt=""><span class="wordmark-copy"><span class="wordmark-get">get</span><span class="wordmark-patched">patched</span></span></a>
+      <nav aria-label="Main navigation">
+        <a href="/packages">Packages</a>
+        <a class="nav-current" href="/requests" aria-current="page">Requests</a>
+        <a href="/roadmap">Roadmap</a>
+        <a href="/#process">Our method</a>
+      </nav>
+      <a class="account-link" href="/account">Sponsor access</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.8 8.8 0 1 0 20.2 15.4Z"/></svg><span>Dark mode</span></button>
+      <a class="github-link" href="https://github.com/getpatched" aria-label="GetPatched on GitHub">GitHub <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main class="community" data-page="requests">
+      <div class="community-head">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-mark" aria-hidden="true"></span>COMMUNITY / GETPATCHED</p>
+          <h1>Package requests</h1>
+          <p class="lede">Search before opening a request. Vote with a thumbs-up on the original GitHub issue and subscribe there for updates.</p>
+        </div>
+      <section id="new" class="new-request" aria-labelledby="new-heading">
+        <h2 id="new-heading">Open a request on GitHub</h2>
+        <nav aria-label="Request forms">
+          <a href="https://github.com/getpatched/requests/issues/new?template=package.yml">New package <span aria-hidden="true">↗</span></a>
+          <a href="https://github.com/getpatched/requests/issues/new?template=patch.yml">Public CVE fix <span aria-hidden="true">↗</span></a>
+          <a href="https://github.com/getpatched/requests/issues/new?template=target.yml">OS or architecture <span aria-hidden="true">↗</span></a>
+        </nav>
+        <p>Issues are public. <a href="https://github.com/getpatched/platform/security/advisories/new">Report undisclosed vulnerabilities privately ↗</a></p>
+      </section>
+      </div>
+      <section id="queue" aria-label="Package requests">
+        <div class="queue-tools">
+          <label>Search<input type="search" id="query" placeholder="Package, distro, CVE or issue number"></label>
+          <label>Stage<select id="stage"><option value="">All stages</option></select></label>
+          <label>Sort by<select id="order"><option value="votes">Most votes</option><option value="new">Newest</option></select></label>
+        </div>
+        <div class="queue-caption"><p role="status" id="count">Loading GitHub requests…</p>
+          <a href="https://github.com/getpatched/requests/issues">All GitHub issues ↗</a></div>
+        <p id="freshness" hidden></p>
+        <div id="results"></div>
+        <noscript><a href="https://github.com/getpatched/requests/issues">Browse requests directly on GitHub</a></noscript>
+      </section>
+      <footer class="queue-caption"><p>Found a bug in an existing package? Use its <a href="/packages">package repository</a>.</p>
+        <a href="https://github.com/getpatched/requests#triage">How triage works ↗</a></footer>
+    </main>
+  </body>
+</html>
