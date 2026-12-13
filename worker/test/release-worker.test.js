@@ -1167,6 +1167,10 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
     const blocked = await gateway.fetch(request(), env);
     assert.equal(blocked.status, 409);
     assert.match((await blocked.json()).error, /would remove private sponsor release/);
+    delete bucket.entries.get("release-state/pilot.json").value.verification;
+    const legacy = await gateway.fetch(request(), env);
+    assert.equal(legacy.status, 409);
+    assert.match((await legacy.json()).error, /would remove private sponsor release/);
     assert.equal((await (await bucket.get("repository-current/early.json")).json()).id, currentId);
   } finally { globalThis.fetch = originalFetch; }
 });

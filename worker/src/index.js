@@ -1351,7 +1351,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     for (const releaseId of previous.release_ids) {
       if (snapshot.release_ids.includes(releaseId)) continue;
       const release = (await readRecord(env.RELEASES, stateKey(releaseId)))?.record;
-      if (!release || (release.state === "sponsor-period" && release.verification?.package_tests_verified === true)) {
+      if (!release || release.state === "sponsor-period") {
         return json({ error: `early snapshot would remove private sponsor release: ${releaseId}` }, 409);
       }
     }
