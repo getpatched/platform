@@ -43,6 +43,11 @@ class RecipeDirectory(unittest.TestCase):
                      appliesTo=[dict(target=target["id"], sourceVersion="1")])
         args = ("example", profile, "main", "a" * 40, target, {"patches": [patch]})
         self.assertEqual(collect_target(*args, lambda path: b"content")["state"], "recipe")
+        for bad in ["12", {"1": True}, [], ["1", "1"], [1], ["11"]]:
+            with self.assertRaises(ValueError):
+                collect_target(source="example", profile=profile, branch="main", commit="a" * 40,
+                               target=dict(target, supportedSourceVersions=bad), metadata=args[-1],
+                               read=lambda path: b"content")
         with self.assertRaisesRegex(ValueError, "Invalid patch file"):
             collect_target(*args, lambda path: b"modified")
         patch["appliesTo"][0]["sourceVersion"] = "2"

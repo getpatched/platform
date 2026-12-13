@@ -44,10 +44,16 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
     base = target["base"]
     version = target["source"]["version"]
     check_version(version, target["packageVersion"])
+    supported = target.get("supportedSourceVersions")
+    selections = (target["patches"], target.get("buildPatches", []))
+    if (not isinstance(supported, list) or not all(isinstance(item, str) and item for item in supported)
+            or len(set(supported)) != len(supported) or version not in supported
+            or any(not isinstance(items, list) or not all(isinstance(i, str) and i for i in items)
+                   for items in selections)):
+        raise ValueError(f"{source} {key}: invalid supported versions or patch lists")
     if (type(target["releaseSerial"]) is not int or target["releaseSerial"] < 1
             or any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
             or base["release"] != profile["releaseVersion"]
-            or version not in target["supportedSourceVersions"]
             or target["packageVersion"] != f'{version}+getpatched{target["releaseSerial"]}'):
         raise ValueError(f"{source} {key}: inconsistent target")
     selected = target["patches"] + target.get("buildPatches", [])
