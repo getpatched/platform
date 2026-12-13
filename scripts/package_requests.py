@@ -33,7 +33,10 @@ def read_json(repo, commit, path, api):
     data = api(f"{repo}/contents/{path}?ref={commit}")
     if data["type"] != "file" or data["encoding"] != "base64" or data["size"] > 65536 or data["path"] != path:
         raise ValueError("expected a bounded JSON file")
-    return json.loads(base64.b64decode(data["content"]))
+    record = json.loads(base64.b64decode(data["content"]))
+    if not isinstance(record, dict):
+        raise ValueError("expected a JSON object")
+    return record
 
 
 def history(now, api):
