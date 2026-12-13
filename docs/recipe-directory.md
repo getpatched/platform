@@ -4,6 +4,10 @@
 
 Only that workflow can replace the website directory in `website/recipe-directory-v1.json` through GitHub OIDC. It has no release or signing authority. A missing target, bad index or stale write stops the update. Keep retired targets in history where possible. If a target is removed upstream or a maintained branch must revert to the default branch, review its exact `source/target-id` entry in `site/recipe-removals.json` through a Platform PR before omitting it. Remove that exception when reinstating the target. The site uses the last successful refresh, or the bundled files if storage is unavailable. The `x-getpatched-directory-run` response header on `/recipes.json` identifies the live refresh. Verified rows link to the public check for the exact version. Index presence alone does not qualify a new recipe or prove a sponsor transition.
 
+## Package template
+
+The reserved repository `getpatched/packaging-template` is excluded before fetching. A fresh copy of the starter is excluded only when its default branch contains the exact v1 marker at `.getpatched-template`, has no root manifest, has no separate maintained target branch and its source is absent from both Platform policy and the bundled directory. Add the complete recipe and remove the marker in the same reviewed change before creating maintained branches. A present manifest always goes through normal validation in a package repo. The Worker still rejects unreviewed target removals from the previous live directory.
+
 ## Retiring a final target
 
 This procedure applies only to patched targets outside the verified catalogue. Keep baseline and verified records unchanged until a separate reviewed migration covers their history, release policy and display rules. Empty retired rows cannot represent unpatched baselines. Verified catalogue entries require a matching recipe.

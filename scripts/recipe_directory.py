@@ -158,14 +158,31 @@ def inventory(repo, default, profiles, removed=()):
     return rows
 
 
+def unconfigured_copy(repo, default, profiles):
+    """Recognize only a single-branch starter with no real recipe."""
+    branches = set(git(repo, "branch", "--format=%(refname:short)").decode().splitlines())
+    if default not in branches or any(p["sourceBranch"] in branches - {default} for p in profiles.values()):
+        return False
+    ref = f"refs/heads/{default}"
+    paths = git(repo, "ls-tree", "--name-only", ref).splitlines()
+    return (b"package-manifest.json" not in paths and b".getpatched-template" in paths and
+            git(repo, "show", f"{ref}:.getpatched-template") == b"getpatched/packaging-template/v1\n")
+
+
 def generate(directory, repositories, fetch):
-    profiles = json.loads((ROOT / "packages.json").read_text())["targets"]
+    policy = json.loads((ROOT / "packages.json").read_text())
+    profiles = policy["targets"]
+    known = set(policy["packages"]) | {
+        row["source"] for row in json.loads((ROOT / "site/recipes.json").read_text())
+    }
     removed = json.loads((ROOT / "site/recipe-removals.json").read_text())
     rows = []
     for line in sorted(repositories.splitlines()):
         name, default = line.split()
         if not re.fullmatch(r"packaging-[a-z0-9][a-z0-9.+-]+", name):
             raise ValueError("Unexpected repository name")
+        if name == "packaging-template":
+            continue
         repo = directory / name
         if fetch:
             subprocess.run(["git", "init", "-q", "--bare", str(repo)], check=True)
@@ -175,6 +192,8 @@ def generate(directory, repositories, fetch):
             specs = [f"{ref}:{ref}" for _, ref in (line.split() for line in available)
                      if ref.removeprefix("refs/heads/") in refs]
             git(repo, "fetch", "-q", "--depth=1", "--no-tags", remote, *specs)
+        if name.removeprefix("packaging-") not in known and unconfigured_copy(repo, default, profiles):
+            continue
         rows.extend(inventory(repo, default, profiles, removed))
     if not rows:
         raise ValueError("Empty public inventory")
