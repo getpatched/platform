@@ -104,6 +104,38 @@ class PrivateStagingManifest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "failed local manifest verification"):
             STAGE.validate_provenance_candidates(self.expected, self.root)
 
+    def test_registration_uses_verification_attempt_even_on_staging_rerun(self):
+        workflow = (ROOT / ".github/workflows/private-staging.yml").read_text()
+        self.assertIn("VERIFICATION_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}", workflow)
+        self.expected["packages"].append({
+            **self.expected["packages"][0], "package": "libarchive-tools",
+            "name": f"libarchive-tools_{self.expected['sourceVersion']}_amd64.deb",
+        })
+        for item in self.expected["packages"] + self.expected["sourceFiles"]:
+            data = bytes(item["bytes"])
+            (self.root / item["name"]).write_bytes(data)
+            item["sha256"] = hashlib.sha256(data).hexdigest()
+        self.expected_path.write_text(json.dumps(self.expected))
+        env = {
+            "VERIFICATION_RUN_ID": "789", "VERIFICATION_RUN_ATTEMPT": "2",
+            "GITHUB_RUN_ID": "987", "GITHUB_RUN_ATTEMPT": "4",
+            "GETPATCHED_RELEASE_ENDPOINT": "https://repo.getpatched.dev",
+            "CANDIDATE_MANIFEST": str(self.expected_path),
+            "BINARY_DIRECTORY": str(self.root), "SOURCE_DIRECTORY": str(self.root),
+            "VENDOR_APT_REPORT": str(self.root),
+        }
+        policy = json.loads((ROOT / "packages.json").read_text())
+        with patch.dict(os.environ, env, clear=True), patch("sys.argv", ["stage-release.py"]), \
+                patch.object(STAGE, "load_verified_policy", return_value=policy), \
+                patch.object(STAGE, "load_vendor_apt_report", return_value={}), \
+                patch.object(STAGE, "call", side_effect=RuntimeError("stop at registration")) as request:
+            with self.assertRaisesRegex(RuntimeError, "stop at registration"):
+                STAGE.main()
+        request.assert_called_once()
+        body = request.call_args.kwargs["body"]
+        self.assertEqual(body["verification_run_id"], 789)
+        self.assertEqual(body["verification_run_attempt"], 2)
+
     def test_staging_downloads_the_complete_source_artifact_into_the_manifest_source_directory(self):
         producer = (ROOT / ".github/workflows/package-verification.yml").read_text()
         staging = (ROOT / ".github/workflows/private-staging.yml").read_text()

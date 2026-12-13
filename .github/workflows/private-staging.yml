@@ -173,6 +173,7 @@ jobs:
         env:
           GETPATCHED_RELEASE_ENDPOINT: https://repo.getpatched.dev
           VERIFICATION_RUN_ID: ${{ github.event.workflow_run.id }}
+          VERIFICATION_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           CANDIDATE_MANIFEST: ${{ runner.temp }}/candidate/release-candidates.json
           BINARY_DIRECTORY: ${{ github.workspace }}/build/recheck/binary
           SOURCE_DIRECTORY: ${{ runner.temp }}/candidate/source
