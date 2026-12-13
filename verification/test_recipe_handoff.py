@@ -10,7 +10,7 @@ from recipe_handoff import resolve, dispatch_args
 URL = "https://github.com/getpatched/packaging-poppler/actions/runs/123"
 TARGET = "debian-bookworm-amd64"
 SHA = "a" * 40
-TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
+TOOLING = "72cb4bfc106a695a1966d47ad6279c37e08434e5"
 SHARED = "getpatched/actions/.github/workflows/package-ci.yml@"
 
 
@@ -58,6 +58,28 @@ class Handoff(unittest.TestCase):
             self.jobs[1]["steps"][1].update(change)
             with self.assertRaises(ValueError):
                 self.resolve()
+
+    def test_fixture_workflow_revision_must_match_test_evidence(self):
+        old = "e2f2ea3c995fb909b73d7bb643177315bf058798"
+        self.run["referenced_workflows"] = [dict(path=SHARED + old, sha=old)]
+        self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({old})"
+        with self.assertRaises(ValueError):
+            self.resolve()
+        self.run["referenced_workflows"] = [dict(path=SHARED + TOOLING, sha=TOOLING)]
+        with self.assertRaises(ValueError):
+            self.resolve()
+
+    def test_existing_focal_recipe_remains_bound_to_its_pin(self):
+        old = "e2f2ea3c995fb909b73d7bb643177315bf058798"
+        self.run["head_branch"] = "getpatched/focal"
+        target = "ubuntu-focal-amd64"
+        self.jobs[1]["name"] = f"package / Build and test ({target})"
+        self.artifact["name"] = f"package-build-inputs-{target}-2"
+        with self.assertRaises(ValueError):
+            resolve(self.policy, URL, target, self.api)
+        self.run["referenced_workflows"] = [dict(path=SHARED + old, sha=old)]
+        self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({old})"
+        self.assertEqual(resolve(self.policy, URL, target, self.api)["source_commit"], SHA)
 
     def test_default_cli_never_dispatches(self):
         import runpy

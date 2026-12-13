@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fffefa">
+    <meta name="description" content="Download social images, captions, and evidence for public GetPatched builds.">
+    <title>Media library — GetPatched</title>
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/styles.css">
+    <script type="module" src="/theme.js"></script>
+    <link rel="stylesheet" href="/media.css">
+    <script type="module" src="/media.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#studio">Skip to media library</a>
+    <header class="site-header">
+      <a class="wordmark" href="/" aria-label="GetPatched home"><img class="brand-mark" src="/brand-mark.svg" alt=""><span class="wordmark-copy"><span class="wordmark-get">get</span><span class="wordmark-patched">patched</span></span></a>
+      <nav aria-label="Main navigation">
+        <a href="/#catalogue">Packages</a>
+        <a href="/requests">Requests</a>
+        <a href="/roadmap">Roadmap</a>
+        <a class="nav-current" href="/media" aria-current="page">Media</a>
+        <a href="/#process">Our method</a>
+      </nav>
+      <a class="account-link" href="/account">Sponsor access</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.8 8.8 0 1 0 20.2 15.4Z"/></svg><span>Dark mode</span></button>
+      <a class="github-link" href="https://github.com/getpatched" aria-label="GetPatched on GitHub">GitHub <span aria-hidden="true">↗</span></a>
+    </header>
+
+    <main id="studio">
+      <section class="media-intro">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-mark"></span> PUBLIC RELEASES</p>
+          <h1>Media <span>library</span></h1>
+          <p class="lede">Choose a release to download its artwork, captions and verification links.</p>
+        </div>
+        <a href="https://github.com/getpatched/art/archive/refs/heads/main.zip">Download brand assets ↓</a>
+      </section>
+      <p id="status" role="status">Loading public builds…</p>
+      <noscript>Enable JavaScript to preview artwork or <a href="https://github.com/getpatched/art">browse the artwork repository</a>.</noscript>
+      <div id="workspace" hidden>
+        <section class="controls" aria-label="Artwork settings">
+          <label>Coverage
+            <select id="scope">
+              <option value="vulnerability">Vulnerability</option><option value="package">Package</option>
+              <option value="patch">Package patch</option><option value="target">Patch on one target</option>
+            </select>
+          </label>
+          <label>Record <select id="record"></select></label>
+          <fieldset>
+            <legend>Artwork theme</legend>
+            <div class="choices">
+              <label><input type="radio" name="theme" value="light" checked> Light</label>
+              <label><input type="radio" name="theme" value="dark"> Dark</label>
+            </div>
+          </fieldset>
+          <label>Format
+            <select id="format">
+              <option value="x">X · 1600 × 900</option>
+              <option value="facebook">Facebook / LinkedIn · 1200 × 630</option>
+              <option value="square">Square · 1080 × 1080</option>
+              <option value="instagram">Instagram · 1080 × 1350</option>
+              <option value="tiktok">TikTok / Stories · 1080 × 1920</option>
+            </select>
+          </label>
+          <a id="kit" class="cta" download>Download kit ↓</a>
+          <p>Five PNGs, three draft captions, alt text and release evidence in one ZIP.</p>
+        </section>
+        <section class="proof" aria-label="Post preview">
+          <div class="stage"><img id="image" alt=""><p id="missing" hidden>Preview unavailable.</p></div>
+          <div class="actions">
+            <a id="png" download>Save PNG ↓</a>
+            <button type="button" id="copy">Copy image URL</button>
+            <a id="page">View release ↗</a>
+          </div>
+          <p id="feedback" aria-live="polite"></p>
+        </section>
+      </div>
+      <section id="drafts" hidden>
+        <div><h2>Draft captions</h2><p>Review the wording and target coverage before sharing.</p></div>
+        <div>
+          <label>Text for <select id="network">
+            <option value="x">X</option><option value="linkedin">LinkedIn</option>
+            <option value="instagram">Instagram</option><option value="alt">Alt text</option>
+          </select></label>
+          <textarea id="caption" rows="5" aria-label="Draft text" readonly></textarea>
+          <button type="button" id="copy-text">Copy text</button>
+        </div>
+      </section>
+      <footer><a href="https://github.com/getpatched/art">Illustrations, profiles and ads ↗</a><a href="/#catalogue">Package catalogue ↗</a></footer>
+    </main>
+  </body>
+</html>

@@ -21,6 +21,9 @@ python3 /verification/regression.py --recipe /recipe --policy /output/package-po
 dpkg-source --before-build .
 dpkg-source -b .
 export DEB_BUILD_OPTIONS='check parallel=1'
+if [[ -f /test-assets/test-data.tar.gz ]]; then
+    python3 -I /fixture_data.py
+fi
 dpkg-buildpackage -b -us -uc -j1
 config="/recipe/ci/$target/upstream-tests.json"
 hook="/recipe/ci/$target/upstream.sh"

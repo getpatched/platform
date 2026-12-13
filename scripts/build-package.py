@@ -196,9 +196,20 @@ def load_test_policy(root):
     try:
         sys.dont_write_bytecode = True
         from suite_policy import Evidence, plan, distro_results
+        import test_assets
     finally:
         sys.dont_write_bytecode = previous
-    return Evidence, plan, distro_results
+    return Evidence, plan, distro_results, test_assets
+
+
+def prepare_assets(source, target, destination, helper):
+    relative = f"ci/{target}/test-assets.json"
+    manifest = source / relative
+    if not manifest.exists() and not manifest.is_symlink():
+        return []
+    assets = helper.load_assets(recipe_path(source, relative))
+    helper.download_assets(assets, destination)
+    return assets
 
 
 def checked_run(command, evidence, timeout):
@@ -366,7 +377,7 @@ def main():
     recipe = load_recipe(source, config, args.target)
     policy = recipe["policy"]
     package, expected, profile = validate_release_policy(policy, config)
-    Evidence, plan, distro_results = load_test_policy(ROOT / "evidence-tooling")
+    Evidence, plan, distro_results, asset_helper = load_test_policy(ROOT / "evidence-tooling")
     selected_tests = plan(source, policy["targetId"], recipe_path)
     evidence = Evidence(policy, selected_tests)
     scanner = scanner_config(config)
@@ -398,6 +409,13 @@ def main():
         # container remains network-isolated.
         offline_resolver_mount = offline_resolver_config(temp)
         downloaded_sources = download_source_assets(recipe, originals)
+        assets = prepare_assets(source, policy["targetId"], temp / "test-assets", asset_helper)
+        fixture_mounts = []
+        if assets:
+            fixture_mounts = [
+                "--mount", "type=bind,source=" + str(temp / "test-assets") + ",target=/test-assets,readonly",
+                "--mount", "type=bind,source=" + str(ROOT / "evidence-tooling/scripts/fixture_data.py") + ",target=/fixture_data.py,readonly",
+            ]
         source_provenance = {
             "schemaVersion": 1,
             "source": package,
@@ -428,6 +446,8 @@ def main():
                 for patch_id in policy["patches"] + policy.get("buildPatches", [])
             ],
         }
+        if assets:
+            source_provenance["testAssets"] = assets
         provenance_path = temp / "source-provenance.json"
         provenance_path.write_text(json.dumps(source_provenance, indent=2) + "\n")
         try:
@@ -452,7 +472,7 @@ def main():
                 "docker", "run", "--name", container, "--platform", container_platform,
                 "--network", "none", "--cpus", "2", "--memory", "4g", "--pids-limit", "512",
                 "--security-opt", "no-new-privileges:true",
-                *offline_resolver_mount,
+                *offline_resolver_mount, *fixture_mounts,
                 "--mount", "type=bind,source=" + str(source) + ",target=/recipe,readonly",
                 "--mount", "type=bind,source=" + str(originals) + ",target=/originals,readonly",
                 "--mount", "type=bind,source=" + str(ROOT / "verification") + ",target=/verification,readonly",

@@ -1,5 +1,7 @@
 import { compareDebianVersions } from "./debian-versions.js";
-import { handleSecurityPage, notFoundJson } from "./security-pages.js";
+import { plan, available, hasTheme, renderer } from "./media.js";
+import { uploadKit, download } from "./media-storage.js";
+import { handleSecurityPage, notFoundJson, mediaPage } from "./security-pages.js";
 
 const STATE_PREFIX = "release-state/";
 const MAX_RETRIES = 5;
@@ -34,7 +36,7 @@ function base64urlBytes(text) {
   return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
 }
 
-async function githubActionsIdentity(request, env, directoryOnly = false) {
+async function githubActionsIdentity(request, env, scope = false) {
   const auth = request.headers.get("authorization") || "";
   if (env.RELEASE_ADMIN_TOKEN && auth === `Bearer ${env.RELEASE_ADMIN_TOKEN}`) return { type: "admin" };
   if (!auth.startsWith("Bearer ")) return null;
@@ -63,6 +65,9 @@ async function githubActionsIdentity(request, env, directoryOnly = false) {
     if (!await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, base64urlBytes(encodedSignature), new TextEncoder().encode(`${encodedHeader}.${encodedClaims}`))) return null;
     const now = Math.floor(Date.now() / 1000);
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    const mediaOnly = scope === "media";
+    const mediaWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/social-media.yml@refs/heads/main" &&
+      ["workflow_run", "workflow_dispatch"].includes(claims.event_name) && claims.environment === "getpatched-index-build";
     const directoryWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/recipe-directory.yml@refs/heads/main" &&
       ["workflow_run", "schedule", "workflow_dispatch"].includes(claims.event_name) && claims.environment === "getpatched-index-build";
     const stagingWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/private-staging.yml@refs/heads/main" && claims.event_name === "workflow_run";
@@ -71,9 +76,9 @@ async function githubActionsIdentity(request, env, directoryOnly = false) {
     const r2SelfTestWorkflow = claims.workflow_ref === "getpatched/platform/.github/workflows/r2-storage-self-test.yml@refs/heads/main" &&
       claims.event_name === "workflow_dispatch";
     const runAttempt = typeof claims.run_attempt === "string" && /^\d+$/.test(claims.run_attempt) ? Number(claims.run_attempt) : claims.run_attempt;
-    if (claims.iss !== OIDC_ISSUER || audiences.length !== 1 || audiences[0] !== OIDC_AUDIENCE || !Number.isSafeInteger(claims.exp) || claims.exp <= now ||
+    if (claims.iss !== OIDC_ISSUER || audiences.length !== 1 || audiences[0] !== (mediaOnly ? "getpatched-social-media" : OIDC_AUDIENCE) || !Number.isSafeInteger(claims.exp) || claims.exp <= now ||
         !Number.isSafeInteger(claims.iat) || claims.iat > now + 60 || claims.repository !== "getpatched/platform" || claims.repository_id !== "1433070541" ||
-        claims.repository_owner !== "getpatched" || claims.repository_visibility !== "public" || (directoryOnly ? !directoryWorkflow : !(stagingWorkflow || snapshotWorkflow || r2SelfTestWorkflow)) ||
+        claims.repository_owner !== "getpatched" || claims.repository_visibility !== "public" || (mediaOnly ? !mediaWorkflow : scope ? !directoryWorkflow : !(stagingWorkflow || snapshotWorkflow || r2SelfTestWorkflow)) ||
         claims.ref !== "refs/heads/main" ||
         claims.runner_environment !== "github-hosted" ||
         (stagingWorkflow ? claims.environment !== "getpatched-signing" :
@@ -86,7 +91,7 @@ async function githubActionsIdentity(request, env, directoryOnly = false) {
       run_id: Number(claims.run_id),
       run_attempt: runAttempt,
       environment: claims.environment,
-      workflow: directoryWorkflow ? "recipe-directory" : stagingWorkflow ? "private-staging" : r2SelfTestWorkflow ? "r2-storage-self-test" : "repository-snapshot",
+      workflow: mediaOnly ? "media" : directoryWorkflow ? "recipe-directory" : stagingWorkflow ? "private-staging" : r2SelfTestWorkflow ? "r2-storage-self-test" : "repository-snapshot",
     };
   } catch { return null; }
 }
@@ -3699,7 +3704,7 @@ async function communityAssetsReady(env, record, channel, now) {
 
 // Expose only the public verification identity for an exact, active catalogue version.
 // Community issues never reach this handler. No credentials or private asset paths leave it.
-async function communityEvidence(env) {
+async function communityEvidence(env, publicOnly = false) {
   const catalogue = await (await env.ASSETS.fetch(new Request("https://getpatched.dev/catalogue.json"))).json();
   const data = await directoryData(env, catalogue);
   if (!data) return json({ error: "directory unavailable" }, 503);
@@ -3709,7 +3714,7 @@ async function communityEvidence(env) {
   for (const [id, profile] of Object.entries(catalogue.targets)) {
     const target = repositoryTarget(profile.codename, profile.architecture);
     if (target.targetId !== id) continue;
-    for (const channel of ["public", "early"]) {
+    for (const channel of publicOnly ? ["public"] : ["public", "early"]) {
       const checks = data.checks.filter(c => c.target === id && c.listed === (channel === "public"));
       if (!checks.length) continue;
       const key = repositoryCurrentKey(channel, target);
@@ -3739,7 +3744,7 @@ async function communityEvidence(env) {
             !configured.binaryPackages.length || !configured.binaryPackages.every(name =>
               record.required_assets.some(asset => asset.name === name + "_" + check.version + "_" + target.architecture + ".deb" ||
                 asset.name === name + "_" + check.version + "_all.deb"))) continue;
-        const cves = candidate.cves.filter(cve => configured.targetCves.includes(cve));
+        const cves = publicOnly ? configured.targetCves : candidate.cves.filter(cve => configured.targetCves.includes(cve));
         const advisoryPackages = Object.fromEntries(cves.map(cve => [cve, configured.advisoryPackagesByCve
           ? configured.advisoryPackagesByCve[cve] : configured.advisoryPackages ?? configured.binaryPackages]));
         const policySha256 = communityPolicyDigest(record);
@@ -3760,12 +3765,90 @@ async function communityEvidence(env) {
       if ((await readRecord(env.RELEASES, key))?.etag === pointer.etag) releases.push(...matches);
     }
   }
+  if (publicOnly) {
+    const verified = new Set(releases.map(r => r.source + "/" + r.target));
+    const missing = data.checks.filter(c => c.listed && !verified.has(c.source + "/" + c.target))
+      .map(c => ({ ...c, cves: policy.packages[c.source].targets[c.target].targetCves }));
+    return { catalogue, releases, missing };
+  }
   return json({ releases });
+}
+
+async function currentMedia(env, rejected) {
+  const { catalogue, releases, missing } = await communityEvidence(env, true);
+  if (!catalogue) throw Error("No verified public inventory");
+  return plan(catalogue, releases, rejected, missing);
+}
+
+function normalizedMediaPath(path) {
+  return path.replace(/^\/vulnerabilities\/CVE-(?=\d)/, "/vulnerabilities/cve-");
+}
+
+async function serveMedia(request, url, env) {
+  const write = url.pathname.match(/^\/internal\/media\/([a-f0-9]{64})\/(light|dark)$/);
+  if (write && request.method === "PUT") {
+    const identity = await githubActionsIdentity(request, env, "media");
+    if (identity?.workflow !== "media") return json({ error: "media workflow required" }, 401);
+    const item = (await currentMedia(env)).find(i => i.key === write[1]);
+    if (!item) return json({ error: "stale media input" }, 409);
+    const body = await readBoundedJson(request, 10 * 1024 * 1024);
+    return uploadKit(env.RELEASES, item, write[2], body);
+  }
+  if (!["GET", "HEAD"].includes(request.method)) return null;
+  const head = request.method === "HEAD";
+  const path = normalizedMediaPath(url.pathname);
+  if (path === "/api/media") {
+    const rejected = [];
+    const items = await available(env.RELEASES, await currentMedia(env, rejected));
+    if (url.searchParams.get("render") === "1") {
+      const candidates = items.map(({ key, path, scope, builds, patches, record, art, themes }) =>
+        ({ key, path, scope, builds, patches, record, art, themes }));
+      return json({ renderer, candidates, rejected });
+    }
+    return json({ renderer, items: items.filter(item => item.themes.length) });
+  }
+  const route = path.match(/^(.+)\/social\/(light|dark)\/((?:facebook|x|instagram|square|tiktok)\.png|kit\.zip)$/);
+  const items = await currentMedia(env);
+  const item = items.find(i => i.path === (route ? route[1] : path));
+  if (!item) return notFoundJson(request);
+  if (route) {
+    const versions = url.searchParams.getAll("v");
+    if (versions.length && (versions.length !== 1 || versions[0] !== item.key)) return notFoundJson(request);
+    return download(env.RELEASES, item, route[2], route[3], head);
+  }
+  const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+  const ready = (await available(env.RELEASES, items)).filter(i => i.themes.length);
+  const page = ready.find(i => i.path === path);
+  if (!page) return notFoundJson(request);
+  return mediaPage(page, theme, request.method, new Set(ready.map(i => i.path)));
+}
+
+async function previewFor(env, path, theme) {
+  if (!env.RELEASES || !env.ASSETS) return null;
+  try {
+    const items = await currentMedia(env);
+    const matches = items.filter(item => item.path === path ||
+      (path.startsWith("/patches/") && item.scope === "patch" && item.path.endsWith(path)));
+    if (matches.length !== 1) return null;
+    const [item] = matches;
+    const ready = await hasTheme(env.RELEASES, item, theme);
+    const verified = ready || await hasTheme(env.RELEASES, item, theme === "dark" ? "light" : "dark");
+    return { item, theme, ready, verified };
+  } catch { return null; }
 }
 
 export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
+    if (url.hostname === "getpatched.dev" && (url.pathname === "/api/media" ||
+        url.pathname.startsWith("/internal/media/") || url.pathname.startsWith("/packages/") ||
+        url.pathname.startsWith("/vulnerabilities/") && url.pathname.includes("/social/"))) {
+      try {
+        const response = await serveMedia(request, url, env);
+        if (!response) return new Response(null, { status: 405 });
+        return request.method === "HEAD" ? new Response(null, response) : response;
+      } catch (error) { return json({ error: "media unavailable" }, error.status || 503); }
+    }
     if (request.method === "GET" && url.pathname === "/account") {
       if (!env.ASSETS) return new Response("account page is not configured", { status: 503 });
       return env.ASSETS.fetch(request);
@@ -3803,7 +3886,11 @@ export default {
         } catch { return respond(json({ error: "catalogue_unavailable" }, 503)); }
       }
     }
-    const securityPage = await handleSecurityPage(request, env);
+    const securityPage = await handleSecurityPage(request, env, async path => {
+      if (url.hostname !== "getpatched.dev") return null;
+      const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+      return previewFor(env, path, theme);
+    });
     if (securityPage) return securityPage;
     if (request.method === "GET" && url.pathname === "/api/me") {
       try { return await accountStatus(request, env); }

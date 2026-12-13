@@ -96,7 +96,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: getpatched/actions
-          ref: e2f2ea3c995fb909b73d7bb643177315bf058798
+          ref: 72cb4bfc106a695a1966d47ad6279c37e08434e5
           path: evidence-tooling
           persist-credentials: false
       - name: Check out public packaging
