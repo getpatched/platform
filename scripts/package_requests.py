@@ -29,11 +29,18 @@ def entries(repo, sha, api):
     return tree["tree"]
 
 
+def unique_object(items):
+    result = dict(items)
+    if len(result) != len(items):
+        raise ValueError("ambiguous duplicate JSON keys")
+    return result
+
+
 def read_json(repo, commit, path, api):
     data = api(f"{repo}/contents/{path}?ref={commit}")
     if data["type"] != "file" or data["encoding"] != "base64" or data["size"] > 65536 or data["path"] != path:
         raise ValueError("expected a bounded JSON file")
-    record = json.loads(base64.b64decode(data["content"]))
+    record = json.loads(base64.b64decode(data["content"]), object_pairs_hook=unique_object)
     if not isinstance(record, dict):
         raise ValueError("expected a JSON object")
     return record

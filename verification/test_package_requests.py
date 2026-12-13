@@ -179,6 +179,15 @@ class Requests(unittest.TestCase):
         process.assert_called_once()
         self.assertEqual(process.call_args.args[1:4], (SOURCE, TARGET, self.request))
 
+    @patch("subprocess.run")
+    def test_duplicate_release_operation_is_never_accepted(self, dispatch):
+        content = b'{"operation":"verify","operation":"release"}'
+        data = dict(type="file", encoding="base64", path="request.json", size=len(content),
+                    content=base64.b64encode(content))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            requests.read_json("repo", TIP, "request.json", lambda path: data)
+        dispatch.assert_not_called()
+
     def test_workflow_boundaries(self):
         workflow = (ROOT / ".github/workflows/package-requests.yml").read_text()
         self.assertIn("github.ref == 'refs/heads/main'", workflow)

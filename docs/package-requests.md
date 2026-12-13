@@ -1,6 +1,6 @@
 # Package-owned requests
 
-[Reconcile package requests](https://github.com/getpatched/platform/actions/workflows/package-requests.yml) reads the protected default branch of each public package in `packages.json`. It runs hourly and after a successful recipe directory refresh. Manual dispatch defaults to checking only. GitHub may delay scheduled events. Run it on Platform main with `dispatch=true` to process the same queue immediately.
+[Reconcile package requests](https://github.com/getpatched/platform/actions/workflows/package-requests.yml) reads the protected default branch of each public package in `packages.json`. It requests an hourly run and listens for successful direct recipe directory refreshes. The [workflow chain limit](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run) can suppress events after long release chains. The hourly trigger is independent. Manual dispatch defaults to checking only. GitHub may delay scheduled events. Run it on Platform main with `dispatch=true` to process the same queue immediately.
 
 ## Request a verification
 
