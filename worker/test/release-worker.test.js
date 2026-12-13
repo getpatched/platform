@@ -4176,3 +4176,16 @@ test("only the public directory workflow updates website data and cannot sign or
     assert.deepEqual(await (await get("recipes.json")).json(), rows);
   } finally { globalThis.fetch = old; }
 });
+
+test("dynamic catalogue keeps JSON errors and bodyless HEAD responses on asset failures", async () => {
+  for (const [status, type, expected] of [[404, "text/html", 404], [200, "text/html", 404], [200, "application/json", 503]]) {
+    for (const method of ["GET", "HEAD"]) {
+      const env = { ASSETS: { fetch: async () => new Response("<html>", { status, headers: { "content-type": type } }) } };
+      const response = await gateway.fetch(new Request("https://getpatched.dev/catalogue.json", { method }), env);
+      assert.equal(response.status, expected);
+      assert.match(response.headers.get("content-type"), /application\/json/);
+      if (method === "HEAD") assert.equal(response.body, null);
+      else assert.ok((await response.json()).error);
+    }
+  }
+});

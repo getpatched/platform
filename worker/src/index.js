@@ -3638,9 +3638,14 @@ export default {
         }
       }
       if (url.pathname === "/catalogue.json" && env.ASSETS) {
-        const response = await env.ASSETS.fetch(new Request(url));
-        if (!response.ok) return respond(response);
-        return respond(json(await applyAvailability(await response.json(), env)));
+        try {
+          const response = await env.ASSETS.fetch(new Request(url));
+          if (response.status === 404 || response.headers.get("content-type")?.includes("text/html")) return notFoundJson(request);
+          if (!response.ok) throw new Error("Missing catalogue asset");
+          const catalogue = await response.json();
+          if (catalogue?.schemaVersion !== 3 || !Array.isArray(catalogue.packages) || !catalogue.targets) throw new Error("Invalid catalogue");
+          return respond(json(await applyAvailability(catalogue, env)));
+        } catch { return respond(json({ error: "catalogue_unavailable" }, 503)); }
       }
     }
     const securityPage = await handleSecurityPage(request, env);
