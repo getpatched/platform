@@ -4090,14 +4090,18 @@ test("only the public directory workflow updates website data and cannot sign or
       environment: "getpatched-index-build", event_name: "schedule" };
     const get = path => gateway.fetch(new Request("https://getpatched.dev/" + path), env);
     const assets = env.ASSETS.fetch;
-    let policyBytes = "test policy";
+    const original = readFileSync(new URL("../../packages.json", import.meta.url), "utf8");
+    let policyBytes = original;
     env.ASSETS.fetch = req => req.url.endsWith("/packages.json") ? new Response(policyBytes) : assets(req);
     const policy = createHash("sha256").update(policyBytes).digest("hex");
     const rows = await (await get("recipes.json")).json();
     const catalogue = await (await get("catalogue.json")).json();
     const target = "ubuntu-focal-amd64";
     const xml = data => data.packages.find(pkg => pkg.source === "libxml2").targets[target];
-    const checks = [{ source: "libxml2", target, version: xml(catalogue).version, listed: true, inRelease: "a".repeat(64) }];
+    const config = JSON.parse(original);
+    const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
+      .filter(([id]) => config.targets[id].repository.enabled)
+      .map(([id, t]) => ({ source, target: id, version: t.packageVersion, listed: true, inRelease: "a".repeat(64) })));
     const req = (overrides = {}, payload = { rows, checks }) => new Request("https://getpatched.dev/internal/recipe-directory", {
       method: "POST", body: JSON.stringify({ ...payload, policy }),
       headers: { authorization: "Bearer " + signedOidcToken(privateKey, { ...claims, ...overrides }, privateKey, kid) },
@@ -4124,7 +4128,15 @@ test("only the public directory workflow updates website data and cannot sign or
     delete stored.checks;
     assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
     assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
+    for (const incomplete of [saved.slice(1), [...saved, { ...saved[0], listed: false }],
+      [{ ...saved[0], inRelease: "b".repeat(64) }, ...saved.slice(1)]]) {
+      stored.checks = incomplete;
+      assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
+    }
     stored.checks = saved;
+    stored.rows = rows.slice(1);
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+    stored.rows = rows;
     const observed = xml(await (await get("catalogue.json")).json());
     assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
     assert.equal(observed.publicIndex.listed, true);
@@ -4147,10 +4159,9 @@ test("only the public directory workflow updates website data and cannot sign or
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 200);
     policyBytes = "changed";
     assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));
-    policyBytes = "test policy";
+    policyBytes = original;
     checks[0].version += "1";
-    assert.equal((await post({ run_attempt: 3 })).status, 200);
-    assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));
+    assert.equal((await post({ run_attempt: 3 })).status, 409);
     env.RELEASES.get = async () => { throw new Error("offline"); };
     assert.deepEqual(await (await get("recipes.json")).json(), rows);
   } finally { globalThis.fetch = old; }

@@ -3488,15 +3488,39 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
 
 const DIRECTORY_KEY = "website/recipe-directory-v1.json";
 
-async function directoryCompatible(env, rows, digest, catalogue) {
-  const policy = await env.ASSETS.fetch(new Request("https://getpatched.dev/packages.json"));
-  if (!policy.ok || digest !== await sha256Hex(new Uint8Array(await policy.arrayBuffer()))) return false;
-  if (!catalogue) {
-    const asset = await env.ASSETS.fetch(new Request("https://getpatched.dev/catalogue.json"));
-    if (!asset.ok) return false;
-    catalogue = await asset.json();
+async function directoryCompatible(env, { rows, checks, policy }, catalogue, previous = []) {
+  const asset = async name => {
+    const response = await env.ASSETS.fetch(new Request("https://getpatched.dev/" + name));
+    if (!response.ok) throw new Error("Missing directory asset");
+    return response;
+  };
+  const bytes = new Uint8Array(await (await asset("packages.json")).arrayBuffer());
+  if (policy !== await sha256Hex(bytes)) return false;
+  const config = JSON.parse(new TextDecoder().decode(bytes));
+  const expected = new Map();
+  for (const [source, pkg] of Object.entries(config.packages)) {
+    for (const [id, target] of Object.entries(pkg.targets)) {
+      if (config.targets[id].repository.enabled) expected.set(source + "/" + id, target.packageVersion);
+    }
   }
-  return rows.every(row => row.state === "unselected" || Object.hasOwn(catalogue.targets, row.target));
+  const snapshots = new Map();
+  for (const check of checks) {
+    const key = check.source + "/" + check.target;
+    if (expected.get(key) !== check.version ||
+        (snapshots.has(check.target) && snapshots.get(check.target) !== check.inRelease)) return false;
+    snapshots.set(check.target, check.inRelease);
+    expected.delete(key);
+  }
+  if (expected.size) return false;
+  catalogue ??= await (await asset("catalogue.json")).json();
+  const key = r => r.source + "/" + r.target;
+  const keys = new Set(rows.map(key));
+  if (keys.size !== rows.length || rows.some(r => r.state !== "unselected" && !Object.hasOwn(catalogue.targets, r.target))) return false;
+  const bundled = await (await asset("recipes.json")).json();
+  const missing = [...bundled, ...previous].filter(r => r.target && !keys.has(key(r)));
+  if (!missing.length) return true;
+  const removed = await (await asset("recipe-removals.json")).json();
+  return Array.isArray(removed) && missing.every(r => removed.includes(key(r)));
 }
 
 function validDirectory({ rows, checks, policy }) {
@@ -3527,16 +3551,9 @@ async function refreshDirectory(request, env) {
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
   const { rows, checks, policy } = await readBoundedJson(request, 8 * 1024 * 1024);
   if (!validDirectory({ rows, checks, policy })) return json({ error: "invalid directory" }, 400);
-  if (!await directoryCompatible(env, rows, policy)) return json({ error: "directory deployment mismatch" }, 409);
   const last = await readRecord(env.RELEASES, DIRECTORY_KEY);
-  const keys = new Set(rows.filter(r => r.target).map(r => r.source + "/" + r.target));
-  const missing = last?.record.rows.filter(r => r.target && !keys.has(r.source + "/" + r.target)) || [];
-  if (missing.length) {
-    const asset = await env.ASSETS.fetch(new Request("https://getpatched.dev/recipe-removals.json"));
-    const removed = asset.ok && await asset.json();
-    if (!Array.isArray(removed) || missing.some(r => !removed.includes(r.source + "/" + r.target))) {
-      return json({ error: "unreviewed directory removal" }, 409);
-    }
+  if (!await directoryCompatible(env, { rows, checks, policy }, null, last?.record.rows)) {
+    return json({ error: "directory deployment mismatch" }, 409);
   }
   if (last && (identity.run_id < last.record.run ||
       (identity.run_id === last.record.run && identity.run_attempt <= last.record.attempt))) {
@@ -3552,7 +3569,7 @@ async function directoryData(env, catalogue) {
     const data = (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record;
     return data && Number.isSafeInteger(data.run) && Number.isSafeInteger(data.attempt) &&
       typeof data.updated === "string" && Number.isFinite(Date.parse(data.updated)) &&
-      validDirectory(data) && await directoryCompatible(env, data.rows, data.policy, catalogue) ? data : null;
+      validDirectory(data) && await directoryCompatible(env, data, catalogue) ? data : null;
   }
   catch { return null; } // The bundled directory stays available during storage outages.
 }
