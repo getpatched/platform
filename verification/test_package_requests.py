@@ -206,3 +206,17 @@ class Requests(unittest.TestCase):
         self.assertNotIn("id-token", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertNotIn("stage_on_success", workflow)
+
+    def test_dispatch_check_only_requests_an_existing_public_install(self):
+        workflow = (ROOT / ".github/workflows/check-release-dispatch.yml").read_text()
+        self.assertIn("on:\n  workflow_dispatch:\n\npermissions: {}", workflow)
+        self.assertIn("if: github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main'", workflow)
+        self.assertIn("environment: getpatched-index-build", workflow)
+        self.assertIn("GH_TOKEN: ${{ secrets.GETPATCHED_RELEASE_DISPATCH_TOKEN }}", workflow)
+        self.assertNotIn("uses:", workflow)
+        self.assertNotIn("inputs:", workflow)
+        self.assertNotIn("package-verification", workflow)
+        self.assertNotIn("stage_on_success", workflow)
+        self.assertEqual(workflow.count("gh workflow run"), 1)
+        self.assertIn("gh workflow run verify-public-apt.yml --repo getpatched/platform --ref main", workflow)
+        self.assertIn("-f source=libgit2 -f target_id=ubuntu-jammy-amd64 -f verify_release_assets=true", workflow)
