@@ -49,6 +49,12 @@ On Platform `main`, open **Verify a public package CI run**. Enter the full URL 
 
 Use the canonical run URL or the current attempt URL. The resolver checks the public repository, branch, workflow path, reviewed shared Package CI reference, event, result, attempt, commit, job and step conclusions, and the presence of the matching unexpired build-input artifact with a GitHub digest. Review the resolver’s tooling pin when upgrading shared Package CI. The run-level reference does not attest individual job contents. The resolver does not download the artifact or execute package code. Public run metadata is a locator. The trusted Platform build independently checks ancestry, recipe contents, version, tests and scans. Expired evidence or partial reruns that omit required jobs need a fresh full Package CI run on the maintained branch. This path does not authorize or start staging. Production still requires the separate approval and tag process below.
 
+## Release test evidence and cancellation
+
+An opted-in run requires an approved signed tag object, the current package request and a successful push with the reviewed tooling and its mandatory test evidence step. Platform runs the recipe smoke and compatibility hooks offline in separate containers on its own verified binaries. The retained `installed-hooks.json` includes the SHA-256 of every runtime and regression package. Staging repeats both checks on the rebuilt packages, compares the reports and candidate hashes, then resolves the package proof again. An expired artifact, mismatched request or changed proof blocks staging.
+
+Each workflow captures `GETPATCHED_APPROVED_TAG_OBJECT` when its protected `getpatched-index-build` approval job runs. To withdraw approval, **cancel any in-flight verification and private staging runs immediately**, clear the environment variable and check for completed registrations. Clearing it alone affects subsequent approval jobs. A completed registration requires the incident procedure and cannot be undone by canceling a run.
+
 ## Candidate build and release
 
 1. Review the package source, patches, candidate evidence, and `packages.json` policy. Keep libxml2 on the seven-day policy and libarchive on immediate-public policy; verify current base versions and checksums before each new release.

@@ -31,6 +31,7 @@ RUN --mount=type=secret,id=runner-ca,target=/tmp/getpatched-runner-ca.crt,requir
       test "$candidate" = "$BASELINE_VERSION" || { echo "Baseline candidate changed for $binary: $candidate" >&2; exit 1; }; \
     done; \
     for binary in $BINARY_PACKAGES; do apt-get install -y --no-install-recommends "$binary=$BASELINE_VERSION"; done
+ARG HOOK_DEPENDENCIES=""
 COPY getpatched/ /tmp/getpatched/
 COPY regression/ /tmp/regression/
 RUN set -eu; \
@@ -46,7 +47,7 @@ RUN set -eu; \
       test -n "$package"; \
       regression_packages="${regression_packages}${regression_packages:+ }$package"; \
     done; \
-    apt-get install -y --no-install-recommends $packages $regression_packages; \
+    apt-get install -y --no-install-recommends $packages $regression_packages $HOOK_DEPENDENCIES; \
     for binary in $BINARY_PACKAGES; do \
       test "$(dpkg-query -W -f='${Version}' "$binary")" = "$EXPECTED_VERSION"; \
     done; \

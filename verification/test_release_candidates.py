@@ -44,6 +44,49 @@ def source_policy(source, target_id=TARGET_ID):
 
 
 class ReleaseCandidateOutput(unittest.TestCase):
+    def test_candidate_hook_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            deb = root / "example.deb"
+            deb.write_bytes(b"candidate")
+            policy = dict(targetId=TARGET_ID, version="1", binaryPackages=["example"], regressionPackages=[])
+            def check():
+                BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root)
+            report = root / "installed-hooks.json"
+            with mock.patch.object(BUILD_PACKAGE, "run", side_effect=[None, RuntimeError("bad consumer")]):
+                with self.assertRaisesRegex(RuntimeError, "bad consumer"):
+                    check()
+            self.assertFalse(report.exists())
+            with mock.patch.object(BUILD_PACKAGE, "run", side_effect=lambda *a, **k: deb.write_bytes(b"changed")):
+                with self.assertRaisesRegex(RuntimeError, "Candidate changed"):
+                    check()
+            self.assertFalse(report.exists())
+            with mock.patch.object(BUILD_PACKAGE, "run") as runner:
+                check()
+                self.assertEqual(runner.call_count, 2)
+                for call, hook in zip(runner.call_args_list, ("smoke", "compatibility")):
+                    command = call.args[0]
+                    self.assertIn(f"/recipe/ci/{TARGET_ID}/{hook}.sh", command)
+                    self.assertIn("none", command)
+                    self.assertIn("candidate", command)
+            self.assertEqual(json.loads(report.read_text())["sha256"], {deb.name: BUILD_PACKAGE.sha256(deb)})
+
+    def test_hook_input_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "ci" / TARGET_ID
+            folder.mkdir(parents=True)
+            (folder / "smoke.sh").touch()
+            with self.assertRaises(RuntimeError):
+                BUILD_PACKAGE.hook_dependencies(root, TARGET_ID)
+            (folder / "compatibility.sh").touch()
+            deps = folder / "smoke-dependencies.txt"
+            deps.write_text("gcc libc6-dev")
+            self.assertEqual(BUILD_PACKAGE.hook_dependencies(root, TARGET_ID), ["gcc", "libc6-dev"])
+            deps.write_text("--untrusted")
+            with self.assertRaises(RuntimeError):
+                BUILD_PACKAGE.hook_dependencies(root, TARGET_ID)
+
     def test_regression_packages_are_separate_from_release_candidates(self):
         runtime = Path("libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb")
         runtime_tools = Path("libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb")
@@ -106,7 +149,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         build_script = SCRIPT.read_text()
         self.assertIn('(patched_context / "regression" / ".keep").touch()', build_script)
         local_deb_loop = containerfile.index('for binary in $BINARY_PACKAGES; do')
-        local_install = containerfile.index('apt-get install -y --no-install-recommends $packages $regression_packages;')
+        local_install = containerfile.index('apt-get install -y --no-install-recommends $packages $regression_packages $HOOK_DEPENDENCIES;')
         version_check = containerfile.index('dpkg-query -W', local_install)
         self.assertLess(local_deb_loop, local_install)
         self.assertLess(local_install, version_check)

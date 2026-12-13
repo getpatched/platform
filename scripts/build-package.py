@@ -15,7 +15,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from package_recipe import download_source_assets, load_recipe
+from package_recipe import download_source_assets, load_recipe, recipe_path
 from build_environment import offline_resolver_config, runner_ca_bundle, verify_exact_archive_imports
 from platform_policy import apt_inrelease_checksums_b64, apt_source_list_b64, package_archive_profile, package_target_policy, scanner_config, target_profile
 
@@ -183,6 +183,46 @@ def rerun_installed_regression(image, image_id, verification_id, container_platf
         "--image-id", image_id, "--verification-id", verification_id,
         "--output", "/output/" + report_path.name,
     ], timeout=180)
+
+
+def hook_dependencies(source, target):
+    dependencies = set()
+    for hook in ("smoke", "compatibility"):
+        recipe_path(source, f"ci/{target}/{hook}.sh")
+        path = f"ci/{target}/{hook}-dependencies.txt"
+        if (source / path).exists() or (source / path).is_symlink():
+            dependencies.update(recipe_path(source, path).read_text().split())
+    if any(not re.fullmatch(r"[a-z0-9][a-z0-9+.-]+", item) for item in dependencies):
+        raise RuntimeError("Invalid installed test dependency")
+    return sorted(dependencies)
+
+
+def installed_hooks(image, container_platform, source, policy, debs, output):
+    """Run each hook offline against an independent copy of the exact candidate."""
+    target = policy["targetId"]
+    inputs = {deb.name: sha256(deb) for deb in debs}
+    for hook in ("smoke", "compatibility"):
+        run(["docker", "run", "--rm", "--platform", container_platform, "--network", "none",
+             "--security-opt=no-new-privileges", "--workdir", "/tmp",
+             "--mount", "type=bind,source=" + str(source) + ",target=/recipe,readonly",
+             image, "bash", "-euo", "pipefail", "-c", r"""
+             version=$1
+             script=$2
+             shift 2
+             bash -euo pipefail "$script"
+             for package; do
+                 test "$(dpkg-query -W -f='${Version}' "$package")" = "$version"
+                 test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed
+             done
+             audit=$(dpkg --audit)
+             test -z "$audit"
+             """, "check", policy["version"], f"/recipe/ci/{target}/{hook}.sh",
+             *policy["binaryPackages"], *policy["regressionPackages"]], timeout=300)
+    if inputs != {deb.name: sha256(deb) for deb in debs}:
+        raise RuntimeError("Candidate changed during installed tests")
+    report = {"target": target, "version": policy["version"], "sha256": inputs,
+              "passed": ["smoke", "compatibility"]}
+    (output / "installed-hooks.json").write_text(json.dumps(report, sort_keys=True) + "\n")
 
 
 def validate_release_policy(policy, config):
@@ -415,6 +455,18 @@ def main():
             ]
             run(scan_args)
             scan_images.append(scan_patched)
+            dependencies = hook_dependencies(source, policy["targetId"])
+            hook_image = scan_patched
+            if dependencies:
+                # Keep the paired vulnerability scan images free of extra test dependencies.
+                hook_image = name + "-hooks"
+                hook_args = scan_args[:-1]
+                hook_args[hook_args.index("--tag") + 1] = hook_image
+                run([*hook_args, "--build-arg", "HOOK_DEPENDENCIES=" + " ".join(dependencies),
+                     str(patched_context)])
+                scan_images.append(hook_image)
+            installed_hooks(hook_image, container_platform, source, policy,
+                            [*selected, *regression_selected], output)
             run([
                 "docker", "build", "--no-cache", "--platform", container_platform, "--tag", scan_base,
                 "--file", str(ROOT / "build/baseline.Containerfile"),
