@@ -39,10 +39,15 @@ class RecipeDirectory(unittest.TestCase):
                 generate(root, listing, False)
             marker.write_text("getpatched/packaging-template/v1\n")
             commit()
-            repo = repo.rename(root / "packaging-libgit2")
-            with self.assertRaises(subprocess.CalledProcessError):
-                generate(root, "packaging-libgit2 main", False)
-            repo = repo.rename(root / "packaging-example")
+            from unittest.mock import patch
+            fixtures = root / "policy"
+            (fixtures / "site").mkdir(parents=True)
+            (fixtures / "site/recipe-removals.json").write_text("[]")
+            for packages, rows in [({"example": {}}, []), ({}, [{"source": "example"}])]:
+                (fixtures / "packages.json").write_text(json.dumps({"packages": packages, "targets": {}}))
+                (fixtures / "site/recipes.json").write_text(json.dumps(rows))
+                with patch("recipe_directory.ROOT", fixtures), self.assertRaises(subprocess.CalledProcessError):
+                    generate(root, listing, False)
             (repo / "package-manifest.json").write_text("invalid")
             commit()
             with self.assertRaises(json.JSONDecodeError):
