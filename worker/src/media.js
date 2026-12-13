@@ -73,11 +73,14 @@ export function mediaGroups(catalogue, releases) {
     const heading = name + " · " + reference;
     const evidence = "https://github.com/getpatched/platform/actions/runs/" + builds[0].run;
     const alt = [heading, title, platform, detail, "Public APT"].join(". ");
-    const captions = {
-      x: heading + "\n" + title + "\n" + platform + "\n" + link + "\n" + evidence,
-      linkedin: heading + "\n" + title + "\n" + summary + "\n" + link + "\nVerification for " + builds[0].source + " on " + builds[0].platform + " " + evidence,
-      instagram: heading + "\n" + title + "\n" + platform + "\n" + link + "\n#GetPatched #Linux #OpenSource",
-    };
+    const captions = Object.fromEntries(themes.map(theme => {
+      const url = link + "?theme=" + theme;
+      return [theme, {
+        x: heading + "\n" + title + "\n" + platform + "\n" + url + "\n" + evidence,
+        linkedin: heading + "\n" + title + "\n" + summary + "\n" + url + "\nVerification for " + builds[0].source + " on " + builds[0].platform + " " + evidence,
+        instagram: heading + "\n" + title + "\n" + platform + "\n" + url + "\n#GetPatched #Linux #OpenSource",
+      }];
+    }));
     return { ...group, name, summary, record, link, alt, captions, art: cve ? "terminal" : scope === "package" ? "parcel" : "thread" };
   });
 }

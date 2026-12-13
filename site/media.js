@@ -7,7 +7,7 @@ let items = [], current;
 
 function draft() {
   const name = byId("network").value;
-  caption.value = name === "alt" ? current.alt : current.captions[name];
+  caption.value = name === "alt" ? current.alt : current.captions[radios.find(r => r.checked).value][name];
   byId("copy-text").textContent = "Copy text";
 }
 

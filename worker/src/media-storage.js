@@ -18,7 +18,7 @@ export function makeKit(item, theme, images) {
   const files = Object.entries(images).map(([name, data]) => [name + ".png", data]);
   files.push(["evidence.json", encode(JSON.stringify({ ...item, theme, renderer }, null, 2))],
     ["alt.txt", encode(item.alt + "\n")]);
-  for (const [platform, text] of Object.entries(item.captions)) files.push([platform + ".txt", encode(text + "\n")]);
+  for (const [platform, text] of Object.entries(item.captions[theme])) files.push([platform + ".txt", encode(text + "\n")]);
   const archive = new Uint8Array(files.reduce((sum, [name, data]) => sum + 76 + 2 * name.length + data.length, 22));
   const view = new DataView(archive.buffer);
   let pos = 0;

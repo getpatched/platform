@@ -1,3 +1,4 @@
+import { checkSelection } from "./social-evidence.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
@@ -14,6 +15,11 @@ async function get(url) {
 const { items, renderer: expected } = await (await get(origin + "/api/media")).json();
 if (renderer !== expected) throw Error("Media deployment and artwork pin differ");
 const verified = new Set();
+const documents = new Map();
+async function readJson(url) {
+  if (!documents.has(url)) documents.set(url, await (await get(url)).json());
+  return documents.get(url);
+}
 
 async function verify(item) {
   for (const build of item.builds) {
@@ -21,16 +27,13 @@ async function verify(item) {
     if (!/^[a-z0-9][a-z0-9.+-]+$/.test(source) || !/^[a-z0-9-]+$/.test(target) || !/^[a-f0-9]{40}$/.test(commit))
       throw Error("Invalid source identity");
     const base = "https://raw.githubusercontent.com/getpatched/packaging-" + source + "/" + commit + "/";
-    const spec = await (await get(base + "targets/" + target.replace("-", "/") + ".json")).json();
+    const spec = await readJson(base + "targets/" + target.replace("-", "/") + ".json");
     if (spec.packageVersion !== version || spec.id !== target || spec.status === "ci-baseline")
       throw Error("Source revision does not match public target");
-    const selected = [...spec.patches, ...(spec.buildPatches || [])];
+    const metadata = await readJson(base + "patches/metadata.json");
     const expected = item.patches.filter(p => p.source === source && p.target === target);
-    if (item.scope === "package" && (selected.length !== expected.length || !expected.every(p=>selected.includes(p.id))))
-      throw Error("Incomplete package patch set");
+    checkSelection(spec, metadata, expected, item.scope === "package");
     for (const patch of expected) {
-      const match = patch.kind === "security" ? spec.patches : spec.buildPatches;
-      if (!match?.includes(patch.id) || !/^[a-zA-Z0-9._+-]+\.patch$/.test(patch.file)) throw Error("Unselected patch");
       const url = base + "patches/" + patch.file;
       const key = url + "@" + patch.sha256;
       if (verified.has(key)) continue;

@@ -14,6 +14,9 @@ test("the same patch on two packages and two targets retains all evidence withou
   const releases = [proof,{...proof,target:second},{...proof,source:"second"}];
   const items = await plan(catalogue, releases);
   const cve = items.find(item => item.scope === "vulnerability");
+  for (const theme of ["light", "dark"]) {
+    for (const text of Object.values(cve.captions[theme])) assert.ok(text.includes(cve.link + "?theme=" + theme));
+  }
   assert.equal(cve.summary, "2 packages · 2 targets · 3 builds");
   assert.equal(items.filter(item=>item.scope === "vulnerability").length, 2);
   assert.equal(items.filter(item=>item.scope === "target").length, 3);
@@ -28,7 +31,7 @@ test("the same patch on two packages and two targets retains all evidence withou
 });
 
 test("one immutable ZIP backs the five images, with range reads and paged discovery", async () => {
-  const item = { key: "a".repeat(64), captions: {x:"Public build"}, alt: "Illustration" };
+  const item = { key: "a".repeat(64), captions: {light:{x:"Public build"}}, alt: "Illustration" };
   let saved;
   const bucket = {
     async put(key, bytes, options) {
@@ -66,4 +69,24 @@ test("one immutable ZIP backs the five images, with range reads and paged discov
   const bytes = Buffer.from(saved.bytes);
   assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);
   assert.ok(bytes.includes("evidence.json"));
+});
+
+import { checkSelection } from "../../scripts/social-evidence.mjs";
+
+test("release metadata binds each selected patch ID to its exact file and claims", () => {
+  const spec = { patches: ["one", "two"] };
+  const patches = spec.patches.map((id, i) => ({
+    id, title: id, file: id + ".patch", sha256: String(i).repeat(64),
+    cves: ["CVE-2026-1234" + i], kind: "security",
+  }));
+  const [a, b] = patches;
+  checkSelection(spec, { patches }, patches, true);
+  checkSelection(spec, { patches }, [a], false);
+  for (const fields of [{ file: b.file, sha256: b.sha256 }, { kind: "build-compatibility" },
+    { cves: b.cves }, { title: b.title }, { sha256: b.sha256 }]) {
+    assert.throws(() => checkSelection(spec, { patches }, [{ ...a, ...fields }], false), /release metadata/);
+  }
+  assert.throws(() => checkSelection(spec, { patches: [a, b, a] }, patches, true), /Duplicate/);
+  assert.throws(() => checkSelection(spec, { patches }, [a, a], true), /Duplicate/);
+  assert.throws(() => checkSelection(spec, { patches }, [a], true), /Incomplete/);
 });
