@@ -59,3 +59,8 @@ test("empty, malformed, stale and failed responses are distinct", async () => {
   const old=await boot([{...sample,status:"available",checked:"2000-01-01T00:00:00Z"}]);
   assert.equal(old.results.children[0].dataset.status,"awaiting refresh");
 });
+
+test("version aliases do not cross distribution boundaries", async () => {
+  const ui=await boot([{...sample,target:"debian-jammy-amd64"}]);
+  assert.match(ui.results.children[0].children[0].children[1].textContent,/^Debian jammy · amd64/);
+});

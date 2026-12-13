@@ -7,10 +7,13 @@ const el = id => document.getElementById(id);
 const label = value => value[0].toUpperCase() + value.slice(1);
 const time = value => new Date(value).toISOString().slice(0,16).replace("T", " ") + " UTC";
 const day = 86400000;
-const releases = { focal: "20.04", jammy: "22.04", noble: "24.04", resolute: "26.04", bullseye: "11", bookworm: "12", trixie: "13" };
+const releases = {
+  ubuntu: { focal: "20.04", jammy: "22.04", noble: "24.04", resolute: "26.04" },
+  debian: { bullseye: "11", bookworm: "12", trixie: "13" },
+};
 function targetName(target) {
   const [distro, release, arch] = target.split("-");
-  const version = Object.hasOwn(releases,release) ? releases[release] + " (" + release + ")" : release;
+  const version = Object.hasOwn(releases[distro], release) ? releases[distro][release] + " (" + release + ")" : release;
   return label(distro) + " " + version + " · " + arch;
 }
 let items = [];
