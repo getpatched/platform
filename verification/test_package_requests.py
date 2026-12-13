@@ -25,7 +25,12 @@ class Requests(unittest.TestCase):
         self.config = self.policy["packages"][SOURCE]["targets"][TARGET]
         self.request = dict(operation="verify", version=self.config["packageVersion"], commit=SHA,
                             run="https://github.com/getpatched/packaging-libgit2/actions/runs/123/attempts/1")
-        self.recipe = dict(id=TARGET, packageVersion=self.config["packageVersion"],
+        self.manifest = dict(schemaVersion=3, package=dict(source=SOURCE),
+                             project=dict(repository="getpatched/packaging-libgit2"),
+                             targets=[dict(id=TARGET, file="targets/ubuntu/jammy-amd64.json")])
+        self.recipe = dict(id=TARGET, packageVersion=self.config["packageVersion"], schemaVersion=2,
+                           status="unreleased-development-candidate", binaryPackages=self.config["binaryPackages"],
+                           source=dict(version=self.config["baselineVersion"]), releaseSerial=self.config["releaseSerial"],
                            releaseAccess=self.config["releaseAccess"], patches=["security"])
         self.seen = set()
         self.candidate = dict(package=SOURCE, target_id=TARGET, source_commit=SHA, attempt=1)
@@ -43,8 +48,9 @@ class Requests(unittest.TestCase):
             name = path.split("/branches/")[1].replace("%2F", "/")
             return dict(name=name, protected=self.protected, commit=dict(sha=TIP if name == "main" else SHA))
         if "/contents/" in path:
-            content = json.dumps(self.recipe).encode()
-            return dict(type="file", encoding="base64", path="targets/ubuntu/jammy-amd64.json",
+            filename = path.split("/contents/")[1].split("?")[0]
+            content = json.dumps(self.manifest if filename == "package-manifest.json" else self.recipe).encode()
+            return dict(type="file", encoding="base64", path=filename,
                         size=len(content), content=base64.b64encode(content))
         if path.endswith("/runs/123"):
             return dict(created_at=self.created.isoformat(), run_attempt=1, conclusion="success")
@@ -105,6 +111,17 @@ class Requests(unittest.TestCase):
         self.assertEqual(dispatch.call_args.args[0][-1], "stage_on_success=true")
         self.assertEqual(dispatch.call_args.kwargs["env"]["GH_TOKEN"], "fixture-release")
         self.assertEqual(self.seen, {f"Verify {SOURCE} on {TARGET} at {SHA}"})
+
+    @patch("subprocess.run")
+    def test_manifest_and_build_must_select_the_same_nonbaseline_target(self, dispatch):
+        for changes in [dict(package=dict(source="wrong")), dict(project=dict(repository="other")),
+                        dict(targets=self.manifest["targets"] * 2), dict(targets=[dict(id=TARGET, file="different")])]:
+            with patch.dict(self.manifest, changes), self.assertRaises(ValueError):
+                self.process()
+        for changes in [dict(status="ci-baseline"), dict(schemaVersion=3), dict(patches=[]), dict(binaryPackages=[])]:
+            with patch.dict(self.recipe, changes), self.assertRaises(ValueError):
+                self.process()
+        dispatch.assert_not_called()
 
     def test_shared_default_and_target_branch_may_change_only_requests(self):
         def api(path):

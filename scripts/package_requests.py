@@ -128,9 +128,18 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
         raise ValueError("unexpected future run")
     source_tip = current_source(repo, default, target_source_branch(policy, target), tip, request["commit"], api)
     path = f"targets/{profile['distribution'].lower()}/{profile['codename']}-{profile['architecture']}.json"
+    manifest = read_json(repo, request["commit"], "package-manifest.json", api)
+    if (manifest["schemaVersion"] != 3 or manifest["package"]["source"] != source
+            or manifest["project"]["repository"] != repo[6:] or not isinstance(manifest["targets"], list)
+            or [item["file"] for item in manifest["targets"] if item["id"] == target] != [path]):
+        raise ValueError("package manifest does not select this target exactly once")
     recipe = read_json(repo, request["commit"], path, api)
-    if (recipe["id"] != target or recipe["packageVersion"] != request["version"]
-            or not recipe["patches"] or recipe["releaseAccess"] != config["releaseAccess"]):
+    if (recipe["schemaVersion"] != 2 or recipe["id"] != target
+            or not isinstance(recipe["status"], str) or not recipe["status"] or recipe["status"] == "ci-baseline"
+            or recipe["packageVersion"] != request["version"] or recipe["binaryPackages"] != config["binaryPackages"]
+            or recipe["source"]["version"] != config["baselineVersion"] or recipe["releaseSerial"] != config["releaseSerial"]
+            or not isinstance(recipe["patches"], list) or not recipe["patches"]
+            or recipe["releaseAccess"] != config["releaseAccess"]):
         raise ValueError("recipe version, patches or release policy mismatch")
     candidate = resolve(policy, request["run"], target, api)
     if candidate["source_commit"] != request["commit"]:
