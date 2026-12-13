@@ -38,6 +38,27 @@ The build dependencies come from the official Ubuntu archive snapshot recorded i
 
 The manual `Package build and installed regressions` workflow performs paired GetPatched, Trivy and Canonical OSV scans plus the signed APT client smoke test. Its JSON artifacts include before/after GetPatched scan reports and their feed/status hashes, both unmodified Trivy reports, exact OSV requests/responses, scan identity/database sidecars, the advisory comparison and temporary signed-repository smoke summary. Candidate binaries stay out of public workflow artifacts. The workflow defaults to verification only. On `main`, select `stage_on_success` only for an authorized release. A successful opted-in verification can trigger `Private binary staging`: the protected workflow rebuilds the exact source commit, compares candidate hashes, then submits the verified binaries and public source to the Worker for private R2 staging. That path is disabled until its repository variable, Worker endpoint/bucket, OIDC trust and protected environment secrets are configured. Development backports are not releases: production signing, storage, access and promotion gates must still pass.
 
+### Installed consumer evidence
+
+For enrolled package targets, the package verification workflow also runs the
+[shared package CI](https://github.com/getpatched/actions) on the same recipe
+commit. Focal amd64 libpng is the first target. The workflow pins the tooling
+in [installed_runtime.py](scripts/installed_runtime.py) and checks the package
+selection, source files and patches against Platform policy. The recipe handoff
+requires the same tooling revision for those targets.
+
+The `installed-runtime-*` artifact records two independent clean installations.
+It contains the ordinary consumer results, loaded library and package hashes,
+build inputs, native test counts, signed test APT reports and paired scan inventories.
+Use the shared tooling's `scripts/runtime_proof.py` with the recorded checkouts
+and regenerated recipe policy to recheck the archive. Verify its GitHub digest first.
+
+This separate build can report both versions even if the original security
+baseline blocks the release build. Its evidence cannot satisfy an installed
+security regression or authorize staging. After a successful Platform build,
+the workflow requires the same source commit, target, policy and exact binary
+names, versions, architectures and SHA-256 values in both builds.
+
 ## Public catalogue preview
 
 `site/` contains the public package catalogue UI and its policy-backed data. Preview it locally with `python3 -m http.server 8765 --directory site`, then open `http://127.0.0.1:8765/`. The catalogue lists verification evidence and production availability per target. The `Platform quality` workflow checks versions, CVEs, targets and access delays against `packages.json`.
