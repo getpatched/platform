@@ -198,6 +198,49 @@ class Requests(unittest.TestCase):
             requests.read_json("repo", TIP, "request.json", lambda path: data)
         dispatch.assert_not_called()
 
+    @patch("subprocess.run")
+    def test_staging_proof_requires_current_approved_exact_request_without_dispatch(self, dispatch):
+        def api(path):
+            if path == f"repos/getpatched/packaging-{SOURCE}":
+                return dict(full_name=path[6:], private=False, archived=False, default_branch="main")
+            if path.endswith("/git/trees/" + TIP):
+                return dict(truncated=False, tree=[dict(path="requests", type="tree", sha=TAG)])
+            if path.endswith("/git/trees/" + TAG):
+                return dict(truncated=False, tree=[dict(path=TARGET + ".json", mode="100644")])
+            if "/contents/requests/" in path:
+                content = json.dumps(self.request).encode()
+                return dict(type="file", encoding="base64", path="requests/" + TARGET + ".json",
+                            size=len(content), content=base64.b64encode(content))
+            return self.api(path)
+
+        def proof(commit=SHA):
+            with patch.object(requests, "resolve", return_value=self.candidate):
+                return requests.release_proof(self.policy, SOURCE, TARGET, commit, api)
+
+        with self.assertRaises(ValueError):
+            proof()
+        self.request["operation"] = "release"
+        with self.assertRaisesRegex(ValueError, "approval"):
+            proof()
+        os.environ["APPROVED_TAG_OBJECT"] = "getpatched/packaging-libgit2@" + TAG
+        self.assertEqual(proof(), dict(self.candidate, tag=TAG, sourceTip=SHA))
+        with self.assertRaises(ValueError):
+            proof(TIP)
+        self.created -= timedelta(days=15)
+        with self.assertRaisesRegex(ValueError, "expired"):
+            proof()
+        dispatch.assert_not_called()
+
+    def test_staging_checks_proof_before_registering(self):
+        workflow = (ROOT / ".github/workflows/private-staging.yml").read_text()
+        self.assertLess(workflow.index("staging-tooling/scripts/check-release-proof.py"),
+                        workflow.index("cmp \"$RUNNER_TEMP/candidate/package-ci-proof.json"))
+        self.assertLess(workflow.index("cmp \"$RUNNER_TEMP/candidate/package-ci-proof.json"),
+                        workflow.index("staging-tooling/scripts/stage-release.py"))
+        verify = (ROOT / ".github/workflows/package-verification.yml").read_text()
+        self.assertLess(verify.index("scripts/check-release-proof.py"), verify.index("scripts/build-package.py"))
+        self.assertIn("if: inputs.stage_on_success", verify)
+
     def test_workflow_boundaries(self):
         workflow = (ROOT / ".github/workflows/package-requests.yml").read_text()
         self.assertIn("github.ref == 'refs/heads/main'", workflow)

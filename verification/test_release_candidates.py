@@ -44,6 +44,118 @@ def source_policy(source, target_id=TARGET_ID):
 
 
 class ReleaseCandidateOutput(unittest.TestCase):
+    def test_zero_exit_with_error_evidence_is_blocked(self):
+        for diagnostic in ["SKIP: case", "FAIL: case"]:
+            evidence = mock.Mock(errors=[], automake={})
+            evidence.observe.side_effect = lambda text: evidence.errors.append(text.strip())
+            with self.assertRaisesRegex(RuntimeError, diagnostic):
+                BUILD_PACKAGE.checked_run(["printf", "%s", diagnostic], evidence, timeout=5)
+
+    def test_test_policy_checkout(self):
+        from recipe_handoff import TOOLING
+        for workflow in ("private-staging", "package-verification"):
+            text = (ROOT / ".github/workflows" / (workflow + ".yml")).read_text()
+            self.assertIn(f"repository: getpatched/actions\n          ref: {TOOLING}\n          path: evidence-tooling", text)
+        with mock.patch.object(BUILD_PACKAGE, "run", return_value=mock.Mock(stdout="different")):
+            with self.assertRaisesRegex(RuntimeError, "clean checkout"):
+                BUILD_PACKAGE.load_test_policy(ROOT)
+
+    def test_upstream_gate_on_every_build(self):
+        script = SCRIPT.read_text()
+        self.assertIn('recipe_path(output, "upstream-junit.xml")', script)
+        self.assertIn("\n            summary = evidence.verify(output)", script)
+        self.assertLess(script.index("summary = evidence.verify(output)"), script.index('"release-eligibility.json"'))
+        build = (ROOT / "build/package.sh").read_text()
+        self.assertLess(build.index("dpkg-buildpackage"), build.index("python3 /upstream_tests.py"))
+        self.assertIn('bash -euo pipefail "$hook"', build)
+        self.assertIn("test -s /reports/upstream-junit.xml", build)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "ci" / TARGET_ID
+            folder.mkdir(parents=True)
+            (folder / "dependencies.txt").write_text("cmake g++")
+            self.assertEqual(BUILD_PACKAGE.hook_dependencies(root, TARGET_ID, upstream=True), ["cmake", "g++"])
+
+    def test_candidate_hook_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            deb = root / "example.deb"
+            deb.write_bytes(b"candidate")
+            policy = dict(targetId=TARGET_ID, version="1", binaryPackages=["example"], regressionPackages=[])
+            def check():
+                BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root, mock.Mock(), root / "originals", mock.Mock())
+            report = root / "installed-hooks.json"
+            with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=subprocess.TimeoutExpired("docker", 300)) as timed, \
+                    mock.patch.object(BUILD_PACKAGE.subprocess, "run") as cleanup:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    check()
+                command = timed.call_args.args[0]
+                name = command[command.index("--name") + 1]
+                cleanup.assert_called_once_with(["docker", "rm", "--force", name], timeout=60, check=False)
+            with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=[None, RuntimeError("bad consumer")]):
+                with self.assertRaisesRegex(RuntimeError, "bad consumer"):
+                    check()
+            self.assertFalse(report.exists())
+            with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=lambda *a, **k: deb.write_bytes(b"changed")):
+                with self.assertRaisesRegex(RuntimeError, "Candidate changed"):
+                    check()
+            self.assertFalse(report.exists())
+            with mock.patch.object(BUILD_PACKAGE, "checked_run") as runner:
+                check()
+                self.assertEqual(runner.call_count, 2)
+                for call, hook in zip(runner.call_args_list, ("smoke", "compatibility")):
+                    command = call.args[0]
+                    self.assertIn(f"/recipe/ci/{TARGET_ID}/{hook}.sh", command)
+                    self.assertIn("none", command)
+                    self.assertIn("candidate", command)
+            self.assertEqual(json.loads(report.read_text())["sha256"], {deb.name: BUILD_PACKAGE.sha256(deb)})
+
+    def test_distro_summary_required_on_exact_candidate(self):
+        for result in ("missing", "failed", "passed"):
+            with self.subTest(result=result), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder = root / "ci" / TARGET_ID
+                folder.mkdir(parents=True)
+                (folder / "autopkgtest.sh").touch()
+                policy = dict(targetId=TARGET_ID, version="1", binaryPackages=["example"], regressionPackages=[])
+                def simulate(command, *args, **kwargs):
+                    if any("target=/reports" in arg for arg in command):
+                        self.assertTrue(any("target=/originals,readonly" in arg for arg in command))
+                        if result != "missing":
+                            (root / "distro-results/autopkgtest-summary.txt").write_text(result)
+                def validate(path):
+                    if path.read_text() != "passed":
+                        raise ValueError("failed distro test")
+                    return ["cpp PASS"]
+                def check():
+                    BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [], root,
+                                                  mock.Mock(), root / "originals", validate)
+                report = root / "installed-hooks.json"
+                with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=simulate):
+                    if result == "passed":
+                        check()
+                        self.assertEqual(json.loads(report.read_text())["distroTests"], ["cpp PASS"])
+                    else:
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            check()
+                        self.assertFalse(report.exists())
+
+    def test_hook_input_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "ci" / TARGET_ID
+            folder.mkdir(parents=True)
+            (folder / "smoke.sh").touch()
+            with self.assertRaises(RuntimeError):
+                BUILD_PACKAGE.hook_dependencies(root, TARGET_ID)
+            (folder / "compatibility.sh").touch()
+            deps = folder / "smoke-dependencies.txt"
+            deps.write_text("gcc libc6-dev")
+            self.assertEqual(BUILD_PACKAGE.hook_dependencies(root, TARGET_ID), ["gcc", "libc6-dev"])
+            deps.write_text("--untrusted")
+            with self.assertRaises(RuntimeError):
+                BUILD_PACKAGE.hook_dependencies(root, TARGET_ID)
+
     def test_regression_packages_are_separate_from_release_candidates(self):
         runtime = Path("libarchive13_3.4.0-2ubuntu1.5+getpatched1_amd64.deb")
         runtime_tools = Path("libarchive-tools_3.4.0-2ubuntu1.5+getpatched1_amd64.deb")
@@ -106,7 +218,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         build_script = SCRIPT.read_text()
         self.assertIn('(patched_context / "regression" / ".keep").touch()', build_script)
         local_deb_loop = containerfile.index('for binary in $BINARY_PACKAGES; do')
-        local_install = containerfile.index('apt-get install -y --no-install-recommends $packages $regression_packages;')
+        local_install = containerfile.index('apt-get install -y --no-install-recommends $packages $regression_packages $HOOK_DEPENDENCIES;')
         version_check = containerfile.index('dpkg-query -W', local_install)
         self.assertLess(local_deb_loop, local_install)
         self.assertLess(local_install, version_check)
@@ -200,13 +312,24 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertIn("*offline_resolver_mount", source)
         self.assertIn('"--network", "none"', source)
 
+    def test_reject_staging_off_main_before_job_selection(self):
+        workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
+        resolve = workflow.split("      - name: Resolve target runner", 1)[1].split("  release-approval:", 1)[0]
+        shell = textwrap.dedent(resolve.split("        run: |\n", 1)[1].split('runner="$(', 1)[0])
+        for ref, stage, code in (("refs/heads/topic", "true", 1), ("refs/tags/main", "true", 1),
+                                 ("refs/heads/topic", "false", 0), ("refs/heads/main", "true", 0)):
+            with self.subTest(ref=ref, stage=stage):
+                result = subprocess.run(["bash", "-ec", shell], capture_output=True,
+                                        env={**os.environ, "GITHUB_REF": ref, "STAGE": stage, "REQUEST_ID": ""})
+                self.assertEqual(result.returncode, code)
+
     def test_verification_dispatch_only_opts_in_on_main(self):
         workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
         build_step = workflow.split("      - name: Build and verify without publishing binaries\n", 1)[1]
         build_step = build_step.split("\n      - name:", 1)[0]
         self.assertIn("STAGE_ON_SUCCESS: ${{ inputs.stage_on_success }}", build_step)
         shell = textwrap.dedent(build_step.split("        run: |\n", 1)[1])
-        capture_arguments = 'python3() { printf "%s\\n" "$@"; }\n'
+        capture_arguments = 'cp() { :; }\npython3() { printf "%s\\n" "$@"; }\n'
         for ref, requested, eligible in (
             ("refs/heads/main", "true", True),
             ("refs/heads/main", "false", False),

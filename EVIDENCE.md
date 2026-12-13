@@ -1,5 +1,13 @@
 # GetPatched evidence index
 
+## Package test rollout · 13 December 2026 UTC
+
+[Shared tooling CI](https://github.com/getpatched/actions/actions/runs/49068554763), [starter CI](https://github.com/getpatched/packaging-template/actions/runs/49068718519) and [handbook CI](https://github.com/getpatched/docs/actions/runs/49069126000) completed on main. The new Platform resolver accepted the [libpng Focal push](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/attempts/1) with build-input digest `sha256:3a401c88d3d5850c35339a8905f032ef200ff3bd87a5352e4272fcdb71aac016`. A local workflow test rejected a changed binary hash and a missing compatibility result.
+
+[Poppler Bookworm](https://github.com/getpatched/packaging-poppler/actions/runs/49068552288/job/150936565702) failed 47 of 61 native tests with missing fixtures despite Debian ignoring the test error. The new evidence check failed the job. The [historical curl run](https://github.com/getpatched/packaging-curl/actions/runs/49020470345) recorded ignored case 1510 and skipped cases. No waiver was added.
+
+[Live catalogue evidence](https://getpatched.dev/api/community-evidence) still identified Focal libxml2 run 47762757510 as early and four other targets as public. See the [recorded deadline and hashes](evidence/production-apt-libxml2-sponsor-window-20261207.json). No authenticated sponsor test or successful public transition is claimed.
+
 ## Community request checks — 13 December 2026 UTC
 
 [Platform PR 364](https://github.com/getpatched/platform/pull/364) and [queue tests](https://github.com/getpatched/requests/blob/main/test_queue.py) cover body edits, duplicate suggestions, historical package policy and release evidence. Local runs passed 17 queue tests, 108 Node tests and 24 catalogue and Worker configuration tests. Browser fixtures covered populated and empty views between 320 and 1280 pixels. These fixture tests do not establish a live sponsor login or publication. See [queue sync runs](https://github.com/getpatched/requests/actions/workflows/sync.yml) and [website deployments](https://github.com/getpatched/platform/actions/workflows/worker-deploy.yml) for hosted checks.

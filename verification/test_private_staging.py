@@ -144,7 +144,7 @@ class PrivateStagingManifest(unittest.TestCase):
         self.assertIn('--candidate-manifest "$RUNNER_TEMP/candidate/release-candidates.json"', staging[stock_check:registration])
         self.assertIn('VENDOR_APT_OUTCOME: ${{ steps.vendor-versions.outcome }}', staging[registration:])
         self.assertIn('failure) python3 staging-tooling/scripts/stage-release.py --replay-only ;;', staging[registration:])
-        self.assertEqual(staging.count('unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN'), 3)
+        self.assertEqual(staging.count('unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN'), 4)
         self.assertIn("inputs.stage_on_success && 'Verify' || 'Verification only'", producer)
         self.assertRegex(producer, r"stage_on_success:\n\s+description: .*\n\s+type: boolean\n\s+default: false")
         self.assertIn("startsWith(github.event.workflow_run.display_title, 'Verify ')", staging)
