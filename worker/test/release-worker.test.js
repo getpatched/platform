@@ -4089,13 +4089,17 @@ test("only the public directory workflow updates website data and cannot sign or
     const claims = { workflow_ref: "getpatched/platform/.github/workflows/recipe-directory.yml@refs/heads/main",
       environment: "getpatched-index-build", event_name: "schedule" };
     const get = path => gateway.fetch(new Request("https://getpatched.dev/" + path), env);
+    const assets = env.ASSETS.fetch;
+    let policyBytes = "test policy";
+    env.ASSETS.fetch = req => req.url.endsWith("/packages.json") ? new Response(policyBytes) : assets(req);
+    const policy = createHash("sha256").update(policyBytes).digest("hex");
     const rows = await (await get("recipes.json")).json();
     const catalogue = await (await get("catalogue.json")).json();
     const target = "ubuntu-focal-amd64";
     const xml = data => data.packages.find(pkg => pkg.source === "libxml2").targets[target];
     const checks = [{ source: "libxml2", target, version: xml(catalogue).version, listed: true, inRelease: "a".repeat(64) }];
     const req = (overrides = {}, payload = { rows, checks }) => new Request("https://getpatched.dev/internal/recipe-directory", {
-      method: "POST", body: JSON.stringify(payload),
+      method: "POST", body: JSON.stringify({ ...payload, policy }),
       headers: { authorization: "Bearer " + signedOidcToken(privateKey, { ...claims, ...overrides }, privateKey, kid) },
     });
     const post = (...args) => gateway.fetch(req(...args), env);
@@ -4122,6 +4126,9 @@ test("only the public directory workflow updates website data and cannot sign or
     env.ASSETS.fetch = req => req.url.endsWith("/recipe-removals.json")
       ? Response.json([rows[0].source + "/" + rows[0].target]) : bundled(req);
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 200);
+    policyBytes = "changed";
+    assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));
+    policyBytes = "test policy";
     checks[0].version += "1";
     assert.equal((await post({ run_attempt: 3 })).status, 200);
     assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));

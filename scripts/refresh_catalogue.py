@@ -1,12 +1,13 @@
 """Refresh the recipe directory and check public availability against signed APT."""
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
 import subprocess
 import tempfile
 
-from recipe_directory import ROOT
+from recipe_directory import ROOT, check_version
 
 
 def load(name):
@@ -77,6 +78,8 @@ def validate(rows, catalogue, previous, removed=()):
         if row["state"] != "unselected" and not all(
                 isinstance(row[k], str) and row[k] for k in ("baseVersion", "version", "commit", "target")):
             raise ValueError("Invalid recipe identity or version")
+        if row["state"] != "unselected":
+            check_version(row["baseVersion"], row["version"])
         for patch in row["patches"]:
             if not all(isinstance(patch[k], str) and patch[k] for k in ("title", "id", "file")):
                 raise ValueError("Invalid patch metadata")
@@ -100,7 +103,8 @@ if __name__ == "__main__":
     print(len(rows), "recipe records", json.dumps(checks), flush=True)
     if args.publish_directory:
         status, result = gateway.call("https://getpatched.dev/internal/recipe-directory", "POST",
-                                      body={"rows": rows, "checks": checks})
+                                      body={"rows": rows, "checks": checks,
+                                            "policy": hashlib.sha256((ROOT / "packages.json").read_bytes()).hexdigest()})
         if status != 200 or result.get("rows") != len(rows):
             raise SystemExit("Directory update was not confirmed")
         print(result)

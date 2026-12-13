@@ -29,7 +29,9 @@ class PublicAvailability(unittest.TestCase):
         validate(rows, catalogue, rows)
         validate(rows[1:], catalogue, rows, [rows[0]["source"] + "/" + rows[0]["target"]])
         baseline = next(row for row in rows if row["state"] == "baseline")
-        for invalid in [dict(baseline, state="retired"), dict(baseline, baseVersion={"toString": "bad"})]:
+        for invalid in [dict(baseline, state="retired"), dict(baseline, baseVersion={"toString": "bad"}),
+                        dict(baseline, baseVersion="not a version", version="not a version+getpatched1"),
+                        dict(baseline, version=baseline["baseVersion"] + "+getpatchedFalse")]:
             with self.assertRaises(ValueError):
                 validate([invalid], catalogue, [])
         for partial in [[], rows[1:], rows + rows]:

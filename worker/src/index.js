@@ -3491,10 +3491,13 @@ const DIRECTORY_KEY = "website/recipe-directory-v1.json";
 async function refreshDirectory(request, env) {
   const identity = await githubActionsIdentity(request, env, true);
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
-  const { rows, checks } = await readBoundedJson(request, 8 * 1024 * 1024);
-  if (!Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
-      rows.some(row => (row.state !== "unselected" && ![row.baseVersion, row.version, row.commit, row.target]
-        .every(value => typeof value === "string" && value)) || !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) || (row.state === "baseline") !== !row.patches.length ||
+  const { rows, checks, policy } = await readBoundedJson(request, 8 * 1024 * 1024);
+  if (!/^[a-f0-9]{64}$/.test(policy) || !Array.isArray(rows) || !rows.length || !Array.isArray(checks) || !checks.length ||
+      rows.some(row => (row.state !== "unselected" && (
+        ![row.baseVersion, row.version, row.commit, row.target].every(value => typeof value === "string" && value) ||
+        !/^(?:[0-9]+:)?[0-9][0-9A-Za-z.+~:-]*$/.test(row.baseVersion) ||
+        !row.version.startsWith(row.baseVersion) || !/^\+getpatched[1-9][0-9]*$/.test(row.version.slice(row.baseVersion.length)))) ||
+        !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) || (row.state === "baseline") !== !row.patches.length ||
         !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
       checks.some(check => typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
     return json({ error: "invalid directory" }, 400);
@@ -3513,7 +3516,7 @@ async function refreshDirectory(request, env) {
       (identity.run_id === last.record.run && identity.run_attempt <= last.record.attempt))) {
     return json({ error: "stale or incomplete refresh" }, 409);
   }
-  const data = { run: identity.run_id, attempt: identity.run_attempt, updated: new Date().toISOString(), rows, checks };
+  const data = { run: identity.run_id, attempt: identity.run_attempt, updated: new Date().toISOString(), rows, checks, policy };
   if (!await writeRecord(env.RELEASES, DIRECTORY_KEY, data, last?.etag)) return json({ error: "concurrent refresh" }, 409);
   return json({ rows: rows.length, listed: checks.filter(check => check.listed).length, run: data.run });
 }
@@ -3526,6 +3529,8 @@ async function directoryData(env) {
 async function applyAvailability(catalogue, env) {
   const data = await directoryData(env);
   if (!data) return catalogue;
+  const policy = await env.ASSETS.fetch(new Request("https://getpatched.dev/packages.json"));
+  if (!policy.ok || data.policy !== await sha256Hex(new Uint8Array(await policy.arrayBuffer()))) return catalogue;
   const checks = new Map(data.checks.map(c => [c.source + "/" + c.target, c]));
   for (const pkg of catalogue.packages) {
     for (const [id, target] of Object.entries(pkg.targets)) {

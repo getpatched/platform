@@ -7,6 +7,7 @@ import re
 import subprocess
 import tempfile
 
+from debian_versions import debian_version_parts
 from package_recipe import patch_applies_to_version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,11 +31,21 @@ def patch_summary(p, read):
     return {k: p[k] for k in ("id", "file", "title", "kind", "sha256")} | {"cves": cves}
 
 
+def check_version(base, version):
+    epoch, upstream, revision = debian_version_parts(base)
+    if (not base.isascii() or epoch > 2147483647 or not re.fullmatch(r"[0-9][0-9A-Za-z.+~:-]*", upstream)
+            or not re.fullmatch(r"[0-9A-Za-z.+~]+", revision) or not isinstance(version, str)
+            or not re.fullmatch(re.escape(base) + r"\+getpatched[1-9][0-9]*", version)):
+        raise ValueError("Invalid package version or release serial")
+
+
 def collect_target(source, profile, branch, commit, target, metadata, read):
     key = target["id"]
     base = target["base"]
     version = target["source"]["version"]
-    if (any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
+    check_version(version, target["packageVersion"])
+    if (type(target["releaseSerial"]) is not int or target["releaseSerial"] < 1
+            or any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
             or base["release"] != profile["releaseVersion"]
             or version not in target["supportedSourceVersions"]
             or target["packageVersion"] != f'{version}+getpatched{target["releaseSerial"]}'):
