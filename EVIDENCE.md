@@ -1,5 +1,9 @@
 # GetPatched evidence index
 
+## Community request checks — 13 December 2026 UTC
+
+[Platform PR 364](https://github.com/getpatched/platform/pull/364) and [queue tests](https://github.com/getpatched/requests/blob/main/test_queue.py) cover body edits, duplicate suggestions, historical package policy and release evidence. Local runs passed 17 queue tests, 108 Node tests and 24 catalogue and Worker configuration tests. Browser fixtures covered populated and empty views between 320 and 1280 pixels. These fixture tests do not establish a live sponsor login or publication. See [queue sync runs](https://github.com/getpatched/requests/actions/workflows/sync.yml) and [website deployments](https://github.com/getpatched/platform/actions/workflows/worker-deploy.yml) for hosted checks.
+
 ## Catalogue automation and package-owned requests — 13 December 2026 UTC
 
 [Public libgit2 request](https://github.com/getpatched/packaging-libgit2/pull/32) · [Package push checks](https://github.com/getpatched/packaging-libgit2/actions/runs/49042819001) · [Catalogue PR](https://github.com/getpatched/platform/pull/359) · [Request PR](https://github.com/getpatched/platform/pull/360) · [Combined main checks](https://github.com/getpatched/platform/actions/runs/49045488457)

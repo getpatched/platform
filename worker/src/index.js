@@ -3632,6 +3632,30 @@ async function applyAvailability(catalogue, env) {
   return catalogue;
 }
 
+async function communityAssetsReady(env, record, channel, now) {
+  let binaries;
+  try {
+    assertRelease(record);
+    if (!Number.isSafeInteger(record.source_release_id) || record.source_release_id <= 0 ||
+        record.source_release_tag !== sourceReleaseTag(record)) return false;
+    canonicalAssets(record.source_assets);
+    binaries = verifiedReleaseAssets(record);
+    if (channel === "public") {
+      if (record.sponsor_delay_hours && (record.sponsor_clock_pending ||
+          parseUtc(record.public_after).getTime() > now ||
+          parseUtc(record.public_after).getTime() - parseUtc(record.sponsor_published_at).getTime() < 168 * 3600000)) return false;
+      return Number.isSafeInteger(record.public_release_id) && record.public_release_id > 0 &&
+        JSON.stringify(canonicalAssets(record.verified_assets)) === JSON.stringify(binaries);
+    }
+  } catch { return false; }
+  for (const asset of binaries) {
+    const object = await env.RELEASES.head(asset.r2_key);
+    if (!Number.isSafeInteger(object?.size) || object.size <= 0 ||
+        checksumHex(object.checksums?.sha256) !== asset.sha256) return false;
+  }
+  return true;
+}
+
 // Expose only the public verification identity for an exact, active catalogue version.
 // Community issues never reach this handler. No credentials or private asset paths leave it.
 async function communityEvidence(env) {
@@ -3663,7 +3687,7 @@ async function communityEvidence(env) {
             record.state !== (channel === "public" ? "public" : "sponsor-period") ||
             record.target_id !== id || !/^[0-9a-f]{40}$/.test(record.source_commit) ||
             !Number.isSafeInteger(record.verification?.run_id) || record.verification.run_id <= 0) continue;
-        assertRelease(record);
+        if (!await communityAssetsReady(env, record, channel, now)) continue;
         const check = checks.find(c => record.repository === "getpatched/packaging-" + c.source &&
           record.tag === "getpatched/" + id + "/" + c.version);
         if (!check) continue;

@@ -4218,6 +4218,8 @@ test("community evidence requires the exact active release and never returns pri
   const start = Date.now() - 60000;
   const until = new Date(start + 168 * 3600000).toISOString();
   const record = { id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2",
+    source_release_id: 321, source_release_tag: "getpatched-source/" + target + "/" + version,
+    source_assets: [{name:"libxml2.dsc", sha256:"a".repeat(64), r2_key:"staging/private/source"}],
     target_id: target, tag: "getpatched/" + target + "/" + version, platform_policy_sha256: policy,
     verification: { run_id: 123, head_sha: "f".repeat(40), platform_policy_sha256: policy },
     release_checks_passed: true, source_commit: commit, sponsor_delay_hours: 168, sponsor_publication_complete: true,
@@ -4240,6 +4242,10 @@ test("community evidence requires the exact active release and never returns pri
   directory(false);
   assert.deepEqual(await proof(), []);
   const id = installHealthyEarlySnapshot(bucket);
+  assert.deepEqual(await proof(), []);
+  bucket.assets.set("staging/private", { size: 23, checksums: {sha256:new Uint8Array(32).fill(0xbb).buffer} });
+  assert.deepEqual(await proof(), []);
+  bucket.assets.get("staging/private").checksums.sha256 = new Uint8Array(32).fill(0xaa).buffer;
   const result = await proof();
   assert.equal(result.length, 1);
   const expected = { source:"libxml2", version, target, commit, run:123, checked:updated, binaries:["libxml2","libxml2-utils"],
@@ -4247,7 +4253,7 @@ test("community evidence requires the exact active release and never returns pri
     advisoryPackages: Object.fromEntries(config.packages.libxml2.targets[target].targetCves.map(cve =>
       [cve, ["libxml2","libxml2-utils"]])) };
   assert.deepEqual(result[0], { ...expected, channel:"early", until });
-  for (const change of [{tag:"getpatched/wrong"}, {sponsor_clock_pending:true}, {release_checks_passed:false},
+  for (const change of [{source_release_id:0}, {source_release_tag:"wrong"}, {source_assets:[]}, {tag:"getpatched/wrong"}, {sponsor_clock_pending:true}, {release_checks_passed:false},
     {public_after:new Date(start).toISOString()}, {verification:undefined}, {platform_policy_sha256:"c".repeat(64)}, {required_assets:record.required_assets.slice(1)}]) {
     bucket.entries.get("release-state/pilot.json").value = { ...record, ...change };
     assert.deepEqual(await proof(), []);
@@ -4256,10 +4262,19 @@ test("community evidence requires the exact active release and never returns pri
   const manifest = bucket.entries.get("repository-snapshots/early/" + id + ".json").value;
   bucket.entries.set("repository-current/public.json", { etag:"public", value:{ id:pointer } });
   bucket.entries.set("repository-snapshots/public/" + pointer + ".json", { value:{ ...manifest, id:pointer, channel:"public" } });
-  bucket.entries.get("release-state/pilot.json").value = { ...record, state:"public" };
+  const published = { ...record, state:"public", public_release_id:456, verified_assets:record.required_assets,
+    sponsor_published_at:new Date(start - 169 * 3600000).toISOString(),
+    public_after:new Date(start - 3600000).toISOString() };
+  bucket.entries.get("release-state/pilot.json").value = published;
   directory(true);
   assert.deepEqual(await proof(), []);
   directory(true, manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256);
+  for (const change of [{public_release_id:0}, {verified_assets:undefined}, {verified_assets:[]},
+    {verified_assets:record.required_assets.map(a => ({...a, sha256:"b".repeat(64)}))}, {public_after:until}]) {
+    bucket.entries.get("release-state/pilot.json").value = { ...published, ...change };
+    assert.deepEqual(await proof(), []);
+  }
+  bucket.entries.get("release-state/pilot.json").value = published;
   assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
   bucket.entries.get("repository-current/public.json").value.inventory_pending = { state:"public" };
   assert.deepEqual(await proof(), []);
