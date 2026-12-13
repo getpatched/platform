@@ -1,5 +1,7 @@
 # GetPatched operations runbook
 
+Before retrying a package verification, [check the hold register and retry criteria](verification-status.md#retry-decision). A held revision stops before the expensive build. Do not rerun an older workflow to bypass the decision.
+
 ## Current state — 11 December 2026
 
 The production public Focal amd64 APT channel is live. A read-only check at approximately 07:40 UTC confirmed `repo.getpatched.dev/dists/focal/InRelease` has a valid signature from fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`, matching the independently pinned site value. The signed `Packages.xz` and `Sources.xz` hashes and sizes matched their downloaded bytes. The signed index contains three source releases (libarchive, libgit2, Poppler); the public Focal `libgit2-28` package URL returned HTTP 200. Anonymous access to `early.getpatched.dev/dists/focal/InRelease` returned HTTP 401. Earlier clean Ubuntu Focal client evidence installed and retrieved source for production Poppler; this 07:40 integrity check did not repeat installation. Sponsor-authenticated installation and post-168-hour promotion remain unverified. See [EVIDENCE.md](../EVIDENCE.md) and the [domain plan](getpatched-dns-cutover-plan.md).

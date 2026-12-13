@@ -367,10 +367,10 @@ class PublicCatalogueContract(unittest.TestCase):
                     self.assertEqual(entry["releaseStatus"], "No production release")
 
         page = (ROOT / "site/index.html").read_text()
-        self.assertIn("Hosted verification passed.", page)
-        self.assertIn("Six Focal package candidates, two Debian Poppler targets and one Jammy libgit2 target have hosted builds", page)
+        self.assertIn('id="verification-overview"', page)
+        self.assertIn("Security verification also requires installed regressions, paired scans and signed APT checks", page)
         self.assertIn("release links for published versions", page)
-        self.assertIn("Hosted verification has passed for all six Focal candidates", page)
+        self.assertIn("docs/verification-status.md", page)
         self.assertIn("Ubuntu Pro/ESM compatibility is not tested or supported", page)
         self.assertIn("For verified candidates, each row links to its source, patch, regression tests and release history", page)
         self.assertNotIn("Debian Trixie c-ares", page)

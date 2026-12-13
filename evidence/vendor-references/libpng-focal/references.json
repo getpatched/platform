@@ -1,0 +1,48 @@
+[
+  {
+    "distribution": "Ubuntu Jammy",
+    "version": "1.6.37-3ubuntu0.1",
+    "file": "jammy-first.dsc",
+    "url": "https://snapshot.ubuntu.com/ubuntu/20251220T000000Z/pool/main/libp/libpng1.6/libpng1.6_1.6.37-3ubuntu0.1.dsc",
+    "sha256": "5ab889fdd159d30395b25d02a78b1566c4668726d4a63d921889a98ea7a6b80f",
+    "notice": "https://ubuntu.com/security/notices/USN-7924-1",
+    "cves": [
+      "CVE-2025-65018"
+    ]
+  },
+  {
+    "distribution": "Ubuntu Jammy",
+    "version": "1.6.37-3ubuntu0.3",
+    "file": "jammy.dsc",
+    "url": "https://snapshot.ubuntu.com/ubuntu/20260201T000000Z/pool/main/libp/libpng1.6/libpng1.6_1.6.37-3ubuntu0.3.dsc",
+    "sha256": "84e03953ecc9d061f394a6c1a381f4f2bbe0f9c5d8808f8ec3ca394fc8093101",
+    "notice": "https://ubuntu.com/security/notices/USN-7963-1",
+    "cves": [
+      "CVE-2026-22695",
+      "CVE-2026-22801"
+    ]
+  },
+  {
+    "distribution": "Debian Bullseye",
+    "version": "1.6.37-3+deb11u1",
+    "file": "bullseye-first.dsc",
+    "url": "https://snapshot.debian.org/archive/debian-security/20251215T000000Z/pool/updates/main/libp/libpng1.6/libpng1.6_1.6.37-3+deb11u1.dsc",
+    "sha256": "8eb61db9c7e01dffcaf2087a4e682ee38fc38fa2b770e600cee34043e51f0a58",
+    "notice": "https://lists.debian.org/debian-lts-announce/2025/12/msg00007.html",
+    "cves": [
+      "CVE-2025-65018"
+    ]
+  },
+  {
+    "distribution": "Debian Bullseye",
+    "version": "1.6.37-3+deb11u2",
+    "file": "bullseye.dsc",
+    "url": "https://snapshot.debian.org/file/26aac1cdfe616f6a967dd61b9fb1d4ee1e2c90e2",
+    "sha256": "d096eb4db55c57c2b4bc36218c767e9aadc9d2bcfa6dbb6e3757dbb2766dd8d4",
+    "notice": "https://lists.debian.org/debian-lts-announce/2026/02/msg00020.html",
+    "cves": [
+      "CVE-2026-22695",
+      "CVE-2026-22801"
+    ]
+  }
+]

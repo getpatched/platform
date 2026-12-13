@@ -1,5 +1,7 @@
 # Package-owned requests
 
+Verification dispatch respects [reviewed holds](verification-status.md#retry-decision). If the handoff reports a hold, preserve the request evidence and stop. A new request ID does not change the underlying package evidence.
+
 For community suggestions use [getpatched/requests](https://github.com/getpatched/requests). That queue publishes a public JSON feed on GitHub Pages for [requests](https://getpatched.dev/requests) and the [roadmap](https://getpatched.dev/roadmap). Its issue labels and votes confer no build or release authority. See [triage and evidence linking](https://github.com/getpatched/requests#triage).
 
 The read-only [community evidence endpoint](https://getpatched.dev/api/community-evidence) matches the protected directory to active APT snapshots. It reports the exact version, CVEs, verified recipe commit and Platform run. Public entries require the signed index observation to match the active InRelease hash. Early entries require healthy active early metadata and an unexpired recorded sponsor window. The queue checks the linked verification run and rejects release observations older than 24 hours. An absent observation does not establish a release. Refresh from Platform main using the [directory workflow](https://github.com/getpatched/platform/actions/workflows/recipe-directory.yml), then run the [community sync](https://github.com/getpatched/requests/actions/workflows/sync.yml). Directory refresh can also start normal reconciliation of independently authorized package requests.

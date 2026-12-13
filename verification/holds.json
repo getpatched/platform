@@ -1,0 +1,9 @@
+[
+  {
+    "source": "libpng1.6",
+    "target": "ubuntu-focal-amd64",
+    "commit": "9efc2651550b9bd1cc266596a37b762d2a1f5f06",
+    "reason": "CVE-2025-65018 remains inconclusive on installed 1.6.37-2. Candidate security checks did not run.",
+    "runs": [49144112191, 49146525506]
+  }
+]

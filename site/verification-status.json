@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "targets": [
+    {
+      "source": "brotli",
+      "target": "ubuntu-focal-amd64",
+      "commit": "2c44ab25d986c140d8bf3ec81023fd22606aec39",
+      "run": 49071872235,
+      "artifact": 16658467506,
+      "sha256": "cfcc5418b49f930d5118ea7e566b9f1ac4bab08ee35946f95a3d9955306af511",
+      "conclusion": "success",
+      "baseVersion": "1.0.7-6ubuntu0.1",
+      "version": "1.0.7-6ubuntu0.1+getpatched1",
+      "patches": [
+        "44209e642d901a6d7a554cd12743bd88614f5574754c54a7f9b9ea13a721d87a"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "c-ares",
+      "target": "ubuntu-focal-amd64",
+      "commit": "6b7d3f17faf8a555c0fa00a84ceef4b7f6dd0d78",
+      "run": 49071867690,
+      "artifact": 16657699011,
+      "sha256": "2dccf9116c431fcd6e4096c8b23ee517c43501a3b02dfa08e2a38221be4a24cd",
+      "conclusion": "success",
+      "baseVersion": "1.15.0-1ubuntu0.5",
+      "version": "1.15.0-1ubuntu0.5+getpatched1",
+      "patches": [
+        "6bc711a379a0dc567551da0f3a98dce7f73c969dbc56af179c71376ca384e1e4"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "commit": "fcce1fb247d1d15f30d90aee49f7caefdabdc7bd",
+      "run": 49071376760,
+      "artifact": 16658438218,
+      "sha256": "cf987f28b687cf89dbcef5e74a20c823cf10f5c4bfda4df8bf02762f61b866f6",
+      "conclusion": "success",
+      "baseVersion": "3.4.0-2ubuntu1.5",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "patches": [
+        "c28af7bc479260c9147b56b70216f3fead4f3aeeb5e7358e09b25449357a9d48",
+        "0efbd115dbd3912108e7cf7f9286cdf50de4c4e223b5d893ac5c0c2b932ed2c3"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "commit": "56c79275aad6f5435f3d25d01303458adfc41936",
+      "run": 49071095964,
+      "artifact": 16657769039,
+      "sha256": "d36ac2dd7ae2f36a20775ba420e8e54edba740c5be81297dd89b41e822f3b998",
+      "conclusion": "success",
+      "baseVersion": "0.28.4+dfsg.1-2ubuntu0.1",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "patches": [
+        "68fac34287ea839bf425864959c8a19a2b874c79a04af33ee51c5d1f2c31d216",
+        "2063f9e1442d693a738acffa7ac9a491daa71b2f2fd322e18e96954c24dcac0c",
+        "58d26adfe51215153e369416241dcfcfd100da1c52b9a9c71b0e65b0f23ee677"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "commit": "987e15c041f08c444ad48683d2ca45a1a4a971c7",
+      "run": 49071372995,
+      "artifact": 16658184013,
+      "sha256": "a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28",
+      "conclusion": "success",
+      "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "patches": [
+        "c1b7d2ba4829ed3d4e611057f1bc3a738dfab38ef9bfab63f6d42de948ceb78f",
+        "9eeb848206ad722884f4ec71389a7fc95eae77a9b2c1ffe4f74e90ab91507414",
+        "94e8fb4eea04e5a22cf544f94679d3628168780094100b7c08373a56619c25a1"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "commit": "1b0552658155570df4cb7a42c6f91d1acbca5ec8",
+      "run": 49071845398,
+      "artifact": 16658129829,
+      "sha256": "5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66",
+      "conclusion": "success",
+      "baseVersion": "2.9.10+dfsg-5ubuntu0.20.04.10",
+      "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+      "patches": [
+        "4ad0454ea7c0dcab6de5519b84ef49d84b849924c7717a215481a0f9f7632f73"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "poppler",
+      "target": "debian-bookworm-amd64",
+      "commit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+      "run": 49104520706,
+      "artifact": 16673120288,
+      "sha256": "47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21",
+      "conclusion": "success",
+      "baseVersion": "22.12.0-2+deb12u3",
+      "version": "22.12.0-2+deb12u3+getpatched1",
+      "patches": [
+        "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "poppler",
+      "target": "debian-trixie-amd64",
+      "commit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+      "run": 49104513972,
+      "artifact": 16673061964,
+      "sha256": "452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2",
+      "conclusion": "success",
+      "baseVersion": "25.03.0-5+deb13u4",
+      "version": "25.03.0-5+deb13u4+getpatched1",
+      "patches": [
+        "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "commit": "d525116497dbc48961015a776cf3ff98ea819f15",
+      "run": 49071849521,
+      "artifact": 16659590499,
+      "sha256": "aeaf4a8fcbb0d5cb2b0980cd09d0fcf566d8a9f108aff6f1923da079b0ef5edd",
+      "conclusion": "success",
+      "baseVersion": "0.86.1-0ubuntu1.7",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "patches": [
+        "2488d5d4b331a37d07ca60e2c0ccc7a6e4f3272cd7052ff00d4ba4462d9e1b72"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "tiff",
+      "target": "debian-bookworm-amd64",
+      "commit": "ea3b6a4d6cd41f670d9326a528bfecfccf567237",
+      "run": 49081658157,
+      "artifact": 16662508284,
+      "sha256": "6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598",
+      "conclusion": "success",
+      "baseVersion": "4.5.0-6+deb12u5",
+      "version": "4.5.0-6+deb12u5+getpatched1",
+      "patches": [
+        "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "tiff",
+      "target": "debian-trixie-amd64",
+      "commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+      "run": 49071861821,
+      "artifact": 16658478265,
+      "sha256": "069e68c385c9981f7df0cc44627aef3fa5903fe4ce56951e5705bddee2dd4a03",
+      "conclusion": "success",
+      "baseVersion": "4.7.0-3+deb13u3",
+      "version": "4.7.0-3+deb13u3+getpatched3",
+      "patches": [
+        "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+        "92ee9a37eff6d6366627a3a2939824f10d2c539aba2964ef777b5fd061d93926"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "tiff",
+      "target": "ubuntu-focal-amd64",
+      "commit": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+      "run": 49071853680,
+      "artifact": 16658736178,
+      "sha256": "ca22dbf9d5855514bedafecc75cafd5a41a9dd2184586646ed928b126fe1e845",
+      "conclusion": "success",
+      "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+      "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+      "patches": [
+        "f669281532d1da467e40e9a31581b26450cdeedf63dc245b54f923a57ab2bfc2"
+      ],
+      "level": "security-verified"
+    },
+    {
+      "source": "libpng1.6",
+      "target": "ubuntu-focal-amd64",
+      "commit": "9efc2651550b9bd1cc266596a37b762d2a1f5f06",
+      "run": 49146525506,
+      "artifact": 16689688944,
+      "sha256": "e10554cbee927b10bbf31519c5f8e4cb4c825b36571c4627b07b4055f734fc56",
+      "conclusion": "failure",
+      "baseVersion": "1.6.37-2",
+      "version": "1.6.37-2+getpatched1",
+      "patches": [
+        "6d530e960b4f4ed73034f12a20d505be9b545b4e917d83a09c6c50b74ac91ea4",
+        "6ced9ef3fdbefaeb45c8cd272ab75152c22fa2345e040e65d229de75de0413a5"
+      ],
+      "level": "build-validated",
+      "pending": [
+        "CVE-2025-65018"
+      ],
+      "vendorReferences": [
+        "Debian Bullseye",
+        "Ubuntu Jammy"
+      ]
+    }
+  ]
+}
