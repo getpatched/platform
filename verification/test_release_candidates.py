@@ -44,6 +44,22 @@ def source_policy(source, target_id=TARGET_ID):
 
 
 class ReleaseCandidateOutput(unittest.TestCase):
+    def test_zero_exit_with_error_evidence_is_blocked(self):
+        for diagnostic in ["SKIP: case", "FAIL: case"]:
+            evidence = mock.Mock(errors=[], automake={})
+            evidence.observe.side_effect = lambda text: evidence.errors.append(text.strip())
+            with self.assertRaisesRegex(RuntimeError, diagnostic):
+                BUILD_PACKAGE.checked_run(["printf", "%s", diagnostic], evidence, timeout=5)
+
+    def test_test_policy_checkout(self):
+        from recipe_handoff import TOOLING
+        for workflow in ("private-staging", "package-verification"):
+            text = (ROOT / ".github/workflows" / (workflow + ".yml")).read_text()
+            self.assertIn(f"repository: getpatched/actions\n          ref: {TOOLING}\n          path: evidence-tooling", text)
+        with mock.patch.object(BUILD_PACKAGE, "run", return_value=mock.Mock(stdout="different")):
+            with self.assertRaisesRegex(RuntimeError, "clean checkout"):
+                BUILD_PACKAGE.load_test_policy(ROOT)
+
     def test_candidate_hook_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -51,17 +67,17 @@ class ReleaseCandidateOutput(unittest.TestCase):
             deb.write_bytes(b"candidate")
             policy = dict(targetId=TARGET_ID, version="1", binaryPackages=["example"], regressionPackages=[])
             def check():
-                BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root)
+                BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root, mock.Mock())
             report = root / "installed-hooks.json"
-            with mock.patch.object(BUILD_PACKAGE, "run", side_effect=[None, RuntimeError("bad consumer")]):
+            with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=[None, RuntimeError("bad consumer")]):
                 with self.assertRaisesRegex(RuntimeError, "bad consumer"):
                     check()
             self.assertFalse(report.exists())
-            with mock.patch.object(BUILD_PACKAGE, "run", side_effect=lambda *a, **k: deb.write_bytes(b"changed")):
+            with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=lambda *a, **k: deb.write_bytes(b"changed")):
                 with self.assertRaisesRegex(RuntimeError, "Candidate changed"):
                     check()
             self.assertFalse(report.exists())
-            with mock.patch.object(BUILD_PACKAGE, "run") as runner:
+            with mock.patch.object(BUILD_PACKAGE, "checked_run") as runner:
                 check()
                 self.assertEqual(runner.call_count, 2)
                 for call, hook in zip(runner.call_args_list, ("smoke", "compatibility")):
@@ -117,7 +133,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            with (mock.patch.object(BUILD_PACKAGE, "run", return_value=mock.Mock(stdout="")),
+            with (mock.patch.object(BUILD_PACKAGE, "checked_run", return_value=mock.Mock(stdout="")),
                   mock.patch.object(BUILD_PACKAGE.subprocess, "run", return_value=mock.Mock(
                       returncode=1, stdout=json.dumps(report), stderr=""))):
                 result = BUILD_PACKAGE.run_getpatched_scan(
@@ -129,7 +145,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
 
             incomplete = {**report, "scannedPackageVersions": {key: value for key, value in versions.items()
                                                                   if key != expected["advisoryPackages"][0]}}
-            with (mock.patch.object(BUILD_PACKAGE, "run", return_value=mock.Mock(stdout="")),
+            with (mock.patch.object(BUILD_PACKAGE, "checked_run", return_value=mock.Mock(stdout="")),
                   mock.patch.object(BUILD_PACKAGE.subprocess, "run", return_value=mock.Mock(
                       returncode=1, stdout=json.dumps(incomplete), stderr=""))):
                 with self.assertRaisesRegex(RuntimeError, "expected advisory package"):

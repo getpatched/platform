@@ -16,6 +16,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from package_recipe import download_source_assets, load_recipe, recipe_path
+from recipe_handoff import TOOLING
 from build_environment import offline_resolver_config, runner_ca_bundle, verify_exact_archive_imports
 from platform_policy import apt_inrelease_checksums_b64, apt_source_list_b64, package_archive_profile, package_target_policy, scanner_config, target_profile
 
@@ -185,6 +186,38 @@ def rerun_installed_regression(image, image_id, verification_id, container_platf
     ], timeout=180)
 
 
+def load_test_policy(root):
+    if (run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() != TOOLING
+            or run(["git", "-C", str(root), "status", "--porcelain", "--ignored"],
+                   capture_output=True, text=True).stdout.strip()):
+        raise RuntimeError("Expected a clean checkout of getpatched/actions at " + TOOLING)
+    sys.path.insert(0, str(root / "scripts"))
+    from suite_policy import Evidence, plan
+    return Evidence, plan
+
+
+def checked_run(command, evidence, timeout):
+    # Bound runner memory, keep Docker timeouts, and treat test output as data.
+    token = uuid.uuid4().hex
+    print(f"::stop-commands::{token}", flush=True)
+    try:
+        with tempfile.TemporaryFile() as log:
+            try:
+                run(command, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
+            finally:
+                log.seek(0)
+                while line := log.readline(1024 * 1024):
+                    if len(line) == 1024 * 1024:
+                        raise ValueError("Oversized test output line")
+                    text = line.decode(errors="replace")
+                    print(text, end="")
+                    evidence.observe(text)
+        if evidence.errors or evidence.automake:
+            raise RuntimeError("Incomplete or failed test evidence: " + repr(evidence.errors))
+    finally:
+        print(f"\n::{token}::", flush=True)
+
+
 def hook_dependencies(source, target):
     dependencies = set()
     for hook in ("smoke", "compatibility"):
@@ -197,12 +230,14 @@ def hook_dependencies(source, target):
     return sorted(dependencies)
 
 
-def installed_hooks(image, container_platform, source, policy, debs, output):
+def installed_hooks(image, container_platform, source, policy, debs, output, evidence):
     """Run each hook offline against an independent copy of the exact candidate."""
     target = policy["targetId"]
     inputs = {deb.name: sha256(deb) for deb in debs}
+    evidence.phase = "installed"
+    evidence.suite = None
     for hook in ("smoke", "compatibility"):
-        run(["docker", "run", "--rm", "--platform", container_platform, "--network", "none",
+        checked_run(["docker", "run", "--rm", "--platform", container_platform, "--network", "none",
              "--security-opt=no-new-privileges", "--workdir", "/tmp",
              "--mount", "type=bind,source=" + str(source) + ",target=/recipe,readonly",
              image, "bash", "-euo", "pipefail", "-c", r"""
@@ -217,7 +252,7 @@ def installed_hooks(image, container_platform, source, policy, debs, output):
              audit=$(dpkg --audit)
              test -z "$audit"
              """, "check", policy["version"], f"/recipe/ci/{target}/{hook}.sh",
-             *policy["binaryPackages"], *policy["regressionPackages"]], timeout=300)
+             *policy["binaryPackages"], *policy["regressionPackages"]], evidence, timeout=300)
     if inputs != {deb.name: sha256(deb) for deb in debs}:
         raise RuntimeError("Candidate changed during installed tests")
     report = {"target": target, "version": policy["version"], "sha256": inputs,
@@ -303,6 +338,9 @@ def main():
     recipe = load_recipe(source, config, args.target)
     policy = recipe["policy"]
     package, expected, profile = validate_release_policy(policy, config)
+    Evidence, plan = load_test_policy(ROOT / "evidence-tooling")
+    selected_tests = plan(source, policy["targetId"], recipe_path)
+    evidence = Evidence(policy, selected_tests)
     scanner = scanner_config(config)
     ca_secret_args, ca_bundle_sha256, ca_bundle_source = runner_ca_bundle()
     verify_exact_archive_imports(profile)
@@ -381,7 +419,7 @@ def main():
             built = True
             builder = run(["docker", "image", "inspect", name, "--format", "{{.Id}}"], capture_output=True, text=True).stdout.strip()
             started = True
-            run([
+            checked_run([
                 "docker", "run", "--name", container, "--platform", container_platform,
                 "--network", "none", "--cpus", "2", "--memory", "4g", "--pids-limit", "512",
                 "--security-opt", "no-new-privileges:true",
@@ -395,7 +433,9 @@ def main():
                 "--mount", "type=bind,source=" + str(provenance_path) + ",target=/source-provenance.json,readonly",
                 "--mount", "type=bind,source=" + str(output) + ",target=/output",
                 name, "bash", "/recipe.sh", str(os.getuid()), str(os.getgid()),
-            ], timeout=2400)
+            ], evidence, timeout=2400)
+            if selected_tests["format"] not in ("commands", "junit"):
+                evidence.verify(output)
             result = {"source": package, "version": policy["version"], "sourceCommit": commit, "targetId": policy["targetId"], "baseImage": profile["baseImage"], "scannerImage": scanner["image"], "runnerCaBundleSource": ca_bundle_source, "runnerCaBundleSha256": ca_bundle_sha256, "builderImageId": builder, "toolchainInventory": "build-toolchain.tsv", "publication": "none; binary outputs remained inside the disposable container"}
             snapshot_field = "archiveSnapshots" if "archiveSnapshots" in profile else "archiveSnapshot"
             result[snapshot_field] = profile[snapshot_field]
@@ -466,7 +506,7 @@ def main():
                      str(patched_context)])
                 scan_images.append(hook_image)
             installed_hooks(hook_image, container_platform, source, policy,
-                            [*selected, *regression_selected], output)
+                            [*selected, *regression_selected], output, evidence)
             run([
                 "docker", "build", "--no-cache", "--platform", container_platform, "--tag", scan_base,
                 "--file", str(ROOT / "build/baseline.Containerfile"),
