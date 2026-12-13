@@ -209,7 +209,7 @@ test("APT snapshot inventory and gated package export require the dedicated sign
   const id = "libxml2-2-9-10-getpatched1";
   const objectKey = `staging/${id}/${digest}`;
   const gated = {
-    id, state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10-getpatched1",
+    id, state: "sponsor-period", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10-getpatched1",
     source_commit: "c".repeat(40), release_checks_passed: true, sponsor_delay_hours: 168,
     sponsor_publication_complete: true, public_after: new Date(Date.now() + 86400000).toISOString(),
     required_assets: [{ name: "libxml2_amd64.deb", sha256: digest, r2_key: objectKey }],
@@ -255,6 +255,17 @@ test("APT snapshot inventory and gated package export require the dedicated sign
     assert.equal(inventory.status, 200);
     const focalInventory = await inventory.json();
     assert.deepEqual(focalInventory.releases.map((entry) => entry.id), [id]);
+    const original = bucket.entries.get(`release-state/${id}.json`);
+    bucket.entries.set(`release-state/${id}.json`, { ...original, value: {
+      ...gated, verification: { run_id: 99 }, sponsor_clock_pending: true, public_after: "9999-12-31T23:59:59.999Z",
+    } });
+    const filtered = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/early/releases", { headers: { authorization } }), env);
+    assert.deepEqual((await filtered.json()).releases, []);
+    const legacyExport = await gateway.fetch(new Request(`https://repo.getpatched.dev/internal/repository-snapshots/early/releases/${id}/assets/libxml2_amd64.deb`, { headers: { authorization } }), env);
+    assert.equal(legacyExport.status, 409);
+    const legacyDownload = await gateway.fetch(new Request(`https://worker.test/early/releases/${id}/assets/libxml2_amd64.deb`), env);
+    assert.equal(legacyDownload.status, 404);
+    bucket.entries.set(`release-state/${id}.json`, original);
     assert.equal(focalInventory.suite, "focal");
     const bookwormInventoryResponse = await gateway.fetch(new Request("https://repo.getpatched.dev/internal/repository-snapshots/public/releases?suite=bookworm&architecture=amd64", { headers: { authorization } }), env);
     assert.equal(bookwormInventoryResponse.status, 200);
@@ -1227,7 +1238,7 @@ test("private early asset route requires a fresh sponsor entitlement and serves 
       reconciled_at: now.toISOString(), valid_until: new Date(now.getTime() + 1800000).toISOString(),
     },
     "release-state/pilot.json": {
-      id: "pilot", state: "sponsor-period", sponsor_delay_hours: 168, sponsor_publication_complete: true,
+      id: "pilot", state: "sponsor-period", verification: { package_tests_verified: true }, release_checks_passed: true, sponsor_delay_hours: 168, sponsor_publication_complete: true,
       public_after: new Date(now.getTime() + 86400000).toISOString(),
       required_assets: [{ name: "libxml2.deb", sha256: digest, r2_key: assetKey }],
     },
@@ -1313,7 +1324,7 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
   const binaryName = "libxml2_1.2.3_amd64.deb";
   const sourceName = "libxml2_1.2.3.dsc";
   const record = {
-    id: "libxml2-1-2-3", state: "public", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    id: "libxml2-1-2-3", state: "public", release_checks_passed: true, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     public_release_id: 901, source_release_id: 902, sponsor_delay_hours: 168,
     required_assets: [{ name: binaryName, sha256: "a".repeat(64), r2_key: `staging/libxml2-1-2-3/${"a".repeat(64)}` }],
     source_assets: [{ name: sourceName, sha256: "b".repeat(64), r2_key: `staging/libxml2-1-2-3/source/${"b".repeat(64)}` }],
@@ -1333,7 +1344,7 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
     assert.equal(traversal.status, 400);
 
     const gated = new MemoryBucket({ "release-state/libxml2-1-2-3.json": {
-      ...record, state: "sponsor-period", public_release_id: undefined,
+      ...record, state: "sponsor-period", verification: { package_tests_verified: true }, public_release_id: undefined,
       sponsor_publication_complete: true, public_after: new Date(Date.now() + 86400000).toISOString(),
     } });
     const denied = await gateway.fetch(new Request(`https://early.getpatched.dev/pool/main/l/libxml2/${binaryName}`), { RELEASES: gated });
@@ -1349,7 +1360,7 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
     const sponsorBucket = new MemorySponsorBucket({
       "release-state/libxml2-1-2-3.json": {
         ...record,
-        state: "sponsor-period",
+        state: "sponsor-period", verification: { package_tests_verified: true },
         public_release_id: undefined,
         sponsor_publication_complete: true,
         public_after: new Date(now.getTime() + 86400000).toISOString(),
@@ -1528,7 +1539,7 @@ test("APT snapshot manifests activate atomically after R2 readback and serve sta
     const replay = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: firstId, release_ids: ["pilot"], files })), env);
     assert.equal(replay.status, 200, "repeated registration of the same immutable manifest is safe");
     bucket.entries.set("release-state/gated.json", {
-      value: { ...release, id: "gated", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1", sponsor_delay_hours: 168, sponsor_publication_complete: true, public_after: new Date(Date.now() + 86400000).toISOString() },
+      value: { ...release, id: "gated", state: "sponsor-period", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1", sponsor_delay_hours: 168, sponsor_publication_complete: true, public_after: new Date(Date.now() + 86400000).toISOString() },
       etag: "gated-release",
     });
     const prematurePublic = await gateway.fetch(request("https://repo.getpatched.dev/internal/repository-snapshots/public", "POST", JSON.stringify({ id: "focal-20261025T130000-r40210000000-public", release_ids: ["gated"], files })), env);
@@ -4242,7 +4253,7 @@ test("community evidence requires the exact active release and never returns pri
     source_release_id: 321, source_release_tag: "getpatched-source/" + target + "/" + version,
     source_assets: [{name:"libxml2.dsc", sha256:"a".repeat(64), r2_key:"staging/private/source"}],
     target_id: target, tag: "getpatched/" + target + "/" + version, platform_policy_sha256: policy,
-    verification: { run_id: 123, head_sha: "f".repeat(40), platform_policy_sha256: policy },
+    verification: { run_id: 123, package_tests_verified: true, head_sha: "f".repeat(40), platform_policy_sha256: policy },
     release_checks_passed: true, source_commit: commit, sponsor_delay_hours: 168, sponsor_publication_complete: true,
     sponsor_published_at: new Date(start).toISOString(), public_after: until,
     required_assets: ["libxml2","libxml2-utils"].map(name => ({

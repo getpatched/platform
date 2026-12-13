@@ -416,7 +416,7 @@ async function snapshotEligibilityError(env, channel, releaseIds, now = Date.now
     if ((release.target_id || "ubuntu-focal-amd64") !== target.targetId) return `release does not match the ${suite}/${architecture} repository target: ${id}`;
     const allowed = channel === "public" ? release.state === "public" :
       release.state === "public" || (release.state === "sponsor-period" && release.sponsor_publication_complete === true && Number.isFinite(Date.parse(release.public_after)));
-    if (!allowed || release.release_checks_passed !== true) return `release is not eligible for the ${channel} repository snapshot: ${id}`;
+    if (!allowed || !eligibleForPublication(release)) return `release is not eligible for the ${channel} repository snapshot: ${id}`;
   }
   return null;
 }
@@ -784,7 +784,7 @@ async function snapshotInventoryRecords(env, channel, target) {
       if (!record || !["public", "sponsor-period"].includes(record.state)) continue;
       if ((record.target_id || "ubuntu-focal-amd64") !== target.targetId) continue;
       try { assertRelease(record); } catch { throw requestError("stored release state failed validation", 503); }
-      if (record.release_checks_passed !== true || (channel === "public" && record.state !== "public")) continue;
+      if (!eligibleForPublication(record) || (channel === "public" && record.state !== "public")) continue;
       if (channel === "early" && record.state === "sponsor-period" &&
           (record.sponsor_publication_complete !== true || !Number.isFinite(Date.parse(record.public_after)))) continue;
       releases.push(record);
@@ -879,7 +879,7 @@ async function readSnapshotReleaseAsset(request, env, channel, id, name) {
   if (!loaded) return json({ error: "release not found" }, 404);
   const record = loaded.record;
   try { assertRelease(record); } catch { return json({ error: "stored release state failed validation" }, 503); }
-  const eligible = record.release_checks_passed === true && (channel === "public" ? record.state === "public" :
+  const eligible = eligibleForPublication(record) && (channel === "public" ? record.state === "public" :
     record.state === "public" || (record.state === "sponsor-period" && record.sponsor_publication_complete === true && Number.isFinite(Date.parse(record.public_after))));
   if (!eligible) return json({ error: "release is not eligible for the requested repository channel" }, 409);
   if (record.state !== "sponsor-period") return json({ error: "private snapshot export is only available for gated releases" }, 409);
@@ -1351,7 +1351,7 @@ async function activateRepositorySnapshotUnlocked(env, channel, id, expectedActi
     for (const releaseId of previous.release_ids) {
       if (snapshot.release_ids.includes(releaseId)) continue;
       const release = (await readRecord(env.RELEASES, stateKey(releaseId)))?.record;
-      if (!release || release.state === "sponsor-period") {
+      if (!release || (release.state === "sponsor-period" && release.verification?.package_tests_verified === true)) {
         return json({ error: `early snapshot would remove private sponsor release: ${releaseId}` }, 409);
       }
     }
@@ -2171,7 +2171,7 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
     assertRelease(release);
     return redirectPublicReleaseAsset(release, release.tag, asset);
   }
-  if (release.state !== "sponsor-period" || release.sponsor_delay_hours !== 168 || release.sponsor_publication_complete !== true ||
+  if (!eligibleForPublication(release) || release.state !== "sponsor-period" || release.sponsor_delay_hours !== 168 || release.sponsor_publication_complete !== true ||
       !Number.isFinite(Date.parse(release.public_after))) {
     return json({ error: "sponsor release is unavailable" }, 404);
   }
