@@ -10,6 +10,10 @@ This is an implementation in progress. No package is claimed fixed or supported 
 
 The current verification record and open acceptance gates are indexed in [`EVIDENCE.md`](EVIDENCE.md); see [`STATUS.md`](STATUS.md) for the latest checkpoint.
 
+## Maintainer handbook
+
+Start with the [GetPatched handbook](https://github.com/getpatched/docs) to [validate a recipe](https://github.com/getpatched/docs/blob/main/guides/setup.md), [add a package](https://github.com/getpatched/docs/blob/main/guides/packages.md), [backport a patch](https://github.com/getpatched/docs/blob/main/guides/patches.md) or [run package tests](https://github.com/getpatched/docs/blob/main/guides/testing.md). The [release guide](https://github.com/getpatched/docs/blob/main/guides/releases.md) explains how to request independent verification and which approvals a release needs.
+
 ## Source preflight
 
 `python3 scripts/inspect-ubuntu.py` records the currently published focal source-package metadata from Launchpad, descriptor hashes, and archive checksums/sizes from the source descriptors. It downloads small descriptors, uses no credentials, and does not mutate the archive. Descriptor signatures are not verified by this helper; archive bytes must be verified against the recorded hashes when imported. Its JSON output is suitable for saving as preflight evidence.
