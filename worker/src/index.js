@@ -3638,6 +3638,7 @@ async function communityEvidence(env) {
   const catalogue = await (await env.ASSETS.fetch(new Request("https://getpatched.dev/catalogue.json"))).json();
   const data = await directoryData(env, catalogue);
   if (!data) return json({ error: "directory unavailable" }, 503);
+  const policy = await loadPlatformPolicy(env);
   const releases = [];
   const now = Date.now();
   for (const [id, profile] of Object.entries(catalogue.targets)) {
@@ -3667,8 +3668,14 @@ async function communityEvidence(env) {
           record.tag === "getpatched/" + id + "/" + c.version);
         if (!check) continue;
         const candidate = catalogue.packages.find(pkg => pkg.source === check.source)?.targets[id];
-        if (!candidate || candidate.version !== check.version || !Array.isArray(candidate.cves)) continue;
-        const proof = { source: check.source, target: id, version: check.version, cves: candidate.cves,
+        const configured = policy.packages[check.source]?.targets[id];
+        if (!candidate || candidate.version !== check.version || !Array.isArray(candidate.cves) ||
+            configured?.packageVersion !== check.version || !Array.isArray(configured.binaryPackages) ||
+            !configured.binaryPackages.length || !configured.binaryPackages.every(name =>
+              record.required_assets.some(asset => asset.name === name + "_" + check.version + "_" + target.architecture + ".deb" ||
+                asset.name === name + "_" + check.version + "_all.deb"))) continue;
+        const cves = candidate.cves.filter(cve => (configured.targetCves || [configured.targetCve]).includes(cve));
+        const proof = { source: check.source, target: id, version: check.version, cves, binaries: configured.binaryPackages,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
         if (channel === "early") {
           if (!record.sponsor_publication_complete || record.sponsor_clock_pending ||

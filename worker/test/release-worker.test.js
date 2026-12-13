@@ -4221,7 +4221,8 @@ test("community evidence requires the exact active release and never returns pri
     target_id: target, tag: "getpatched/" + target + "/" + version, verification: { run_id: 123 },
     release_checks_passed: true, source_commit: commit, sponsor_delay_hours: 168, sponsor_publication_complete: true,
     sponsor_published_at: new Date(start).toISOString(), public_after: until,
-    required_assets: [{ name: "private.deb", r2_key: "staging/private", sha256: "a".repeat(64) }] };
+    required_assets: ["libxml2","libxml2-utils"].map(name => ({
+      name: name+"_"+version+"_amd64.deb", r2_key:"staging/private", sha256:"a".repeat(64) })) };
   const bucket = new MemoryAssetBucket(record);
   const env = { RELEASES: bucket, ASSETS: { fetch: req => req.url.endsWith("/packages.json")
     ? new Response(policyFile) : new Response(readFileSync(new URL("../../site" + new URL(req.url).pathname, import.meta.url))) } };
@@ -4240,11 +4241,11 @@ test("community evidence requires the exact active release and never returns pri
   const id = installHealthyEarlySnapshot(bucket);
   const result = await proof();
   assert.equal(result.length, 1);
-  const expected = { source:"libxml2", version, target, commit, run:123, checked:updated,
+  const expected = { source:"libxml2", version, target, commit, run:123, checked:updated, binaries:["libxml2","libxml2-utils"],
     cves: JSON.parse(readFileSync(new URL("../../site/catalogue.json",import.meta.url))).packages.find(p=>p.source==="libxml2").targets[target].cves };
   assert.deepEqual(result[0], { ...expected, channel:"early", until });
   for (const change of [{tag:"getpatched/wrong"}, {sponsor_clock_pending:true}, {release_checks_passed:false},
-    {public_after:new Date(start).toISOString()}, {verification:undefined}]) {
+    {public_after:new Date(start).toISOString()}, {verification:undefined}, {required_assets:record.required_assets.slice(1)}]) {
     bucket.entries.get("release-state/pilot.json").value = { ...record, ...change };
     assert.deepEqual(await proof(), []);
   }
