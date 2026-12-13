@@ -107,7 +107,10 @@ def current_source(repo, default, source_branch, tip, commit, api):
     raise ValueError("requested revision is not the maintained branch tip")
 
 
-def process(policy, source, target, request, default, tip, now, seen, dispatch, api=github):
+def process(policy, source, target, request, default, tip, now, seen, dispatch, api=github,
+            *, recheck=False):
+    if recheck and dispatch:
+        raise ValueError("release recheck cannot dispatch")
     config = package_target_policy(policy, source, target)
     repo = f"repos/getpatched/packaging-{source}"
     profile = policy["targets"][target]
@@ -160,7 +163,9 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
     if release:
         if profile["repository"]["enabled"] is not True:
             raise ValueError("target publication is disabled")
-        release_tag(repo, target, request, config, api)
+        tag = release_tag(repo, target, request, config, api)
+        if recheck:
+            return dict(candidate, tag=tag, sourceTip=source_tip)
         if not token:
             raise ValueError("missing dedicated Platform release dispatch credential")
         env["GH_TOKEN"] = token
@@ -174,6 +179,31 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
             raise ValueError("branch changed before dispatch")
         subprocess.run(args, env=env, check=True)
         seen.add(title)
+
+
+def release_proof(policy, source, target, commit, api=github):
+    """Revalidate the public request and exact tested inputs without a dispatch token."""
+    package_target_policy(policy, source, target)
+    repo = f"repos/getpatched/packaging-{source}"
+    meta = api(repo)
+    if meta["private"] is not False or meta["full_name"] != repo[6:] or meta["archived"]:
+        raise ValueError("expected maintained public package")
+    default = meta["default_branch"]
+    tip = branch(repo, default, api)
+    folder, = [f for f in entries(repo, tip, api) if f["path"] == "requests" and f["type"] == "tree"]
+    filename = target + ".json"
+    record, = [f for f in entries(repo, folder["sha"], api) if f["path"] == filename]
+    if record["mode"] != "100644":
+        raise ValueError("expected a regular release request")
+    request = read_json(repo, tip, "requests/" + filename, api)
+    if request["operation"] != "release" or request["commit"] != commit:
+        raise ValueError("no release request for this exact revision")
+    proof = process(policy, source, target, request, default, tip, datetime.now(timezone.utc), set(),
+                    False, api, recheck=True)
+    if not proof or branch(repo, default, api) != tip or branch(
+            repo, target_source_branch(policy, target), api) != proof["sourceTip"]:
+        raise ValueError("expired release evidence or branch changed during verification")
+    return proof
 
 
 def reconcile(policy, dispatch=False, api=github):

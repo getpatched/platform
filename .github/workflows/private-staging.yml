@@ -11,6 +11,21 @@ permissions:
   contents: read
 
 jobs:
+  release-approval:
+    if: vars.GETPATCHED_REPOSITORY_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.display_title, 'Verify ') && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.repository.full_name == 'getpatched/platform'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: getpatched-index-build
+    permissions: {}
+    outputs:
+      tag: ${{ steps.approval.outputs.tag }}
+    steps:
+      - id: approval
+        env:
+          TAG: ${{ vars.GETPATCHED_APPROVED_TAG_OBJECT }}
+        run: |
+          [[ "$TAG" =~ ^getpatched/packaging-[a-z0-9.+-]+@[0-9a-f]{40}$ ]]
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
   rebuild-and-stage:
     if: >-
       vars.GETPATCHED_REPOSITORY_ENABLED == 'true' &&
@@ -19,6 +34,7 @@ jobs:
       startsWith(github.event.workflow_run.display_title, 'Verify ') &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.repository.full_name == 'getpatched/platform'
+    needs: release-approval
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     environment: getpatched-signing
@@ -132,6 +148,19 @@ jobs:
           path: ${{ runner.temp }}/vendor-apt-evidence/*.json
           if-no-files-found: warn
           retention-days: 30
+      - name: Revalidate reviewed package tests and release approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ENABLED: ${{ vars.GETPATCHED_REPOSITORY_ENABLED }}
+          APPROVED_TAG_OBJECT: ${{ needs.release-approval.outputs.tag }}
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          export SOURCE TARGET COMMIT
+          SOURCE="$(cat "$RUNNER_TEMP/candidate/package-name")"
+          TARGET="$(cat "$RUNNER_TEMP/candidate/target-id")"
+          COMMIT="$(cat "$RUNNER_TEMP/candidate/source-commit")"
+          python3 -B staging-tooling/scripts/check-release-proof.py > "$RUNNER_TEMP/current-proof.json"
+          cmp "$RUNNER_TEMP/candidate/package-ci-proof.json" "$RUNNER_TEMP/current-proof.json"
       - name: Register verified release and upload privately to R2
         env:
           GETPATCHED_RELEASE_ENDPOINT: https://repo.getpatched.dev

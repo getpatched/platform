@@ -58,8 +58,26 @@ jobs:
           echo "runner=$runner" >> "$GITHUB_OUTPUT"
           source_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
           echo "source_branch=$source_branch" >> "$GITHUB_OUTPUT"
+  release-approval:
+    if: inputs.stage_on_success && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: getpatched-index-build
+    permissions: {}
+    outputs:
+      tag: ${{ steps.approval.outputs.tag }}
+    steps:
+      - id: approval
+        env:
+          TAG: ${{ vars.GETPATCHED_APPROVED_TAG_OBJECT }}
+        run: |
+          [[ "$TAG" =~ ^getpatched/packaging-[a-z0-9.+-]+@[0-9a-f]{40}$ ]]
+          printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
   package:
-    needs: resolve-target
+    needs: [resolve-target, release-approval]
+    if: >-
+      always() && !cancelled() && needs.resolve-target.result == 'success' &&
+      (!inputs.stage_on_success || needs.release-approval.result == 'success')
     runs-on: ${{ needs.resolve-target.outputs.runner }}
     timeout-minutes: 110
     strategy:
@@ -96,6 +114,18 @@ jobs:
           git -C packaging merge-base --is-ancestor "$SOURCE_COMMIT" FETCH_HEAD
           git -C packaging checkout --detach "$SOURCE_COMMIT"
           test "$(git -C packaging rev-parse HEAD)" = "${SOURCE_COMMIT,,}"
+      - name: Require approved package request and tested push before staging
+        if: inputs.stage_on_success
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ENABLED: ${{ vars.GETPATCHED_REPOSITORY_ENABLED }}
+          APPROVED_TAG_OBJECT: ${{ needs.release-approval.outputs.tag }}
+          SOURCE: ${{ inputs.package }}
+          TARGET: ${{ inputs.target_id }}
+          COMMIT: ${{ inputs.source_commit }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          python3 -B scripts/check-release-proof.py > "$RUNNER_TEMP/package-ci-proof.json"
       - name: Build and verify without publishing binaries
         env:
           TARGET_ID: ${{ inputs.target_id }}
@@ -106,6 +136,9 @@ jobs:
             args+=(--stage-on-success)
           fi
           python3 scripts/build-package.py "${args[@]}"
+          if [[ "$STAGE_ON_SUCCESS" == true && "$GITHUB_REF" == refs/heads/main ]]; then
+            cp "$RUNNER_TEMP/package-ci-proof.json" build/output/package-ci-proof.json
+          fi
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

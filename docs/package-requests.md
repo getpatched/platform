@@ -42,3 +42,10 @@ The normal [protected staging and snapshot procedure](operations-runbook.md) sti
 Run [Check release dispatch access](https://github.com/getpatched/platform/actions/workflows/check-release-dispatch.yml) manually on Platform main after provisioning or rotating the secret. No tag approval is needed. The job uses the dedicated credential to start a fixed [public APT client check](https://github.com/getpatched/platform/actions/workflows/verify-public-apt.yml) for Jammy amd64 libgit2. It accepts no inputs and cannot request staging. Look for the resulting run link in the dispatch log. Confirm that run passes its signature, immutable artifact, install and source checks separately.
 
 A successful dispatch proves workflow access at that time. A queue dry run or a skipped duplicate does not test the credential. Rotate before expiry and repeat both checks. An actual release still requires explicit authorization and the exact signed tag.
+
+## Required test evidence
+
+A protected push must use the exact shared build workflow and tooling pin accepted by
+[the handoff validator](../scripts/recipe_handoff.py). It must complete the upstream and installed evidence step, signed APT checks and required artifact upload. Platform separately runs the [installed regression runner](../verification/regression.py) on both versions. [The scanner](../scripts/getpatched-scan.py) verifies the reports against the exact image identities and configured CVEs. A CI-only package cannot use a smoke test to claim a security regression passed.
+
+Keep the exact release request and approved tag in place until staging finishes. The [verification workflow](../.github/workflows/package-verification.yml) and [staging workflow](../.github/workflows/private-staging.yml) each read the current approval through a permissions-free job in the protected index environment. They independently check the public request, branch, version, tag, reviewed CI run, attempt and artifact digest. Staging compares the two proofs before registration. A direct staging dispatch cannot substitute for these inputs. Verification-only runs need no tag approval.

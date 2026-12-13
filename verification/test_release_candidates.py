@@ -206,7 +206,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         build_step = build_step.split("\n      - name:", 1)[0]
         self.assertIn("STAGE_ON_SUCCESS: ${{ inputs.stage_on_success }}", build_step)
         shell = textwrap.dedent(build_step.split("        run: |\n", 1)[1])
-        capture_arguments = 'python3() { printf "%s\\n" "$@"; }\n'
+        capture_arguments = 'cp() { :; }\npython3() { printf "%s\\n" "$@"; }\n'
         for ref, requested, eligible in (
             ("refs/heads/main", "true", True),
             ("refs/heads/main", "false", False),

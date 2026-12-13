@@ -10,7 +10,7 @@ from recipe_handoff import resolve, dispatch_args
 URL = "https://github.com/getpatched/packaging-poppler/actions/runs/123"
 TARGET = "debian-bookworm-amd64"
 SHA = "a" * 40
-TOOLING = "a777d68174a0c9ec801c2f59918121c17eb7c51b"
+TOOLING = "eaf5596e4868cfbcb7e66fe546768c8044ada067"
 SHARED = "getpatched/actions/.github/workflows/package-ci.yml@"
 
 
@@ -26,7 +26,8 @@ class Handoff(unittest.TestCase):
                           run_attempt=2, head_sha=SHA, steps=[]) for name in
                      ("Recipe validation", f"Build and test ({TARGET})", "Package CI")]
         self.jobs[1]["steps"] = [dict(name=name, conclusion="success") for name in
-                                 ("Build, test and install", "Validate required build evidence",
+                                 ("Build, test and install", f"Require upstream and installed test evidence ({TOOLING})",
+                                  "Validate required build evidence",
                                   "Upload verified build inputs")]
         self.artifact = dict(name=f"package-build-inputs-{TARGET}-2", expired=False,
                              digest="sha256:" + "b" * 64, workflow_run=dict(id=123, head_sha=SHA))
@@ -49,6 +50,14 @@ class Handoff(unittest.TestCase):
             "--ref", "main", "-f", "package=poppler", "-f", "target_id=" + TARGET,
             "-f", "source_commit=" + SHA, "-f", "stage_on_success=false",
         ])
+
+    def test_requires_executed_test_evidence_at_the_reviewed_tooling_revision(self):
+        for change in (dict(conclusion="skipped"), dict(conclusion="failure"),
+                       dict(name=f"Require upstream and installed test evidence ({SHA})")):
+            self.setUp()
+            self.jobs[1]["steps"][1].update(change)
+            with self.assertRaises(ValueError):
+                self.resolve()
 
     def test_default_cli_never_dispatches(self):
         import runpy
