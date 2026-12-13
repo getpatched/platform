@@ -6,6 +6,8 @@ Only that workflow can replace the website directory in `website/recipe-director
 
 ## Retiring a final target
 
+This procedure applies only to patched targets outside the verified catalogue. Keep baseline and verified records unchanged until a separate reviewed migration covers their history, release policy and display rules. Empty retired rows cannot represent unpatched baselines. Verified catalogue entries require a matching recipe.
+
 Keep the public repository, its final valid manifest, target file, patch metadata and maintained branch available for history. Before retirement, remove any pending release requests and review release policy separately. Add the exact source and target pair to `RETIRED` in the generator through a Platform PR. Regenerate the bundled snapshot, check its history entry and run the directory tests. Keep at least one declared target in the package manifest. The removal exception alone cannot turn an empty manifest into a valid archive.
 
 ## Updating the bundled fallback
