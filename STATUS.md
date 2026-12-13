@@ -4,7 +4,7 @@
 
 [Public requests](https://github.com/getpatched/requests) collect package, public CVE and target suggestions. [Platform PR 364](https://github.com/getpatched/platform/pull/364) adds the queue, roadmap and catalogue links. Community requests have no authority over the [package-owned release process](docs/package-requests.md). A maintainer links each request to reviewed work before the site can show verified progress.
 
-[Requests](https://getpatched.dev/requests) and [roadmap](https://getpatched.dev/roadmap) deployed with an empty public queue. GitHub forms and both screen sizes passed inspection. The first deployment omitted releases verified before the policy digest was recorded. See [hosted checks and historical policy evidence](EVIDENCE.md#community-request-checks--13-december-2026-utc). A live issue-to-release transition still needs a genuine reviewed request.
+[Requests](https://getpatched.dev/requests) and [roadmap](https://getpatched.dev/roadmap) deployed with an empty public queue. GitHub forms and both screen sizes passed inspection. After [PR 365](https://github.com/getpatched/platform/pull/365), the [live evidence endpoint](https://getpatched.dev/api/community-evidence) returned all four public releases and Focal libxml2 in early access. See [hosted checks and historical policy evidence](EVIDENCE.md#community-request-checks--13-december-2026-utc). A live issue-to-release transition still needs a genuine reviewed request.
 
 ## Package-owned requests and live catalogue · 13 December 2026 UTC
 
