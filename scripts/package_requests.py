@@ -41,10 +41,22 @@ def history(now, api):
     since = (now - MAX_AGE - timedelta(days=1)).date().isoformat()
     query = f"branch=main&event=workflow_dispatch&created=%3E%3D{since}&per_page=100"
     seen = set()
+    ids = set()
+    total = None
     for page in range(1, 11):
         data = api(f"{PLATFORM}/actions/workflows/package-verification.yml/runs?{query}&page={page}")
-        seen.update(r["display_title"] for r in data["workflow_runs"])
-        if page * 100 >= data["total_count"]:
+        if total is None:
+            total = data["total_count"]
+        runs = data["workflow_runs"]
+        if (type(total) is not int or total < 0 or total > 1000 or total != data["total_count"]
+                or len(runs) != min(100, total - len(ids))):
+            raise ValueError("incomplete dispatch history")
+        for run in runs:
+            if type(run["id"]) is not int or run["id"] in ids:
+                raise ValueError("ambiguous dispatch history")
+            ids.add(run["id"])
+            seen.add(run["display_title"])
+        if len(ids) == total:
             return seen
     raise ValueError("incomplete dispatch history")
 
@@ -162,16 +174,22 @@ def reconcile(policy, dispatch=False, api=github):
                 continue
             if folder["type"] != "tree":
                 raise ValueError("expected requests directory")
-            for file in entries(repo, folder["sha"], api):
+            files = entries(repo, folder["sha"], api)
+            targets = policy["packages"][source]["targets"]
+            if len(files) > len(targets):
+                raise ValueError("more requests than configured targets")
+            for file in files:
                 try:
                     if file["mode"] != "100644" or not re.fullmatch(r"[a-z0-9-]+\.json", file["path"]):
                         raise ValueError("expected a regular target request")
                     target = file["path"][:-5]
+                    if target not in targets:
+                        raise ValueError("unconfigured request target")
                     request = read_json(repo, tip, "requests/" + file["path"], api)
                     process(policy, source, target, request, default, tip, now, seen, dispatch, api)
-                except (KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+                except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:
                     failures.append((source, str(error)))
-        except (KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+        except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:
             failures.append((source, str(error)))
     if failures:
         raise SystemExit("Package request errors: " + json.dumps(failures))

@@ -125,6 +125,43 @@ class Requests(unittest.TestCase):
         with self.assertRaises(ValueError):
             requests.history(NOW, lambda path: dict(total_count=1001, workflow_runs=[]))
 
+        records = [dict(id=i, display_title=str(i)) for i in range(100)]
+        for pages in [
+            [dict(total_count=2, workflow_runs=records[:1])],
+            [dict(total_count=101, workflow_runs=records), dict(total_count=101, workflow_runs=records[:1])],
+            [dict(total_count=101, workflow_runs=records), dict(total_count=100, workflow_runs=[])],
+        ]:
+            with self.assertRaises(ValueError):
+                requests.history(NOW, lambda path: pages.pop(0))
+        pages = [dict(total_count=101, workflow_runs=records),
+                 dict(total_count=101, workflow_runs=[dict(id=101, display_title="last")])]
+        self.assertIn("last", requests.history(NOW, lambda path: pages.pop(0)))
+
+    @patch("package_requests.process")
+    def test_bad_request_does_not_block_another_package(self, process):
+        self.policy["packages"] = {s: self.policy["packages"][s] for s in ("libarchive", SOURCE)}
+
+        def api(path):
+            if "/workflows/" in path:
+                return dict(total_count=0, workflow_runs=[])
+            if "/trees/" in path:
+                if path.endswith(TIP):
+                    return dict(truncated=False, tree=[dict(path="requests", type="tree", sha=SHA)])
+                target = TARGET if SOURCE in path else "ubuntu-focal-amd64"
+                return dict(truncated=False, tree=[dict(path=target + ".json", mode="100644")])
+            if "/contents/" in path:
+                data = json.dumps(self.request) if SOURCE in path else "[" * 10000 + "]" * 10000
+                return dict(type="file", encoding="base64", path=path.split("/contents/")[1].split("?")[0],
+                            size=len(data), content=base64.b64encode(data.encode()))
+            if "/branches/" in path:
+                return self.api(path)
+            return dict(private=False, full_name=path[6:], archived=False, default_branch="main")
+
+        with self.assertRaisesRegex(SystemExit, "libarchive"):
+            requests.reconcile(self.policy, True, api)
+        process.assert_called_once()
+        self.assertEqual(process.call_args.args[1:4], (SOURCE, TARGET, self.request))
+
     def test_workflow_boundaries(self):
         workflow = (ROOT / ".github/workflows/package-requests.yml").read_text()
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
