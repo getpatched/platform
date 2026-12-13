@@ -1,0 +1,211 @@
+"""Exercise verification classification with inert metadata and no package execution."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+
+class IndependentEvidence(unittest.TestCase):
+    def setUp(self):
+        self.row = dict(source="sample", target="ubuntu-focal-amd64", baseVersion="1", version="2",
+                        checkedCves=["CVE-2025-12345"])
+        self.policy = dict(distribution="Ubuntu", release="focal", architecture="amd64")
+        self.images = {"baseline": "sha256:" + "a"*64, "patched": "sha256:" + "b"*64}
+        self.pair = {
+            phase: dict(self.policy, runner="getpatched-platform-regression/1", runnerSha256="c"*64,
+                        imageId=self.images[phase], source="sample", targetId=self.row["target"],
+                        phase=phase, verificationId="1"*32, installedVersion=version, expectedVersion=version,
+                        passed=True, checks=[dict(cve="CVE-2025-12345", testId="test", passed=True)])
+            for phase, version in (("baseline", "1"), ("patched", "2"))}
+        self.rerun = {phase: dict(r, verificationId="2"*32) for phase, r in self.pair.items()}
+
+    def test_two_distinct_executions_must_each_cover_the_same_image_pair(self):
+        from independent_evidence import confirm_pair
+        def confirm(rerun):
+            return confirm_pair(self.row, self.policy, self.images, self.pair, rerun)
+        confirm(self.rerun)
+        for key, bad in [("imageId", "sha256:" + "e"*64), ("verificationId", "3"*32),
+                         ("runnerSha256", "d"*64), ("architecture", "arm64"), ("release", "jammy"),
+                         ("source", "other"), ("installedVersion", "1"), ("passed", False),
+                         ("checks", []), ("checks", self.pair["patched"]["checks"]*2),
+                         ("checks", [dict(cve="CVE-2025-12345", testId="other", passed=True)])]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                confirm(dict(self.rerun, patched=dict(self.rerun["patched"], **{key: bad})))
+        with self.assertRaises(ValueError):
+            confirm(self.pair)
+        self.images["patched"] = self.images["baseline"]
+        with self.assertRaises(ValueError):
+            confirm(self.rerun)
+
+    def test_candidate_cannot_switch_the_test_in_both_executions(self):
+        from independent_evidence import confirm_pair
+        for pair in (self.pair, self.rerun):
+            pair["patched"]["checks"] = [dict(cve="CVE-2025-12345", testId="other", passed=True)]
+        with self.assertRaises(ValueError):
+            confirm_pair(self.row, self.policy, self.images, self.pair, self.rerun)
+        for pair in (self.pair, self.rerun):
+            pair["baseline"]["checks"] = [dict(cve="CVE-2025-12345", passed=True)]
+            pair["patched"]["checks"] = [dict(cve="CVE-2025-12345", passed=True), dict(passed=True)]
+        confirm_pair(self.row, self.policy, self.images, self.pair, self.rerun)
+
+    def test_scanner_reports_must_bind_the_observed_images_hashes_and_findings(self):
+        from independent_evidence import confirm_scans
+        import hashlib
+        hashes = dict(baseline="a"*64, patched="b"*64)
+        cve = self.row["checkedCves"][0]
+        target = dict(self.policy, targetCves=[cve], advisoryPackages=["sample-bin"],
+                      advisoryPackagesByCve={cve: ["sample-bin"]})
+        docs, links = {}, {}
+        feed = b"reviewed feed"
+        statuses = dict(before=b"original inventory", after=b"candidate inventory")
+        links["feedSha256"] = links["verificationFeedSha256"] = hashlib.sha256(feed).hexdigest()
+        for step, phase in (("before", "baseline"), ("after", "patched")):
+            findings = [dict(id="CVE-2025-99999", package="other", version="9")]
+            if step == "before":
+                findings.append(dict(id=cve, package="sample-bin", version="1"))
+            docs[step] = dict(imageId=self.images[phase], regressionImageIds=self.images,
+                              scanner="getpatched-dpkg-osv/1", release="focal",
+                              advisoryFeedMode="candidate-verification-only",
+                              advisoryFeedSha256=links["feedSha256"],
+                              statusFileSha256=hashlib.sha256(statuses[step]).hexdigest(),
+                              scannedPackageVersions={"sample-bin": "1" if step == "before" else "2", "other": "9"},
+                              findings=findings, findingsById=sorted(f["id"] for f in findings),
+                              regressionVerifiedCandidate=[dict(source="sample", targetId=self.row["target"])],
+                              regressionReportSha256=hashes if step == "after" else dict(hashes, baseline="e"*64),
+                              architecture="amd64", targetId=self.row["target"], packagePolicySha256="f"*64)
+            links[step] = dict(imageId=self.images[phase], targetFindingIds=self.row["checkedCves"] if step == "before" else [],
+                               statusSha256=docs[step]["statusFileSha256"],
+                               reportSha256=hashlib.sha256(json.dumps(docs[step]).encode()).hexdigest())
+
+        def confirm(advisories=feed, inventories=statuses):
+            scans = {name: json.dumps(doc).encode() for name, doc in docs.items()}
+            confirm_scans(self.row, "f"*64, target, self.images, hashes, links, scans, advisories, inventories)
+
+        confirm()
+        with self.assertRaises(ValueError):
+            confirm(advisories=b"changed feed")
+        with self.assertRaises(ValueError):
+            confirm(inventories=dict(statuses, before=statuses["after"]))
+        for step, bad in [
+            ("after", {"advisoryFeedSha256": "0"*64}),
+            ("before", {"statusFileSha256": "0"*64}),
+            ("before", {"findings": [dict(id=cve, package="wrong", version="1")], "findingsById": [cve]}),
+            ("before", {"findingsById": []}),
+            ("after", {"scannedPackageVersions": {"sample-bin": "1"}}),
+            ("after", {"findings": [dict(id=cve, package="sample-bin", version="2")], "findingsById": [cve]}),
+        ]:
+            old = docs[step]
+            docs[step] = {**old, **bad}
+            links[step]["reportSha256"] = hashlib.sha256(json.dumps(docs[step]).encode()).hexdigest()
+            with self.subTest(step=step, bad=bad), self.assertRaises(ValueError):
+                confirm()
+            docs[step] = old
+            links[step]["reportSha256"] = hashlib.sha256(json.dumps(old).encode()).hexdigest()
+        for step, key, bad in [("before", "targetFindingIds", []), ("after", "targetFindingIds", self.row["checkedCves"]),
+                               ("after", "reportSha256", "0"*64)]:
+            old = links[step][key]
+            links[step][key] = bad
+            with self.assertRaises(ValueError):
+                confirm()
+            links[step][key] = old
+        for key, bad in [("regressionImageIds", {}), ("regressionReportSha256", dict(hashes, baseline="f"*64)),
+                         ("packagePolicySha256", "e"*64), ("regressionVerifiedCandidate", [])]:
+            old = docs["after"][key]
+            docs["after"][key] = bad
+            links["after"]["reportSha256"] = hashlib.sha256(json.dumps(docs["after"]).encode()).hexdigest()
+            with self.assertRaises(ValueError):
+                confirm()
+            docs["after"][key] = old
+
+    def test_retained_decisions_are_bound_to_the_review_and_preserve_missing_proof(self):
+        from verification_status import OUTPUT, validate
+        from independent_evidence import RECORDS
+        snapshot = json.loads(OUTPUT.read_text())
+        records = json.loads(RECORDS.read_text())
+        validate(snapshot, records)
+        by_run = {r["run"]: r for r in records["targets"]}
+        focal = by_run[49146525506]
+        self.assertEqual(focal["decision"], "incomplete")
+        self.assertIsNone(focal["primary"]["id"])
+        self.assertIsNone(focal["scanner"])
+        self.assertIsNone(focal["primary"]["patched"])
+        self.assertEqual(focal["inconclusiveBaseline"], ["CVE-2025-65018"])
+        self.assertEqual(len([r for r in records["targets"] if r["decision"] == "confirmed"]), 12)
+        missing = deepcopy(records)
+        missing["targets"].pop()
+        with self.assertRaises(ValueError):
+            validate(snapshot, missing)
+        confirmed = next(r for r in records["targets"] if r["decision"] == "confirmed")
+        for selected, mutate in (
+            (focal, lambda r: r["primary"].pop("id")),
+            (focal, lambda r: r["primary"].update(id="unknown")),
+            (focal, lambda r: r.update(decision="confirmed")),
+            (confirmed, lambda r: r.update(runnerSha256="a"*64)),
+            (confirmed, lambda r: r.update(policySha256="b"*64)),
+            (confirmed, lambda r: r.update(platformCommit="c"*40)),
+            (confirmed, lambda r: r.update(scanner=None)),
+            (confirmed, lambda r: r["scans"].update(after=r["scans"]["before"])),
+            (confirmed, lambda r: r["scanner"].update(id=r["primary"]["id"])),
+            (confirmed, lambda r: r["primary"].update(patched=None)),
+        ):
+            changed = deepcopy(records)
+            mutate(next(r for r in changed["targets"] if r["run"] == selected["run"]))
+            with self.assertRaises(ValueError):
+                validate(snapshot, changed)
+        snapshot["targets"][0]["version"] += ".changed"
+        with self.assertRaises(ValueError):
+            validate(snapshot, records)
+
+    def test_offline_classification_reports_the_hold_without_authorizing_dispatch(self):
+        import subprocess
+        result = subprocess.run([sys.executable, "-B", ROOT / "scripts/verification_status.py", "--check"],
+                                cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("12/13 independently confirmed", result.stdout)
+        self.assertIn("HOLD libpng1.6 ubuntu-focal-amd64", result.stdout)
+        self.assertIn("CVE-2025-65018", result.stdout)
+        self.assertIn("Candidate security checks did not run", result.stdout)
+        self.assertIn("docs/independent-verification.md", result.stdout)
+
+    def test_policy_drift_invalidates_retained_and_reused_evidence(self):
+        from verification_status import OUTPUT, validate
+        snapshot = json.loads(OUTPUT.read_text())
+        row = snapshot["targets"][0]
+        for field in ("baselineVersion", "packageVersion"):
+            policy = json.loads((ROOT / "packages.json").read_text())
+            policy["packages"][row["source"]]["targets"][row["target"]][field] += ".changed"
+            with self.assertRaisesRegex(ValueError, "version"):
+                validate(snapshot, policy=policy)
+        policy = json.loads((ROOT / "packages.json").read_text())
+        held = policy["packages"]["libpng1.6"]["targets"]["ubuntu-focal-amd64"]
+        held["followUpAssessments"]["CVE-2026-22695"]["regressionTestId"] += "-changed"
+        with self.assertRaisesRegex(ValueError, "scope"):
+            validate(snapshot, policy=policy)
+
+    def test_a_replay_cannot_rebind_the_original_assessment_to_a_changed_fix(self):
+        from independent_evidence import RECORDS, scope_hash
+        from verification_status import OUTPUT, reviewed_target, validate
+        snapshot = json.loads(OUTPUT.read_text())
+        records = json.loads(RECORDS.read_text())
+        policy = json.loads((ROOT / "packages.json").read_text())
+        row = next(r for r in snapshot["targets"] if r["source"] == "libpng1.6")
+        target = policy["packages"][row["source"]]["targets"][row["target"]]
+        target["followUpAssessments"]["CVE-2026-22695"]["fixedBy"] = "f"*40
+        # Even a freshly recomputed scope must agree with the historical pin.
+        record = next(r for r in records["targets"] if r["run"] == row["run"])
+        record["scopeSha256"] = scope_hash(reviewed_target(row, policy))
+        with self.assertRaisesRegex(ValueError, "scope"):
+            validate(snapshot, records, policy)
+
+    def test_summary_lists_holds_even_outside_the_current_catalogue(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from verification_status import summary
+        output = StringIO()
+        with redirect_stdout(output):
+            summary({"targets": []}, {"targets": []})
+        self.assertIn("HOLD libpng1.6 ubuntu-focal-amd64", output.getvalue())

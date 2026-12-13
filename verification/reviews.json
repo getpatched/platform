@@ -6,7 +6,12 @@
     "run": 49071872235,
     "conclusion": "success",
     "artifact": 16658467506,
-    "sha256": "cfcc5418b49f930d5118ea7e566b9f1ac4bab08ee35946f95a3d9955306af511"
+    "sha256": "cfcc5418b49f930d5118ea7e566b9f1ac4bab08ee35946f95a3d9955306af511",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "84ad2b031e9d45303a5ba250435a40073c891bc696b111e0e4cf2ab594265c67"
   },
   {
     "source": "c-ares",
@@ -15,7 +20,12 @@
     "run": 49071867690,
     "conclusion": "success",
     "artifact": 16657699011,
-    "sha256": "2dccf9116c431fcd6e4096c8b23ee517c43501a3b02dfa08e2a38221be4a24cd"
+    "sha256": "2dccf9116c431fcd6e4096c8b23ee517c43501a3b02dfa08e2a38221be4a24cd",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "307b0ff70fd29653f7b53c465579ec11902780dffef1506ee869c53ac41a669c"
   },
   {
     "source": "libarchive",
@@ -24,7 +34,12 @@
     "run": 49071376760,
     "conclusion": "success",
     "artifact": 16658438218,
-    "sha256": "cf987f28b687cf89dbcef5e74a20c823cf10f5c4bfda4df8bf02762f61b866f6"
+    "sha256": "cf987f28b687cf89dbcef5e74a20c823cf10f5c4bfda4df8bf02762f61b866f6",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "90cc1fe8072822ffa0b8dc387631e171de1c2169a45d261dc5391b652130e504"
   },
   {
     "source": "libgit2",
@@ -33,7 +48,12 @@
     "run": 49071095964,
     "conclusion": "success",
     "artifact": 16657769039,
-    "sha256": "d36ac2dd7ae2f36a20775ba420e8e54edba740c5be81297dd89b41e822f3b998"
+    "sha256": "d36ac2dd7ae2f36a20775ba420e8e54edba740c5be81297dd89b41e822f3b998",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "cf86e3edab886962b20c8c82eb34ca9dcc52332df36666697fe5289f23ba3e89"
   },
   {
     "source": "libgit2",
@@ -42,7 +62,12 @@
     "run": 49071372995,
     "conclusion": "success",
     "artifact": 16658184013,
-    "sha256": "a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28"
+    "sha256": "a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "7d8fa81b0e41229f85fce1f0aba545be69cb16b3c71b4d990b6a0475d9e2c89a"
   },
   {
     "source": "libxml2",
@@ -51,7 +76,12 @@
     "run": 49071845398,
     "conclusion": "success",
     "artifact": 16658129829,
-    "sha256": "5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66"
+    "sha256": "5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "a644dac230de3977a98ee1e0e5ade9028d3ab0a9c39d86c5a31e0958ab799c77"
   },
   {
     "source": "poppler",
@@ -60,7 +90,12 @@
     "run": 49104520706,
     "conclusion": "success",
     "artifact": 16673120288,
-    "sha256": "47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21"
+    "sha256": "47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21",
+    "platformCommit": "eb3febae155ced29c6094c54ccf500405c74ad2d",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "645534198810e04c349d91e0cb459e2642a1d6598238cdbb68b410e282285196"
   },
   {
     "source": "poppler",
@@ -69,7 +104,12 @@
     "run": 49104513972,
     "conclusion": "success",
     "artifact": 16673061964,
-    "sha256": "452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2"
+    "sha256": "452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2",
+    "platformCommit": "eb3febae155ced29c6094c54ccf500405c74ad2d",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "cb81f2ef85c73bd79e4abdc4d813c50559ad340d05c992107fc1157b98c155da"
   },
   {
     "source": "poppler",
@@ -78,7 +118,12 @@
     "run": 49071849521,
     "conclusion": "success",
     "artifact": 16659590499,
-    "sha256": "aeaf4a8fcbb0d5cb2b0980cd09d0fcf566d8a9f108aff6f1923da079b0ef5edd"
+    "sha256": "aeaf4a8fcbb0d5cb2b0980cd09d0fcf566d8a9f108aff6f1923da079b0ef5edd",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "adef6c53171741504a41fa0ec59fc69392c5ccf26c83f42baf0dd2e2bc8a9d2f"
   },
   {
     "source": "tiff",
@@ -87,7 +132,12 @@
     "run": 49081658157,
     "conclusion": "success",
     "artifact": 16662508284,
-    "sha256": "6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598"
+    "sha256": "6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598",
+    "platformCommit": "9e7716478bc555f933760ba263037b832fc5df6e",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "bf7433986e93bc36c7340f7319accba60ce621685a6ae38c0dd7bb224e208a0f"
   },
   {
     "source": "tiff",
@@ -96,7 +146,12 @@
     "run": 49071861821,
     "conclusion": "success",
     "artifact": 16658478265,
-    "sha256": "069e68c385c9981f7df0cc44627aef3fa5903fe4ce56951e5705bddee2dd4a03"
+    "sha256": "069e68c385c9981f7df0cc44627aef3fa5903fe4ce56951e5705bddee2dd4a03",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "1b76d5ce85e8730f1695a13325d29823ba031435b60a8556325e6e3d6b1aa32f"
   },
   {
     "source": "tiff",
@@ -105,7 +160,12 @@
     "run": 49071853680,
     "conclusion": "success",
     "artifact": 16658736178,
-    "sha256": "ca22dbf9d5855514bedafecc75cafd5a41a9dd2184586646ed928b126fe1e845"
+    "sha256": "ca22dbf9d5855514bedafecc75cafd5a41a9dd2184586646ed928b126fe1e845",
+    "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "925428d0862195120466a0a369cafafe54c465eb6a9197aacab4c727c70c3c7a"
   },
   {
     "source": "libpng1.6",
@@ -116,6 +176,11 @@
     "artifact": 16689688944,
     "sha256": "e10554cbee927b10bbf31519c5f8e4cb4c825b36571c4627b07b4055f734fc56",
     "comparison": "libpng-focal-49146525506.json",
-    "references": "libpng-focal"
+    "references": "libpng-focal",
+    "platformCommit": "8a8ab510a57080bcdbbc709c1514a279b5a2e613",
+    "attempt": 1,
+    "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "scopeSha256": "97c53f57c51fb8a458149d3ec57dd7ca02f821fdf595f6e25b70140f9e969156"
   }
 ]

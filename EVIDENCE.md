@@ -2,6 +2,8 @@
 
 ## Package verification update · 13 December 2026 UTC
 
+The [independent execution records](evidence/independent-verification.json) retain the reviewed Platform revisions, runner and policy hashes, paired image IDs and report digests. The [standard](docs/independent-verification.md) explains the trust boundary and read-only replay. Focal libpng records an inconclusive original and no candidate security or scanner confirmation. No security workflow was rerun for this audit.
+
 The [review pins](verification/reviews.json) identify all 13 verification-only runs and their artifact IDs and SHA-256 digests. The [catalogue snapshot](site/verification-status.json) binds the results to recipe revisions and patch hashes. Twelve runs include both installed phases and independent scanner confirmation. The remaining [hold](verification/holds.json) preserves the inconclusive Focal libpng result. [Four public descriptors](evidence/vendor-references/libpng-focal/references.json) support the [upstream comparison](docs/verification-status.md#public-comparison-without-a-subscription) only.
 
 The [retained results](evidence/verification-update-20261213.json) distinguish the package pushes, isolated Platform checks and public-client evidence. Earlier entries below preserve the investigation history.

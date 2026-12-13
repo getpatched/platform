@@ -1,5 +1,7 @@
 # GetPatched operations runbook
 
+First run `python3 -B scripts/verification_status.py --check` and read the [independent verification standard](independent-verification.md). The command checks retained decisions offline. Keep any reported hold in effect.
+
 Before retrying a package verification, [check the hold register and retry criteria](verification-status.md#retry-decision). A held revision stops before the expensive build. Do not rerun an older workflow to bypass the decision.
 
 ## Current state — 11 December 2026

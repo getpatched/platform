@@ -1,0 +1,388 @@
+{
+  "schemaVersion": 1,
+  "targets": [
+    {
+      "source": "brotli",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071872235,
+      "rowSha256": "8c1cb17793c5fe1824c1f48e3e17001fe6cb83358d4bf992901447a9222abaff",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "84ad2b031e9d45303a5ba250435a40073c891bc696b111e0e4cf2ab594265c67",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:619ec213e6c11f74644df5826781bf1b60d5ac5530698b0521176fe11b73cfe5",
+        "patched": "sha256:f052a086143639addfdba325ae72f470b55df6354b9090eb057ea4ee3b5b4119"
+      },
+      "primary": {
+        "id": "8e8884da493249968cd54d63bf4f91b1",
+        "baseline": "50e6f49c8423c51a7c3d554960c823aa354ee74cbcff0156c53f49011882f18d",
+        "patched": "db1a6506c7dc9367afc6d75f15f9f33599c731450921a62334de30cd9184d69d"
+      },
+      "scanner": {
+        "id": "aaa65ee6d52a426cae1b15a4052d2f9e",
+        "baseline": "08ed7cf365e15a8bc7502f486b08863faba1bf2e7222a02c3e94468bfd4ff704",
+        "patched": "5bf2dcafcf1cb38f1dbd559d89d5878764ac9c5258c0f4be7b45c220acae0dd8"
+      },
+      "scans": {
+        "before": "16fecf2d6da5227e1e37ea930b74221ac9940316d539e3245ac03cd71804ce8e",
+        "after": "86829714b45b97718ddaa228732c285121d163425cfdb5961fea98f3a3af3a7d"
+      }
+    },
+    {
+      "source": "c-ares",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071867690,
+      "rowSha256": "47d4aef0a9c10c4522e10afc40bba7de99034222f60974cbfda5cc660d20f601",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "307b0ff70fd29653f7b53c465579ec11902780dffef1506ee869c53ac41a669c",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:c636258b396bee84db75ecabe35ff0e7428e0eb1b767cdc11f733540c38e7d73",
+        "patched": "sha256:5b256c0f648a3cc4eacedbcbdbcdb75acc01b2a728ec8add485fe14a1bdf2940"
+      },
+      "primary": {
+        "id": "7966139b53af46a795af2ad7c95d63e7",
+        "baseline": "8435035b573f947b3f0521395e4a8bf08e295c483380880f81e2b6cadaaead56",
+        "patched": "6fcce5450bae58ed75f5ee8ca5df258a24fea919d653d1e0a547145595b1d6a1"
+      },
+      "scanner": {
+        "id": "24573504d9f74f11a2c509f9e9deacda",
+        "baseline": "1ad55e42d90fafe386cf513a250d7c9eaafb01b33c7c37fffe8a50e3621eed92",
+        "patched": "7a362a6806f09725b379fe8d1b0e33fcb33a109b6ed50fc59f01aa885d975336"
+      },
+      "scans": {
+        "before": "b51f98558ff10cd3be88a592dd159e29d86a4eef9ddc6459abbbbd0e0b8b8f1d",
+        "after": "a246e7e6888c43b9256c175ee0dc900e65f657953240c59e4502017096ed2087"
+      }
+    },
+    {
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071376760,
+      "rowSha256": "e6ebded2d9bc12bb85fe50916ea5c08923775e82c68bc5c83578aad2e5a8ce5a",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "90cc1fe8072822ffa0b8dc387631e171de1c2169a45d261dc5391b652130e504",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:13d851c8b54a34cb6a88e70665b9a84cf47365d0b1df5ceb4552f2ef64f94646",
+        "patched": "sha256:5814eab63e91a7cca65aed9ee15cadbba21ae75839f5c6648ec4670aeb242023"
+      },
+      "primary": {
+        "id": "055a043ea2ad480fb3c71262cc4a991a",
+        "baseline": "58ef8eb4b7311e0cd9674942e0d5bb905a7c3c73d6040ac6da91a5622cd48332",
+        "patched": "ff103162da91ea502895bbb2b4c14f6e0ea6e3d6e796baefb771a6db9a351780"
+      },
+      "scanner": {
+        "id": "b99abb5b55204f889153d2e51e2c0958",
+        "baseline": "a6053b6ab54d66a15ec3539b45497a65771cf87aa2992e83b80dc5b82afda151",
+        "patched": "3e2013d72b0778b745c2b5209962fc7fdec05f6961f8a0e21b79ad895551374d"
+      },
+      "scans": {
+        "before": "d2ffd5f5c55062a64333a3dfbca9dff42d97882d6eb058124736e730e2fe3909",
+        "after": "6afb495c4d9a4f6db041d57749c4320bec4a0c1b6f16ef88f808f7212a9e538a"
+      }
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071095964,
+      "rowSha256": "45460c6e0f6dc97115bdcb6bb372b7347cf44ffc9b57d097edcd158fbef504a6",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "cf86e3edab886962b20c8c82eb34ca9dcc52332df36666697fe5289f23ba3e89",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:d21b3145afd628413358b826676381c321037360c5b4a1d6be2da1229dea36e1",
+        "patched": "sha256:20dfc80dcda8207ef16c059567bff328ff3d1dad1c917e1d94290586908c87d9"
+      },
+      "primary": {
+        "id": "f37d8983ff094ff5baa9273a4ee80c4c",
+        "baseline": "7dcaaeccf3ae1f86024b9f5c43c47188fb190fdf77bf46ac0ae2c92404221dff",
+        "patched": "44146ad9cc41040de3fc54ac708b890251310bc759b388815d30bb9616e9f257"
+      },
+      "scanner": {
+        "id": "e8ac087870514355aba8bb9faa16a389",
+        "baseline": "7b8307ca61657e65338e09ad3a70ca8574d057fd03fcf111e5197f8719ed470e",
+        "patched": "791031ec0069b047d48f0df728494eb58b1837ec06549d96c4d06dd4dbfff6f7"
+      },
+      "scans": {
+        "before": "25110a619f26bc9eea4b4ad4b79ce8a1b31fc4f4fe552a6569755ef58bd19ce1",
+        "after": "a979a343d12e404368a23301820398a8665727f63064cb9c8d31d0ec0902d483"
+      }
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "run": 49071372995,
+      "rowSha256": "d191a049774d8a83550d84a23fef31614216e069606b61eb9b24c9a48b60f18c",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "7d8fa81b0e41229f85fce1f0aba545be69cb16b3c71b4d990b6a0475d9e2c89a",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:f6ba3e6d70a19cfa99e7113bfc5577b8a2d898e10a36b8236e0abf9655bd717e",
+        "patched": "sha256:91ddac70ff47408dd8d626be0c7d3bff5e8b7abbbe8c50c0847efbbfdce758b3"
+      },
+      "primary": {
+        "id": "d5d75d812fa34b9090f3e1ba8c6acc35",
+        "baseline": "53b185101593efdbe7aed33f62d1572b99659b6a376613d4645898cc2bfb4df2",
+        "patched": "106affb91479e518fab4dda22cb7d342e6c7e3be8475d10ef07a5b85427dce0f"
+      },
+      "scanner": {
+        "id": "8520a79d85134f39b3397a623d25a44f",
+        "baseline": "29a2bb21e034d6d31a6cd158db3aa7b2a52a0783fb2fcf20259bfce701a2b0d5",
+        "patched": "afc3f6b523ec8af0af6996e07a1e2fc466a8afecc71e08a9147d293a0bec1b71"
+      },
+      "scans": {
+        "before": "f8b651029df49a10336fd5270948fbfcc3689421252afba0a2156436bba3c971",
+        "after": "c462a6b1a410a56b264352dc96f913bf65d49e277d9e60d4a98b165a77cf3f07"
+      }
+    },
+    {
+      "source": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071845398,
+      "rowSha256": "167db42fbc4073a66dd3a9ae665ae1d43fe10f91a6321dc40584ea983dc26aab",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "a644dac230de3977a98ee1e0e5ade9028d3ab0a9c39d86c5a31e0958ab799c77",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:e45f53702e16a7bcd9193ae6ac357005831d45a37ef67d3e6759e9ec790a4652",
+        "patched": "sha256:0d229251c95be2874be159639dc37a8d6d091b7c3d95f6d32ca37323e596856b"
+      },
+      "primary": {
+        "id": "978b24742adc403c99b11758f91534a4",
+        "baseline": "97ac16d5f5226b13f58bfb29d39cd68c1f1046335831a64f302890f7033a1bf1",
+        "patched": "25d464b2171cd84d3548fe59e24cdbc8ebd7fabe8d538d944321e317a118036e"
+      },
+      "scanner": {
+        "id": "fd3632a3249947dc85d38631e8eb63e9",
+        "baseline": "b2c6c196cf464f27d031ccedb780495d06f4c7444cf8c9aa5062763c7f8e7dfd",
+        "patched": "3c4e5774c2375b7c4d6efd284487a701a676b618e3d67e186727fc6727e204c8"
+      },
+      "scans": {
+        "before": "9cb01bbc4f640d31d97d3c2b94c62b969cb97c2286ce7222c8dd68abcb1ad091",
+        "after": "42926797f4fd986a63bc1298060dcb6f8353c78cc173945d6f212474d09bc7ec"
+      }
+    },
+    {
+      "source": "poppler",
+      "target": "debian-bookworm-amd64",
+      "run": 49104520706,
+      "rowSha256": "7740759070b7a08d3cd3d33f390015e9f13f8889b800523d1877c2dd03b3c2f0",
+      "platformCommit": "eb3febae155ced29c6094c54ccf500405c74ad2d",
+      "attempt": 1,
+      "scopeSha256": "645534198810e04c349d91e0cb459e2642a1d6598238cdbb68b410e282285196",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:4b1aefdab9a43d92359cb88a37f06327584201b5c15053ab3c647d001e82cd1c",
+        "patched": "sha256:a8d3b9f5e89ce29cf2bbdd5eef92aa6e535ffed3bd4a95e268b673f52abfa816"
+      },
+      "primary": {
+        "id": "b9ac60903149451f8635dda5d3ce0e17",
+        "baseline": "befe6a6aeb4c4d7778728a4655bab39f5fff12b65fdac430d95ca14357996f5d",
+        "patched": "e37d1e7debf8f0f5e7be711bc012d72e0c938df57dd35337c9f3eea4591d4fc1"
+      },
+      "scanner": {
+        "id": "14a90db8a8aa43d9b1c890bcaa2c9cad",
+        "baseline": "5bf8d28e000da93ab6cd07cce4b82c32d37f90a8f40ff874d187b1045d7e94cd",
+        "patched": "15149dd3277845b62dd4686cfd647659fda7bc109b012555944ab86c844d93a4"
+      },
+      "scans": {
+        "before": "29e3ed5e1d74e05fe3f418567dfb5cee60ed19ef62fd9420e7d545cae528fcc7",
+        "after": "5dc12dba563b02ac978fe3512971078e1d6b30a8b84e29d4bf2ef9b840d51f58"
+      }
+    },
+    {
+      "source": "poppler",
+      "target": "debian-trixie-amd64",
+      "run": 49104513972,
+      "rowSha256": "c1afb5a978c4e706d8d212b1432afb2d685a3ab717e39535dbdf5e2576326f3c",
+      "platformCommit": "eb3febae155ced29c6094c54ccf500405c74ad2d",
+      "attempt": 1,
+      "scopeSha256": "cb81f2ef85c73bd79e4abdc4d813c50559ad340d05c992107fc1157b98c155da",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:f506739d30ca3a31fcbee3e3d3bf45aaaf98144f10ad2f6733bef2eefde735e9",
+        "patched": "sha256:a14f8bb5ad9eaa111a41de91015e8666c87076afd69c93a7120ba341a12ebcd3"
+      },
+      "primary": {
+        "id": "85156013a9b64cfb91ba14e9ec835ea3",
+        "baseline": "daefc04aad31c04a8920c8167e8209ec8b11a95626a1855e46ea5732a72a47a8",
+        "patched": "ac8f876ea40756d04018ddedcb789ff8387feaa93e33bbee3d203c9bc122431e"
+      },
+      "scanner": {
+        "id": "dca2eaec957446a28ae6f76b2f282371",
+        "baseline": "ca8c0312807fb7a5ca98903ce7225bb61d56336a58a7a1f467c37a167d6d7b4f",
+        "patched": "9feab8eb70268f56095e4a5634d69e2c1181798faebf9a531105947556d71fc6"
+      },
+      "scans": {
+        "before": "da51e16f86c2fcdfe74cb41066fee67aa689c558baacaaeae2a2067cc61c8e9f",
+        "after": "a47bd6ea3837a83ef3c9047f887a807735d2749025fb25b84f72d0df2f49a884"
+      }
+    },
+    {
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071849521,
+      "rowSha256": "6adca7520f461fb4a2f42cb928f7f4efb24571a190a92b005560d0bad198f750",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "adef6c53171741504a41fa0ec59fc69392c5ccf26c83f42baf0dd2e2bc8a9d2f",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:3e80b3ffe6f1af83d4b8dc80b4dd44078bca88aca90a322cf055aa6c1ecbc147",
+        "patched": "sha256:5e9737bbe313bee918be0d9bdcdc8e1e4bd9a0f2d07bf26a02b50e865f10a2be"
+      },
+      "primary": {
+        "id": "aeea69dd998e438898805ed33133016f",
+        "baseline": "1a714cb35fb3931a573b2ef42ef31f3e902f94f3e751d4ae1a475c8f48f192a9",
+        "patched": "df2f5bdc13167c490cf7519b3edb9cc9d6ecd6bac1cdb7c6cae2b5d11f3f45c5"
+      },
+      "scanner": {
+        "id": "3ad62300a0894904909bb7bc1cc444df",
+        "baseline": "ef4b37ad8873d7175b458ad53100d30f93d7ae65e958cbce176a53b3fa6ad861",
+        "patched": "0fb29ae9425256c0723a343ef8479e23ef57f067b81fc2721238a326bcc05774"
+      },
+      "scans": {
+        "before": "b07685dca9842cc5e62ad86f2b2c610cacfbac5539831ec01c19fc4a2e9dade8",
+        "after": "aac2bf2de8178321d597c058d7bc0ef8f88799f3e3644da4243fe4436bb60a6a"
+      }
+    },
+    {
+      "source": "tiff",
+      "target": "debian-bookworm-amd64",
+      "run": 49081658157,
+      "rowSha256": "e2b3b6149fd22fb3456d61f19011e40e63dbb66d9bcf7d7338d9d71859ee1de8",
+      "platformCommit": "9e7716478bc555f933760ba263037b832fc5df6e",
+      "attempt": 1,
+      "scopeSha256": "bf7433986e93bc36c7340f7319accba60ce621685a6ae38c0dd7bb224e208a0f",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:c055af6fecde18dc4cffbe1b178ac49e33883d9e7e387e43053d46508ce28762",
+        "patched": "sha256:8db346eb355754e9d2c9bed4fc5cf0230813dfcbb75f1df49dc6373410bc4276"
+      },
+      "primary": {
+        "id": "4ad10db1bfc443fea11da668c878aeb5",
+        "baseline": "2f39a05164749ed67b1bbf637f4eedaf888b899072ce8698f6455713a3c7e7b5",
+        "patched": "dc10cbb86d33db1ebbf4637f124fa2b02ef384bf4fbe9d00db00cc08fc0ce774"
+      },
+      "scanner": {
+        "id": "a743538a48864d16bf30136e8459f4a1",
+        "baseline": "96a6d0752c75baa8f6e4002c5853391d2717326ac66283c789cb4a33eb1d6098",
+        "patched": "c965c14ce3dd0494305e97622962955233c708cba230e88bcd6b1da941d99831"
+      },
+      "scans": {
+        "before": "9d33a48b6e53dffe0806e7282aedf3ac4babc4d922d287fb4f470b1f217f8328",
+        "after": "8fadbd8b074cc8455b511094801caec12a87134e1f79d93e6866ced905cb4c34"
+      }
+    },
+    {
+      "source": "tiff",
+      "target": "debian-trixie-amd64",
+      "run": 49071861821,
+      "rowSha256": "d36422a7f919a282db88bf4e42e958e0346fba4184f2cc82512de60034f294d5",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "1b76d5ce85e8730f1695a13325d29823ba031435b60a8556325e6e3d6b1aa32f",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:d60d970e511cf81f21674835314187ba7bc700bf142bcb7e263266fc1b77b50c",
+        "patched": "sha256:b16dfbea068872a6c08432af313d000d51164a407fd64f1b681d07212a23f77d"
+      },
+      "primary": {
+        "id": "398779446d52441a873977c8e5909740",
+        "baseline": "16a1e0f5648d5ffa5fe081d6e1aceec65297852fde97eb9e03f668e739fba3c8",
+        "patched": "f64849c87cff40a464c95f1d89ecb34e2bd4be2c3946b1431e29cc3b050c05fc"
+      },
+      "scanner": {
+        "id": "af392e0ef1a949a4aea6c0cf56526ea0",
+        "baseline": "82bae3c2a0a5bbad36021533ce40bc599caea69833ccb4af40cc86437b7cfe2d",
+        "patched": "ef841df92cc76550a28b279d29e727d5c603c737e56f3da27f332c06196c0fae"
+      },
+      "scans": {
+        "before": "ca5da9e308448117d24e3b6b533b5a5a69f734391ecf2f4677ee7beb80b79f69",
+        "after": "f39118a135c3a4e3a6e5170cfac7d75125161d4dc71b3c89a430711beeba33a0"
+      }
+    },
+    {
+      "source": "tiff",
+      "target": "ubuntu-focal-amd64",
+      "run": 49071853680,
+      "rowSha256": "e81da91dfc19c446f4cf9385114dc9da08b4e8d4e8f0a5809ea77cf6c419db9b",
+      "platformCommit": "0c85c9296f778165ce641c2ab98c491e81a9fa18",
+      "attempt": 1,
+      "scopeSha256": "925428d0862195120466a0a369cafafe54c465eb6a9197aacab4c727c70c3c7a",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "confirmed",
+      "images": {
+        "baseline": "sha256:4b64ba6d1cf8d26bfeb809ed02ee45d33936b8511c479053f079be6d962aed2e",
+        "patched": "sha256:b799a963f97075f74dfb149a5c6f38ee90c9d15dfebc55a38eba371b28eca7df"
+      },
+      "primary": {
+        "id": "719363a2bb104b73ac4f75a5470857fb",
+        "baseline": "80035e0a0ea5e2476437f73652fd395fbf35e76efaa86e2280d4d252c4b283ea",
+        "patched": "88324b9e7adf183ca35b5f3148bbb008c191a3c400177fbb1e1a6524803395ff"
+      },
+      "scanner": {
+        "id": "85676d12a50b45a9b08b741ceb96be80",
+        "baseline": "52db9d4bd6099955591b41df515b8cc35389645dbcc8aec08a5d62790a9efacc",
+        "patched": "d1741cca2864331a661a0077dbcfd44c2a1bd3aaa32d5a410d4268c09582978e"
+      },
+      "scans": {
+        "before": "70884cebaba216f653910656190cab094fa8392c89ba96ad62989fe4fa5d8411",
+        "after": "3d7e5657ab7e8445fbf44962115d536618ecacb94261d51da0e3a712fc0b1c51"
+      }
+    },
+    {
+      "source": "libpng1.6",
+      "target": "ubuntu-focal-amd64",
+      "run": 49146525506,
+      "rowSha256": "424f7a2578234b87d6df819c59a6ba61a17e7ff7d22d9be23f711eaea24bc682",
+      "platformCommit": "8a8ab510a57080bcdbbc709c1514a279b5a2e613",
+      "attempt": 1,
+      "scopeSha256": "97c53f57c51fb8a458149d3ec57dd7ca02f821fdf595f6e25b70140f9e969156",
+      "policySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "decision": "incomplete",
+      "inconclusiveBaseline": [
+        "CVE-2025-65018"
+      ],
+      "primary": {
+        "id": null,
+        "baseline": "1f81966a0ecdb225b94d947dc87a8fc5ec7dc29f02259de568d306c9d1cb76b3",
+        "patched": null
+      },
+      "scanner": null,
+      "images": null,
+      "scans": null
+    }
+  ]
+}

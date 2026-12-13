@@ -2,6 +2,8 @@
 
 ## Package verification update · 13 December 2026 UTC
 
+The [independent verification standard](docs/independent-verification.md) now records two distinct installed executions on the same pair of images for each of the 12 passing targets. Replaying all 13 saved archives confirmed the existing count. Ubuntu Pro and vendor-private QA are unnecessary. Focal libpng still lacks the required installed evidence.
+
 **12 security verified · 1 build validated · 13 reviewed.** Focal libpng remains on hold. [Check the stop rule before retrying](docs/verification-status.md). Public Jammy and Bullseye descriptors match its upstream archive. Patch equivalence and installed security outcomes remain separate questions. The [catalogue](https://getpatched.dev/#catalogue) reports verification separately from release policy.
 
 This update supersedes the earlier rollout totals below. See [retained evidence](EVIDENCE.md#package-verification-update--13-december-2026-utc).

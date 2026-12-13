@@ -1,25 +1,17 @@
 """Build the display-only status snapshot from reviewed verification archives."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import re
 import zipfile
 
+from independent_evidence import RECORDS, check_verdicts, collect, digest, require, scope_hash, validate_record
+from platform_policy import package_target_policy, target_profile
 from vendor_reference import check as vendor_check
 from verification_hold import ROOT, holds
 
 OUTPUT = ROOT / "site/verification-status.json"
 PINS = ROOT / "verification/reviews.json"
-
-
-def digest(data):
-    return hashlib.sha256(data).hexdigest()
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 def native_ok(tests):
@@ -60,18 +52,6 @@ def build_level(report, previous):
                 and {p["package"]: p["debSha256"] for p in before["installed"]} == after["debSha256"],
                 "Installed packages or loaded library changed")
     return "build-validated"
-
-
-def check_verdicts(reports, phase, version, cves):
-    require(len(reports) == 2 and len({r["verificationId"] for r in reports if r["verificationId"]}) == 2,
-            "Missing independent scanner confirmation")
-    for result in reports:
-        require(result["phase"] == phase and result["installedVersion"] == result["expectedVersion"] == version
-                and result["passed"] is True and cves
-                and {c["cve"] for c in result["checks"] if "cve" in c} == cves
-                # The runner owns each baseline expectation, including expected timeouts.
-                and all(c["passed"] is True for c in result["checks"]),
-                "Incomplete installed security evidence")
 
 
 def verify_success(read, row, cves):
@@ -126,9 +106,16 @@ def partial(row, pin, originals, baseline):
             row["level"] = "vendor-corroborated"
 
 
-def required_scope(pin):
-    policy = json.loads((ROOT / "packages.json").read_text())
-    target = policy["packages"][pin["source"]]["targets"][pin["target"]]
+def reviewed_target(pin, policy=None):
+    if policy is None:
+        policy = json.loads((ROOT / "packages.json").read_text())
+    profile = target_profile(policy, pin["target"])
+    return dict(package_target_policy(policy, pin["source"], pin["target"]),
+                distribution=profile["distribution"], release=profile["codename"], architecture=profile["architecture"])
+
+
+def required_scope(pin, policy=None):
+    target = reviewed_target(pin, policy)
     return set(target["targetCves"]) | set(target.get("followUpAssessments", {}))
 
 
@@ -163,7 +150,7 @@ def extract(pin, archive):
             row["level"] = "security-verified"
         else:
             partial(row, pin, [f for f in src["sourceFiles"] if f["role"] == "upstream-source"], baseline)
-    return row
+        return row, collect(row, z, src, policy, reviewed_target(pin), pin)
 
 
 def reuse(pin, previous):
@@ -188,18 +175,28 @@ def reuse(pin, previous):
     return row
 
 
-def validate(snapshot):
+def validate(snapshot, records=None, policy=None):
+    if records is None:
+        records = json.loads(RECORDS.read_text())
+    if policy is None:
+        policy = json.loads((ROOT / "packages.json").read_text())
     pins = json.loads(PINS.read_text())
     targets = snapshot["targets"]
-    require(snapshot["schemaVersion"] == 1 and len(pins) == len(targets)
+    require(records["schemaVersion"] == snapshot["schemaVersion"] == 1
+            and len(records["targets"]) == len(pins) == len(targets)
             == len({(p["source"], p["target"]) for p in pins}), "Missing or duplicate review")
     locked = holds()
-    for pin, row in zip(pins, targets):
+    for pin, row, record in zip(pins, targets, records["targets"]):
+        validate_record(row, record, pin)
         require(all(row[k] == pin[k] for k in ("source", "target", "commit", "run", "artifact", "sha256", "conclusion"))
                 and re.fullmatch("[a-f0-9]{40}", row["commit"]) and re.fullmatch("[a-f0-9]{64}", row["sha256"])
                 and row["patches"] and all(re.fullmatch("[a-f0-9]{64}", p) for p in row["patches"]), "Invalid pin")
         hold = locked.get((row["source"], row["target"], row["commit"]))
-        require(row["checkedCves"] == sorted(required_scope(pin)), "Changed verification scope")
+        target = reviewed_target(pin, policy)
+        require(row["baseVersion"] == target["baselineVersion"] and row["version"] == target["packageVersion"],
+                "Reviewed package version changed")
+        require(record["scopeSha256"] == pin["scopeSha256"] == scope_hash(target)
+                and row["checkedCves"] == sorted(required_scope(pin, policy)), "Changed verification scope")
         if pin["conclusion"] == "success":
             require(not hold and row["level"] == "security-verified" and "pending" not in row, "Invalid pass")
         else:
@@ -208,18 +205,54 @@ def validate(snapshot):
                     and (not hold or row["run"] in hold["runs"]), "Invalid partial status")
 
 
+def summary(snapshot, records):
+    confirmed = sum(r["decision"] == "confirmed" for r in records["targets"])
+    print(f"{confirmed}/{len(records['targets'])} independently confirmed in reviewed evidence.")
+    locked = holds()
+    for key, entry in locked.items():
+        print("HOLD", *key, entry["reason"])
+    for row in snapshot["targets"]:
+        key = row["source"], row["target"], row["commit"]
+        if key not in locked and row["conclusion"] != "success":
+            print("INCOMPLETE", *key, "Review baseline evidence before any retry.")
+    print("Reporting only. See docs/independent-verification.md before dispatch.")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--archives", type=Path, required=True, help="Directory of RUN.zip files")
+    cli.add_argument("--archives", type=Path, help="Directory of RUN.zip files")
+    cli.add_argument("--check", action="store_true", help="Validate reviewed evidence without writing files")
     cli.add_argument("--reuse-from", type=Path, help="Clean checkout of a previously reviewed Platform revision")
     args = cli.parse_args()
+    if not args.archives:
+        if not args.check or args.reuse_from:
+            cli.error("Use --check alone or supply --archives")
+        result = json.loads(OUTPUT.read_text())
+        records = json.loads(RECORDS.read_text())
+        validate(result, records)
+        summary(result, records)
+        raise SystemExit(0)
     if args.reuse_from and args.reuse_from.resolve() == ROOT:
         cli.error("--reuse-from needs a separate reviewed checkout")
     result = {"schemaVersion": 1, "targets": []}
+    records = {"schemaVersion": 1, "targets": []}
     for pin in json.loads(PINS.read_text()):
         archive = args.archives / f"{pin['run']}.zip"
-        row = (reuse(pin, args.reuse_from) if args.reuse_from and not archive.exists()
-               else extract(pin, archive))
+        if args.reuse_from and not archive.exists():
+            row = reuse(pin, args.reuse_from)
+            prior = json.loads((args.reuse_from / RECORDS.relative_to(ROOT)).read_text())
+            matches = [r for r in prior["targets"] if r["run"] == row["run"]]
+            require(prior["schemaVersion"] == 1 and len(matches) == 1, "Missing prior independent review")
+            record = matches[0]
+        else:
+            row, record = extract(pin, archive)
         result["targets"].append(row)
-    validate(result)
-    OUTPUT.write_text(json.dumps(result, indent=2) + "\n")
+        records["targets"].append(record)
+    validate(result, records)
+    if args.check:
+        require(result == json.loads(OUTPUT.read_text()) and records == json.loads(RECORDS.read_text()),
+                "Archive replay differs from retained evidence")
+    else:
+        RECORDS.write_text(json.dumps(records, indent=2) + "\n")
+        OUTPUT.write_text(json.dumps(result, indent=2) + "\n")
+    summary(result, records)
