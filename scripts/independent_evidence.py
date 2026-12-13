@@ -58,6 +58,13 @@ def confirm_pair(row, policy, images, primary, scanner):
         def cases(report):
             return [(c.get("cve"), c.get("testId")) for c in report["checks"]]
         require(cases(primary[phase]) == cases(scanner[phase]), "Scanner checked different cases")
+    # Legacy cases omit testId in both phases. Candidate-only compatibility
+    # checks have no CVE and are still required to pass above.
+    def cve_cases(report):
+        return {c["cve"]: c.get("testId") for c in report["checks"] if "cve" in c}
+
+    require(cve_cases(primary["baseline"]) == cve_cases(primary["patched"]),
+            "Original and candidate checked different CVE cases")
 
 
 def confirm_scans(row, policy_hash, target, images, hashes, links, scans):

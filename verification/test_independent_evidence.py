@@ -41,6 +41,17 @@ class IndependentEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             confirm(self.rerun)
 
+    def test_candidate_cannot_switch_the_test_in_both_executions(self):
+        from independent_evidence import confirm_pair
+        for pair in (self.pair, self.rerun):
+            pair["patched"]["checks"] = [dict(cve="CVE-2025-12345", testId="other", passed=True)]
+        with self.assertRaises(ValueError):
+            confirm_pair(self.row, self.policy, self.images, self.pair, self.rerun)
+        for pair in (self.pair, self.rerun):
+            pair["baseline"]["checks"] = [dict(cve="CVE-2025-12345", passed=True)]
+            pair["patched"]["checks"] = [dict(cve="CVE-2025-12345", passed=True), dict(passed=True)]
+        confirm_pair(self.row, self.policy, self.images, self.pair, self.rerun)
+
     def test_scanner_reports_must_bind_the_observed_images_hashes_and_findings(self):
         from independent_evidence import confirm_scans
         import hashlib
