@@ -1,0 +1,3470 @@
+{
+  "dateUtc": "2026-12-13",
+  "scope": "Read-only production verification and disposable package tests. No production signing, staging, publication or deployment.",
+  "publicAccess": {
+    "observedAt": "2026-12-13T09:21:59.399748+00:00",
+    "indexes": {
+      "focal": {
+        "status": 200,
+        "sha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0"
+      },
+      "jammy": {
+        "status": 200,
+        "sha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e"
+      },
+      "bookworm": {
+        "status": 503
+      },
+      "trixie": {
+        "status": 503
+      }
+    },
+    "anonymousEarlyFocal": 401,
+    "anonymousDenials": {
+      "404": 5,
+      "401": 6
+    }
+  },
+  "protectedInventory": {
+    "run": "https://github.com/getpatched/platform/actions/runs/49092714734",
+    "observedUtc": "2026-12-13T09:27:57Z",
+    "currentUbuntuSnapshots": {
+      "focal": {
+        "public": 3,
+        "early": 4
+      },
+      "jammy": {
+        "public": 1,
+        "early": 1
+      }
+    },
+    "debianReleaseRecords": 0,
+    "sponsorWindows": {
+      "awaitingClock": 0,
+      "withinWindow": 1,
+      "due": 0,
+      "unrecognized": 0
+    },
+    "libxml2EarliestPublicUtc": "2026-12-14T07:11:05.031Z"
+  },
+  "libpng": {
+    "source": "libpng1.6",
+    "targetId": "ubuntu-focal-amd64",
+    "phase": "baseline",
+    "installedVersion": "1.6.37-2",
+    "expectedVersion": "1.6.37-2",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "passed": false,
+    "digest": "sha256:16606384accb8ab0ca9fa92ba304c4588bef07d2f36ed7fa61da3c99b756ba91",
+    "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013329877",
+    "observedChecks": 3,
+    "passedChecks": 2,
+    "unconfirmed": "CVE-2025-65018"
+  },
+  "signals": {
+    "run": "https://github.com/getpatched/actions/actions/runs/49092926508",
+    "digest": "sha256:200c2d0a92cc64c561424e5f1d0eb6f2a67b96331ca37218335ce86df3bc43bd",
+    "observations": [
+      {
+        "name": "poppler-fixture",
+        "url": "https://gitlab.freedesktop.org/api/v4/projects/poppler%2Ftest/repository/commits?path=unittestcases%2Fsome-text-pgp_signed.pdf",
+        "expected": "91ee031c882634c36f2f0f2f14eb6646dd542fb9",
+        "result": "unchanged",
+        "observed": "91ee031c882634c36f2f0f2f14eb6646dd542fb9"
+      },
+      {
+        "name": "poppler-signatures",
+        "url": "https://gitlab.freedesktop.org/api/v4/projects/poppler%2Fpoppler/merge_requests/1818",
+        "expected": "opened/75a284c552d57cda46f3d2caa66eaa04c2f38a6e",
+        "result": "unchanged",
+        "observed": "opened/75a284c552d57cda46f3d2caa66eaa04c2f38a6e"
+      },
+      {
+        "name": "libpng-issue",
+        "url": "https://api.github.com/repos/pnggroup/libpng/issues/755",
+        "expected": "closed/2026-01-02T12:39:56Z/9",
+        "result": "unchanged",
+        "observed": "closed/2026-01-02T12:39:56Z/9"
+      },
+      {
+        "name": "curl-disabled",
+        "url": "https://api.github.com/repos/curl/curl/commits?path=tests%2Fdata%2FDISABLED&per_page=1",
+        "expected": "cd47e92fdbfb09515fc6c0c1a0f8ad42a1b9e4f4",
+        "result": "unchanged",
+        "observed": "cd47e92fdbfb09515fc6c0c1a0f8ad42a1b9e4f4"
+      },
+      {
+        "name": "curl-gnutls",
+        "url": "https://api.ftp-master.debian.org/madison?package=gnutls-bin&s=trixie&f=json",
+        "expected": "3.8.9-3+deb13u4",
+        "result": "unchanged",
+        "observed": "3.8.9-3+deb13u4"
+      },
+      {
+        "name": "curl-http3-proxy",
+        "url": "https://api.ftp-master.debian.org/madison?package=nghttp2-proxy&s=trixie&f=json",
+        "expected": "1.64.0-1.1+deb13u2",
+        "result": "unchanged",
+        "observed": "1.64.0-1.1+deb13u2"
+      },
+      {
+        "name": "poppler-gpg",
+        "url": "https://api.ftp-master.debian.org/madison?package=gpg&s=trixie&f=json",
+        "expected": "2.4.7-21+deb13u1+b5",
+        "result": "unchanged",
+        "observed": "2.4.7-21+deb13u1+b5"
+      },
+      {
+        "name": "poppler-utils",
+        "url": "https://api.ftp-master.debian.org/madison?package=poppler-utils&s=trixie&f=json",
+        "expected": "25.03.0-5+deb13u4",
+        "result": "unchanged",
+        "observed": "25.03.0-5+deb13u4"
+      }
+    ]
+  },
+  "initialCurlPRRuns": [
+    {
+      "url": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321",
+      "head": "140f313e6330da49d98565454b7ed5bccf3b1355",
+      "conclusion": "failure",
+      "event": "pull_request",
+      "jobs": [
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151010335604",
+          "name": "package / Recipe validation",
+          "result": "success"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151010336684",
+          "name": "drift",
+          "result": "skipped"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151010412755",
+          "name": "package / Compare source tests (debian-trixie-amd64, openssl)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151010412764",
+          "name": "package / Compare source tests (debian-trixie-amd64, debug-memory)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151010412791",
+          "name": "package / Build and test (debian-trixie-amd64)",
+          "result": "failure",
+          "summaries": [
+            "TESTINFO: 135 tests were skipped due to these restraints:",
+            "TESTDONE: 1715 tests out of 1715 reported OK: 100%",
+            "TESTINFO: 138 tests were skipped due to these restraints:",
+            "TESTDONE: 1712 tests out of 1712 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%"
+          ]
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151010412812",
+          "name": "package / Compare source tests (debian-trixie-amd64, gnutls)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091977321/job/151016998816",
+          "name": "package / Package CI",
+          "result": "failure"
+        }
+      ],
+      "profiles": {
+        "gnutls": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:eb66751bbfc66e87c068a036819a7e78dff879477f9716017f702f103f1fbe41",
+          "artifact": "source-coverage-debian-trixie-amd64-gnutls-1",
+          "inputs": {
+            "recipeCommit": "364d5f65a3337d926b509f74bf4c98b006467039",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:b43aa4026b034d76cb67f8ab6bc927c1c2028709d0198fdcefeebe60aa77b1a3",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1711,
+              "skip": 124,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "harness": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1712,
+              "skip": 124,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "debug-memory": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:44c80d54ec9c85a1479cd149a6567d8c8f973b390cb6a627abfe26225576d22a",
+          "artifact": "source-coverage-debian-trixie-amd64-debug-memory-1",
+          "inputs": {
+            "recipeCommit": "364d5f65a3337d926b509f74bf4c98b006467039",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:e705afc2eaad914bc78c3603fb393c75b2255e67c30ee61da3af865874c3f828",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "openssl": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:6cf7a6b6225ea5fb01c2b1dbe45e1b888287f757a9391f04cb12ea87ea108727",
+          "artifact": "source-coverage-debian-trixie-amd64-openssl-1",
+          "inputs": {
+            "recipeCommit": "364d5f65a3337d926b509f74bf4c98b006467039",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:4af71e0cbfed5610c06b303b3b15a056f501a6d07b8a68f8c557097807abcfb1",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1714,
+              "missing": 86,
+              "disabled": 14,
+              "skip": 36
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1714,
+              "missing": 86,
+              "disabled": 14,
+              "skip": 36
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        }
+      }
+    },
+    {
+      "url": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417",
+      "head": "13b28546822230cbdd23d3b18863cbcb3fe6872c",
+      "conclusion": "failure",
+      "event": "pull_request",
+      "jobs": [
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151010326424",
+          "name": "package / Recipe validation",
+          "result": "success"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151010327642",
+          "name": "drift",
+          "result": "skipped"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151010379771",
+          "name": "package / Build and test (debian-trixie-amd64)",
+          "result": "failure",
+          "summaries": [
+            "TESTINFO: 135 tests were skipped due to these restraints:",
+            "TESTDONE: 1715 tests out of 1715 reported OK: 100%",
+            "TESTINFO: 138 tests were skipped due to these restraints:",
+            "TESTDONE: 1712 tests out of 1712 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%"
+          ]
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151010379791",
+          "name": "package / Compare source tests (debian-trixie-amd64, debug-memory)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151010379820",
+          "name": "package / Compare source tests (debian-trixie-amd64, openssl)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151010379836",
+          "name": "package / Compare source tests (debian-trixie-amd64, gnutls)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49091974417/job/151017370163",
+          "name": "package / Package CI",
+          "result": "failure"
+        }
+      ],
+      "profiles": {
+        "gnutls": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:22366b33dd07b3238689fc3f61f641b65dd8746f76da68d4fa2b93dff19b70ec",
+          "artifact": "source-coverage-debian-trixie-amd64-gnutls-1",
+          "inputs": {
+            "recipeCommit": "1f6d42f8e02a36ab62e68903edc0f36bf120577c",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:d45ac13c1a6b1827a2afb7302c948236db205e9811037fab209b6c297365faed",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1712,
+              "skip": 124,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1712,
+              "skip": 124,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "debug-memory": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:c92bfefa8b3852ad0d421aeb5f83c834c4f916ef72682471b63c15e18f9df8e7",
+          "artifact": "source-coverage-debian-trixie-amd64-debug-memory-1",
+          "inputs": {
+            "recipeCommit": "1f6d42f8e02a36ab62e68903edc0f36bf120577c",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:c818d565d4efbab0d2ffe1d9318656d5cc5a8eb35df104223afcc7d626b29e47",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "openssl": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:0aeb3654def9702fb1665cf692260472029513d36aefb7c310328a692ab71d90",
+          "artifact": "source-coverage-debian-trixie-amd64-openssl-1",
+          "inputs": {
+            "recipeCommit": "1f6d42f8e02a36ab62e68903edc0f36bf120577c",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:366822e0e4c53d148c3dd49a1d0a04c06049b802284b750d4dbe6d525fc7354d",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1714,
+              "missing": 86,
+              "disabled": 14,
+              "skip": 36
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1714,
+              "missing": 86,
+              "disabled": 14,
+              "skip": 36
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        }
+      }
+    }
+  ],
+  "initialWatchRun": {
+    "url": "https://github.com/getpatched/actions/actions/runs/49092926508",
+    "head": "e1d50098a937ee7bf1911e05058e0a556746edb5",
+    "conclusion": "failure",
+    "event": "workflow_dispatch",
+    "jobs": [
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013329877",
+        "name": "focal-libpng",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330050",
+        "name": "retry (curl, 140f313e6330da49d98565454b7ed5bccf3b1355, debian-trixie-amd64, native)",
+        "result": "failure",
+        "summaries": [
+          "TESTINFO: 135 tests were skipped due to these restraints:",
+          "TESTDONE: 1715 tests out of 1715 reported OK: 100%",
+          "TESTINFO: 138 tests were skipped due to these restraints:",
+          "TESTDONE: 1712 tests out of 1712 reported OK: 100%",
+          "TESTDONE: 9 tests out of 9 reported OK: 100%",
+          "TESTDONE: 9 tests out of 9 reported OK: 100%"
+        ]
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330054",
+        "name": "retry (poppler, cdd1dd2b0cb4a02b86d102fd61fcaa05f5e41d3a, debian-trixie-amd64, native)",
+        "result": "failure",
+        "nativeTests": 71,
+        "passed": 70,
+        "failure": "Qt6 TestSignatureBasics::testPgp(gpg), empty signer name"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330078",
+        "name": "retry (curl, 140f313e6330da49d98565454b7ed5bccf3b1355, debian-trixie-amd64, debug-memory)",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330089",
+        "name": "signals",
+        "result": "success"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330167",
+        "name": "retry (curl, 140f313e6330da49d98565454b7ed5bccf3b1355, debian-trixie-amd64, gnutls)",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330179",
+        "name": "retry (curl, 140f313e6330da49d98565454b7ed5bccf3b1355, debian-trixie-amd64, openssl)",
+        "result": "failure"
+      }
+    ],
+    "profiles": {
+      "openssl": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [],
+        "inventoryChanges": [],
+        "digest": "sha256:3ba2d680471542c3f85efd9d26c2dbb05ec2218c632031714fd5e287cfa0e0cc",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-openssl-1",
+        "inputs": {
+          "recipeCommit": "140f313e6330da49d98565454b7ed5bccf3b1355",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:83170947f60a153e9cc41606f4d6acf9d645c7a333d034f3b17f47b22157a349",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1714,
+            "missing": 86,
+            "disabled": 14,
+            "skip": 36
+          },
+          "reasons": {
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-debug-support": 9,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1714,
+            "missing": 86,
+            "disabled": 14,
+            "skip": 36
+          },
+          "reasons": {
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-debug-support": 9,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        }
+      },
+      "gnutls": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [],
+        "inventoryChanges": [],
+        "digest": "sha256:612733cf0733691014f0a58cbd873a9c206af81519db6b4c39563630edb06bc8",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-gnutls-1",
+        "inputs": {
+          "recipeCommit": "140f313e6330da49d98565454b7ed5bccf3b1355",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:bb1b18e799107a99bd79a1d7e32ff53a318893ffd60fa1e4890ad33cdad8ab19",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1712,
+            "skip": 124,
+            "disabled": 14
+          },
+          "reasons": {
+            "curl-lacks-debug-support": 94,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "curl-lacks-openssl-support": 3,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curlopt-cainfo-blob-is-not-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1712,
+            "skip": 124,
+            "disabled": 14
+          },
+          "reasons": {
+            "curl-lacks-debug-support": 94,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "curl-lacks-openssl-support": 3,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curlopt-cainfo-blob-is-not-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        }
+      },
+      "debug-memory": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [],
+        "inventoryChanges": [],
+        "digest": "sha256:a2fe69acbc66aab178b432ad8fcc49f26201cd711a7c9f2c400e1dd7b456c5aa",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-debug-memory-1",
+        "inputs": {
+          "recipeCommit": "140f313e6330da49d98565454b7ed5bccf3b1355",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:11bdbba2ffdea0ee22cdea243c380b9861ca00d0470c1a00e57b5071ec5377f8",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1808,
+            "disabled": 14,
+            "skip": 28
+          },
+          "reasons": {
+            "upstream": 14,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 2,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-ld-preload-support": 2,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-http-3-support": 4,
+            "curl-lacks-threaded-resolver-sup": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1808,
+            "disabled": 14,
+            "skip": 28
+          },
+          "reasons": {
+            "upstream": 14,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 2,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-ld-preload-support": 2,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-http-3-support": 4,
+            "curl-lacks-threaded-resolver-sup": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        }
+      }
+    }
+  },
+  "latestCurlPRRuns": [
+    {
+      "url": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689",
+      "head": "6bac3352f99a45fd6e4fb82668ba876157254fdc",
+      "conclusion": "failure",
+      "event": "pull_request",
+      "jobs": [
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025092855",
+          "name": "package / Recipe validation",
+          "result": "success"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025094588",
+          "name": "drift",
+          "result": "skipped"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025142003",
+          "name": "package / Compare source tests (debian-trixie-amd64, debug-memory)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025142038",
+          "name": "package / Build and test (debian-trixie-amd64)",
+          "result": "failure",
+          "summaries": [
+            "TESTINFO: 135 tests were skipped due to these restraints:",
+            "TESTDONE: 1715 tests out of 1715 reported OK: 100%",
+            "TESTINFO: 138 tests were skipped due to these restraints:",
+            "TESTDONE: 1712 tests out of 1712 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%"
+          ]
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025142077",
+          "name": "package / Compare source tests (debian-trixie-amd64, gnutls)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025142092",
+          "name": "package / Compare source tests (debian-trixie-amd64, direct-ipv4)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151025142195",
+          "name": "package / Compare source tests (debian-trixie-amd64, openssl)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096645689/job/151029005273",
+          "name": "package / Package CI",
+          "result": "failure"
+        }
+      ],
+      "profiles": {
+        "debug-memory": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:d690f472a0e41de360eb8359bf30d5ee444109ebf66b374c6dc9d71f42d7cd9a",
+          "artifact": "source-coverage-debian-trixie-amd64-debug-memory-1",
+          "inputs": {
+            "recipeCommit": "3bdb1e991061d0180abfdf98869b936410d78106",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:b053d34eb5f43022ae295d32267a4d6df406fbb791ea677b501fea513d41a791",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "openssl": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:8b707d0803973a5cc8f7a4c698c65d82ac7a2068263f8292872f3b7ee6590d8c",
+          "artifact": "source-coverage-debian-trixie-amd64-openssl-1",
+          "inputs": {
+            "recipeCommit": "3bdb1e991061d0180abfdf98869b936410d78106",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:4b6847a6d463f0e0d797755829746a37d22620959e1059b466e32d70fca18069",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1714,
+              "skip": 121,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "harness": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1715,
+              "skip": 121,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "gnutls": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:3df0074a12f990bdc4180ce88ac8db1ca48975d79b6b578ff92168763b65f741",
+          "artifact": "source-coverage-debian-trixie-amd64-gnutls-1",
+          "inputs": {
+            "recipeCommit": "3bdb1e991061d0180abfdf98869b936410d78106",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:c96e26a46afd215f062f9a8f95ff22e730f85844771973927dc5061a33c657bc",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1711,
+              "skip": 124,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "harness": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1712,
+              "skip": 124,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "direct-ipv4": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:8c90cf07094b9ef58b5047ac27638205ca76a9d3dba8d9c7253cdabb2881ae11",
+          "artifact": "source-coverage-debian-trixie-amd64-direct-ipv4-1",
+          "inputs": {
+            "recipeCommit": "3bdb1e991061d0180abfdf98869b936410d78106",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:85223bcec491e7a2b19a0060f0fb4e70a6836b0b9e1c78797b896f20ffb61a2a",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1471,
+              "skip": 363,
+              "disabled": 14,
+              "fail": 2
+            },
+            "reasons": {
+              "truncated-reasons": 305,
+              "curl-lacks-ipv6-support": 9,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "harness": 2,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-proxy-support": 9,
+              "curl-lacks-idn-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 3,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510",
+              "445"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1472,
+              "skip": 363,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "truncated-reasons": 305,
+              "curl-lacks-ipv6-support": 9,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-proxy-support": 9,
+              "curl-lacks-idn-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 3,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-lacks-ech-support": 2,
+              "harness": 1,
+              "curl-has-threaded-resolver-suppo": 1
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "445"
+            ]
+          }
+        }
+      },
+      "coverageAcrossProfiles": {
+        "baseline": {
+          "passedInAnyProfile": 1816,
+          "uniqueToDebug": 97,
+          "uniqueToDirect": [
+            "375",
+            "959",
+            "960",
+            "961",
+            "1454"
+          ],
+          "uncovered": {
+            "307": {
+              "debug-memory": "openssl-engine-not-supported",
+              "openssl": "openssl-engine-not-supported",
+              "gnutls": "curl-lacks-openssl-support",
+              "direct-ipv4": "openssl-engine-not-supported"
+            },
+            "320": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "321": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "322": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "323": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "324": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "472": {
+              "debug-memory": "curl-lacks-unicode-support",
+              "openssl": "curl-lacks-debug-support",
+              "gnutls": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons"
+            },
+            "594": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "836": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "882": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "938": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1182": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1184": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1209": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1211": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1307": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1316": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1512": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1703": {
+              "debug-memory": "curl-lacks-unicode-support",
+              "openssl": "curl-lacks-unicode-support",
+              "gnutls": "curl-lacks-unicode-support",
+              "direct-ipv4": "curl-lacks-unicode-support"
+            },
+            "1801": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "2033": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2043": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "2070": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2079": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2087": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2102": {
+              "debug-memory": "curl-lacks-override-dns-support",
+              "openssl": "curl-lacks-override-dns-support",
+              "gnutls": "curl-lacks-override-dns-support",
+              "direct-ipv4": "curl-lacks-override-dns-support"
+            },
+            "2500": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support"
+            },
+            "2501": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "curl-lacks-debug-support",
+              "gnutls": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons"
+            },
+            "2502": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "failed-starting-http-3-server",
+              "gnutls": "failed-starting-http-3-server",
+              "direct-ipv4": "curl-lacks-http-3-support"
+            },
+            "2503": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support"
+            },
+            "3023": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "3024": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "4000": {
+              "debug-memory": "curl-lacks-ech-support",
+              "openssl": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support"
+            },
+            "4001": {
+              "debug-memory": "curl-lacks-ech-support",
+              "openssl": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support"
+            }
+          }
+        },
+        "patched": {
+          "passedInAnyProfile": 1816,
+          "uniqueToDebug": 96,
+          "uniqueToDirect": [
+            "375",
+            "959",
+            "960",
+            "961",
+            "1454"
+          ],
+          "uncovered": {
+            "307": {
+              "debug-memory": "openssl-engine-not-supported",
+              "openssl": "openssl-engine-not-supported",
+              "gnutls": "curl-lacks-openssl-support",
+              "direct-ipv4": "openssl-engine-not-supported"
+            },
+            "320": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "321": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "322": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "323": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "324": {
+              "debug-memory": "no-gnutls-serv-with-srp-support",
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support"
+            },
+            "472": {
+              "debug-memory": "curl-lacks-unicode-support",
+              "openssl": "curl-lacks-debug-support",
+              "gnutls": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons"
+            },
+            "594": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "836": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "882": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "938": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1182": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1184": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1209": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1211": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1307": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1316": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1512": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "1703": {
+              "debug-memory": "curl-lacks-unicode-support",
+              "openssl": "curl-lacks-unicode-support",
+              "gnutls": "curl-lacks-unicode-support",
+              "direct-ipv4": "curl-lacks-unicode-support"
+            },
+            "1801": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "2033": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2043": {
+              "debug-memory": "upstream",
+              "openssl": "upstream",
+              "gnutls": "upstream",
+              "direct-ipv4": "upstream"
+            },
+            "2070": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2079": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2087": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "2102": {
+              "debug-memory": "curl-lacks-override-dns-support",
+              "openssl": "curl-lacks-override-dns-support",
+              "gnutls": "curl-lacks-override-dns-support",
+              "direct-ipv4": "curl-lacks-override-dns-support"
+            },
+            "2500": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support"
+            },
+            "2501": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "curl-lacks-debug-support",
+              "gnutls": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons"
+            },
+            "2502": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "failed-starting-http-3-server",
+              "gnutls": "failed-starting-http-3-server",
+              "direct-ipv4": "curl-lacks-http-3-support"
+            },
+            "2503": {
+              "debug-memory": "curl-lacks-http-3-support",
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support"
+            },
+            "3023": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "3024": {
+              "debug-memory": "curl-lacks-schannel-support",
+              "openssl": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support"
+            },
+            "4000": {
+              "debug-memory": "curl-lacks-ech-support",
+              "openssl": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support"
+            },
+            "4001": {
+              "debug-memory": "curl-lacks-ech-support",
+              "openssl": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support"
+            }
+          }
+        }
+      }
+    },
+    {
+      "url": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883",
+      "head": "44d8fb1570cf971fd0b6dc10bab99a2642fe0ff1",
+      "conclusion": "failure",
+      "event": "pull_request",
+      "jobs": [
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025080980",
+          "name": "package / Recipe validation",
+          "result": "success"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025082373",
+          "name": "drift",
+          "result": "skipped"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025125925",
+          "name": "package / Compare source tests (debian-trixie-amd64, openssl)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025125935",
+          "name": "package / Build and test (debian-trixie-amd64)",
+          "result": "failure",
+          "summaries": [
+            "TESTINFO: 135 tests were skipped due to these restraints:",
+            "TESTDONE: 1715 tests out of 1715 reported OK: 100%",
+            "TESTINFO: 138 tests were skipped due to these restraints:",
+            "TESTDONE: 1712 tests out of 1712 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%",
+            "TESTDONE: 9 tests out of 9 reported OK: 100%"
+          ]
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025125957",
+          "name": "package / Compare source tests (debian-trixie-amd64, direct-ipv4)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025125960",
+          "name": "package / Compare source tests (debian-trixie-amd64, gnutls)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151025125973",
+          "name": "package / Compare source tests (debian-trixie-amd64, debug-memory)",
+          "result": "failure"
+        },
+        {
+          "job": "https://github.com/getpatched/packaging-curl/actions/runs/49096641883/job/151030363033",
+          "name": "package / Package CI",
+          "result": "failure"
+        }
+      ],
+      "profiles": {
+        "openssl": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:726d88690153cea37245b2b1aa8249135d1a26aaa29119a538475ecf4237ce8c",
+          "artifact": "source-coverage-debian-trixie-amd64-openssl-1",
+          "inputs": {
+            "recipeCommit": "dfd5ee814027852ef5ba6448a8758bd14c2bb7c7",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:e15894c057e8c2e8a6772fd47cb46d5660f50c6e32cb685029921590f508d558",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1714,
+              "skip": 121,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "harness": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1715,
+              "skip": 121,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "direct-ipv4": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [],
+          "inventoryChanges": [],
+          "digest": "sha256:7a06b02228694fe88e6d3f9a301559a7b757312c484c50ea8d3814282e6c1d80",
+          "artifact": "source-coverage-debian-trixie-amd64-direct-ipv4-1",
+          "inputs": {
+            "recipeCommit": "dfd5ee814027852ef5ba6448a8758bd14c2bb7c7",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:876a8dba2a8e920e0b6e1faec169b475461764f826353cb8de30b0b031f0cb32",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1472,
+              "skip": 363,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "truncated-reasons": 305,
+              "curl-lacks-ipv6-support": 9,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-proxy-support": 9,
+              "curl-lacks-idn-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 3,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-lacks-ech-support": 2,
+              "harness": 1,
+              "curl-has-threaded-resolver-suppo": 1
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "445"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1472,
+              "skip": 363,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "truncated-reasons": 305,
+              "curl-lacks-ipv6-support": 9,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-lacks-debug-support": 9,
+              "curl-lacks-proxy-support": 9,
+              "curl-lacks-idn-support": 9,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 3,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-lacks-ech-support": 2,
+              "harness": 1,
+              "curl-has-threaded-resolver-suppo": 1
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "445"
+            ]
+          }
+        },
+        "gnutls": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:f83c97e4addb6a520d68a40677a23d3b9944de696575059a74b244bbbd25e0db",
+          "artifact": "source-coverage-debian-trixie-amd64-gnutls-1",
+          "inputs": {
+            "recipeCommit": "dfd5ee814027852ef5ba6448a8758bd14c2bb7c7",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:900ea857d3fec1082f6a3d09f8a1f9ca2f1988d1e0b485ab3963ccaa5c4f6944",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1711,
+              "skip": 124,
+              "disabled": 14,
+              "fail": 1
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "harness": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1712,
+              "skip": 124,
+              "disabled": 14
+            },
+            "reasons": {
+              "curl-lacks-debug-support": 94,
+              "upstream": 14,
+              "curl-lacks-trackmemory-support": 3,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 1,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-nghttpx-h3-support": 2,
+              "failed-starting-http-3-server": 1,
+              "curl-lacks-openssl-support": 3,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-threaded-resolver-suppo": 1,
+              "curlopt-cainfo-blob-is-not-suppo": 1,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        },
+        "debug-memory": {
+          "passed": false,
+          "lostPasses": [],
+          "gainedPasses": [
+            "1510"
+          ],
+          "inventoryChanges": [],
+          "digest": "sha256:062081220e13d0b3794dc14f3f2bbfba70471bfc4ee749c1be396c88bccef69c",
+          "artifact": "source-coverage-debian-trixie-amd64-debug-memory-1",
+          "inputs": {
+            "recipeCommit": "dfd5ee814027852ef5ba6448a8758bd14c2bb7c7",
+            "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+            "builderImageId": "sha256:f148467cc4db287879edabe55c5c4ed0133a13a2422edd16977cd5425338447b",
+            "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+            "baselineVersion": "8.14.1-2+deb13u7",
+            "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+          },
+          "baseline": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1807,
+              "disabled": 14,
+              "skip": 28,
+              "fail": 1
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "harness": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": [
+              "1510"
+            ]
+          },
+          "patched": {
+            "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+            "counts": {
+              "pass": 1808,
+              "disabled": 14,
+              "skip": 28
+            },
+            "reasons": {
+              "upstream": 14,
+              "curl-has-ipv6-support": 1,
+              "curl-lacks-unicode-support": 2,
+              "curl-lacks-schannel-support": 6,
+              "curl-lacks-ld-preload-support": 2,
+              "curl-lacks-override-dns-support": 1,
+              "curl-lacks-http-3-support": 4,
+              "curl-lacks-threaded-resolver-sup": 1,
+              "openssl-engine-not-supported": 1,
+              "no-gnutls-serv-with-srp-support": 4,
+              "curl-has-proxy-support": 1,
+              "curl-lacks-ech-support": 2,
+              "curl-has-idn-support": 3
+            },
+            "errors": [
+              "runner failed or failed evidence check"
+            ],
+            "failures": []
+          }
+        }
+      },
+      "coverageAcrossProfiles": {
+        "baseline": {
+          "passedInAnyProfile": 1816,
+          "uniqueToDebug": 96,
+          "uniqueToDirect": [
+            "375",
+            "959",
+            "960",
+            "961",
+            "1454",
+            "1510"
+          ],
+          "uncovered": {
+            "307": {
+              "openssl": "openssl-engine-not-supported",
+              "direct-ipv4": "openssl-engine-not-supported",
+              "gnutls": "curl-lacks-openssl-support",
+              "debug-memory": "openssl-engine-not-supported"
+            },
+            "320": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "321": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "322": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "323": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "324": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "472": {
+              "openssl": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons",
+              "gnutls": "curl-lacks-debug-support",
+              "debug-memory": "curl-lacks-unicode-support"
+            },
+            "594": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "836": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "882": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "938": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1182": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1184": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1209": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1211": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1307": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1316": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1512": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1703": {
+              "openssl": "curl-lacks-unicode-support",
+              "direct-ipv4": "curl-lacks-unicode-support",
+              "gnutls": "curl-lacks-unicode-support",
+              "debug-memory": "curl-lacks-unicode-support"
+            },
+            "1801": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "2033": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2043": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "2070": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2079": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2087": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2102": {
+              "openssl": "curl-lacks-override-dns-support",
+              "direct-ipv4": "curl-lacks-override-dns-support",
+              "gnutls": "curl-lacks-override-dns-support",
+              "debug-memory": "curl-lacks-override-dns-support"
+            },
+            "2500": {
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "2501": {
+              "openssl": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons",
+              "gnutls": "curl-lacks-debug-support",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "2502": {
+              "openssl": "failed-starting-http-3-server",
+              "direct-ipv4": "curl-lacks-http-3-support",
+              "gnutls": "failed-starting-http-3-server",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "2503": {
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "3023": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "3024": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "4000": {
+              "openssl": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "debug-memory": "curl-lacks-ech-support"
+            },
+            "4001": {
+              "openssl": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "debug-memory": "curl-lacks-ech-support"
+            }
+          }
+        },
+        "patched": {
+          "passedInAnyProfile": 1816,
+          "uniqueToDebug": 96,
+          "uniqueToDirect": [
+            "375",
+            "959",
+            "960",
+            "961",
+            "1454"
+          ],
+          "uncovered": {
+            "307": {
+              "openssl": "openssl-engine-not-supported",
+              "direct-ipv4": "openssl-engine-not-supported",
+              "gnutls": "curl-lacks-openssl-support",
+              "debug-memory": "openssl-engine-not-supported"
+            },
+            "320": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "321": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "322": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "323": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "324": {
+              "openssl": "no-gnutls-serv-with-srp-support",
+              "direct-ipv4": "no-gnutls-serv-with-srp-support",
+              "gnutls": "no-gnutls-serv-with-srp-support",
+              "debug-memory": "no-gnutls-serv-with-srp-support"
+            },
+            "472": {
+              "openssl": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons",
+              "gnutls": "curl-lacks-debug-support",
+              "debug-memory": "curl-lacks-unicode-support"
+            },
+            "594": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "836": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "882": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "938": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1182": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1184": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1209": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1211": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1307": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1316": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1512": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "1703": {
+              "openssl": "curl-lacks-unicode-support",
+              "direct-ipv4": "curl-lacks-unicode-support",
+              "gnutls": "curl-lacks-unicode-support",
+              "debug-memory": "curl-lacks-unicode-support"
+            },
+            "1801": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "2033": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2043": {
+              "openssl": "upstream",
+              "direct-ipv4": "upstream",
+              "gnutls": "upstream",
+              "debug-memory": "upstream"
+            },
+            "2070": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2079": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2087": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "2102": {
+              "openssl": "curl-lacks-override-dns-support",
+              "direct-ipv4": "curl-lacks-override-dns-support",
+              "gnutls": "curl-lacks-override-dns-support",
+              "debug-memory": "curl-lacks-override-dns-support"
+            },
+            "2500": {
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "2501": {
+              "openssl": "curl-lacks-debug-support",
+              "direct-ipv4": "truncated-reasons",
+              "gnutls": "curl-lacks-debug-support",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "2502": {
+              "openssl": "failed-starting-http-3-server",
+              "direct-ipv4": "curl-lacks-http-3-support",
+              "gnutls": "failed-starting-http-3-server",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "2503": {
+              "openssl": "curl-lacks-nghttpx-h3-support",
+              "direct-ipv4": "curl-lacks-http-3-support",
+              "gnutls": "curl-lacks-nghttpx-h3-support",
+              "debug-memory": "curl-lacks-http-3-support"
+            },
+            "3023": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "3024": {
+              "openssl": "curl-lacks-schannel-support",
+              "direct-ipv4": "curl-lacks-schannel-support",
+              "gnutls": "curl-lacks-schannel-support",
+              "debug-memory": "curl-lacks-schannel-support"
+            },
+            "4000": {
+              "openssl": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "debug-memory": "curl-lacks-ech-support"
+            },
+            "4001": {
+              "openssl": "curl-lacks-ech-support",
+              "direct-ipv4": "curl-lacks-ech-support",
+              "gnutls": "curl-lacks-ech-support",
+              "debug-memory": "curl-lacks-ech-support"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "latestWatchRun": {
+    "url": "https://github.com/getpatched/actions/actions/runs/49097696629",
+    "head": "fb2a89c2f68df6dc32488365301292a3c48ea444",
+    "conclusion": "failure",
+    "event": "workflow_dispatch",
+    "jobs": [
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400058",
+        "name": "focal-libpng",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400252",
+        "name": "retry (curl, 6bac3352f99a45fd6e4fb82668ba876157254fdc, debian-trixie-amd64, gnutls)",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400308",
+        "name": "retry (curl, 6bac3352f99a45fd6e4fb82668ba876157254fdc, debian-trixie-amd64, direct-ipv4)",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400317",
+        "name": "retry (poppler, cdd1dd2b0cb4a02b86d102fd61fcaa05f5e41d3a, debian-trixie-amd64, native)",
+        "result": "failure",
+        "nativeTests": 71,
+        "passed": 70,
+        "failure": "Qt6 TestSignatureBasics::testPgp(gpg), empty signer name"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400326",
+        "name": "retry (curl, 6bac3352f99a45fd6e4fb82668ba876157254fdc, debian-trixie-amd64, openssl)",
+        "result": "failure"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400333",
+        "name": "retry (curl, 6bac3352f99a45fd6e4fb82668ba876157254fdc, debian-trixie-amd64, native)",
+        "result": "failure",
+        "summaries": [
+          "TESTINFO: 135 tests were skipped due to these restraints:",
+          "TESTDONE: 1715 tests out of 1715 reported OK: 100%",
+          "TESTINFO: 138 tests were skipped due to these restraints:",
+          "TESTDONE: 1712 tests out of 1712 reported OK: 100%",
+          "TESTDONE: 9 tests out of 9 reported OK: 100%",
+          "TESTDONE: 9 tests out of 9 reported OK: 100%"
+        ]
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400373",
+        "name": "signals",
+        "result": "success"
+      },
+      {
+        "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400433",
+        "name": "retry (curl, 6bac3352f99a45fd6e4fb82668ba876157254fdc, debian-trixie-amd64, debug-memory)",
+        "result": "failure"
+      }
+    ],
+    "profiles": {
+      "direct-ipv4": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [],
+        "inventoryChanges": [],
+        "digest": "sha256:59041ef49037d81b6d1a3d22fe9e48f394113c243a9d99bc6cc83acf2d2008b6",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-direct-ipv4-1",
+        "inputs": {
+          "recipeCommit": "6bac3352f99a45fd6e4fb82668ba876157254fdc",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:9d0c7df553f3738a0d86b0e5683be465e52fb8b2ec8875805b91e167e265a955",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1472,
+            "skip": 363,
+            "disabled": 14,
+            "fail": 1
+          },
+          "reasons": {
+            "truncated-reasons": 305,
+            "curl-lacks-ipv6-support": 9,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-lacks-debug-support": 9,
+            "curl-lacks-proxy-support": 9,
+            "curl-lacks-idn-support": 9,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-http-3-support": 3,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-lacks-ech-support": 2,
+            "harness": 1,
+            "curl-has-threaded-resolver-suppo": 1
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": [
+            "445"
+          ]
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1472,
+            "skip": 363,
+            "disabled": 14,
+            "fail": 1
+          },
+          "reasons": {
+            "truncated-reasons": 305,
+            "curl-lacks-ipv6-support": 9,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-lacks-debug-support": 9,
+            "curl-lacks-proxy-support": 9,
+            "curl-lacks-idn-support": 9,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-http-3-support": 3,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-lacks-ech-support": 2,
+            "harness": 1,
+            "curl-has-threaded-resolver-suppo": 1
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": [
+            "445"
+          ]
+        }
+      },
+      "openssl": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [],
+        "inventoryChanges": [],
+        "digest": "sha256:40366ae7a5da45e98382d8b1c88a4d45c3f2ccb691e9ffbd2a67054c0661246c",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-openssl-1",
+        "inputs": {
+          "recipeCommit": "6bac3352f99a45fd6e4fb82668ba876157254fdc",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:96e2cbc1cd0c26fde2688df321187a952afec62b3d9726b6d247677328364af1",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1715,
+            "skip": 121,
+            "disabled": 14
+          },
+          "reasons": {
+            "curl-lacks-debug-support": 94,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1715,
+            "skip": 121,
+            "disabled": 14
+          },
+          "reasons": {
+            "curl-lacks-debug-support": 94,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        }
+      },
+      "debug-memory": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [
+          "1510"
+        ],
+        "inventoryChanges": [],
+        "digest": "sha256:b52b2ccf1026fdcc2d2d55c13c608013f29a3d5f1c673740dafa3910407711b2",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-debug-memory-1",
+        "inputs": {
+          "recipeCommit": "6bac3352f99a45fd6e4fb82668ba876157254fdc",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:78dd8f9b31d9e5501635f7e428fb6e9769327017111a7a978b8398ea1e027fb5",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1807,
+            "disabled": 14,
+            "skip": 28,
+            "fail": 1
+          },
+          "reasons": {
+            "upstream": 14,
+            "curl-has-ipv6-support": 1,
+            "harness": 1,
+            "curl-lacks-unicode-support": 2,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-ld-preload-support": 2,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-http-3-support": 4,
+            "curl-lacks-threaded-resolver-sup": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": [
+            "1510"
+          ]
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1808,
+            "disabled": 14,
+            "skip": 28
+          },
+          "reasons": {
+            "upstream": 14,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 2,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-ld-preload-support": 2,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-http-3-support": 4,
+            "curl-lacks-threaded-resolver-sup": 1,
+            "openssl-engine-not-supported": 1,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        }
+      },
+      "gnutls": {
+        "passed": false,
+        "lostPasses": [],
+        "gainedPasses": [],
+        "inventoryChanges": [],
+        "digest": "sha256:b14121fc1632f65c6650a39f6f5f09f452573fa9fa78d6d58264ab1d85f462ee",
+        "artifact": "diagnostic-curl-debian-trixie-amd64-gnutls-1",
+        "inputs": {
+          "recipeCommit": "6bac3352f99a45fd6e4fb82668ba876157254fdc",
+          "toolingCommit": "20dc96a00b1464032d004d745e774549a4730728",
+          "builderImageId": "sha256:ca8ffc1e6f347275853a70fcd382f1bc0b0338dbac90f6a364d6d6cf82e39164",
+          "toolchainInventorySha256": "4a5f6b8103e2e6414773a244839f4519cab2f09a57ca85e24222a030e690e074",
+          "baselineVersion": "8.14.1-2+deb13u7",
+          "candidateVersion": "8.14.1-2+deb13u7+getpatched1"
+        },
+        "baseline": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1712,
+            "skip": 124,
+            "disabled": 14
+          },
+          "reasons": {
+            "curl-lacks-debug-support": 94,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "curl-lacks-openssl-support": 3,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curlopt-cainfo-blob-is-not-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        },
+        "patched": {
+          "inventorySha256": "442e20f5eef3f229814b28b66ba8372d3cdf0621799d2715c404aa4cffac3a1c",
+          "counts": {
+            "pass": 1712,
+            "skip": 124,
+            "disabled": 14
+          },
+          "reasons": {
+            "curl-lacks-debug-support": 94,
+            "upstream": 14,
+            "curl-lacks-trackmemory-support": 3,
+            "curl-has-ipv6-support": 1,
+            "curl-lacks-unicode-support": 1,
+            "curl-lacks-schannel-support": 6,
+            "curl-lacks-override-dns-support": 1,
+            "curl-lacks-nghttpx-h3-support": 2,
+            "failed-starting-http-3-server": 1,
+            "curl-lacks-openssl-support": 3,
+            "no-gnutls-serv-with-srp-support": 4,
+            "curl-has-proxy-support": 1,
+            "curl-lacks-ech-support": 2,
+            "curl-has-threaded-resolver-suppo": 1,
+            "curlopt-cainfo-blob-is-not-suppo": 1,
+            "curl-has-idn-support": 3
+          },
+          "errors": [
+            "runner failed or failed evidence check"
+          ],
+          "failures": []
+        }
+      }
+    },
+    "coverageAcrossProfiles": {
+      "baseline": {
+        "passedInAnyProfile": 1816,
+        "uniqueToDebug": 96,
+        "uniqueToDirect": [
+          "375",
+          "959",
+          "960",
+          "961",
+          "1454"
+        ],
+        "uncovered": {
+          "307": {
+            "direct-ipv4": "openssl-engine-not-supported",
+            "openssl": "openssl-engine-not-supported",
+            "debug-memory": "openssl-engine-not-supported",
+            "gnutls": "curl-lacks-openssl-support"
+          },
+          "320": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "321": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "322": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "323": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "324": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "472": {
+            "direct-ipv4": "truncated-reasons",
+            "openssl": "curl-lacks-debug-support",
+            "debug-memory": "curl-lacks-unicode-support",
+            "gnutls": "curl-lacks-debug-support"
+          },
+          "594": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "836": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "882": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "938": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1182": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1184": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1209": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1211": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1307": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1316": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1512": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1703": {
+            "direct-ipv4": "curl-lacks-unicode-support",
+            "openssl": "curl-lacks-unicode-support",
+            "debug-memory": "curl-lacks-unicode-support",
+            "gnutls": "curl-lacks-unicode-support"
+          },
+          "1801": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "2033": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2043": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "2070": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2079": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2087": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2102": {
+            "direct-ipv4": "curl-lacks-override-dns-support",
+            "openssl": "curl-lacks-override-dns-support",
+            "debug-memory": "curl-lacks-override-dns-support",
+            "gnutls": "curl-lacks-override-dns-support"
+          },
+          "2500": {
+            "direct-ipv4": "curl-lacks-http-3-support",
+            "openssl": "curl-lacks-nghttpx-h3-support",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "curl-lacks-nghttpx-h3-support"
+          },
+          "2501": {
+            "direct-ipv4": "truncated-reasons",
+            "openssl": "curl-lacks-debug-support",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "curl-lacks-debug-support"
+          },
+          "2502": {
+            "direct-ipv4": "curl-lacks-http-3-support",
+            "openssl": "failed-starting-http-3-server",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "failed-starting-http-3-server"
+          },
+          "2503": {
+            "direct-ipv4": "curl-lacks-http-3-support",
+            "openssl": "curl-lacks-nghttpx-h3-support",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "curl-lacks-nghttpx-h3-support"
+          },
+          "3023": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "3024": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "4000": {
+            "direct-ipv4": "curl-lacks-ech-support",
+            "openssl": "curl-lacks-ech-support",
+            "debug-memory": "curl-lacks-ech-support",
+            "gnutls": "curl-lacks-ech-support"
+          },
+          "4001": {
+            "direct-ipv4": "curl-lacks-ech-support",
+            "openssl": "curl-lacks-ech-support",
+            "debug-memory": "curl-lacks-ech-support",
+            "gnutls": "curl-lacks-ech-support"
+          }
+        }
+      },
+      "patched": {
+        "passedInAnyProfile": 1816,
+        "uniqueToDebug": 96,
+        "uniqueToDirect": [
+          "375",
+          "959",
+          "960",
+          "961",
+          "1454"
+        ],
+        "uncovered": {
+          "307": {
+            "direct-ipv4": "openssl-engine-not-supported",
+            "openssl": "openssl-engine-not-supported",
+            "debug-memory": "openssl-engine-not-supported",
+            "gnutls": "curl-lacks-openssl-support"
+          },
+          "320": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "321": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "322": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "323": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "324": {
+            "direct-ipv4": "no-gnutls-serv-with-srp-support",
+            "openssl": "no-gnutls-serv-with-srp-support",
+            "debug-memory": "no-gnutls-serv-with-srp-support",
+            "gnutls": "no-gnutls-serv-with-srp-support"
+          },
+          "472": {
+            "direct-ipv4": "truncated-reasons",
+            "openssl": "curl-lacks-debug-support",
+            "debug-memory": "curl-lacks-unicode-support",
+            "gnutls": "curl-lacks-debug-support"
+          },
+          "594": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "836": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "882": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "938": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1182": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1184": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1209": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1211": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1307": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1316": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1512": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "1703": {
+            "direct-ipv4": "curl-lacks-unicode-support",
+            "openssl": "curl-lacks-unicode-support",
+            "debug-memory": "curl-lacks-unicode-support",
+            "gnutls": "curl-lacks-unicode-support"
+          },
+          "1801": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "2033": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2043": {
+            "direct-ipv4": "upstream",
+            "openssl": "upstream",
+            "debug-memory": "upstream",
+            "gnutls": "upstream"
+          },
+          "2070": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2079": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2087": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "2102": {
+            "direct-ipv4": "curl-lacks-override-dns-support",
+            "openssl": "curl-lacks-override-dns-support",
+            "debug-memory": "curl-lacks-override-dns-support",
+            "gnutls": "curl-lacks-override-dns-support"
+          },
+          "2500": {
+            "direct-ipv4": "curl-lacks-http-3-support",
+            "openssl": "curl-lacks-nghttpx-h3-support",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "curl-lacks-nghttpx-h3-support"
+          },
+          "2501": {
+            "direct-ipv4": "truncated-reasons",
+            "openssl": "curl-lacks-debug-support",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "curl-lacks-debug-support"
+          },
+          "2502": {
+            "direct-ipv4": "curl-lacks-http-3-support",
+            "openssl": "failed-starting-http-3-server",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "failed-starting-http-3-server"
+          },
+          "2503": {
+            "direct-ipv4": "curl-lacks-http-3-support",
+            "openssl": "curl-lacks-nghttpx-h3-support",
+            "debug-memory": "curl-lacks-http-3-support",
+            "gnutls": "curl-lacks-nghttpx-h3-support"
+          },
+          "3023": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "3024": {
+            "direct-ipv4": "curl-lacks-schannel-support",
+            "openssl": "curl-lacks-schannel-support",
+            "debug-memory": "curl-lacks-schannel-support",
+            "gnutls": "curl-lacks-schannel-support"
+          },
+          "4000": {
+            "direct-ipv4": "curl-lacks-ech-support",
+            "openssl": "curl-lacks-ech-support",
+            "debug-memory": "curl-lacks-ech-support",
+            "gnutls": "curl-lacks-ech-support"
+          },
+          "4001": {
+            "direct-ipv4": "curl-lacks-ech-support",
+            "openssl": "curl-lacks-ech-support",
+            "debug-memory": "curl-lacks-ech-support",
+            "gnutls": "curl-lacks-ech-support"
+          }
+        }
+      }
+    },
+    "signals": {
+      "digest": "sha256:14f2db7325f76d309d124018d9ca942aaa4934179bddb31ac09815d39733c09e",
+      "observations": [
+        {
+          "name": "poppler-fixture",
+          "url": "https://gitlab.freedesktop.org/api/v4/projects/poppler%2Ftest/repository/commits?path=unittestcases%2Fsome-text-pgp_signed.pdf",
+          "expected": "91ee031c882634c36f2f0f2f14eb6646dd542fb9",
+          "result": "unchanged",
+          "observed": "91ee031c882634c36f2f0f2f14eb6646dd542fb9"
+        },
+        {
+          "name": "poppler-signatures",
+          "url": "https://gitlab.freedesktop.org/api/v4/projects/poppler%2Fpoppler/merge_requests/1818",
+          "expected": "opened/75a284c552d57cda46f3d2caa66eaa04c2f38a6e",
+          "result": "unchanged",
+          "observed": "opened/75a284c552d57cda46f3d2caa66eaa04c2f38a6e"
+        },
+        {
+          "name": "libpng-issue",
+          "url": "https://api.github.com/repos/pnggroup/libpng/issues/755",
+          "expected": "closed/2026-01-02T12:39:56Z/9",
+          "result": "unchanged",
+          "observed": "closed/2026-01-02T12:39:56Z/9"
+        },
+        {
+          "name": "curl-disabled",
+          "url": "https://api.github.com/repos/curl/curl/commits?path=tests%2Fdata%2FDISABLED&per_page=1",
+          "expected": "cd47e92fdbfb09515fc6c0c1a0f8ad42a1b9e4f4",
+          "result": "unchanged",
+          "observed": "cd47e92fdbfb09515fc6c0c1a0f8ad42a1b9e4f4"
+        },
+        {
+          "name": "curl-gnutls",
+          "url": "https://api.ftp-master.debian.org/madison?package=gnutls-bin&s=trixie&f=json",
+          "expected": "3.8.9-3+deb13u4",
+          "result": "unchanged",
+          "observed": "3.8.9-3+deb13u4"
+        },
+        {
+          "name": "curl-http3-proxy",
+          "url": "https://api.ftp-master.debian.org/madison?package=nghttp2-proxy&s=trixie&f=json",
+          "expected": "1.64.0-1.1+deb13u2",
+          "result": "unchanged",
+          "observed": "1.64.0-1.1+deb13u2"
+        },
+        {
+          "name": "poppler-gpg",
+          "url": "https://api.ftp-master.debian.org/madison?package=gpg&s=trixie&f=json",
+          "expected": "2.4.7-21+deb13u1+b5",
+          "result": "unchanged",
+          "observed": "2.4.7-21+deb13u1+b5"
+        },
+        {
+          "name": "poppler-utils",
+          "url": "https://api.ftp-master.debian.org/madison?package=poppler-utils&s=trixie&f=json",
+          "expected": "25.03.0-5+deb13u4",
+          "result": "unchanged",
+          "observed": "25.03.0-5+deb13u4"
+        }
+      ]
+    },
+    "libpng": {
+      "source": "libpng1.6",
+      "targetId": "ubuntu-focal-amd64",
+      "phase": "baseline",
+      "installedVersion": "1.6.37-2",
+      "expectedVersion": "1.6.37-2",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "passed": false,
+      "digest": "sha256:3e3180cf193d93faeee4fc62c2f3073a1f0fe5020a213cd845782a99a6847416",
+      "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400058",
+      "observedChecks": 3,
+      "passedChecks": 2,
+      "unconfirmed": "CVE-2025-65018"
+    }
+  }
+}

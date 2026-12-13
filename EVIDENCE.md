@@ -1,5 +1,50 @@
 # GetPatched evidence index
 
+## Paired source evidence · 13 December 2026 UTC
+
+[Shared checks](https://github.com/getpatched/actions/pull/21) and the [onboarding pin](https://github.com/getpatched/platform/pull/377) merged. [Template CI](https://github.com/getpatched/packaging-template/actions/runs/49092345202/job/151011495476) ran the exact Jammy libgit2 `invasive` CTest registration in each source phase. Each passed once. The generated recipe selects no security fix. This exercises the comparison machinery at suite level. [Template main](https://github.com/getpatched/packaging-template/actions/runs/49092995206) and [handbook main](https://github.com/getpatched/docs/actions/runs/49093002733) passed. Enrolled release pins remain unchanged.
+
+[Upstream watch](https://github.com/getpatched/actions/pull/22) runs weekly on Wednesday at 07:41 UTC and allows a manual check. The [first manual run](https://github.com/getpatched/actions/actions/runs/49092926508) returned all eight expected metadata values. The four Debian package signals cover stable amd64 only. A matching version does not establish feature support. Package diagnostics run independently of those signals. No scheduled execution has been verified here.
+
+The [Focal libpng retry](https://github.com/getpatched/actions/actions/runs/49092926508/job/151013329877) confirmed two passing baseline checks and the unresolved CVE-2025-65018 result on `1.6.37-2`. The retained artifact matched its GitHub digest and the regression runner matched the pinned Platform checkout. The baseline stopped the candidate. Keep the existing requirement for independently validated evidence on this version.
+
+The [Poppler diagnostic](https://github.com/getpatched/actions/actions/runs/49092926508/job/151013330054) repeated the 70 of 71 Trixie result. The Qt6 GPG signer comparison still failed at `check_signature_basics.cpp:311`. No fixture was replaced, assertion suppressed or signature policy changed. All three Poppler PRs remain blocked. See the [earlier stock test](#poppler--debian-trixie-amd64) for the independent reproduction.
+
+### Curl on Trixie amd64
+
+The first paired runs on [main](https://github.com/getpatched/packaging-curl/actions/runs/49091977321) and [the maintained branch](https://github.com/getpatched/packaging-curl/actions/runs/49091974417) each ran three profiles. Both debug phases passed 1,808 cases per branch. In the first main GnuTLS baseline, case 1510 failed and then passed on the patched build. The maintained branch passed 1510 in both phases. OpenSSL reported 1,715 successes per phase but only 1,714 could be identified. With one unmatched result and 85 truncated skip IDs, those four OpenSSL reports were incomplete.
+
+The latest runs for [PR 17](https://github.com/getpatched/packaging-curl/pull/17) and [PR 16](https://github.com/getpatched/packaging-curl/pull/16) used [four build profiles](https://github.com/getpatched/packaging-curl/blob/6bac3352f99a45fd6e4fb82668ba876157254fdc/ci/debian-trixie-amd64/coverage.sh). All 16 phase reports matched the pinned 1,850-ID inventory. The figures below count explicit passes. The skip column excludes 14 upstream-disabled cases per phase.
+
+| Profile | [Main baseline](https://github.com/getpatched/packaging-curl/actions/runs/49096645689) | Main patched | [Trixie baseline](https://github.com/getpatched/packaging-curl/actions/runs/49096641883) | Trixie patched | Skips per phase |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OpenSSL | 1,714 | 1,715 | 1,714 | 1,715 | 121 |
+| GnuTLS | 1,711 | 1,712 | 1,711 | 1,712 | 124 |
+| Debug and memory tracking | 1,808 | 1,808 | 1,807 | 1,808 | 28 |
+| Direct IPv4 | 1,471 | 1,472 | 1,472 | 1,472 | 363 |
+
+No profile lost a baseline pass. Case 1510 failed on six of the eight baseline builds and passed all eight patched builds. [Case 375](https://github.com/curl/curl/blob/curl-8_14_1/tests/data/test375) requires proxy support to be disabled. [Case 445](https://github.com/curl/curl/blob/curl-8_14_1/tests/data/test445) invokes an HTTP proxy without declaring a proxy feature requirement. It failed in both phases on both direct builds and passed on all other profiles. Keep that failure visible.
+
+Each branch recorded 1,816 distinct patched passes across profiles. The debug profile contributed 96 unique passes and direct IPv4 added five (375, 959, 960, 961 and 1454). The remaining 34 IDs include 14 disabled upstream, six Schannel, two Unicode, four SRP, four HTTP/3, two ECH, one DNS override and one OpenSSL engine case. Some require multiple features. The [case evidence](evidence/paired-tests-20261213.json) retains per-profile reasons, including ambiguous truncated skip lists. A pass in one build cannot clear another build's failure or skip.
+
+The native package gate is separate. Both branches reported 1,715 OpenSSL passes with 135 skips and 1,712 GnuTLS passes with 138 skips. Each backend passed all nine supplemental cases. Native skips still block installed checks and scans. Require reviewed upstream or environment fixes and rerun both complete matrices. Curl remains outside Platform release policy.
+
+### Independent diagnostic retry
+
+The [expanded workflow](https://github.com/getpatched/actions/pull/23) and [handbook update](https://github.com/getpatched/docs/pull/6) merged. [Tooling tests](https://github.com/getpatched/actions/actions/runs/49097691770) and [handbook checks](https://github.com/getpatched/docs/actions/runs/49097697112) passed on main. The [manual retry](https://github.com/getpatched/actions/actions/runs/49097696629) checked the pinned recipe commits independently of PR merge commits. All eight upstream signals were unchanged. The [Focal baseline](https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400058) repeated the same two passes and one unconfirmed result. The artifact digest, runner hash and installed version were verified again.
+
+The four curl profiles again covered 1,816 distinct patched cases. Case 1510 failed only on the debug baseline and passed on all four patched builds. Case 445 still failed in both direct IPv4 phases. The three runs agree on the uncovered IDs. The reports retain the recipe commits, tooling revision, builder image and toolchain digests. We checked the SHA-256 of each coverage archive against GitHub and each toolchain list against its recorded hash.
+
+[Native curl](https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400333) repeated the PR skip counts and 18 supplemental passes. [Native Poppler](https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400317) passed 70 of 71 and again returned an empty GPG signer at line 311. The metadata job passed. All seven package jobs failed. No retry can supply a successful package push or authorize publication.
+
+### Production access and timing
+
+[Inventory at 09:27 UTC](https://github.com/getpatched/platform/actions/runs/49092714734) found the four Ubuntu snapshots current. Focal had three public records and four early-channel records. Jammy had one in each. The early channel includes public packages. Focal libxml2 was the only sponsor-window release. It matched the active early snapshot and was absent from public inventory. Its earliest public deadline remains **14 December 2026 at 07:11:05.031 UTC**. No release was overdue or missing its clock. Active sponsor access was deferred.
+
+At 09:21 UTC both public Ubuntu InRelease hashes matched the [earlier clean-client results](evidence/package-recheck-20261213.json). Eleven direct anonymous checks returned the expected five 404 and six 401 responses. Bookworm and Trixie returned 503. The inventory showed zero Debian records and no active Debian snapshots. These are access and identity rechecks. The earlier four clean clients covered 18 binaries and 13 source files. Those legacy releases lack the newer provenance sidecars.
+
+The [latest scheduled publisher](https://github.com/getpatched/platform/actions/runs/49074405484) observed at 10:33 UTC ran at 06:00 UTC. Index assembly succeeded and signing skipped. The [health job](https://github.com/getpatched/platform/actions/runs/49055774008) detected a gap over 75 minutes at 02:20 UTC. The [later staging follow-up](https://github.com/getpatched/platform/actions/runs/49086263665) skipped after ineligible staging. Worker release reconciliation and GitHub snapshot signing run separately. Neither the cron configuration nor this inventory proves timely public promotion.
+
 ## Strict package retest · 13 December 2026 UTC
 
 ### Poppler · Debian Trixie amd64
