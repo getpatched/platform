@@ -120,6 +120,6 @@ test("dated signed index observations are distinct from earlier release reviews"
   const ui = await boot(undefined, catalogue);
   ui.search("libarchive");
   assert.match(ui.html(), /At last release review · Published/);
-  assert.match(ui.html(), /Absent from signed public APT indexes · 2026-12-13 04:15 UTC/);
+  assert.match(ui.html(), /Absent from signed public APT indexes · Refreshed 2026-12-13 04:15 UTC/);
   assert.match(ui.html(), /platform\/actions\/runs\/42\/attempts\/2/);
 });
