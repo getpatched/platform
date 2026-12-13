@@ -3677,7 +3677,11 @@ async function communityEvidence(env) {
         const cves = candidate.cves.filter(cve => configured.targetCves.includes(cve));
         const advisoryPackages = Object.fromEntries(cves.map(cve => [cve, configured.advisoryPackagesByCve
           ? configured.advisoryPackagesByCve[cve] : configured.advisoryPackages ?? configured.binaryPackages]));
+        const policySha256 = record.verification.platform_policy_sha256;
+        if (!/^[a-f0-9]{64}$/.test(policySha256) || policySha256 !== record.platform_policy_sha256 ||
+            !/^[a-f0-9]{40}$/.test(record.verification.head_sha)) continue;
         const proof = { source: check.source, target: id, version: check.version, advisoryPackages, binaries: configured.binaryPackages,
+          policySha256, platformCommit: record.verification.head_sha,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
         if (channel === "early") {
           if (!record.sponsor_publication_complete || record.sponsor_clock_pending ||
