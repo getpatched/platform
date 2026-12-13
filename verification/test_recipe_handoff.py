@@ -91,6 +91,28 @@ class Handoff(unittest.TestCase):
         self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({old})"
         self.assertEqual(resolve(self.policy, URL, target, self.api)["source_commit"], SHA)
 
+    def test_focal_libpng_requires_its_runtime_evidence_revision(self):
+        from installed_runtime import tooling_ref
+        url = URL.replace("poppler", "libpng1.6")
+        target = "ubuntu-focal-amd64"
+        ref = tooling_ref("libpng1.6", target)
+        self.run["head_branch"] = "getpatched/focal"
+        self.run["repository"]["full_name"] = "getpatched/packaging-libpng1.6"
+        self.jobs[1]["name"] = f"package / Build and test ({target})"
+        self.artifact["name"] = f"package-build-inputs-{target}-2"
+
+        def api(endpoint):
+            return self.api(endpoint.replace("libpng1.6", "poppler"))
+
+        for revision in ("e2f2ea3c995fb909b73d7bb643177315bf058798", ref):
+            self.run["referenced_workflows"] = [dict(path=SHARED + revision, sha=revision)]
+            self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({revision})"
+            if revision != ref:
+                with self.assertRaises(ValueError):
+                    resolve(self.policy, url, target, api)
+            else:
+                self.assertEqual(resolve(self.policy, url, target, api)["source_commit"], SHA)
+
     def test_default_cli_never_dispatches(self):
         import runpy
         from unittest.mock import patch

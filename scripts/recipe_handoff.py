@@ -6,6 +6,7 @@ import re
 import subprocess
 
 from platform_policy import package_target_policy, target_source_branch
+from installed_runtime import tooling_ref
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})"
@@ -50,9 +51,10 @@ def resolve(policy, url, target, api=github):
         raise ValueError("Expected successful public Package CI push on the configured source branch")
     if requested_attempt and int(requested_attempt) != attempt:
         raise ValueError("Requested CI attempt is no longer current")
-    # Only the Debian Poppler branches have migrated to pre-build test fixtures.
-    tooling = (TOOLING if source == "poppler" and target in ("debian-bookworm-amd64", "debian-trixie-amd64")
-               else PREVIOUS_TOOLING)
+    tooling = tooling_ref(source, target)
+    if not tooling:
+        tooling = (TOOLING if source == "poppler" and target in ("debian-bookworm-amd64", "debian-trixie-amd64")
+                   else PREVIOUS_TOOLING)
     if not any(w.get("path") == PACKAGE_CI + tooling and w.get("sha") == tooling
                for w in run.get("referenced_workflows") or []):
         raise ValueError("Expected reviewed shared Package CI workflow revision")
