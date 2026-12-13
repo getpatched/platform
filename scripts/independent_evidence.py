@@ -60,16 +60,34 @@ def confirm_pair(row, policy, images, primary, scanner):
         require(cases(primary[phase]) == cases(scanner[phase]), "Scanner checked different cases")
 
 
-def confirm_scans(row, policy_hash, targets, images, hashes, links, scans):
+def confirm_scans(row, policy_hash, target, images, hashes, links, scans):
     """The final scanner pass retains both installed reports for the same image pair."""
+    targets = set(target["targetCves"])
+    required = {(cve, name) for cve, names in target["advisoryPackagesByCve"].items() for name in names}
     for step, phase in (("before", "baseline"), ("after", "patched")):
         link = links[step]
         scan = json.loads(scans[step])
+        version = row["baseVersion"] if step == "before" else row["version"]
+        versions = scan.get("scannedPackageVersions")
+        findings = scan.get("findings")
+        require(scan.get("scanner") == "getpatched-dpkg-osv/1"
+                and scan.get("advisoryFeedMode") == "candidate-verification-only"
+                and isinstance(versions, dict)
+                and all(versions.get(name) == version for name in target["advisoryPackages"])
+                and isinstance(findings, list)
+                and all(isinstance(item, dict) and isinstance(item.get("id"), str)
+                        and isinstance(item.get("package"), str) for item in findings),
+                "Missing installed package identity or detailed findings")
+        ids = {item["id"] for item in findings}
+        pairs = {(item["id"], item["package"]) for item in findings if item.get("version") == version}
         expected = sorted(targets) if step == "before" else []
-        require(link["reportSha256"] == digest(scans[step]) and sorted(link["targetFindingIds"]) == expected
+        require(scan.get("findingsById") == sorted(ids) and sorted(ids & targets) == expected
+                and (step != "before" or required <= pairs)
+                and link["reportSha256"] == digest(scans[step]) and sorted(link["targetFindingIds"]) == expected
+                and scan["release"] == target["release"] and scan["architecture"] == target["architecture"]
                 and scan["imageId"] == link["imageId"] == images[phase]
                 and scan["packagePolicySha256"] == policy_hash
-                and scan["targetId"] == row["target"] and row["target"].endswith("-" + scan["architecture"])
+                and scan["targetId"] == row["target"]
                 and scan["regressionImageIds"] == images
                 and scan["regressionVerifiedCandidate"] == [{"source": row["source"], "targetId": row["target"]}],
                 "Unbound scan or mismatched target findings")
@@ -80,6 +98,12 @@ def confirm_scans(row, policy_hash, targets, images, hashes, links, scans):
 
 def row_hash(row):
     return digest(json.dumps(row, sort_keys=True, separators=(",", ":")).encode())
+
+
+def scope_hash(target):
+    fields = ("baselineVersion", "packageVersion", "architecture", "distribution", "release",
+              "binaryPackages", "targetCves", "advisoryPackages", "advisoryPackagesByCve", "followUpAssessments")
+    return row_hash({field: target.get(field) for field in fields})
 
 
 def collect(row, archive, source, policy, target, pin):
@@ -93,7 +117,9 @@ def collect(row, archive, source, policy, target, pin):
     original = read("baseline-regression")
     policy_hash = source["platformPolicySha256"]
     require(row["baseVersion"] == target["baselineVersion"] and row["version"] == target["packageVersion"]
-            and sorted(policy["targetCves"]) == sorted(target["targetCves"])
+            and all(policy[k] == target[k] for k in ("distribution", "release", "architecture",
+                                                     "targetCves", "binaryPackages", "advisoryPackages",
+                                                     "advisoryPackagesByCve"))
             and original["installedVersion"] == original["expectedVersion"] == row["baseVersion"]
             and original["phase"] == "baseline" and original["runner"] == "getpatched-platform-regression/1"
             and all(original[k] == policy[k] for k in ("architecture", "distribution", "release")),
@@ -102,7 +128,7 @@ def collect(row, archive, source, policy, target, pin):
         require([c.get("testId") for c in original["checks"] if c.get("cve") == cve]
                 == [assessment["regressionTestId"]], "Missing mandatory follow-up test")
     record = dict(source=row["source"], target=row["target"], run=row["run"], rowSha256=row_hash(row),
-                  platformCommit=pin["platformCommit"], attempt=pin["attempt"],
+                  platformCommit=pin["platformCommit"], attempt=pin["attempt"], scopeSha256=scope_hash(target),
                   policySha256=policy_hash, runnerSha256=original["runnerSha256"])
     if row["conclusion"] == "failure":
         require(not any(name in archive.namelist() for name in (
@@ -136,7 +162,7 @@ def collect(row, archive, source, policy, target, pin):
     def hashes(files):
         return {key: digest(data) for key, data in files.items()}
 
-    confirm_scans(row, policy_hash, target["targetCves"], images, hashes(scanner), links, scans)
+    confirm_scans(row, policy_hash, target, images, hashes(scanner), links, scans)
     return dict(record, decision="confirmed", images=images,
                 primary=dict(id=original["verificationId"], **hashes(primary)),
                 scanner=dict(id=parsed[1]["baseline"]["verificationId"], **hashes(scanner)), scans=hashes(scans))

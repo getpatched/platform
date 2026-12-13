@@ -45,9 +45,19 @@ class IndependentEvidence(unittest.TestCase):
         from independent_evidence import confirm_scans
         import hashlib
         hashes = dict(baseline="a"*64, patched="b"*64)
+        cve = self.row["checkedCves"][0]
+        target = dict(self.policy, targetCves=[cve], advisoryPackages=["sample-bin"],
+                      advisoryPackagesByCve={cve: ["sample-bin"]})
         docs, links = {}, {}
         for step, phase in (("before", "baseline"), ("after", "patched")):
+            findings = [dict(id="CVE-2025-99999", package="other", version="9")]
+            if step == "before":
+                findings.append(dict(id=cve, package="sample-bin", version="1"))
             docs[step] = dict(imageId=self.images[phase], regressionImageIds=self.images,
+                              scanner="getpatched-dpkg-osv/1", release="focal",
+                              advisoryFeedMode="candidate-verification-only",
+                              scannedPackageVersions={"sample-bin": "1" if step == "before" else "2", "other": "9"},
+                              findings=findings, findingsById=sorted(f["id"] for f in findings),
                               regressionVerifiedCandidate=[dict(source="sample", targetId=self.row["target"])],
                               regressionReportSha256=hashes if step == "after" else dict(hashes, baseline="e"*64),
                               architecture="amd64", targetId=self.row["target"], packagePolicySha256="f"*64)
@@ -56,9 +66,22 @@ class IndependentEvidence(unittest.TestCase):
 
         def confirm():
             scans = {name: json.dumps(doc).encode() for name, doc in docs.items()}
-            confirm_scans(self.row, "f"*64, self.row["checkedCves"], self.images, hashes, links, scans)
+            confirm_scans(self.row, "f"*64, target, self.images, hashes, links, scans)
 
         confirm()
+        for step, bad in [
+            ("before", {"findings": [dict(id=cve, package="wrong", version="1")], "findingsById": [cve]}),
+            ("before", {"findingsById": []}),
+            ("after", {"scannedPackageVersions": {"sample-bin": "1"}}),
+            ("after", {"findings": [dict(id=cve, package="sample-bin", version="2")], "findingsById": [cve]}),
+        ]:
+            old = docs[step]
+            docs[step] = {**old, **bad}
+            links[step]["reportSha256"] = hashlib.sha256(json.dumps(docs[step]).encode()).hexdigest()
+            with self.subTest(step=step, bad=bad), self.assertRaises(ValueError):
+                confirm()
+            docs[step] = old
+            links[step]["reportSha256"] = hashlib.sha256(json.dumps(old).encode()).hexdigest()
         for step, key, bad in [("before", "targetFindingIds", []), ("after", "targetFindingIds", self.row["checkedCves"]),
                                ("after", "reportSha256", "0"*64)]:
             old = links[step][key]
@@ -114,3 +137,18 @@ class IndependentEvidence(unittest.TestCase):
         self.assertIn("CVE-2025-65018", result.stdout)
         self.assertIn("Candidate security checks did not run", result.stdout)
         self.assertIn("docs/independent-verification.md", result.stdout)
+
+    def test_policy_drift_invalidates_retained_and_reused_evidence(self):
+        from verification_status import OUTPUT, validate
+        snapshot = json.loads(OUTPUT.read_text())
+        row = snapshot["targets"][0]
+        for field in ("baselineVersion", "packageVersion"):
+            policy = json.loads((ROOT / "packages.json").read_text())
+            policy["packages"][row["source"]]["targets"][row["target"]][field] += ".changed"
+            with self.assertRaisesRegex(ValueError, "version"):
+                validate(snapshot, policy=policy)
+        policy = json.loads((ROOT / "packages.json").read_text())
+        held = policy["packages"]["libpng1.6"]["targets"]["ubuntu-focal-amd64"]
+        held["followUpAssessments"]["CVE-2026-22695"]["regressionTestId"] += "-changed"
+        with self.assertRaisesRegex(ValueError, "scope"):
+            validate(snapshot, policy=policy)

@@ -34,7 +34,7 @@ must inspect the evidence and its applicability before accepting a change.
 | Provenance | Verify the Platform workflow, exact attempt, nonpublishing inputs, repository, head revision, conclusion, artifact ID and service digest. Match the reviewed runner and policy hashes. |
 | Identity | Match source, target, architecture, distribution, release, original and candidate versions, recipe commit, source descriptor, manifest and ordered patch hashes. Cross-check build and source provenance. |
 | Installed outcomes | Require distinct original and candidate image digests. Both phases in each execution share an ID. The two executions have different IDs. Every required CVE, including policy follow-ups, must be present in both phases in both executions. Require matching cases, successful reports and successful individual checks. Respect the runner's baseline expectations. |
-| Scanner linkage | Verify both scan file hashes against the advisory comparison. Check image identities, target package, policy and target findings before and after. Match the retained scanner pair to the final scan's regression digests. |
+| Scanner linkage | Verify both scan file hashes against the advisory comparison. Check image identities, policy, detailed findings and installed advisory package versions. Require every configured CVE and binary pair on the original and no target findings on the candidate. Keep unrelated findings visible. Match the retained scanner pair to the final scan's regression digests. |
 | Existing checks | Require the full successful verification-only workflow, native and installed tests, paired scans, signed test repository and source retrieval. For enrolled targets retain the shared installed-runtime and binary matching requirements. |
 | Acceptance | Require independent review, passing CI and no active hold. Keep release eligibility and signed public-index status separate. |
 
@@ -90,6 +90,9 @@ independently of the ZIP contents.
   evidence for any new decision before the artifacts expire.
 
 The confirmation record binds the catalogue row using SHA-256 of sorted,
-compact JSON. It retains execution IDs, image identities and file digests.
+compact JSON. A separate scope digest covers versions, target identity, binary
+and advisory package lists, CVE mappings and follow-up assessments. Changes
+to that scope invalidate reuse. The record retains execution IDs, image
+identities and file digests.
 A baseline-only record explicitly leaves candidate and scanner evidence absent.
 The release workflow never reads these records to authorize publication.

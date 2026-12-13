@@ -5,7 +5,8 @@ from pathlib import Path
 import re
 import zipfile
 
-from independent_evidence import RECORDS, check_verdicts, collect, digest, require, validate_record
+from independent_evidence import RECORDS, check_verdicts, collect, digest, require, scope_hash, validate_record
+from platform_policy import package_target_policy, target_profile
 from vendor_reference import check as vendor_check
 from verification_hold import ROOT, holds
 
@@ -105,13 +106,16 @@ def partial(row, pin, originals, baseline):
             row["level"] = "vendor-corroborated"
 
 
-def reviewed_target(pin):
-    policy = json.loads((ROOT / "packages.json").read_text())
-    return policy["packages"][pin["source"]]["targets"][pin["target"]]
+def reviewed_target(pin, policy=None):
+    if policy is None:
+        policy = json.loads((ROOT / "packages.json").read_text())
+    profile = target_profile(policy, pin["target"])
+    return dict(package_target_policy(policy, pin["source"], pin["target"]),
+                distribution=profile["distribution"], release=profile["codename"], architecture=profile["architecture"])
 
 
-def required_scope(pin):
-    target = reviewed_target(pin)
+def required_scope(pin, policy=None):
+    target = reviewed_target(pin, policy)
     return set(target["targetCves"]) | set(target.get("followUpAssessments", {}))
 
 
@@ -171,9 +175,11 @@ def reuse(pin, previous):
     return row
 
 
-def validate(snapshot, records=None):
+def validate(snapshot, records=None, policy=None):
     if records is None:
         records = json.loads(RECORDS.read_text())
+    if policy is None:
+        policy = json.loads((ROOT / "packages.json").read_text())
     pins = json.loads(PINS.read_text())
     targets = snapshot["targets"]
     require(records["schemaVersion"] == snapshot["schemaVersion"] == 1
@@ -186,7 +192,11 @@ def validate(snapshot, records=None):
                 and re.fullmatch("[a-f0-9]{40}", row["commit"]) and re.fullmatch("[a-f0-9]{64}", row["sha256"])
                 and row["patches"] and all(re.fullmatch("[a-f0-9]{64}", p) for p in row["patches"]), "Invalid pin")
         hold = locked.get((row["source"], row["target"], row["commit"]))
-        require(row["checkedCves"] == sorted(required_scope(pin)), "Changed verification scope")
+        target = reviewed_target(pin, policy)
+        require(row["baseVersion"] == target["baselineVersion"] and row["version"] == target["packageVersion"],
+                "Reviewed package version changed")
+        require(record["scopeSha256"] == scope_hash(target)
+                and row["checkedCves"] == sorted(required_scope(pin, policy)), "Changed verification scope")
         if pin["conclusion"] == "success":
             require(not hold and row["level"] == "security-verified" and "pending" not in row, "Invalid pass")
         else:
