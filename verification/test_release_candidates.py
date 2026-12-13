@@ -312,6 +312,17 @@ class ReleaseCandidateOutput(unittest.TestCase):
         self.assertIn("*offline_resolver_mount", source)
         self.assertIn('"--network", "none"', source)
 
+    def test_reject_staging_off_main_before_job_selection(self):
+        workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
+        resolve = workflow.split("      - name: Resolve target runner", 1)[1].split("  release-approval:", 1)[0]
+        shell = textwrap.dedent(resolve.split("        run: |\n", 1)[1].split('runner="$(', 1)[0])
+        for ref, stage, code in (("refs/heads/topic", "true", 1), ("refs/tags/main", "true", 1),
+                                 ("refs/heads/topic", "false", 0), ("refs/heads/main", "true", 0)):
+            with self.subTest(ref=ref, stage=stage):
+                result = subprocess.run(["bash", "-ec", shell], capture_output=True,
+                                        env={**os.environ, "GITHUB_REF": ref, "STAGE": stage, "REQUEST_ID": ""})
+                self.assertEqual(result.returncode, code)
+
     def test_verification_dispatch_only_opts_in_on_main(self):
         workflow = (ROOT / ".github/workflows/package-verification.yml").read_text()
         build_step = workflow.split("      - name: Build and verify without publishing binaries\n", 1)[1]

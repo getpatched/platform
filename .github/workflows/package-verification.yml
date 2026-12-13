@@ -47,6 +47,10 @@ jobs:
           REQUEST_ID: ${{ inputs.request_id }}
           STAGE: ${{ inputs.stage_on_success }}
         run: |
+          if [[ "$STAGE" == true && "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "Staging requires main. Disable staging for verification on another ref." >&2
+            exit 1
+          fi
           if [[ -n "$REQUEST_ID" ]]; then
             [[ "$REQUEST_ID" =~ ^[1-9][0-9]*-[1-9][0-9]*$ && "$STAGE" == false ]] || exit 1
           fi
