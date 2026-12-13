@@ -3101,7 +3101,7 @@ test("sponsor promotion stays closed before 168 hours and catches up after a mis
       [missedCronOffsetMs, "public"],
     ]) {
       const bucket = new MemoryBucket({ [key]: {
-        id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10-getpatched1",
+        id: "pilot", state: "sponsor-period", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10-getpatched1",
         source_commit: "b".repeat(40), release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902,
         sponsor_publication_complete: true, public_after: deadline.toISOString(),
         required_assets: [{ name: "libxml2_amd64.deb", sha256: digest, r2_key: `staging/pilot/${digest}` }],
@@ -3486,7 +3486,7 @@ test("scheduled release reconciliation rotates records and separates sponsor req
     };
   }
   entries["release-state/z.json"] = {
-    ...common, id: "z", state: "sponsor-period", sponsor_publication_complete: true,
+    ...common, id: "z", state: "sponsor-period", verification: { package_tests_verified: true }, sponsor_publication_complete: true,
     public_after: "2026-01-01T00:00:00.000Z",
   };
   const bucket = new MemoryBucket(entries);
@@ -3592,7 +3592,7 @@ for (const [failure, invalidDeadline, expectedError, healthyDeadline, roundedMil
       repository: "getpatched/packaging-libxml2", source_commit: "b".repeat(40),
       release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902, required_assets: [asset],
     };
-    const due = { ...common, state: "sponsor-period", sponsor_publication_complete: true, public_after: healthyDeadline };
+    const due = { ...common, state: "sponsor-period", verification: { package_tests_verified: true }, sponsor_publication_complete: true, public_after: healthyDeadline };
     const bucket = new MemoryBucket({
       "release-state/a.json": { ...due, id: "a", tag: "getpatched/bad",
         ...(invalidDeadline === null ? {} : { public_after: invalidDeadline }) },
@@ -3682,7 +3682,7 @@ test("scheduled publication waits for the GitHub retry window", async () => {
   const key = "release-state/pilot.json";
   const now = new Date();
   const bucket = new MemoryBucket({ [key]: {
-    id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    id: "pilot", state: "sponsor-period", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
     source_release_id: 902, public_after: new Date(now.getTime() - 1000).toISOString(),
     required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot" }],
@@ -3738,7 +3738,7 @@ test("scheduled sponsor publication resumes an incomplete batch ahead of a large
   const publishedAt = "2026-01-01T00:00:00.000Z";
   const publicAfter = "2026-01-08T00:00:00.000Z";
   const record = {
-    id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2",
+    id: "pilot", state: "sponsor-period", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2",
     tag: "getpatched/2.9.10-getpatched1", source_commit: "b".repeat(40),
     sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
     sponsor_publication_complete: true, sponsor_published_at: publishedAt, public_after: publicAfter,
@@ -4334,6 +4334,25 @@ test("legacy prepared records cannot start publication directly or through recon
     }
     await publishOne(env, key, new Date());
     await reconcileScheduledRelease(env, new Date());
+    assert.deepEqual(await (await bucket.get(key)).json(), record);
+  }
+});
+
+test("legacy sponsor records without test evidence cannot start the clock or promote", async () => {
+  for (const pending of [true, false]) {
+    const key = "release-state/pilot.json";
+    const record = {
+      id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+      source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
+      sponsor_publication_complete: true, sponsor_clock_pending: pending, public_after: "2025-01-01T00:00:00.000Z",
+      verification: { run_id: 123 }, source_release_id: 902,
+      required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot/" + "a".repeat(64) }],
+    };
+    const bucket = new MemoryBucket({ [key]: record });
+    const env = { RELEASES: bucket };
+    const now = new Date("2026-01-01T00:00:00.000Z");
+    await publishOne(env, key, now);
+    await reconcileScheduledRelease(env, now);
     assert.deepEqual(await (await bucket.get(key)).json(), record);
   }
 });

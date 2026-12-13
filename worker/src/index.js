@@ -2263,11 +2263,11 @@ async function servePoolAsset(request, env, path, channel) {
   return serveEarlyAsset(request, env, match.id, match.name, new Date(), channel);
 }
 
-// Preserve existing public releases and their immutable retries. Prepared
-// records from older workflows must not receive their first publication.
+// Keep public release audits and retries intact. Every first publication
+// or promotion requires current package test evidence.
 function eligibleForPublication(record) {
   return record.release_checks_passed === true &&
-    (record.state !== "prepared" || record.verification?.package_tests_verified === true);
+    (record.state === "public" || record.verification?.package_tests_verified === true);
 }
 
 async function startSponsorPublication(env, key, id, clock = () => new Date()) {
