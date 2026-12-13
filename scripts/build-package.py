@@ -195,10 +195,10 @@ def load_test_policy(root):
     previous = sys.dont_write_bytecode
     try:
         sys.dont_write_bytecode = True
-        from suite_policy import Evidence, plan
+        from suite_policy import Evidence, plan, distro_results
     finally:
         sys.dont_write_bytecode = previous
-    return Evidence, plan
+    return Evidence, plan, distro_results
 
 
 def checked_run(command, evidence, timeout):
@@ -236,17 +236,29 @@ def hook_dependencies(source, target, upstream=False):
     return sorted(dependencies)
 
 
-def installed_hooks(image, container_platform, source, policy, debs, output, evidence):
+def installed_hooks(image, container_platform, source, policy, debs, output, evidence, originals, distro_results):
     """Run each hook offline against an independent copy of the exact candidate."""
     target = policy["targetId"]
     inputs = {deb.name: sha256(deb) for deb in debs}
     evidence.phase = "installed"
     evidence.suite = None
-    for hook in ("smoke", "compatibility"):
+    hooks = ["smoke", "compatibility"]
+    distro = f"ci/{target}/autopkgtest.sh"
+    if (source / distro).exists() or (source / distro).is_symlink():
+        recipe_path(source, distro)
+        hooks.append("autopkgtest")
+    rows = []
+    for hook in hooks:
+        mounts = []
+        if hook == "autopkgtest":
+            reports = originals.parent / "distro-results"
+            reports.mkdir()
+            mounts = ["--mount", "type=bind,source=" + str(originals) + ",target=/originals,readonly",
+                      "--mount", "type=bind,source=" + str(reports) + ",target=/reports"]
         checked_run(["docker", "run", "--rm", "--platform", container_platform, "--network", "none",
              "--security-opt=no-new-privileges", "--workdir", "/tmp",
              "--mount", "type=bind,source=" + str(source) + ",target=/recipe,readonly",
-             image, "bash", "-euo", "pipefail", "-c", r"""
+             *mounts, image, "bash", "-euo", "pipefail", "-c", r"""
              version=$1
              script=$2
              shift 2
@@ -259,10 +271,15 @@ def installed_hooks(image, container_platform, source, policy, debs, output, evi
              test -z "$audit"
              """, "check", policy["version"], f"/recipe/ci/{target}/{hook}.sh",
              *policy["binaryPackages"], *policy["regressionPackages"]], evidence, timeout=300)
+        if hook == "autopkgtest":
+            summary = recipe_path(reports, "autopkgtest-summary.txt")
+            if summary.stat().st_size > 64 * 1024:
+                raise RuntimeError("Oversized distro test report")
+            rows = distro_results(summary)
     if inputs != {deb.name: sha256(deb) for deb in debs}:
         raise RuntimeError("Candidate changed during installed tests")
     report = {"target": target, "version": policy["version"], "sha256": inputs,
-              "passed": ["smoke", "compatibility"]}
+              "passed": hooks, "distroTests": rows}
     (output / "installed-hooks.json").write_text(json.dumps(report, sort_keys=True) + "\n")
 
 
@@ -344,7 +361,7 @@ def main():
     recipe = load_recipe(source, config, args.target)
     policy = recipe["policy"]
     package, expected, profile = validate_release_policy(policy, config)
-    Evidence, plan = load_test_policy(ROOT / "evidence-tooling")
+    Evidence, plan, distro_results = load_test_policy(ROOT / "evidence-tooling")
     selected_tests = plan(source, policy["targetId"], recipe_path)
     evidence = Evidence(policy, selected_tests)
     scanner = scanner_config(config)
@@ -516,7 +533,7 @@ def main():
                      str(patched_context)])
                 scan_images.append(hook_image)
             installed_hooks(hook_image, container_platform, source, policy,
-                            [*selected, *regression_selected], output, evidence)
+                            [*selected, *regression_selected], output, evidence, originals, distro_results)
             run([
                 "docker", "build", "--no-cache", "--platform", container_platform, "--tag", scan_base,
                 "--file", str(ROOT / "build/baseline.Containerfile"),

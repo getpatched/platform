@@ -83,7 +83,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
             deb.write_bytes(b"candidate")
             policy = dict(targetId=TARGET_ID, version="1", binaryPackages=["example"], regressionPackages=[])
             def check():
-                BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root, mock.Mock())
+                BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root, mock.Mock(), root / "originals", mock.Mock())
             report = root / "installed-hooks.json"
             with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=[None, RuntimeError("bad consumer")]):
                 with self.assertRaisesRegex(RuntimeError, "bad consumer"):
@@ -102,6 +102,36 @@ class ReleaseCandidateOutput(unittest.TestCase):
                     self.assertIn("none", command)
                     self.assertIn("candidate", command)
             self.assertEqual(json.loads(report.read_text())["sha256"], {deb.name: BUILD_PACKAGE.sha256(deb)})
+
+    def test_distro_summary_required_on_exact_candidate(self):
+        for result in ("missing", "failed", "passed"):
+            with self.subTest(result=result), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                folder = root / "ci" / TARGET_ID
+                folder.mkdir(parents=True)
+                (folder / "autopkgtest.sh").touch()
+                policy = dict(targetId=TARGET_ID, version="1", binaryPackages=["example"], regressionPackages=[])
+                def simulate(command, *args, **kwargs):
+                    if any("target=/reports" in arg for arg in command):
+                        self.assertTrue(any("target=/originals,readonly" in arg for arg in command))
+                        if result != "missing":
+                            (root / "distro-results/autopkgtest-summary.txt").write_text(result)
+                def validate(path):
+                    if path.read_text() != "passed":
+                        raise ValueError("failed distro test")
+                    return ["cpp PASS"]
+                def check():
+                    BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [], root,
+                                                  mock.Mock(), root / "originals", validate)
+                report = root / "installed-hooks.json"
+                with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=simulate):
+                    if result == "passed":
+                        check()
+                        self.assertEqual(json.loads(report.read_text())["distroTests"], ["cpp PASS"])
+                    else:
+                        with self.assertRaises((ValueError, RuntimeError)):
+                            check()
+                        self.assertFalse(report.exists())
 
     def test_hook_input_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -149,7 +179,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
-            with (mock.patch.object(BUILD_PACKAGE, "checked_run", return_value=mock.Mock(stdout="")),
+            with (mock.patch.object(BUILD_PACKAGE, "run", return_value=mock.Mock(stdout="")),
                   mock.patch.object(BUILD_PACKAGE.subprocess, "run", return_value=mock.Mock(
                       returncode=1, stdout=json.dumps(report), stderr=""))):
                 result = BUILD_PACKAGE.run_getpatched_scan(
@@ -161,7 +191,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
 
             incomplete = {**report, "scannedPackageVersions": {key: value for key, value in versions.items()
                                                                   if key != expected["advisoryPackages"][0]}}
-            with (mock.patch.object(BUILD_PACKAGE, "checked_run", return_value=mock.Mock(stdout="")),
+            with (mock.patch.object(BUILD_PACKAGE, "run", return_value=mock.Mock(stdout="")),
                   mock.patch.object(BUILD_PACKAGE.subprocess, "run", return_value=mock.Mock(
                       returncode=1, stdout=json.dumps(incomplete), stderr=""))):
                 with self.assertRaisesRegex(RuntimeError, "expected advisory package"):
