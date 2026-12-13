@@ -8,6 +8,20 @@
 
 The first live evidence response was empty. These releases predate [policy digest recording](https://github.com/getpatched/platform/pull/186). The read-only compatibility pins use SHA-256 of the Git blobs at the exact successful run revisions. See [December inventory](evidence/production-apt-release-inventory-20261207.json) and the [later Poppler run](https://github.com/getpatched/platform/actions/runs/47776279166). Recompute with `git show <revision>:packages.json | shasum -a 256`. Both digest fields must be absent for this path. Unknown historical commits and inconsistent records remain ineligible. The queue checks the original policy from GitHub before reporting a release. No release record or publication policy changes.
 
+### Live community evidence after PR 365
+
+[Main checks](https://github.com/getpatched/platform/actions/runs/49055735259) and the [production Worker deploy job](https://github.com/getpatched/platform/actions/runs/49055735248) passed. On 13 December at 02:20 UTC the [read-only response](https://getpatched.dev/api/community-evidence) matched the following release records. The signed directory observation was at 01:07 UTC. The stored verification IDs below identify the actual releases. The older candidate inventory includes different attempts for Focal libgit2 and Poppler.
+
+| Ubuntu amd64 | Package | Verification run | Observed channel |
+| --- | --- | --- | --- |
+| Focal | libarchive | [47501498012](https://github.com/getpatched/platform/actions/runs/47501498012) | Public |
+| Focal | libgit2 | [47764022723](https://github.com/getpatched/platform/actions/runs/47764022723) | Public |
+| Focal | Poppler | [47776279166](https://github.com/getpatched/platform/actions/runs/47776279166) | Public |
+| Jammy | libgit2 | [47762765701](https://github.com/getpatched/platform/actions/runs/47762765701) | Public |
+| Focal | libxml2 | [47762757510](https://github.com/getpatched/platform/actions/runs/47762757510) | Sponsor period until 14 December at 07:11:05.031 UTC |
+
+A local read-only check ran [queue logic](https://github.com/getpatched/requests/blob/cd96112554d2a6d05db637be9035a31a0be1fb74/queue_sync.py) against those live records and the exact GitHub run revisions. All 30 binary and CVE combinations produced the expected inclusions or exclusions. Five in-memory issue fixtures produced the expected statuses and labels. The public queue was empty, so this check did not exercise a live issue event or the Actions token against linked runs. The first deployment's four retained client reports matched 18 binary files and 13 source files by size and SHA-256 against eight anonymous immutable GitHub releases. Active sponsor access and public promotion remain untested.
+
 ## Catalogue automation and package-owned requests — 13 December 2026 UTC
 
 [Public libgit2 request](https://github.com/getpatched/packaging-libgit2/pull/32) · [Package push checks](https://github.com/getpatched/packaging-libgit2/actions/runs/49042819001) · [Catalogue PR](https://github.com/getpatched/platform/pull/359) · [Request PR](https://github.com/getpatched/platform/pull/360) · [Combined main checks](https://github.com/getpatched/platform/actions/runs/49045488457)
