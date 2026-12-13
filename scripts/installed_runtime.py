@@ -12,7 +12,7 @@ from package_recipe import load_recipe
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = {
-    ("libpng1.6", "ubuntu-focal-amd64"): "8458e1db7a900abb18b6cbece68ac14574705aa1",
+    ("libpng1.6", "ubuntu-focal-amd64"): "2714c09ffff8421d6cdafa5f34890068d70594f6",
 }
 
 
