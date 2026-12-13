@@ -4345,5 +4345,8 @@ test("community evidence requires the exact active release and never returns pri
   bucket.entries.get("release-state/pilot.json").value = published;
   bucket.entries.get("repository-current/public.json").value.inventory_pending = { state:"public" };
   assert.deepEqual(await proof(), []);
+  const pendingPlan = await (await get("api/media?render=1")).json();
+  assert.ok(pendingPlan.rejected.some(r => r.source === "libxml2" && r.target === target));
+  assert.deepEqual(pendingPlan.candidates, []);
   assert.equal((await get("packages/libxml2/social/dark/kit.zip")).status, 404);
 });

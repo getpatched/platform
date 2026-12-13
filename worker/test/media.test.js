@@ -26,6 +26,11 @@ test("the same patch on two packages and two targets retains all evidence withou
   assert.deepEqual(await plan(catalogue, [{...proof,channel:"early"}]), []);
   assert.deepEqual(await plan(catalogue,[proof,proof]), []);
   assert.deepEqual(await plan(catalogue,[{...proof,version:"wrong"}]), []);
+  const pending = [], absent = [{ source:"first", target:second }];
+  const limited = await plan(catalogue, [proof, {...proof, source:"second"}], pending, absent);
+  assert.deepEqual(pending, absent);
+  assert.deepEqual(limited.map(i => i.scope), ["target", "package", "patch", "target"]);
+  assert.equal(limited[0].builds[0].target, target);
   const rejected = [];
   const partial = await plan(catalogue, [proof, {...proof,source:"second",advisoryPackages:{}}], rejected);
   assert.deepEqual(rejected, [{ source:"second", target }]);

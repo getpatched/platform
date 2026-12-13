@@ -8,10 +8,17 @@ const count = (n, word) => n + " " + word + (n === 1 ? "" : word === "patch" ? "
 const distinct = values => [...new Set(values)].sort();
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export function mediaGroups(catalogue, releases, rejected = []) {
+export function mediaGroups(catalogue, releases, rejected = [], missing = []) {
   const groups = new Map();
   const packages = new Map(catalogue.packages.map(p => [p.source, p.targets]));
   const blockedSources = new Set(), blockedCves = new Set();
+  const incomplete = new Set();
+  for (const { source, target } of missing) {
+    rejected.push({ source, target });
+    incomplete.add(source);
+    const record = packages.get(source)?.[target];
+    for (const id of record?.cves ?? []) blockedCves.add(id);
+  }
   const seen = new Set();
   for (const proof of releases) {
     const { source, target, version, commit, run, channel, advisoryPackages } = proof;
@@ -63,7 +70,8 @@ export function mediaGroups(catalogue, releases, rejected = []) {
     }
   }
   const valid = [...groups.values()].filter(group => !blockedCves.has(group.cve) &&
-    !group.builds.some(build => blockedSources.has(build.source)));
+    !group.builds.some(build => blockedSources.has(build.source) ||
+      (incomplete.has(build.source) && ["package", "patch"].includes(group.scope))));
   return valid.map(group => {
     const { scope, builds, patches, cve, path } = group;
     const sources = distinct(builds.map(b => b.source));
@@ -99,8 +107,8 @@ export function mediaGroups(catalogue, releases, rejected = []) {
   });
 }
 
-export async function plan(catalogue, releases, rejected) {
-  return Promise.all(mediaGroups(catalogue, releases, rejected).map(async item => {
+export async function plan(catalogue, releases, rejected, missing) {
+  return Promise.all(mediaGroups(catalogue, releases, rejected, missing).map(async item => {
     const bytes = new TextEncoder().encode(JSON.stringify([renderer, item]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const key = [...digest].map(b => b.toString(16).padStart(2, "0")).join("");

@@ -3745,14 +3745,18 @@ async function communityEvidence(env, publicOnly = false) {
       if ((await readRecord(env.RELEASES, key))?.etag === pointer.etag) releases.push(...matches);
     }
   }
-  if (publicOnly) return { catalogue, releases };
+  if (publicOnly) {
+    const verified = new Set(releases.map(r => r.source + "/" + r.target));
+    const missing = data.checks.filter(c => c.listed && !verified.has(c.source + "/" + c.target));
+    return { catalogue, releases, missing };
+  }
   return json({ releases });
 }
 
 async function currentMedia(env, rejected) {
-  const { catalogue, releases } = await communityEvidence(env, true);
+  const { catalogue, releases, missing } = await communityEvidence(env, true);
   if (!catalogue) throw Error("No verified public inventory");
-  return plan(catalogue, releases, rejected);
+  return plan(catalogue, releases, rejected, missing);
 }
 
 function normalizedMediaPath(path) {
