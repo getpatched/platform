@@ -26,6 +26,12 @@ test("the same patch on two packages and two targets retains all evidence withou
   assert.deepEqual(await plan(catalogue, [{...proof,channel:"early"}]), []);
   assert.deepEqual(await plan(catalogue,[proof,proof]), []);
   assert.deepEqual(await plan(catalogue,[{...proof,version:"wrong"}]), []);
+  const incomplete = structuredClone(catalogue);
+  incomplete.packages[0].targets[second] = { ...record, patches: [] };
+  const missingPatch = [];
+  const filtered = await plan(incomplete, releases, missingPatch);
+  assert.deepEqual(missingPatch, [{ source:"first", target:second }]);
+  assert.ok(!filtered.some(i => i.scope === "vulnerability"));
   const pending = [], absent = [{ source:"first", target:second }];
   const limited = await plan(catalogue, [proof, {...proof, source:"second"}], pending, absent);
   assert.deepEqual(pending, absent);

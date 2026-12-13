@@ -3806,7 +3806,8 @@ async function previewFor(env, path, theme) {
       (path.startsWith("/patches/") && item.scope === "patch" && item.path.endsWith(path)));
     if (matches.length !== 1) return null;
     const [item] = matches;
-    return await hasTheme(env.RELEASES, item, theme) ? { item, theme } : null;
+    const ready = await hasTheme(env.RELEASES, item, theme);
+    return { item, theme, ready };
   } catch { return null; }
 }
 

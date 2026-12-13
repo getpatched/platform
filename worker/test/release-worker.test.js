@@ -4311,7 +4311,9 @@ test("community evidence requires the exact active release and never returns pri
   for (const item of media) {
     const path = item.path.slice(1);
     if (item.scope !== "vulnerability") assert.equal((await get(path)).status, 404);
-    assert.doesNotMatch(await (await get(path)).text(), /og:image/);
+    const pending = await (await get(path)).text();
+    assert.doesNotMatch(pending, /og:image/);
+    if (item.scope === "vulnerability") assert.match(pending, /Published in the public signed APT repository/);
     const key = "website/media/v1/" + item.key + "/dark.zip";
     bucket.entries.set(key, {etag:"test"});
     bucket.assets.set(key, {etag:"test",size:5, bytes:Buffer.from("image"), customMetadata:{ranges:'{"x":{"offset":0,"length":5}}'}});
@@ -4321,6 +4323,9 @@ test("community evidence requires the exact active release and never returns pri
       assert.match(html, /Published in the public signed APT repository/);
       assert.match(html, /platform\/actions\/runs\/123"/);
       assert.doesNotMatch(html, /Sponsor window started/);
+      const light = await (await get(path + "?theme=light")).text();
+      assert.match(light, /Published in the public signed APT repository/);
+      assert.doesNotMatch(light, /og:image|Sponsor window started/);
     }
     if (item.scope === "package") assert.doesNotMatch(html, /href="\/packages\/libxml2\/patches/);
     assert.equal((await get(path + "/social/light/x.png")).status, 404);

@@ -312,7 +312,7 @@ function vulnerabilityPage(record, origin, preview) {
   return recordShell({
     title: record.id,
     description: record.summary,
-    preview,
+    preview: preview?.ready ? preview : null,
     canonical: `${origin}/vulnerabilities/${record.slug}`,
     body,
   });
@@ -342,7 +342,7 @@ function patchPage(record, origin, preview) {
   return recordShell({
     title: record.title,
     description: record.description,
-    preview,
+    preview: preview?.ready ? preview : null,
     canonical: `${origin}/patches/${record.slug}`,
     body,
   });

@@ -29,6 +29,20 @@ export function mediaGroups(catalogue, releases, rejected = [], missing = []) {
       if (!profile || !record || record.version !== version || !/^[a-f0-9]{40}$/.test(commit) ||
           !Number.isSafeInteger(run) || run <= 0 || !/^[a-z0-9][a-z0-9.+-]+$/.test(source) ||
           !slug.test(target) || seen.has(source + "/" + target)) throw Error("Invalid public build");
+      const declared = new Set(record.cves);
+      if (!declared.size || declared.size !== record.cves.length ||
+          declared.size !== record.vulnerabilities.length ||
+          declared.size !== Object.keys(advisoryPackages).length ||
+          new Set(record.patches.map(p => p.slug)).size !== record.patches.length ||
+          new Set(record.patches.map(p => p.id)).size !== record.patches.length)
+        throw Error("Inconsistent patch inventory");
+      for (const id of declared) {
+        const entry = record.vulnerabilities.find(v => v.id === id);
+        if (!entry?.patched || !entry.patchSlugs.length || !advisoryPackages[id]?.length ||
+            !entry.patchSlugs.every(name => record.patches.some(p =>
+              p.kind === "security" && p.slug === name && p.cves.includes(id))))
+          throw Error("Missing security patch");
+      }
       seen.add(source + "/" + target);
       const platform = profile.distribution + " " + profile.releaseVersion + " / " + profile.architecture;
       const base = "/packages/" + source;
