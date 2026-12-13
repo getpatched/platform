@@ -1,0 +1,1069 @@
+{
+  "popplerPush": {
+    "49102785164": {
+      "debian-bookworm-amd64": {
+        "digest": "sha256:e921eda92892176fe596c250ad24af322423992dfc3a1ecc558797f5f0a0bb60",
+        "recipeCommit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+        "version": "22.12.0-2+deb12u3+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      },
+      "debian-trixie-amd64": {
+        "digest": "sha256:fdf0111713e62fd76ab0e928e4d52488c310813cdfa7cadbfc50c56cb8b78b51",
+        "recipeCommit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+        "version": "25.03.0-5+deb13u4+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      },
+      "ubuntu-focal-amd64": {
+        "digest": "sha256:ed8ca718281c56e40abe49df3c1b6fa020375da65c906b118dfc75639afabb39",
+        "recipeCommit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+        "version": "0.86.1-0ubuntu1.7+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      }
+    },
+    "49102806770": {
+      "debian-trixie-amd64": {
+        "digest": "sha256:2ae20202c7785daad0852a9fb409443983c489644f04c0e61e487249d92b6f11",
+        "recipeCommit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+        "version": "25.03.0-5+deb13u4+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      },
+      "debian-bookworm-amd64": {
+        "digest": "sha256:15053c69e5d3465f8bf8d1baf56ae6628e1a6b946cb9d1cda54a88a2ee5df81f",
+        "recipeCommit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+        "version": "22.12.0-2+deb12u3+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      },
+      "ubuntu-focal-amd64": {
+        "digest": "sha256:b12eed01aebf21e2e563e028a999413549a37cbaa79ae22af122a1b00507dbd6",
+        "recipeCommit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+        "version": "0.86.1-0ubuntu1.7+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      }
+    },
+    "49103457667": {
+      "debian-trixie-amd64": {
+        "digest": "sha256:e5bc3db378f25651bd56122ff078e8beef91db0a8ad61c24df8eb8530d388d5b",
+        "recipeCommit": "57f7fc96c28471d41c74ad52a5066c90a4f107cb",
+        "version": "25.03.0-5+deb13u4+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      },
+      "debian-bookworm-amd64": {
+        "digest": "sha256:6d3afa31e2bbda3dd65bd78ea618ef66552b1c1952ad04381f02ecf4823d8f57",
+        "recipeCommit": "57f7fc96c28471d41c74ad52a5066c90a4f107cb",
+        "version": "22.12.0-2+deb12u3+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      },
+      "ubuntu-focal-amd64": {
+        "digest": "sha256:93029c2bccde3a006a744f71eaa853683f1da36b4500d0cd305a044abb9c0209",
+        "recipeCommit": "57f7fc96c28471d41c74ad52a5066c90a4f107cb",
+        "version": "0.86.1-0ubuntu1.7+getpatched1",
+        "passedUpstreamSuites": [
+          "check_qt5_dateConversion",
+          "check_qt5_goostring",
+          "check_qt5_object",
+          "check_qt5_utf_conversion"
+        ],
+        "pairedScan": true,
+        "smoke": true,
+        "compatibility": true,
+        "approvedSkips": []
+      }
+    }
+  },
+  "popplerVerification": {
+    "debian-bookworm-amd64": {
+      "url": "https://github.com/getpatched/platform/actions/runs/49104520706",
+      "digest": "sha256:47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21",
+      "commit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+      "version": "22.12.0-2+deb12u3+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility",
+        "autopkgtest"
+      ],
+      "regressions": {
+        "baseline": {
+          "version": "22.12.0-2+deb12u3",
+          "checks": 1
+        },
+        "baseline-verified-by-scanner": {
+          "version": "22.12.0-2+deb12u3",
+          "checks": 1
+        },
+        "patched": {
+          "version": "22.12.0-2+deb12u3+getpatched1",
+          "checks": 2
+        },
+        "patched-verified-by-scanner": {
+          "version": "22.12.0-2+deb12u3+getpatched1",
+          "checks": 2
+        }
+      },
+      "verifiedBinaryHashes": {
+        "gir1.2-poppler-0.18_22.12.0-2+deb12u3+getpatched1_amd64.deb": "c91b181439cb5db2b286239751ed79ac143fa99030b657555be4e0f8309eae57",
+        "libpoppler-cpp-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb": "672378cdeddc53139e81f442aa60e28e0705e2952074989eee801cac9444b0f5",
+        "libpoppler-cpp0v5_22.12.0-2+deb12u3+getpatched1_amd64.deb": "05d38aa007ae4fc7d635b5898fce2d9f02dcaf7e98835c80e380fa3e49acee42",
+        "libpoppler-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb": "3bb00123af44de033915187632d75d504daba58bc5afbbca476e68244be155b6",
+        "libpoppler-glib-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb": "93491d177efae1f6f64ce09b34fb632861a1bf8ee2d496d2236f11e1cbd3ce8d",
+        "libpoppler-glib-doc_22.12.0-2+deb12u3+getpatched1_all.deb": "7ed51e68aa27e8b9c1e45ebebb60d88aa98d217891252e228ab907a2fa826dae",
+        "libpoppler-glib8_22.12.0-2+deb12u3+getpatched1_amd64.deb": "6893704084d97ced5fe0a1e6b7d068d6823ad37cb5fec4f58b9f27436a690c2d",
+        "libpoppler-private-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb": "36887854b66b7686100e5301f79fc3c898e02ea8c2f60ea17a871c0e18121a51",
+        "libpoppler-qt5-1_22.12.0-2+deb12u3+getpatched1_amd64.deb": "d71304c2d208b2d4e6d5ab6f06dd12c366d5a9db47ef44b0b31f57ac67e51200",
+        "libpoppler-qt5-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb": "a755a8d0b9ac49928befcf3b49acdbcee633aeb375ae7c5fb7fffac0dd16ddf1",
+        "libpoppler-qt6-3_22.12.0-2+deb12u3+getpatched1_amd64.deb": "085928aabd0db9183d24acd9b8ce895a39883bc50b4507b7fb88cc3fe6842320",
+        "libpoppler-qt6-dev_22.12.0-2+deb12u3+getpatched1_amd64.deb": "be0946780b30cf2c02ceab57d9e76a5f0ea7c106dc31acf201a611b57cf45d6f",
+        "libpoppler126_22.12.0-2+deb12u3+getpatched1_amd64.deb": "8f258c0d9b992e30cf2f8046b50742a4dfbafc521a9eeeef7d1549f7ac38950b",
+        "poppler-utils_22.12.0-2+deb12u3+getpatched1_amd64.deb": "ec9be510950b6fa26c2d6a78e81238e6c13436042452cfc4834bd983d123131f"
+      },
+      "releaseEligible": false,
+      "reason": "repository publication is disabled for this target",
+      "isolatedApt": {
+        "sourcePackageFetched": true,
+        "inReleaseVerified": true,
+        "releaseGpgVerified": true,
+        "byHashSha256": true,
+        "publication": "none; repository and temporary signing key were discarded after the isolated target client test"
+      }
+    },
+    "debian-trixie-amd64": {
+      "url": "https://github.com/getpatched/platform/actions/runs/49104513972",
+      "digest": "sha256:452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2",
+      "commit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+      "version": "25.03.0-5+deb13u4+getpatched1",
+      "installed": [
+        "smoke",
+        "compatibility",
+        "autopkgtest"
+      ],
+      "regressions": {
+        "baseline": {
+          "version": "25.03.0-5+deb13u4",
+          "checks": 1
+        },
+        "baseline-verified-by-scanner": {
+          "version": "25.03.0-5+deb13u4",
+          "checks": 1
+        },
+        "patched": {
+          "version": "25.03.0-5+deb13u4+getpatched1",
+          "checks": 2
+        },
+        "patched-verified-by-scanner": {
+          "version": "25.03.0-5+deb13u4+getpatched1",
+          "checks": 2
+        }
+      },
+      "verifiedBinaryHashes": {
+        "gir1.2-poppler-0.18_25.03.0-5+deb13u4+getpatched1_amd64.deb": "59f16f56952103dc11a9b3b073e5350915684600c2b98cfb37a2ee1ef54e7ced",
+        "libpoppler-cpp-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb": "8f63ef2f21a010e8fe5f5600d165a00b0e1a037f1acc0c65c3666877f569a1ee",
+        "libpoppler-cpp2_25.03.0-5+deb13u4+getpatched1_amd64.deb": "7ebf536015965849c6f3f3210c035c3093dd5b0c97eae5bb0b20452bb0ccef6f",
+        "libpoppler-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb": "ec66cba1147784b57bfb956250807fffac7184ec3aa379120d4d696d87a83426",
+        "libpoppler-glib-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb": "04ad53510b28ba35799a12630377b1beb4e13c4bc37071f9ba29bfc32940310c",
+        "libpoppler-glib-doc_25.03.0-5+deb13u4+getpatched1_all.deb": "c3c2ed939edba6e4f03ab29b5f38c188c9555178bbb690eb88b77ef15d8f37dd",
+        "libpoppler-glib8t64_25.03.0-5+deb13u4+getpatched1_amd64.deb": "1c225be4f6a7a44eeb3a7f578e097345d5ea0c1456980fbdc5ae5c2b94bfc20f",
+        "libpoppler-private-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb": "3a0364a73f9f41945bc2c5144577bd7016c491ff3bf752c2cf46fa1b8fdd34a7",
+        "libpoppler-qt5-1t64_25.03.0-5+deb13u4+getpatched1_amd64.deb": "0ffe1af350a46b2a44472a4b2b7edee60e5a5b0409e2373acc88f9ef9fcce269",
+        "libpoppler-qt5-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb": "3ff14e78b1ba973c88d79a0529dda61fb7676b66316c3a78da756a96448b7c58",
+        "libpoppler-qt6-3t64_25.03.0-5+deb13u4+getpatched1_amd64.deb": "18ea77cc261150a299652baef39730e5a347455b4e60154e0ce113532ebb632e",
+        "libpoppler-qt6-dev_25.03.0-5+deb13u4+getpatched1_amd64.deb": "01901f98544797f605a25a731f7e53fc96c44176c8890dfc9a5c6c8901e26508",
+        "libpoppler147_25.03.0-5+deb13u4+getpatched1_amd64.deb": "2129ff30be9df5a95cea5e3b84e31d2ad301143a61a4b8c1391d19d519a3b287",
+        "poppler-utils_25.03.0-5+deb13u4+getpatched1_amd64.deb": "901f65be9a9d0067a2980e7fdff9a8aa753281bee49f6d5707ebd500eb3fbc56"
+      },
+      "releaseEligible": false,
+      "reason": "repository publication is disabled for this target",
+      "isolatedApt": {
+        "sourcePackageFetched": true,
+        "inReleaseVerified": true,
+        "releaseGpgVerified": true,
+        "byHashSha256": true,
+        "publication": "none; repository and temporary signing key were discarded after the isolated target client test"
+      }
+    }
+  },
+  "libpngBaseline": {
+    "source": "libpng1.6",
+    "targetId": "ubuntu-focal-amd64",
+    "phase": "baseline",
+    "installedVersion": "1.6.37-2",
+    "expectedVersion": "1.6.37-2",
+    "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+    "passed": false,
+    "digest": "sha256:3e3180cf193d93faeee4fc62c2f3073a1f0fe5020a213cd845782a99a6847416",
+    "job": "https://github.com/getpatched/actions/actions/runs/49097696629/job/151028400058",
+    "observedChecks": 3,
+    "passedChecks": 2,
+    "unconfirmed": "CVE-2025-65018"
+  },
+  "publicClients": [
+    {
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "run": "https://github.com/getpatched/platform/actions/runs/49083743160",
+      "digest": "sha256:51e36d5a5b336231efceb69fab3f7fc68474e13523d3cb0f34c2a131cb9fc6ef",
+      "binaries": 2,
+      "sourceFiles": 4,
+      "provenanceSidecars": 0
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "run": "https://github.com/getpatched/platform/actions/runs/49083745716",
+      "digest": "sha256:e4466821242f7764becce88f6680022cf8bd7102b25be7928081d8f69d5fe11c",
+      "binaries": 2,
+      "sourceFiles": 3,
+      "provenanceSidecars": 0
+    },
+    {
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "run": "https://github.com/getpatched/platform/actions/runs/49083748038",
+      "digest": "sha256:1912a272fe0ca7ace30e415d2e8120db28e06d6d41079e2a6e0d159695c399e4",
+      "binaries": 2,
+      "sourceFiles": 3,
+      "provenanceSidecars": 0
+    },
+    {
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "run": "https://github.com/getpatched/platform/actions/runs/49083750359",
+      "digest": "sha256:273f6d45d93c2ced60e611b515c3c711adc85ce120664459f80d921172e8beca",
+      "binaries": 12,
+      "sourceFiles": 3,
+      "provenanceSidecars": 0
+    }
+  ],
+  "anonymousMetadata": {
+    "focal": {
+      "http": 200,
+      "sha256": "9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0"
+    },
+    "jammy": {
+      "http": 200,
+      "sha256": "60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e"
+    },
+    "bookworm": {
+      "http": 503,
+      "sha256": "654e4a6368f8df39889ef9ea992ca4ccc4a5ebf28085dc3dc7071494316cb22f"
+    },
+    "trixie": {
+      "http": 503,
+      "sha256": "654e4a6368f8df39889ef9ea992ca4ccc4a5ebf28085dc3dc7071494316cb22f"
+    }
+  },
+  "curlPR": {
+    "49109418835": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49109418835",
+      "head": "b1202b975433987d557fa2e9199695524bc02093",
+      "recipeCommit": "cae6ecf3b31b7898b3a8cbc24881c19eca0bb9e2",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:7f247501dc3f359a4b45e5b5f3eb5d6a2892e45cbff777fee60cf3f16e172dea",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:bc98de74657f3709d3f26fcb1164ea80002b3deb0bfc94a88960461b1c22310d",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:469eabb785de2f61d2153ec37474933957543c964633e1feb5e4a11d6a184364",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:e6db3f3fc90fa6dfb38f90588a0b197d84f471537a89eb508090f2866823f710",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:0b589ef7f06b5b223d47d943b489ba66004e22f0f5992de1837cb0a8d434e182",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    },
+    "49109421549": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49109421549",
+      "head": "00e4c2c7fff84b3ca1a7fbcf7e151483a5fa6dee",
+      "recipeCommit": "ccab4a9ad4c250a32088585a880dc8770de68950",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:a7d4ac0e7c3c7f0dac7b5c6a9fe2fe4fa208ef1e309bb09bcdb58459554314b6",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:9e503306b7ccd2fb5c5d5645db73f5a0d10703ddcf14bf4144bfaacdef7c8cc6",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:526b547f2216257b48f5fb0a36488a4a4c380baf384ab4fc5bb379ba2e592969",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:3c4a801081fe3a1bf1da8a1a05afb156e8c0230ddb9cdf35ac490f5e5ce08f47",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:17390ee633159afa63155d961bd49f316484ff5dd941e5cf3fabf74e1b0fae38",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    }
+  },
+  "curlPush": {
+    "49111676516": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49111676516",
+      "head": "ab67849cca6346dc3d66e302fc96fb3fbbbfdcea",
+      "recipeCommit": "ab67849cca6346dc3d66e302fc96fb3fbbbfdcea",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:80a419e9dcc987ecfcd1762cea7599577bd4e1f312a028f0278749c985e16780",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:b952e7e6370f3c19646c00802b95300f14534bc78507fe5d8b5bca60a4919da7",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:49bfc461b48afa5c39c56a42125f0ab5df4044beed96c368e702f4efaebc4708",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:514556e9db5a3ac73f16c043872a1c0db4d2104120daf4b0ddd82d6f1c778ccb",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:96629bfc2fc7ff7e9b2a49367e88291e629b68ed6affe0ad5661a20858d399ce",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ],
+      "attempt": 2,
+      "firstAttempt": "GnuTLS case 3000 pass marker interrupted by a certificate diagnostic during Docker replay"
+    },
+    "49111668103": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49111668103",
+      "head": "c486f518c0deeb187409997deda3b22a77ef593a",
+      "recipeCommit": "c486f518c0deeb187409997deda3b22a77ef593a",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:2e8321d816b2646ba2ca70870a530c9c6339fc48e39a05aafc2e1fa72475aa79",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:68493c2b3448c419b2cff7c9bf41e9e1eaeca48879c045c1eaa97b0200644f67",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:f67475c4a82fc04523ac0ed778e4d389f1628b320db2964f0473ac68ebe897aa",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:eac69e790e713226d0777044a2d4f5d33773a0a0558ceefffa17a9a84ae69cc3",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:e735dc04af877d8b269e3f048d2de3635b37d081eafb6105f277b903db76a2b3",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    }
+  },
+  "diagnostic": {
+    "url": "https://github.com/getpatched/actions/actions/runs/49116125139",
+    "head": "de7d9b5fa219098386610c8b4e750c37f8397035",
+    "jobs": [
+      {
+        "name": "focal-libpng",
+        "result": "failure",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685017"
+      },
+      {
+        "name": "retry (curl, ed878e88f61c9242cf6e159dd7fdf69c72791b0b, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685281"
+      },
+      {
+        "name": "retry (poppler, d8f758d90cc4359c961eb1d515b09991d80f64ec, 48d581a498b3b174ac10feb9079562f602d015d...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685302"
+      },
+      {
+        "name": "retry (curl, ed878e88f61c9242cf6e159dd7fdf69c72791b0b, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685323"
+      },
+      {
+        "name": "retry (curl, ed878e88f61c9242cf6e159dd7fdf69c72791b0b, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685348"
+      },
+      {
+        "name": "signals",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685364"
+      },
+      {
+        "name": "retry (curl, ed878e88f61c9242cf6e159dd7fdf69c72791b0b, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685371"
+      },
+      {
+        "name": "retry (curl, ed878e88f61c9242cf6e159dd7fdf69c72791b0b, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49116125139/job/151086685494"
+      }
+    ],
+    "artifacts": {
+      "diagnostic-poppler-debian-trixie-amd64-native-1": {
+        "digest": "sha256:04c0b74baa0699e5ce601b7bc332dd06463cada6c19d3dae88bc489d04fa3a51",
+        "recipe": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+        "tooling": "48d581a498b3b174ac10feb9079562f602d015db",
+        "observed": 5,
+        "installedAndScanned": true
+      },
+      "diagnostic-curl-debian-trixie-amd64-native-1": {
+        "digest": "sha256:9b2b412566d4d0059eaabe62d0110dc86928ac82c64d9f0a8d87ce9c3de3deec",
+        "recipe": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "observed": 18,
+        "installedAndScanned": true
+      },
+      "diagnostic-curl-debian-trixie-amd64-debug-memory-1": {
+        "digest": "sha256:efe44d8277ced2440810e14db4fc51012d9685b6325bcef81510b1dd9158dcda",
+        "recipe": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1816
+      },
+      "diagnostic-curl-debian-trixie-amd64-direct-ipv4-1": {
+        "digest": "sha256:1fb9a45c7471e07102f90512bc23d8a969298a435834e2762e2a9939b99ceb79",
+        "recipe": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1476
+      },
+      "upstream-1": {
+        "digest": "sha256:7f2277f580c55aee36ea46acf251ff74a5dc90e5997a6424b1d7781d53c29b9e"
+      },
+      "diagnostic-curl-debian-trixie-amd64-gnutls-1": {
+        "digest": "sha256:3cd84ab58dc34dbba8c1f2ae09fbced0b1a7ea63f581e94fa4f810fee46453aa",
+        "recipe": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1715
+      },
+      "diagnostic-curl-debian-trixie-amd64-openssl-1": {
+        "digest": "sha256:a42e456eb30b21c670d7726fadb972d39effeb8b2dc4980e74539c55f378c061",
+        "recipe": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1722
+      },
+      "diagnostic-libpng-focal-1": {
+        "digest": "sha256:12b3ee3dbb21f53effb2159c7622c4056426e90b3d6a00f3ab4697bf1cf27598",
+        "baselinePassed": 2,
+        "baselineTotal": 3,
+        "unconfirmed": "CVE-2025-65018",
+        "installedVersion": "1.6.37-2",
+        "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963"
+      }
+    }
+  },
+  "curlReplayPR": {
+    "49113744835": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49113744835",
+      "head": "b60be9fd69669a800fc876fbb156db32c24b847d",
+      "recipeCommit": "9605f753de9db4420b42b6df516490f5ccb73157",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:9fb7009349f561f11a307e4d3afe1278e4d530c6c076b0919f7b21085dcc9455",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:7924dff17839eb060eaef61121b8c378f616d0e203b381be744ee1a52593cedd",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:131f508d7e7bc4a99e2cd89d72594d4309225f8e4b5a20fda27882d169314801",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:2e5a9ca0960f6bd9494e354ffcfe7973c26385249894fbb5a5c9e7840f737a6b",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:494c18ffebc1a4bf48cc2db4ffb7b5d9889c4deceb67a661914d6fadc7e5783a",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    },
+    "49113738640": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49113738640",
+      "head": "a67f5eca546974007a4e2e792114e948ccd2566b",
+      "recipeCommit": "4f3f3b2131ceb3687735efed2a289246c787b672",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:c2e9032c6ff4446c6411bab47e0cc404b937386153a7deef2708850dc9ce720e",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:1bf376bb9a49fefcf88039c04b58b3f1fbb389f1d01c6b8f1db50ad3019413c4",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:3898d24642f80709ff1612bbf28ee287a879b8f15b05ece7eca41bafdb174fd8",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:c2b6f224d093283cd55515161a5992f02678144d538fc5348373be0c230c8202",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:027b73129eb4f8e894a2c17fa54142d7384490d465f95765cf46f315a53dcee5",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    }
+  },
+  "curlReplayPush": {
+    "49115946929": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49115946929",
+      "head": "b74503ee0d0e576dfe1c0204b4cdaca48528d8c7",
+      "recipeCommit": "b74503ee0d0e576dfe1c0204b4cdaca48528d8c7",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:795f64b1ffa9ed3c43fa24e07bc243c3109a57104e00b353d46323aaf89f7543",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:fbef879edbe7fed0707c83cd6171a9135ba1524cff6176f3bc6ee33cc65c0c50",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:2a21c04623e831347a53e7e613e692aac2416c68fc4306a2fee33deef0b0a066",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:b95d3c674546a29e5a354605c25ce4b9291e1e5f79b85320d4e7f924ad78a99b",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:71430b8e47bb81a7ac182036733cc176ce8ba61303bb22be7b4fdc8e0ae74576",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    },
+    "49115938838": {
+      "run": "https://github.com/getpatched/packaging-curl/actions/runs/49115938838",
+      "head": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+      "recipeCommit": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+      "toolingCommit": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+      "digest": "sha256:7686f2be9e2abf1214686efca38d6c62585d99c521cd9a04c773965489cc03cb",
+      "native": {
+        "native-openssl": 1722,
+        "native-gnutls": 1715
+      },
+      "followup": 18,
+      "smoke": true,
+      "compatibility": true,
+      "pairedScan": true,
+      "signedAptSource": true,
+      "profiles": {
+        "openssl": {
+          "digest": "sha256:b327083ebfdde7191f93bf5e45257dd88a8ee6beaf487dad0009d92bdb845c35",
+          "passedPerPhase": 1722,
+          "excludedPerPhase": 128
+        },
+        "gnutls": {
+          "digest": "sha256:c69de175847c38d81365b99ccdc8504b413c5d29aa45fd880bafc81b3495d255",
+          "passedPerPhase": 1715,
+          "excludedPerPhase": 135
+        },
+        "direct-ipv4": {
+          "digest": "sha256:ce1a95860c30a55df7355fd337d3071aa0c2da34311b1122d30fe91e37cfbee4",
+          "passedPerPhase": 1476,
+          "excludedPerPhase": 374
+        },
+        "debug-memory": {
+          "digest": "sha256:a8e4dfa260c8818b85fb8b8df0abf80d986e90954e45584060bb0d5236da502b",
+          "passedPerPhase": 1816,
+          "excludedPerPhase": 34
+        }
+      },
+      "distinctPasses": 1824,
+      "notRun": [
+        307,
+        323,
+        472,
+        594,
+        836,
+        882,
+        938,
+        1182,
+        1184,
+        1209,
+        1211,
+        1307,
+        1316,
+        1512,
+        1703,
+        1801,
+        2033,
+        2043,
+        2070,
+        2079,
+        2087,
+        2102,
+        3023,
+        3024,
+        4000,
+        4001
+      ]
+    }
+  },
+  "firstDiagnostic": {
+    "url": "https://github.com/getpatched/actions/actions/runs/49111916581",
+    "head": "c3efb777e68ea55ae6e47bbafcd7c42a50fd2740",
+    "jobs": [
+      {
+        "name": "focal-libpng",
+        "result": "failure",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425698"
+      },
+      {
+        "name": "retry (poppler, d8f758d90cc4359c961eb1d515b09991d80f64ec, 48d581a498b3b174ac10feb9079562f602d015d...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425903"
+      },
+      {
+        "name": "retry (curl, c486f518c0deeb187409997deda3b22a77ef593a, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425921"
+      },
+      {
+        "name": "retry (curl, c486f518c0deeb187409997deda3b22a77ef593a, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425932"
+      },
+      {
+        "name": "signals",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425934"
+      },
+      {
+        "name": "retry (curl, c486f518c0deeb187409997deda3b22a77ef593a, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425969"
+      },
+      {
+        "name": "retry (curl, c486f518c0deeb187409997deda3b22a77ef593a, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425978"
+      },
+      {
+        "name": "retry (curl, c486f518c0deeb187409997deda3b22a77ef593a, aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4, ...",
+        "result": "success",
+        "url": "https://github.com/getpatched/actions/actions/runs/49111916581/job/151073425980"
+      }
+    ],
+    "artifacts": {
+      "diagnostic-poppler-debian-trixie-amd64-native-1": {
+        "digest": "sha256:56d17c14d90bfbd10e2c3d8d6d86210804f2ae0765fc0634027adad5908fd15a",
+        "recipe": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+        "tooling": "48d581a498b3b174ac10feb9079562f602d015db",
+        "observed": 5,
+        "installedAndScanned": true
+      },
+      "diagnostic-curl-debian-trixie-amd64-gnutls-1": {
+        "digest": "sha256:89880dbbfc065b89c5848a2ce7d1cace699682b94a552ad4467cbc78e85fcb4e",
+        "recipe": "c486f518c0deeb187409997deda3b22a77ef593a",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1715
+      },
+      "diagnostic-curl-debian-trixie-amd64-openssl-1": {
+        "digest": "sha256:2a4b5d78445432efce23ef22795ec5cfc6506ddaa312f9f0adb80aa3a51c3139",
+        "recipe": "c486f518c0deeb187409997deda3b22a77ef593a",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1722
+      },
+      "diagnostic-curl-debian-trixie-amd64-debug-memory-1": {
+        "digest": "sha256:0d7b723039c6a74b4c34ec1da7e5c6015704ee8cdd6dc2c671e2755ff4f48936",
+        "recipe": "c486f518c0deeb187409997deda3b22a77ef593a",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1816
+      },
+      "diagnostic-curl-debian-trixie-amd64-direct-ipv4-1": {
+        "digest": "sha256:99b3d044cde71167b79c1cd9802f28f0915871eb511e0dfc53b70da2ba3dd270",
+        "recipe": "c486f518c0deeb187409997deda3b22a77ef593a",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "passedEachPhase": 1476
+      },
+      "diagnostic-curl-debian-trixie-amd64-native-1": {
+        "digest": "sha256:7e26186cc4148bbd5401f4589cf32bf9e806ded4bf8f4ebf9c88afe2de114d3d",
+        "recipe": "c486f518c0deeb187409997deda3b22a77ef593a",
+        "tooling": "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+        "observed": 18,
+        "installedAndScanned": true
+      },
+      "upstream-1": {
+        "digest": "sha256:7a76edb1ecbf7630d09768b3bc69c403842aea74e3d2de67ceff7c1a98a41583"
+      },
+      "diagnostic-libpng-focal-1": {
+        "digest": "sha256:a15bb72374bb6a32939c4aeb61e368e46dd7368901b4954bb1f201705235fe0e",
+        "baselinePassed": 2,
+        "baselineTotal": 3,
+        "unconfirmed": "CVE-2025-65018",
+        "installedVersion": "1.6.37-2",
+        "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963"
+      }
+    }
+  }
+}
