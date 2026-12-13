@@ -1,8 +1,16 @@
 # GetPatched implementation status
 
+## Package-owned requests and live catalogue · 13 December 2026 UTC
+
+The [catalogue](https://getpatched.dev/#catalogue) refreshes from 17 public repositories. It shows 31 records and distinguishes historical release reviews from dated signed-index observations. A read-only inventory triggered a refresh and an automatic request check. The [package-owned Jammy libgit2 request](https://github.com/getpatched/packaging-libgit2/pull/32) started one successful verification. Both an in-progress repeat and a post-completion repeat skipped it. Four clean Ubuntu amd64 clients installed 18 binaries and retrieved 13 source files. All matched immutable public assets. Production index hashes stayed unchanged.
+
+[Release requests](docs/package-requests.md) require a dedicated Platform Actions dispatch credential and approval of the exact signed tag. Neither was configured at the checkpoint. No production release or staging was requested. The real Focal libxml2 sponsor deadline remains **14 December at 07:11:05.031 UTC**. Authenticated sponsor checks are deferred. GitHub schedule delivery remains unreliable. Debian production remains disabled. See [live evidence, client caveat and workflow links](EVIDENCE.md#catalogue-automation-and-package-owned-requests--13-december-2026-utc).
+
+Downstream campaign · **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Website and verification handoff · 12 December 2026 UTC
 
-The [live catalogue](https://getpatched.dev/#catalogue) displays public recipe and history records alongside verified candidates. The protected deployment passed four clean APT client checks. Platform can now take a public package CI run URL and target, check the exact push evidence, and optionally start fresh verification with staging disabled. The manual Jammy libgit2 handoff passed the full verification build and remained ineligible for staging. Automatic release initiation from package repositories and automatic directory updates remain open. [Results and target runs](EVIDENCE.md#website-rollout-and-package-verification-handoff--12-december-2026-utc)
+The [live catalogue](https://getpatched.dev/#catalogue) displays public recipe and history records alongside verified candidates. The protected deployment passed four clean APT client checks. Platform can now take a public package CI run URL and target, check the exact push evidence, and optionally start fresh verification with staging disabled. The manual Jammy libgit2 handoff passed the full verification build and remained ineligible for staging. This manual check preceded the automatic directory and request rollout. [Results and target runs](EVIDENCE.md#website-rollout-and-package-verification-handoff--12-december-2026-utc)
 
 ## Public recipe inventory · 12 December 2026 UTC
 
