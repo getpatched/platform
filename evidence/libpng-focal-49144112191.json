@@ -1,0 +1,276 @@
+{
+  "scope": "Focal amd64 installed consumer evidence and separate Platform verification",
+  "verified": false,
+  "stageOnSuccess": false,
+  "recipeCommit": "9efc2651550b9bd1cc266596a37b762d2a1f5f06",
+  "toolingCommit": "2714c09ffff8421d6cdafa5f34890068d70594f6",
+  "platformCommit": "9980db968cf4111c1d84fec7a6b6e990a2580461",
+  "originalSourceFiles": [
+    {
+      "name": "libpng1.6_1.6.37-2.dsc",
+      "bytes": 2225,
+      "sha256": "4567a54b5804e068e61477e9cd78346557b85b72add10ef10f130a5be169662e"
+    },
+    {
+      "name": "libpng1.6_1.6.37.orig.tar.gz",
+      "bytes": 1508805,
+      "sha256": "ca74a0dace179a8422187671aee97dd3892b53e168627145271cad5b5ac81307"
+    },
+    {
+      "name": "libpng1.6_1.6.37-2.debian.tar.xz",
+      "bytes": 31844,
+      "sha256": "097cee0f0da4013d0231d37e090204ab3fa592b4fecdaaed3fca8d13affcaae8"
+    }
+  ],
+  "candidateSourceSha256": {
+    "libpng1.6_1.6.37-2+getpatched1.debian.tar.xz": "e7e13d634307b01e07cf6ca0ebb7dcd030861f78a5282b5addb9af46406992bd",
+    "libpng1.6_1.6.37-2+getpatched1.dsc": "6dc006dba4925dfef8d504b31bc42a914427dc1e735c8601cb27638aa3de89d8",
+    "libpng1.6_1.6.37.orig.tar.gz": "ca74a0dace179a8422187671aee97dd3892b53e168627145271cad5b5ac81307"
+  },
+  "matchingRuntimeEvidence": {
+    "baseline": {
+      "installed": [
+        {
+          "package": "libpng16-16",
+          "version": "1.6.37-2",
+          "architecture": "amd64",
+          "debSha256": "6c512b7c67eafe0302026fa719f924bb77b39c57e1845a3d8b81cfd607c3b22c"
+        },
+        {
+          "package": "libpng-dev",
+          "version": "1.6.37-2",
+          "architecture": "amd64",
+          "debSha256": "1574351d98fc73de15cb36b7f994b7f1b5059a5baf5b3d43710d83c5b70aaa5b"
+        },
+        {
+          "package": "libpng-tools",
+          "version": "1.6.37-2",
+          "architecture": "amd64",
+          "debSha256": "e4a03f4e4dc438e80eb2ceeaa1fd75dc7f64efc920e9f43faf2efa9fae171cc7"
+        }
+      ],
+      "consumerSha256": "ce9dbd00d387665a22936547f42f14cdad33dd882957f47b8b5be975e8592126",
+      "compilerVersion": "9.4.0",
+      "compilerTarget": "x86_64-linux-gnu",
+      "executableSha256": "2fef332b8b49a49496c2ba6e7fe3412ebd190c97087a7603d74129f781c988e8",
+      "exitCode": 0,
+      "inventorySha256": "0fa8337d766b42882e4dc4364e1fcb7b6d35edb2e4597fccd01af414d373b0ac",
+      "library": {
+        "owner": "libpng16-16",
+        "loaded": "/lib/x86_64-linux-gnu/libpng16.so.16",
+        "resolved": "/usr/lib/x86_64-linux-gnu/libpng16.so.16.37.0",
+        "sha256": "4a697b98b4ff6426cf533e038e798ed3e674e24b1797876fbd1471341f3702cc",
+        "archiveMemberSha256": "4a697b98b4ff6426cf533e038e798ed3e674e24b1797876fbd1471341f3702cc"
+      }
+    },
+    "candidate": {
+      "installed": [
+        {
+          "package": "libpng16-16",
+          "version": "1.6.37-2+getpatched1",
+          "architecture": "amd64",
+          "debSha256": "d7803b95c590152fd000c2207fc7919665352d1c93c2dcfa66045ead121d89d4"
+        },
+        {
+          "package": "libpng-dev",
+          "version": "1.6.37-2+getpatched1",
+          "architecture": "amd64",
+          "debSha256": "85f996087e505444660e011e6f8533fa109212698a7bf4863d7f0df2ff803aff"
+        },
+        {
+          "package": "libpng-tools",
+          "version": "1.6.37-2+getpatched1",
+          "architecture": "amd64",
+          "debSha256": "1d7274df5cb3297a769a2cfbf6b08e98ebe13b0dfe7f736dead9f8877082f039"
+        }
+      ],
+      "consumerSha256": "ce9dbd00d387665a22936547f42f14cdad33dd882957f47b8b5be975e8592126",
+      "compilerVersion": "9.4.0",
+      "compilerTarget": "x86_64-linux-gnu",
+      "executableSha256": "2fef332b8b49a49496c2ba6e7fe3412ebd190c97087a7603d74129f781c988e8",
+      "exitCode": 0,
+      "inventorySha256": "a29883aece884fc1aecbf0dc1101e7f63a186ccd2072485e09504697cbd3fb8c",
+      "library": {
+        "owner": "libpng16-16",
+        "loaded": "/lib/x86_64-linux-gnu/libpng16.so.16",
+        "resolved": "/usr/lib/x86_64-linux-gnu/libpng16.so.16.37.0",
+        "sha256": "e433830f1ca062bdaecc99141f8c5994c64d5fd8a00d504c605cb60d3458b480",
+        "archiveMemberSha256": "e433830f1ca062bdaecc99141f8c5994c64d5fd8a00d504c605cb60d3458b480"
+      }
+    }
+  },
+  "platformSecurityVerification": {
+    "baseline": {
+      "source": "libpng1.6",
+      "targetId": "ubuntu-focal-amd64",
+      "architecture": "amd64",
+      "phase": "baseline",
+      "installedVersion": "1.6.37-2",
+      "expectedVersion": "1.6.37-2",
+      "runnerSha256": "0a4ea186171da00eb9bb7905ab169aed03e53b543c250694d98550ff41e02963",
+      "passed": false,
+      "checks": [
+        {
+          "cve": "CVE-2025-65018",
+          "passed": false,
+          "timedOut": false
+        },
+        {
+          "cve": "CVE-2026-22801",
+          "passed": true,
+          "timedOut": false
+        },
+        {
+          "cve": "CVE-2026-22695",
+          "passed": true,
+          "timedOut": false
+        }
+      ]
+    },
+    "candidate": "not run",
+    "pairedScan": "not run",
+    "candidateBinaryComparison": "not reached"
+  },
+  "archives": {
+    "packageCI": {
+      "workflow": "https://github.com/getpatched/packaging-libpng1.6/actions/runs/49144057873",
+      "artifactId": 16689425032,
+      "archiveSha256": "92412b864844f710c326cd2a163c75d425fb690654d2a84bc227dfeb828ef403",
+      "filesSha256": {
+        "build-inputs.json": "c8cc5133a37a99056b4f54cb6bf3e12610a94778e764d9821e03071c36583a6b",
+        "build-toolchain.tsv": "9b4fbbd49548bfcbff0941d91e2d8cfbe5b9acb16731fe52bb135a76b830f929",
+        "installed-tests.txt": "8d496ee82405be93705b352eb2e050f7efa55f01e02cfc1fb0ddf9d6b8d24a40",
+        "runtime-baseline.json": "82f4cf56e74e45c2e8b758bbb4740a2792f81c88ebaeb5e08735593ff348bd33",
+        "runtime-candidate.json": "4e9dde46cd0de08b4c5fc153e0d8c94e1b99b32c6408b20f0e64734fda83c5b9",
+        "runtime-policy.json": "6422ba58585653cb5edf42d297334f49c9ea9c8efcf3197390450009e6169131",
+        "runtime-provenance.json": "3617a8ed10cba44eed4a4205e1abdde96700d3841ed1601b66caa6ce003badce",
+        "signature-verification.txt": "cda08d409d8fdbef9e2fcd69a93ff85f4b9e55fb26efc5c577b7bf64095ece1f",
+        "signed-apt.txt": "dbf4afff468b3d700f6275e90bc99a7086a8ae48253cbf0baa257ed9734239dd",
+        "source-retrieval.txt": "e0b4ad4ecbbce7ac90812563cbd64e645c0c922d4d33d0b4781d4923778e0bb3",
+        "test-evidence.json": "742a94edd46a066acb4e972a52df0e259ea4c88e16b76b82f9ef6edcf0dc3877",
+        "vulnerability-baseline.json": "05fb68179e81f6a6fed53214944d38c3c17f5ed4b1e93da5693d9b8ab7544c33",
+        "vulnerability-candidate.json": "8350beddbdcc68c62a6ef9744a82c7bfeff6ef0f9c8405b95afffc545fbc57da",
+        "vulnerability-comparison.json": "4a3d797e230c2a0ca8355404c92167ef986b740ea638276b6010db1f9633d251"
+      },
+      "build": {
+        "recipeCommit": "9efc2651550b9bd1cc266596a37b762d2a1f5f06",
+        "toolingCommit": "2714c09ffff8421d6cdafa5f34890068d70594f6",
+        "platformCommit": "8d245da957542cd36efd6670bbe09425a86072b3",
+        "platformPolicySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+        "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+        "archiveSnapshot": "20261025T000000Z",
+        "builderImageId": "sha256:b91c5a228723ff2258ddc41d3d0292a64ac8fe9e72ca6038cc7f1303ecd7cb51",
+        "toolchainInventorySha256": "9b4fbbd49548bfcbff0941d91e2d8cfbe5b9acb16731fe52bb135a76b830f929",
+        "runnerCaBundleSha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6"
+      },
+      "tests": {
+        "format": "automake",
+        "observed": 32,
+        "minimum": 32,
+        "approvedSkips": [],
+        "smoke": true,
+        "compatibility": true,
+        "pairedScan": true,
+        "distroHook": false
+      },
+      "inventoryScan": {
+        "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+        "databaseSha256": "b21f25ee333e74ce399b5b15cbdb556ec7e537c9e7ac11387204f1a0e70e5cf5",
+        "findingCounts": {
+          "baseline": 0,
+          "candidate": 0
+        }
+      },
+      "signedTestApt": {
+        "result": "Verified matching InRelease and Release.gpg signatures and detached APT source retrieval",
+        "fingerprint": "653CA6123BA944E7F726A8B36A419C56EDAF5344"
+      },
+      "compilerPackages": {
+        "baseline": [
+          "gcc@4:9.3.0-1ubuntu2",
+          "gcc-9@9.4.0-1ubuntu1~20.04.2"
+        ],
+        "candidate": [
+          "gcc@4:9.3.0-1ubuntu2",
+          "gcc-9@9.4.0-1ubuntu1~20.04.2"
+        ]
+      }
+    },
+    "platformRuntime": {
+      "workflow": "https://github.com/getpatched/platform/actions/runs/49144112191",
+      "artifactId": 16688469601,
+      "archiveSha256": "38287bf8ba9adb1339b3121412624f0e17098b5032aeda21f244bffbce9906a1",
+      "filesSha256": {
+        "build-inputs.json": "9a71a1aa6498dc979d7afc4f8a3ca5afe4b88273164c470d37a0522fe8d9f098",
+        "build-toolchain.tsv": "9b4fbbd49548bfcbff0941d91e2d8cfbe5b9acb16731fe52bb135a76b830f929",
+        "compatibility.txt": "a3185cfad7da4efa83bb2aa04b4df9325b6dba723d33d7a6677ef61a11ebcda1",
+        "installed-tests.txt": "8d496ee82405be93705b352eb2e050f7efa55f01e02cfc1fb0ddf9d6b8d24a40",
+        "runtime-baseline.json": "813bb4bf3764e18cf0bacb219792f5d0a5501eed5d958ddd3b4dac8fe375f90e",
+        "runtime-candidate.json": "6837a1335360488d052067b0363d7e67c7c5efd26605f871573d6bdd0be91b01",
+        "runtime-policy.json": "6422ba58585653cb5edf42d297334f49c9ea9c8efcf3197390450009e6169131",
+        "runtime-provenance.json": "3617a8ed10cba44eed4a4205e1abdde96700d3841ed1601b66caa6ce003badce",
+        "signature-verification.txt": "cda08d409d8fdbef9e2fcd69a93ff85f4b9e55fb26efc5c577b7bf64095ece1f",
+        "signed-apt.txt": "c37a187d80551bb761c02d82e1c0a4dbdf7c4c096c087b829d4ba7ce94265d3b",
+        "source-retrieval.txt": "e0b4ad4ecbbce7ac90812563cbd64e645c0c922d4d33d0b4781d4923778e0bb3",
+        "test-evidence.json": "bb1bc10e8b92f2eff47907af972cd1b888149bbc0e52e12cbe6a2a0a08fd3698",
+        "vulnerability-baseline.json": "a811f4e91636601297db62f6b7519bb141692327657e47e46f63cd42b1d9bfb9",
+        "vulnerability-candidate.json": "7237f2f3b1fb988d1b47bba26e674bac949123dd677a2be9e4f4b1e50d429b01",
+        "vulnerability-comparison.json": "21e1cb37c832c20283a03e44c52fe5b836bdbdb7c963833e4e39f9fabdb16b87"
+      },
+      "build": {
+        "recipeCommit": "9efc2651550b9bd1cc266596a37b762d2a1f5f06",
+        "toolingCommit": "2714c09ffff8421d6cdafa5f34890068d70594f6",
+        "platformCommit": "9980db968cf4111c1d84fec7a6b6e990a2580461",
+        "platformPolicySha256": "5d231ae5e901f911c623c56d711d4d7161f87e8ed60cf0919a8cc63645f3c1f6",
+        "baseImage": "ubuntu:20.04@sha256:c664f8f86ed5a386b0a340d981b8f81714e21a8b9c73f658c4bea56aa179d54a",
+        "archiveSnapshot": "20261025T000000Z",
+        "builderImageId": "sha256:9741a6cfb840957a03f3e2e3f411231a76e337dbd58deb07dfa8ce6699fe265b",
+        "toolchainInventorySha256": "9b4fbbd49548bfcbff0941d91e2d8cfbe5b9acb16731fe52bb135a76b830f929",
+        "runnerCaBundleSha256": "e05a523d99de77c6b1f2c7b7c3af502c8378f29e6e8484358ec55f96b0972ad6"
+      },
+      "tests": {
+        "format": "automake",
+        "observed": 32,
+        "minimum": 32,
+        "approvedSkips": [],
+        "smoke": true,
+        "compatibility": true,
+        "pairedScan": true,
+        "distroHook": false
+      },
+      "inventoryScan": {
+        "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+        "databaseSha256": "b21f25ee333e74ce399b5b15cbdb556ec7e537c9e7ac11387204f1a0e70e5cf5",
+        "findingCounts": {
+          "baseline": 0,
+          "candidate": 0
+        }
+      },
+      "signedTestApt": {
+        "result": "Verified matching InRelease and Release.gpg signatures and detached APT source retrieval",
+        "fingerprint": "3DAD521DE54421C742EA01E9CDACA41405A86C78"
+      },
+      "compilerPackages": {
+        "baseline": [
+          "gcc@4:9.3.0-1ubuntu2",
+          "gcc-9@9.4.0-1ubuntu1~20.04.2"
+        ],
+        "candidate": [
+          "gcc@4:9.3.0-1ubuntu2",
+          "gcc-9@9.4.0-1ubuntu1~20.04.2"
+        ]
+      }
+    },
+    "platformVerification": {
+      "workflow": "https://github.com/getpatched/platform/actions/runs/49144112191",
+      "artifactId": 16688079883,
+      "archiveSha256": "fa9c127145d543fc5e5118027ee49a9a4ac045e364d5b409315f82fe1f74cc26",
+      "filesSha256": {
+        "baseline-regression.json": "1df46f003f64be30a4b236ce58602b17c96bea5639a32afaca07693118102476",
+        "build-toolchain.tsv": "8201181fc453dbbe019d1ecb30db5e853bf96a8364fc819d19f7c28b0a708a47",
+        "package-policy.json": "6422ba58585653cb5edf42d297334f49c9ea9c8efcf3197390450009e6169131",
+        "source-provenance.json": "3617a8ed10cba44eed4a4205e1abdde96700d3841ed1601b66caa6ce003badce"
+      }
+    }
+  }
+}
