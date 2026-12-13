@@ -76,6 +76,35 @@ class ReleaseCandidateOutput(unittest.TestCase):
             (folder / "dependencies.txt").write_text("cmake g++")
             self.assertEqual(BUILD_PACKAGE.hook_dependencies(root, TARGET_ID, upstream=True), ["cmake", "g++"])
 
+    def test_pinned_fixture_inputs_are_checked_before_the_offline_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "ci" / TARGET_ID
+            folder.mkdir(parents=True)
+            helper = mock.Mock()
+            assets = root / "assets"
+            self.assertEqual(BUILD_PACKAGE.prepare_assets(root, TARGET_ID, assets, helper), [])
+            helper.download_assets.assert_not_called()
+            manifest = folder / "test-assets.json"
+            manifest.write_text("{}")
+            helper.load_assets.return_value = [{"name": "test-data.tar.gz"}]
+            result = BUILD_PACKAGE.prepare_assets(root, TARGET_ID, assets, helper)
+            helper.load_assets.assert_called_once_with(manifest.resolve())
+            helper.download_assets.assert_called_once_with(result, assets)
+            helper.download_assets.side_effect = ValueError("checksum mismatch")
+            with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+                BUILD_PACKAGE.prepare_assets(root, TARGET_ID, assets, helper)
+            manifest.unlink()
+            manifest.symlink_to(root / "absent")
+            with self.assertRaises(RuntimeError):
+                BUILD_PACKAGE.prepare_assets(root, TARGET_ID, assets, helper)
+        script = SCRIPT.read_text()
+        self.assertIn("target=/test-assets,readonly", script)
+        self.assertIn("target=/fixture_data.py,readonly", script)
+        build = (ROOT / "build/package.sh").read_text()
+        self.assertLess(build.index("dpkg-source -b"), build.index("/fixture_data.py"))
+        self.assertLess(build.index("/fixture_data.py"), build.index("dpkg-buildpackage"))
+
     def test_candidate_hook_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
