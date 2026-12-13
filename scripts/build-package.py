@@ -15,7 +15,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from package_recipe import download_source_assets, load_recipe, recipe_path
+from package_recipe import download_source_assets, load_recipe, recipe_path, build_source_provenance
 from recipe_handoff import TOOLING
 from build_environment import offline_resolver_config, runner_ca_bundle, verify_exact_archive_imports
 from platform_policy import apt_inrelease_checksums_b64, apt_source_list_b64, package_archive_profile, package_target_policy, scanner_config, target_profile
@@ -416,38 +416,8 @@ def main():
                 "--mount", "type=bind,source=" + str(temp / "test-assets") + ",target=/test-assets,readonly",
                 "--mount", "type=bind,source=" + str(ROOT / "evidence-tooling/scripts/fixture_data.py") + ",target=/fixture_data.py,readonly",
             ]
-        source_provenance = {
-            "schemaVersion": 1,
-            "source": package,
-            "targetId": recipe["target"]["id"],
-            "baseVersion": policy["baseVersion"],
-            "packageVersion": policy["version"],
-            "releaseSerial": policy["releaseSerial"],
-            "recipeCommit": commit,
-            "recipeManifestSha256": sha256(source / "package-manifest.json"),
-            "patchMetadataSha256": sha256(source / recipe["manifest"]["patchMetadata"]),
-            "platformPolicySha256": sha256(ROOT / "packages.json"),
-            "sourcePublication": recipe["target"]["source"]["publication"],
-            "sourcePublishedAt": recipe["target"]["source"]["publishedAt"],
-            "sourceDescriptor": recipe["descriptor"],
-            "sourceFiles": recipe["sourceFiles"],
-            "downloadedSources": downloaded_sources,
-            "signatureVerification": recipe["target"]["source"]["signatureVerification"],
-            "patches": [
-                {
-                    "id": patch_id,
-                    "kind": recipe["patchesById"][patch_id].get("kind", "security"),
-                    "file": recipe["patchesById"][patch_id]["file"],
-                    "sha256": recipe["patchesById"][patch_id]["sha256"],
-                    "cves": recipe["patchesById"][patch_id]["cves"],
-                    "upstream": recipe["patchesById"][patch_id].get("upstream"),
-                    "sourceVersion": policy["baseVersion"],
-                }
-                for patch_id in policy["patches"] + policy.get("buildPatches", [])
-            ],
-        }
-        if assets:
-            source_provenance["testAssets"] = assets
+        source_provenance = build_source_provenance(
+            source, recipe, commit, sha256(ROOT / "packages.json"), downloaded_sources, assets)
         provenance_path = temp / "source-provenance.json"
         provenance_path.write_text(json.dumps(source_provenance, indent=2) + "\n")
         try:

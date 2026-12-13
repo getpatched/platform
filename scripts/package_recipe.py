@@ -416,6 +416,45 @@ def load_recipe(root, platform_config, target_id=None):
             "descriptor": descriptor, "sourceFiles": assets, "fixtureFiles": fixture_entries}
 
 
+def build_source_provenance(source, recipe, commit, platform_policy_sha256, downloaded_sources, assets):
+    """Construct the same ordered provenance document for CI and Platform builds."""
+    policy = recipe["policy"]
+    package = policy["source"]
+    record = {
+        "schemaVersion": 1,
+        "source": package,
+        "targetId": recipe["target"]["id"],
+        "baseVersion": policy["baseVersion"],
+        "packageVersion": policy["version"],
+        "releaseSerial": policy["releaseSerial"],
+        "recipeCommit": commit,
+        "recipeManifestSha256": sha256_bytes((source / "package-manifest.json").read_bytes()),
+        "patchMetadataSha256": sha256_bytes((source / recipe["manifest"]["patchMetadata"]).read_bytes()),
+        "platformPolicySha256": platform_policy_sha256,
+        "sourcePublication": recipe["target"]["source"]["publication"],
+        "sourcePublishedAt": recipe["target"]["source"]["publishedAt"],
+        "sourceDescriptor": recipe["descriptor"],
+        "sourceFiles": recipe["sourceFiles"],
+        "downloadedSources": downloaded_sources,
+        "signatureVerification": recipe["target"]["source"]["signatureVerification"],
+        "patches": [
+            {
+                "id": patch_id,
+                "kind": recipe["patchesById"][patch_id].get("kind", "security"),
+                "file": recipe["patchesById"][patch_id]["file"],
+                "sha256": recipe["patchesById"][patch_id]["sha256"],
+                "cves": recipe["patchesById"][patch_id]["cves"],
+                "upstream": recipe["patchesById"][patch_id].get("upstream"),
+                "sourceVersion": policy["baseVersion"],
+            }
+            for patch_id in policy["patches"] + policy.get("buildPatches", [])
+        ],
+    }
+    if assets:
+        record["testAssets"] = assets
+    return record
+
+
 def download_source_assets(recipe, destination):
     """Fetch a recipe's exact .dsc and archives, enforcing size and digest pins."""
     destination = Path(destination)

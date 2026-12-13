@@ -182,6 +182,22 @@ class PackageRecipeContract(unittest.TestCase):
         self.assertEqual(recipe["policy"]["patches"], ["cve-2026-4111"])
         self.assertEqual(recipe["policy"]["buildPatches"], ["test-zstd-size-tolerance"])
 
+    def test_shared_source_provenance_matches_full_recipe(self):
+        recipe = RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
+        downloaded = [{key: item[key] for key in ("name", "bytes", "sha256")}
+                      for item in [recipe["descriptor"], *recipe["sourceFiles"]]]
+        args = self.root, recipe, "a" * 40, "b" * 64, downloaded
+        record = RECIPE.build_source_provenance(*args, [])
+        self.assertEqual(record["recipeCommit"], "a" * 40)
+        self.assertEqual(record["platformPolicySha256"], "b" * 64)
+        self.assertEqual(record["recipeManifestSha256"], digest((self.root / "package-manifest.json").read_bytes()))
+        self.assertEqual(record["patchMetadataSha256"], digest((self.root / "patches/metadata.json").read_bytes()))
+        self.assertEqual(record["sourceDescriptor"], recipe["descriptor"])
+        self.assertEqual(record["downloadedSources"], downloaded)
+        self.assertEqual([p["id"] for p in record["patches"]], ["cve-2026-4111", "test-zstd-size-tolerance"])
+        self.assertNotIn("testAssets", record)
+        self.assertEqual(RECIPE.build_source_provenance(*args, ["asset"]), {**record, "testAssets": ["asset"]})
+
     def test_public_recipe_can_omit_sponsor_binary_terms(self):
         self.manifest["licensing"]["earlyBinaryLicenseId"] = None
         self.manifest["licensing"]["earlyBinaryTermsFile"] = None
