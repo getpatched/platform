@@ -4276,6 +4276,18 @@ test("community evidence requires the exact active release and never returns pri
   }
   bucket.entries.get("release-state/pilot.json").value = published;
   assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
+  const legacy = { ...published, platform_policy_sha256:undefined,
+    verification:{run_id:47762757510, head_sha:"16d2562cdd2dfdb56ed46100a8af1b5a4d960e67"} };
+  bucket.entries.get("release-state/pilot.json").value = legacy;
+  assert.deepEqual(await proof(), [{ ...expected, channel:"public", run:47762757510,
+    platformCommit:legacy.verification.head_sha, policySha256:"3af2b25f972965fddfe2b0f91d2a6f925a314f9a36a6428a553a8cd6b11a0f5b" }]);
+  for (const change of [{platform_policy_sha256:policy}, {verification:{...legacy.verification, head_sha:"e".repeat(40)}},
+    {verification:{...legacy.verification,platform_policy_sha256:policy}},
+    {platform_policy_sha256:policy,verification:{...legacy.verification,platform_policy_sha256:policy}}]) {
+    bucket.entries.get("release-state/pilot.json").value = { ...legacy, ...change };
+    assert.deepEqual(await proof(), []);
+  }
+  bucket.entries.get("release-state/pilot.json").value = published;
   bucket.entries.get("repository-current/public.json").value.inventory_pending = { state:"public" };
   assert.deepEqual(await proof(), []);
 });
