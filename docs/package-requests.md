@@ -30,3 +30,9 @@ A Platform operator must approve the specific tag object by setting `GETPATCHED_
 For release dispatch only, configure `GETPATCHED_RELEASE_DISPATCH_TOKEN` in the same main-only environment. Use a dedicated short-lived fine-grained credential selected only for getpatched/platform with Actions read/write and metadata read. Never grant this credential to package repositories. The built-in workflow token can start verification but the observed bot dispatch did not create the downstream workflow-run event. [GitHub event restrictions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
 
 The normal [protected staging and snapshot procedure](operations-runbook.md) still applies. Confirm the staging event after successful verification and inspect signed APT and immutable assets. A successful dispatch alone does not establish publication. The sponsor-first policy retains the full 168-hour minimum. Production restrictions apply to manual and automated operations.
+
+## Check dispatch access after rotation
+
+Run [Check release dispatch access](https://github.com/getpatched/platform/actions/workflows/check-release-dispatch.yml) manually on Platform main after provisioning or rotating the secret. No tag approval is needed. The job uses the dedicated credential to start a fixed [public APT client check](https://github.com/getpatched/platform/actions/workflows/verify-public-apt.yml) for Jammy amd64 libgit2. It accepts no inputs and cannot request staging. Look for the resulting run link in the dispatch log. Confirm that run passes its signature, immutable artifact, install and source checks separately.
+
+A successful dispatch proves workflow access at that time. A queue dry run or a skipped duplicate does not test the credential. Rotate before expiry and repeat both checks. An actual release still requires explicit authorization and the exact signed tag.
