@@ -2349,6 +2349,8 @@ test("release gate requires the named successful package job and exact tested so
   let signerErrors = null;
   let signerStatus = 200;
   let malformedPolicyResponse = false;
+  const evidenceStep = { name: "Verify candidate package test evidence", conclusion: "success" };
+  let evidenceSteps = [evidenceStep];
   let immutableNetworkFailure = false;
   let immutableHeaders = {};
   let immutableOverride;
@@ -2390,7 +2392,7 @@ test("release gate requires the named successful package job and exact tested so
       return Response.json({ encoding: "base64", content: policyBytes.toString("base64") });
     }
     if (String(url).endsWith("/jobs?per_page=100")) {
-      return Response.json({ jobs: [{ id: 9, name: "package (libxml2)", run_attempt: 2, conclusion: "success" }] });
+      return Response.json({ jobs: [{ id: 9, name: "package (libxml2)", run_attempt: 2, conclusion: "success", steps: evidenceSteps }] });
     }
     if (String(url).endsWith("/git/ref/tags/getpatched-source/1.2.3")) {
       return sourceReleaseTagStatus === 200
@@ -2567,6 +2569,14 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(env.RELEASES.entries.size, 0);
     malformedPolicyResponse = false;
     const vendor = registration.vendor_apt;
+    for (const steps of [undefined, [], [evidenceStep, evidenceStep], [{ ...evidenceStep, conclusion: "skipped" }]]) {
+      evidenceSteps = steps;
+      const legacy = await register();
+      assert.equal(legacy.status, 428);
+      assert.match((await legacy.json()).error, /verified candidate package tests/);
+      assert.equal(env.RELEASES.entries.size, 0);
+    }
+    evidenceSteps = [evidenceStep];
     assert.equal((await register(registration.id, { replayOnly: true })).status, 404);
     assert.equal(env.RELEASES.entries.size, 0);
     for (const invalid of [undefined, null, { ...vendor, platformPolicySha256: "f".repeat(64) },
@@ -2615,7 +2625,10 @@ test("release gate requires the named successful package job and exact tested so
       assert.match((await disabled.json()).error, /repository publication is disabled for this target/);
       assert.equal(env.RELEASES.entries.size, 1);
     }
+    assert.equal(originalRecord.verification.package_tests_verified, true);
+    evidenceSteps = undefined;
     const replay = await register(registration.id, { vendor_apt: undefined });
+    evidenceSteps = [evidenceStep];
     assert.equal(replay.status, 200, "a preflight-era run can replay the same immutable record");
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);

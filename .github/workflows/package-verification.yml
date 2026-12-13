@@ -146,6 +146,28 @@ jobs:
           if [[ "$STAGE_ON_SUCCESS" == true && "$GITHUB_REF" == refs/heads/main ]]; then
             cp "$RUNNER_TEMP/package-ci-proof.json" build/output/package-ci-proof.json
           fi
+      - name: Verify candidate package test evidence
+        if: inputs.stage_on_success
+        run: |
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          def report(name):
+              return json.loads((Path("build/output") / name).read_text())
+          candidate = report("release-candidates.json")
+          proof = report("package-ci-proof.json")
+          hooks = report("installed-hooks.json")
+          upstream = report("upstream-evidence.json")
+          if (proof["source_commit"] != candidate["sourceCommit"]
+              or proof["package"] != candidate["source"] or upstream["source"] != candidate["source"]
+              or not (proof["target_id"] == hooks["target"] == upstream["targetId"] == candidate["targetId"])
+              or not (hooks["version"] == upstream["version"] == candidate["sourceVersion"])
+              or not 1 <= upstream["minimum"] <= upstream["observed"]
+              or not {"smoke", "compatibility"}.issubset(hooks["passed"])
+              or not candidate["packages"]
+              or any(hooks["sha256"][item["name"]] != item["sha256"] for item in candidate["packages"])):
+              raise SystemExit("Package test evidence does not match the candidate")
+          PY
       - name: Retain reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -2522,8 +2522,11 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
   const jobsResponse = await githubRequest(env, `/repos/getpatched/platform/actions/runs/${runId}/jobs?per_page=100`, {}, "actions");
   const jobs = await githubJson(jobsResponse);
   const requiredJob = `package (${packageName(repository)})`;
-  const job = jobs.jobs?.find((candidate) => candidate.name === requiredJob && candidate.run_attempt === run.run_attempt);
+  const matching = jobs.jobs?.filter((candidate) => candidate.name === requiredJob && candidate.run_attempt === run.run_attempt);
+  const job = matching?.length === 1 ? matching[0] : null;
   if (!job || job.conclusion !== "success") throw new Error(`required verification job did not pass: ${requiredJob}`);
+  const steps = job.steps?.filter((step) => step.name === "Verify candidate package test evidence");
+  const tested = steps?.length === 1 && steps[0].conclusion === "success";
   await verifySignedSourceTag(env, repository, tag, sourceCommit, sourceBranch);
   return {
     run_id: run.id,
@@ -2532,6 +2535,7 @@ async function verifyPackageRun(env, repository, sourceCommit, tag, runId, targe
     completed_at: run.updated_at,
     job_name: job.name,
     job_id: job.id,
+    package_tests_verified: tested,
     platform_policy_sha256: platformPolicySha256,
     policy,
   };
@@ -2725,6 +2729,7 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   }
   const { policy: verifiedPolicy, ...verifiedRun } = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
   if (!existing) {
+    if (!verifiedRun.package_tests_verified) throw requestError("new releases require verified candidate package tests", 428);
     record.vendor_apt = requireVendorAptReport(body.vendor_apt, record,
       verifiedPolicy.packages?.[packageKey]?.targets?.[record.target_id], verifiedPolicy.targets?.[record.target_id]);
   }
