@@ -3632,6 +3632,27 @@ async function applyAvailability(catalogue, env) {
   return catalogue;
 }
 
+// Read-only compatibility for December 2026 verification runs before #186.
+// These pins are SHA-256 of packages.json at the exact recorded Platform revision.
+// Neither release registration nor publication uses this lookup.
+const historicalCommunityPolicies = new Map([
+  ["16d2562cdd2dfdb56ed46100a8af1b5a4d960e67", "3af2b25f972965fddfe2b0f91d2a6f925a314f9a36a6428a553a8cd6b11a0f5b"],
+  ["ce77b9c4ed29c68fcc9432e3474ae6e68177bcd2", "7efbfd3c0a082f3d42846f59e555da90981aed72925ef280a80a141dee92917f"],
+  ["a43a03b61f481feee5bb9acd3e67ba087439a058", "7efbfd3c0a082f3d42846f59e555da90981aed72925ef280a80a141dee92917f"],
+  ["476d6d16a6ec58b457661ad1732113b72a38fb71", "7efbfd3c0a082f3d42846f59e555da90981aed72925ef280a80a141dee92917f"],
+  ["ba25ab4026d6c68763be808245ea24418305e562", "7efbfd3c0a082f3d42846f59e555da90981aed72925ef280a80a141dee92917f"],
+]);
+
+function communityPolicyDigest(record) {
+  const { head_sha, platform_policy_sha256: verified } = record.verification;
+  const stored = record.platform_policy_sha256;
+  const pin = historicalCommunityPolicies.get(head_sha);
+  if (verified === undefined && stored === undefined) return pin;
+  if (typeof verified !== "string" || !/^[a-f0-9]{64}$/.test(verified) ||
+      verified !== stored || (pin && pin !== verified)) return;
+  return verified;
+}
+
 async function communityAssetsReady(env, record, channel, now) {
   let binaries;
   try {
@@ -3701,9 +3722,8 @@ async function communityEvidence(env) {
         const cves = candidate.cves.filter(cve => configured.targetCves.includes(cve));
         const advisoryPackages = Object.fromEntries(cves.map(cve => [cve, configured.advisoryPackagesByCve
           ? configured.advisoryPackagesByCve[cve] : configured.advisoryPackages ?? configured.binaryPackages]));
-        const policySha256 = record.verification.platform_policy_sha256;
-        if (!/^[a-f0-9]{64}$/.test(policySha256) || policySha256 !== record.platform_policy_sha256 ||
-            !/^[a-f0-9]{40}$/.test(record.verification.head_sha)) continue;
+        const policySha256 = communityPolicyDigest(record);
+        if (!policySha256 || !/^[a-f0-9]{40}$/.test(record.verification.head_sha)) continue;
         const proof = { source: check.source, target: id, version: check.version, advisoryPackages, binaries: configured.binaryPackages,
           policySha256, platformCommit: record.verification.head_sha,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
