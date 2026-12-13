@@ -85,6 +85,13 @@ class ReleaseCandidateOutput(unittest.TestCase):
             def check():
                 BUILD_PACKAGE.installed_hooks("candidate", "linux/amd64", root, policy, [deb], root, mock.Mock(), root / "originals", mock.Mock())
             report = root / "installed-hooks.json"
+            with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=subprocess.TimeoutExpired("docker", 300)) as timed, \
+                    mock.patch.object(BUILD_PACKAGE.subprocess, "run") as cleanup:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    check()
+                command = timed.call_args.args[0]
+                name = command[command.index("--name") + 1]
+                cleanup.assert_called_once_with(["docker", "rm", "--force", name], timeout=60, check=False)
             with mock.patch.object(BUILD_PACKAGE, "checked_run", side_effect=[None, RuntimeError("bad consumer")]):
                 with self.assertRaisesRegex(RuntimeError, "bad consumer"):
                     check()

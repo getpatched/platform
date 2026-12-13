@@ -2707,6 +2707,9 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   if (!existing && replayOnly) {
     throw requestError("no existing release can be replayed", 404);
   }
+  if (!existing && identity.type !== "github-actions") {
+    throw requestError("new releases require protected private staging", 403);
+  }
   if (!existing) {
     if (targetProfile.repository?.enabled !== true) {
       throw requestError("repository publication is disabled for this target", 422);

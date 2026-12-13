@@ -2465,7 +2465,8 @@ test("release gate requires the named successful package job and exact tested so
       RELEASE_ADMIN_TOKEN: "secret-test",
       GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER,
     };
-    const register = (id = registration.id, { authorization = "Bearer secret-test", replayOnly = false, ...changes } = {}) =>
+    const stagingAuth = `Bearer ${signedOidcToken(privateKey, { run_id: "40210000000" }, privateKey, keyId)}`;
+    const register = (id = registration.id, { authorization = stagingAuth, replayOnly = false, ...changes } = {}) =>
       gateway.fetch(new Request(`https://worker.test/internal/releases${replayOnly ? "/replay" : ""}`, {
         method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
       }), env);
@@ -2569,6 +2570,13 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal(env.RELEASES.entries.size, 0);
     malformedPolicyResponse = false;
     const vendor = registration.vendor_apt;
+    const altered = requiredAssets.map((asset) => ({ ...asset, sha256: "d".repeat(64) }));
+    const adminCreate = await register(registration.id, {
+      authorization: "Bearer secret-test", required_assets: altered,
+      vendor_apt: { ...vendor, candidate: { ...vendor.candidate, binaryAssets: altered } },
+    });
+    assert.equal(adminCreate.status, 403);
+    assert.equal(env.RELEASES.entries.size, 0);
     for (const steps of [undefined, [], [evidenceStep, evidenceStep], [{ ...evidenceStep, conclusion: "skipped" }]]) {
       evidenceSteps = steps;
       const legacy = await register();
@@ -2627,12 +2635,12 @@ test("release gate requires the named successful package job and exact tested so
     }
     assert.equal(originalRecord.verification.package_tests_verified, true);
     evidenceSteps = undefined;
-    const replay = await register(registration.id, { vendor_apt: undefined });
+    const replay = await register(registration.id, { authorization: "Bearer secret-test", vendor_apt: undefined });
     evidenceSteps = [evidenceStep];
     assert.equal(replay.status, 200, "a preflight-era run can replay the same immutable record");
     assert.equal((await replay.json()).replay, true);
     assert.deepEqual(await (await env.RELEASES.get(key)).json(), originalRecord);
-    const preparedReplay = await register(registration.id, { replayOnly: true, vendor_apt: undefined });
+    const preparedReplay = await register(registration.id, { authorization: "Bearer secret-test", replayOnly: true, vendor_apt: undefined });
     assert.equal(preparedReplay.status, 200);
     assert.deepEqual(await preparedReplay.json(), { id: registration.id, state: "prepared", replay: true });
     const conflictReplay = await register(registration.id, { replayOnly: true, vendor_apt: undefined, required_assets: fewerBinaries });

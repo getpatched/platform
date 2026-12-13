@@ -255,22 +255,27 @@ def installed_hooks(image, container_platform, source, policy, debs, output, evi
             reports.mkdir()
             mounts = ["--mount", "type=bind,source=" + str(originals) + ",target=/originals,readonly",
                       "--mount", "type=bind,source=" + str(reports) + ",target=/reports"]
-        checked_run(["docker", "run", "--rm", "--platform", container_platform, "--network", "none",
-             "--security-opt=no-new-privileges", "--workdir", "/tmp",
-             "--mount", "type=bind,source=" + str(source) + ",target=/recipe,readonly",
-             *mounts, image, "bash", "-euo", "pipefail", "-c", r"""
-             version=$1
-             script=$2
-             shift 2
-             bash -euo pipefail "$script"
-             for package; do
-                 test "$(dpkg-query -W -f='${Version}' "$package")" = "$version"
-                 test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed
-             done
-             audit=$(dpkg --audit)
-             test -z "$audit"
-             """, "check", policy["version"], f"/recipe/ci/{target}/{hook}.sh",
-             *policy["binaryPackages"], *policy["regressionPackages"]], evidence, timeout=300)
+        container = "getpatched-hook-" + uuid.uuid4().hex
+        try:
+            checked_run(["docker", "run", "--rm", "--name", container, "--platform", container_platform, "--network", "none",
+                 "--security-opt=no-new-privileges", "--workdir", "/tmp",
+                 "--mount", "type=bind,source=" + str(source) + ",target=/recipe,readonly",
+                 *mounts, image, "bash", "-euo", "pipefail", "-c", r"""
+                 version=$1
+                 script=$2
+                 shift 2
+                 bash -euo pipefail "$script"
+                 for package; do
+                     test "$(dpkg-query -W -f='${Version}' "$package")" = "$version"
+                     test "$(dpkg-query -W -f='${db:Status-Status}' "$package")" = installed
+                 done
+                 audit=$(dpkg --audit)
+                 test -z "$audit"
+                 """, "check", policy["version"], f"/recipe/ci/{target}/{hook}.sh",
+                 *policy["binaryPackages"], *policy["regressionPackages"]], evidence, timeout=300)
+        except subprocess.TimeoutExpired:
+            subprocess.run(["docker", "rm", "--force", container], timeout=60, check=False)
+            raise
         if hook == "autopkgtest":
             summary = recipe_path(reports, "autopkgtest-summary.txt")
             if summary.stat().st_size > 64 * 1024:
