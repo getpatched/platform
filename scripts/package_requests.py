@@ -195,15 +195,17 @@ def reconcile(policy, dispatch=False, api=github):
                 raise ValueError("expected requests directory")
             files = entries(repo, folder["sha"], api)
             targets = policy["packages"][source]["targets"]
-            if len(files) > len(targets):
-                raise ValueError("more requests than configured targets")
-            for file in files:
+            by_name = {item["path"]: item for item in files}
+            expected = {target + ".json" for target in targets}
+            if by_name.keys() - expected:
+                failures.append((source, "unexpected files in requests directory"))
+            for target in sorted(targets):
+                file = by_name.get(target + ".json")
+                if not file:
+                    continue
                 try:
-                    if file["mode"] != "100644" or not re.fullmatch(r"[a-z0-9-]+\.json", file["path"]):
+                    if file["mode"] != "100644":
                         raise ValueError("expected a regular target request")
-                    target = file["path"][:-5]
-                    if target not in targets:
-                        raise ValueError("unconfigured request target")
                     request = read_json(repo, tip, "requests/" + file["path"], api)
                     process(policy, source, target, request, default, tip, now, seen, dispatch, api)
                 except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:

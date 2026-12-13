@@ -165,7 +165,10 @@ class Requests(unittest.TestCase):
                 if path.endswith(TIP):
                     return dict(truncated=False, tree=[dict(path="requests", type="tree", sha=SHA)])
                 target = TARGET if SOURCE in path else "ubuntu-focal-amd64"
-                return dict(truncated=False, tree=[dict(path=target + ".json", mode="100644")])
+                tree = [dict(path=target + ".json", mode="100644")]
+                if SOURCE in path:
+                    tree.extend([dict(path="README.md", mode="100644"), dict(path="ubuntu-focal-amd64.json", mode="120000")])
+                return dict(truncated=False, tree=tree)
             if "/contents/" in path:
                 data = json.dumps(self.request) if SOURCE in path else "[" * 10000 + "]" * 10000
                 return dict(type="file", encoding="base64", path=path.split("/contents/")[1].split("?")[0],
@@ -174,7 +177,7 @@ class Requests(unittest.TestCase):
                 return self.api(path)
             return dict(private=False, full_name=path[6:], archived=False, default_branch="main")
 
-        with self.assertRaisesRegex(SystemExit, "libarchive"):
+        with self.assertRaisesRegex(SystemExit, "libarchive.*unexpected files.*regular target"):
             requests.reconcile(self.policy, True, api)
         process.assert_called_once()
         self.assertEqual(process.call_args.args[1:4], (SOURCE, TARGET, self.request))
