@@ -1,5 +1,15 @@
 # GetPatched implementation status
 
+## Paired source checks · 13 December 2026 UTC
+
+[Public CI](https://github.com/getpatched/actions/pull/21), [template](https://github.com/getpatched/packaging-template/pull/4), [handbook](https://github.com/getpatched/docs/pull/5) and [diagnostic retries](https://github.com/getpatched/actions/pull/22) merged. Package workflows generated from the template schedule weekly default-branch builds and drift checks. The first manual retry confirmed that Trixie Poppler still fails the original signer assertion and Focal libpng1.6 still lacks baseline confirmation. See the [paired results](EVIDENCE.md#paired-source-evidence--13-december-2026-utc) and [machine-readable reports](evidence/paired-tests-20261213.json).
+
+The original rollout remains **29 of 34 branches merged**, **58 of 63 regular build jobs passing**, **25 of 27 distinct combinations**. The new comparison jobs are additional diagnostics outside those original counts. Platform verification remains **10 of 13**. Three Poppler and two curl PRs remain blocked. No failed branch qualifies for release.
+
+Four package targets are public. Focal libxml2 remains early-only until at least 14 December at 07:11:05.031 UTC. Keep [Worker PR 370](https://github.com/getpatched/platform/pull/370) on hold pending verified promotion and protected inventory. Native schedule delivery remains irregular. The campaign remains **0 merged, 1 ready, 0 patches left to prepare**. [Armada PR 235](https://github.com/armadaplatform/armada/pull/235) remains open.
+
+On [curl PR 17](https://github.com/getpatched/packaging-curl/pull/17) and [PR 16](https://github.com/getpatched/packaging-curl/pull/16), four source profiles now account for all 1,850 IDs. Each branch has 1,816 distinct patched passes and 34 IDs without a pass. Neither lost a baseline pass. The direct IPv4 profile still fails proxy case 445 on both builds. Native skips remain blocking. The [four-profile retry workflow](https://github.com/getpatched/actions/pull/23) also runs the native package checks. No failed PR was merged and no package was staged, signed for production or published during this follow-up.
+
 ## Package follow-up · 13 December 2026 UTC
 
 The [hosted results](EVIDENCE.md#package-follow-up--13-december-2026-utc) supersede the 06:21 counts below. Across the original 34 package branches, **29 merged**. **58 of 63** PR matrix jobs passed, covering **25 of 27** distinct package and target combinations. See the [five refreshed PRs and public client evidence](evidence/package-recheck-20261213.json).
