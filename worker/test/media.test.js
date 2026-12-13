@@ -44,6 +44,12 @@ test("the same patch on two packages and two targets retains all evidence withou
   assert.deepEqual(await plan(catalogue, [{...proof,channel:"early"}]), []);
   assert.deepEqual(await plan(catalogue,[proof,proof]), []);
   assert.deepEqual(await plan(catalogue,[{...proof,version:"wrong"}]), []);
+  const collision = structuredClone(catalogue);
+  collision.packages[0].targets[second] = { ...record,
+    patches: record.patches.map(p => ({ ...p, id: p.id + "-other" })) };
+  const collisions = [];
+  assert.deepEqual(await plan(collision, releases.slice(0, 2), collisions), []);
+  assert.deepEqual(collisions, [{ source:"first", target:second }]);
   const incomplete = structuredClone(catalogue);
   incomplete.packages[0].targets[second] = { ...record, patches: [] };
   const missingPatch = [];

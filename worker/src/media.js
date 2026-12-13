@@ -20,7 +20,7 @@ export function mediaGroups(catalogue, releases, rejected = [], missing = []) {
     const record = packages.get(source)?.[target];
     for (const id of record?.cves ?? []) blockedCves.add(id);
   }
-  const seen = new Set();
+  const seen = new Set(), idsByPath = new Map(), pathsById = new Map();
   for (const proof of releases) {
     const { source, target, version, commit, run, channel, advisoryPackages } = proof;
     if (channel !== "public") continue;
@@ -63,6 +63,13 @@ export function mediaGroups(catalogue, releases, rejected = [], missing = []) {
             (p.kind === "security") !== Boolean(p.cves.length)) throw Error("Invalid patch");
         const patch = { id: p.id, slug: p.slug, kind: p.kind, file, title: p.title, sha256: p.sha256, cves: p.cves };
         const path = base + "/patches/" + patch.slug;
+        const identity = base + "/" + patch.id;
+        if (typeof patch.id !== "string" || !patch.id ||
+            (idsByPath.has(path) && idsByPath.get(path) !== patch.id) ||
+            (pathsById.has(identity) && pathsById.get(identity) !== path))
+          throw Error("Conflicting package patch identity");
+        idsByPath.set(path, patch.id);
+        pathsById.set(identity, path);
         add(base, "package", patch);
         add(path, "patch", patch);
         add(path + "/" + target, "target", patch);
