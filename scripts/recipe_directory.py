@@ -7,6 +7,7 @@ import re
 import subprocess
 import tempfile
 
+from debian_versions import debian_version_parts
 from package_recipe import patch_applies_to_version
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,13 +31,56 @@ def patch_summary(p, read):
     return {k: p[k] for k in ("id", "file", "title", "kind", "sha256")} | {"cves": cves}
 
 
+def check_source_version(base):
+    epoch, upstream, revision = debian_version_parts(base)
+    if (not base.isascii() or epoch > 2147483647 or not re.fullmatch(r"[0-9][0-9A-Za-z.+~:-]*", upstream)
+            or not re.fullmatch(r"[0-9A-Za-z.+~]+", revision)):
+        raise ValueError("Invalid source version")
+
+
+def check_version(base, version):
+    check_source_version(base)
+    check_source_version(version)
+    if (not isinstance(version, str)
+            or not re.fullmatch(re.escape(base) + r"\+getpatched[1-9][0-9]*", version)):
+        raise ValueError("Invalid package version or release serial")
+
+
+def check_scope(entries, *, investigated=False):
+    if not isinstance(entries, list):
+        raise ValueError("Invalid patch scope list")
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("target"), str) or not entry["target"]:
+            raise ValueError("Invalid patch scope target")
+        if "sourceVersion" in entry:
+            check_source_version(entry["sourceVersion"])
+        elif investigated or not isinstance(entry.get("sourceVersionRange"), dict):
+            raise ValueError("Missing version in patch scope")
+        else:
+            bounds = entry["sourceVersionRange"]
+            for field in ("minimum", "maximum"):
+                if field in bounds:
+                    check_source_version(bounds[field])
+        patch_applies_to_version(entry, entry["target"], "1")
+
+
 def collect_target(source, profile, branch, commit, target, metadata, read):
     key = target["id"]
     base = target["base"]
     version = target["source"]["version"]
-    if (any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
+    check_version(version, target["packageVersion"])
+    supported = target.get("supportedSourceVersions")
+    selections = (target["patches"], target.get("buildPatches", []))
+    if (not isinstance(supported, list) or not all(isinstance(item, str) and item for item in supported)
+            or len(set(supported)) != len(supported) or version not in supported
+            or any(not isinstance(items, list) or not all(isinstance(i, str) and i for i in items)
+                   for items in selections)):
+        raise ValueError(f"{source} {key}: invalid supported versions or patch lists")
+    for item in supported:
+        check_source_version(item)
+    if (type(target["releaseSerial"]) is not int or target["releaseSerial"] < 1
+            or any(base[k] != profile[k] for k in ("distribution", "codename", "architecture"))
             or base["release"] != profile["releaseVersion"]
-            or version not in target["supportedSourceVersions"]
             or target["packageVersion"] != f'{version}+getpatched{target["releaseSerial"]}'):
         raise ValueError(f"{source} {key}: inconsistent target")
     selected = target["patches"] + target.get("buildPatches", [])
@@ -51,6 +95,7 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
     patches = []
     for name in selected:
         p = records[name]
+        check_scope(p["appliesTo"])
         kind = "security" if name in target["patches"] else "build-compatibility"
         if p["kind"] != kind or sum(patch_applies_to_version(a, key, version) for a in p["appliesTo"]) != 1:
             raise ValueError(f"{source} {key}: invalid patch {name}")
@@ -60,7 +105,7 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
                 state="retired" if (source, key) in RETIRED else "baseline" if baseline else "recipe")
 
 
-def inventory(repo, default, profiles):
+def inventory(repo, default, profiles, removed=()):
     source = repo.name.removeprefix("packaging-")
     branches = set(git(repo, "branch", "--format=%(refname:short)").decode().splitlines())
     targets = {}
@@ -78,10 +123,15 @@ def inventory(repo, default, profiles):
                 or manifest["patchMetadata"] != "patches/metadata.json"):
             raise ValueError(f"Unexpected manifest for {source}")
         metadata = json.loads(read("patches/metadata.json"))
+        if (type(metadata.get("schemaVersion")) is not int or metadata["schemaVersion"] not in (1, 2, 3)
+                or not isinstance(metadata.get("patches"), list)):
+            raise ValueError(f"Unexpected patch schema for {source}")
         read(".github/workflows/package-ci.yml")
         for patch in metadata["patches"]:
             summary = patch_summary(patch, read)
             scope = patch.get("appliesTo", [])
+            check_scope(scope)
+            check_scope(patch.get("investigatedTargets", []), investigated=True)
             investigated = [dict(target=t["target"], sourceVersion=t["sourceVersion"])
                             for t in patch.get("investigatedTargets", [])]
             files.setdefault(summary["sha256"], dict(**summary, commit=commit,
@@ -95,10 +145,10 @@ def inventory(repo, default, profiles):
                 continue
             path = f'targets/{profile["distribution"].lower()}/{profile["codename"]}-{profile["architecture"]}.json'
             target = json.loads(read(path))
-            if ref["file"] != path or target["id"] != key or key in targets:
+            if target.get("schemaVersion") != 2 or ref["file"] != path or target["id"] != key or key in targets:
                 raise ValueError(f"Ambiguous target {source} {key}")
             targets[key] = collect_target(source, profile, branch, commit, target, metadata, read)
-    if not targets or set(targets) != declared:
+    if not declared or any(f"{source}/{key}" not in removed for key in declared - set(targets)):
         raise ValueError(f"No targets found for {source}")
     rows = [targets[k] for k in sorted(targets)]
     selected = {patch["sha256"] for row in rows for patch in row["patches"]}
@@ -110,6 +160,7 @@ def inventory(repo, default, profiles):
 
 def generate(directory, repositories, fetch):
     profiles = json.loads((ROOT / "packages.json").read_text())["targets"]
+    removed = json.loads((ROOT / "site/recipe-removals.json").read_text())
     rows = []
     for line in sorted(repositories.splitlines()):
         name, default = line.split()
@@ -124,7 +175,7 @@ def generate(directory, repositories, fetch):
             specs = [f"{ref}:{ref}" for _, ref in (line.split() for line in available)
                      if ref.removeprefix("refs/heads/") in refs]
             git(repo, "fetch", "-q", "--depth=1", "--no-tags", remote, *specs)
-        rows.extend(inventory(repo, default, profiles))
+        rows.extend(inventory(repo, default, profiles, removed))
     if not rows:
         raise ValueError("Empty public inventory")
     return json.dumps(rows, indent=2, ensure_ascii=False) + "\n"

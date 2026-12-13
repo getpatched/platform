@@ -4074,3 +4074,133 @@ test("draft discovery checkpoints long release history and resumes without creat
     assert.equal(requests, 8);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("only the public directory workflow updates website data and cannot sign or stage", async () => {
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const kid = "directory-1";
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid, use: "sig", alg: "RS256" };
+  const old = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ keys: [jwk] });
+  try {
+    const env = {
+      RELEASES: new MemoryBucket(),
+      ASSETS: { fetch: async req => Response.json(JSON.parse(readFileSync(new URL("../../site" + new URL(req.url).pathname, import.meta.url)))) },
+    };
+    const claims = { workflow_ref: "getpatched/platform/.github/workflows/recipe-directory.yml@refs/heads/main",
+      environment: "getpatched-index-build", event_name: "schedule" };
+    const get = path => gateway.fetch(new Request("https://getpatched.dev/" + path), env);
+    const assets = env.ASSETS.fetch;
+    const original = readFileSync(new URL("../../packages.json", import.meta.url), "utf8");
+    let policyBytes = original;
+    env.ASSETS.fetch = req => req.url.endsWith("/packages.json") ? new Response(policyBytes) : assets(req);
+    const policy = createHash("sha256").update(policyBytes).digest("hex");
+    const rows = await (await get("recipes.json")).json();
+    const catalogue = await (await get("catalogue.json")).json();
+    const target = "ubuntu-focal-amd64";
+    const xml = data => data.packages.find(pkg => pkg.source === "libxml2").targets[target];
+    const config = JSON.parse(original);
+    const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
+      .filter(([id]) => config.targets[id].repository.enabled)
+      .map(([id, t]) => ({ source, target: id, version: t.packageVersion, listed: true, inRelease: "a".repeat(64) })));
+    const req = (overrides = {}, payload = { rows, checks }) => new Request("https://getpatched.dev/internal/recipe-directory", {
+      method: "POST", body: JSON.stringify({ ...payload, policy }),
+      headers: { authorization: "Bearer " + signedOidcToken(privateKey, { ...claims, ...overrides }, privateKey, kid) },
+    });
+    const post = (...args) => gateway.fetch(req(...args), env);
+    assert.equal(await githubActionsIdentity(req(), env), null);
+    for (const bad of [{ event_name: "pull_request" }, { environment: "getpatched-signing" },
+      { ref: "refs/heads/dev" }, { repository_id: "1" }, { workflow_ref: "other" }]) {
+      assert.equal((await post(bad)).status, 401);
+    }
+    assert.equal((await post({}, { rows: [], checks })).status, 400);
+    assert.equal((await post()).status, 200);
+    assert.equal((await post()).status, 409);
+    assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 409);
+    assert.deepEqual([...env.RELEASES.entries.keys()], ["website/recipe-directory-v1.json"]);
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), "40210000000");
+    for (const path of ["recipes.json", "catalogue.json"]) {
+      const head = await gateway.fetch(new Request("https://getpatched.dev/" + path, { method: "HEAD" }), env);
+      assert.deepEqual([...head.headers], [...(await get(path)).headers]);
+      assert.equal(head.body, null);
+    }
+    const stored = env.RELEASES.entries.get("website/recipe-directory-v1.json").value;
+    const key = "website/recipe-directory-v1.json";
+    const originalEntry = env.RELEASES.entries.get(key);
+    for (const bad of [{}, { ...stored, run: undefined }, { ...stored, attempt: 0 }, { ...stored, rows: undefined }]) {
+      const broken = { value: bad, etag: "prior" };
+      env.RELEASES.entries.set(key, broken);
+      assert.equal((await post({ run_attempt: 2 })).status, 409);
+      assert.equal(env.RELEASES.entries.get(key), broken);
+      assert.equal(env.RELEASES.entries.get(key).etag, "prior");
+    }
+    env.RELEASES.entries.set(key, originalEntry);
+    const saved = stored.checks;
+    delete stored.checks;
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+    assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
+    for (const incomplete of [saved.slice(1), [...saved, { ...saved[0], listed: false }],
+      [{ ...saved[0], inRelease: "b".repeat(64) }, ...saved.slice(1)]]) {
+      stored.checks = saved;
+      assert.equal((await post({ run_attempt: 2 }, { rows, checks: incomplete })).status, 409);
+      assert.equal(env.RELEASES.entries.get(key), originalEntry);
+      stored.checks = incomplete;
+      assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
+    }
+    stored.checks = saved;
+    stored.rows = rows.slice(1);
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+    stored.rows = rows;
+    const maintained = rows.find(row => row.branch === config.targets[row.target]?.sourceBranch && row.target);
+    const reverted = rows.map(row => row === maintained ? { ...row, branch: "main" } : row);
+    assert.equal((await post({ run_attempt: 2 }, { rows: reverted, checks })).status, 409);
+    for (const bad of ["1-", "1:bad", "1invalid:bad", "bad/version"]) {
+      const malformed = structuredClone(rows);
+      Object.assign(malformed[0], { baseVersion: bad, version: bad + "+getpatched1" });
+      assert.equal((await post({ run_attempt: 2 }, { rows: malformed, checks })).status, 400);
+      stored.rows = malformed;
+      assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+      assert.equal((await post({ run_attempt: 2 })).status, 409);
+      stored.rows = rows;
+    }
+    const observed = xml(await (await get("catalogue.json")).json());
+    assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
+    assert.equal(observed.publicIndex.listed, true);
+    const baseline = rows.find(row => row.state === "baseline");
+    for (const bad of [{ ...baseline, state: "retired" }, { ...baseline, baseVersion: { toString: "bad" } }]) {
+      assert.equal((await post({ run_attempt: 2 }, { rows: [bad], checks })).status, 400);
+      assert.deepEqual(await (await get("recipes.json")).json(), rows);
+    }
+    const bundled = env.ASSETS.fetch;
+    assert.equal((await post({ run_attempt: 2 }, { rows: [...rows, { ...baseline, target: "unknown" }], checks })).status, 409);
+    env.ASSETS.fetch = req => req.url.endsWith("/catalogue.json") ? Response.json({ targets: {} }) : bundled(req);
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+    env.ASSETS.fetch = async req => {
+      if (req.url.endsWith("/packages.json")) throw new Error("policy unavailable");
+      return bundled(req);
+    };
+    assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
+    env.ASSETS.fetch = req => req.url.endsWith("/recipe-removals.json")
+      ? Response.json([rows[0].source + "/" + rows[0].target]) : bundled(req);
+    assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 200);
+    policyBytes = "changed";
+    assert.deepEqual(xml(await (await get("catalogue.json")).json()), xml(catalogue));
+    policyBytes = original;
+    checks[0].version += "1";
+    assert.equal((await post({ run_attempt: 3 })).status, 409);
+    env.RELEASES.get = async () => { throw new Error("offline"); };
+    assert.deepEqual(await (await get("recipes.json")).json(), rows);
+  } finally { globalThis.fetch = old; }
+});
+
+test("dynamic catalogue keeps JSON errors and bodyless HEAD responses on asset failures", async () => {
+  for (const [status, type, expected] of [[404, "text/html", 404], [200, "text/html", 404], [200, "application/json", 503]]) {
+    for (const method of ["GET", "HEAD"]) {
+      const env = { ASSETS: { fetch: async () => new Response("<html>", { status, headers: { "content-type": type } }) } };
+      const response = await gateway.fetch(new Request("https://getpatched.dev/catalogue.json", { method }), env);
+      assert.equal(response.status, expected);
+      assert.match(response.headers.get("content-type"), /application\/json/);
+      if (method === "HEAD") assert.equal(response.body, null);
+      else assert.ok((await response.json()).error);
+    }
+  }
+});
