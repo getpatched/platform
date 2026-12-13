@@ -2263,11 +2263,18 @@ async function servePoolAsset(request, env, path, channel) {
   return serveEarlyAsset(request, env, match.id, match.name, new Date(), channel);
 }
 
+// Preserve existing public releases and their immutable retries. Prepared
+// records from older workflows must not receive their first publication.
+function eligibleForPublication(record) {
+  return record.release_checks_passed === true &&
+    (record.state !== "prepared" || record.verification?.package_tests_verified === true);
+}
+
 async function startSponsorPublication(env, key, id, clock = () => new Date()) {
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) throw requestError("release not found", 404);
   const record = loaded.record;
-  if (record.sponsor_delay_hours !== 168 || record.release_checks_passed !== true) {
+  if (record.sponsor_delay_hours !== 168 || !eligibleForPublication(record)) {
     throw requestError("release is not eligible for sponsor publication", 409);
   }
   if (record.state === "sponsor-period" && record.sponsor_publication_complete === true && !record.sponsor_clock_pending) {
@@ -2286,7 +2293,7 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
     }
     pending = await updateSnapshotInventory(env, target, ["early"], key, "sponsor-period", (current) => {
       if (current.state === "sponsor-period" && current.sponsor_publication_complete === true) return current;
-      if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || current.release_checks_passed !== true ||
+      if (current.state !== "prepared" || current.sponsor_delay_hours !== 168 || !eligibleForPublication(current) ||
           !Number.isSafeInteger(current.source_release_id)) {
         throw requestError("release state changed before sponsor publication", 409);
       }
@@ -2355,7 +2362,7 @@ async function publishImmediateRelease(request, env, id, now = new Date()) {
   if (!loaded) return json({ error: "release not found" }, 404);
   const record = loaded.record;
   if (!stagingRunAuthorized(record, identity)) return json({ error: "OIDC run identity does not match staged release" }, 403);
-  if (record.sponsor_delay_hours !== 0 || record.release_checks_passed !== true) {
+  if (record.sponsor_delay_hours !== 0 || !eligibleForPublication(record)) {
     return json({ error: "release is not eligible for immediate public publication" }, 409);
   }
   if (!["prepared", "public"].includes(record.state)) return json({ error: "release is not ready for public publication" }, 409);
@@ -2392,7 +2399,7 @@ async function publishSourcesForRecord(env, key, id, now) {
     await resetAuditProgress(env, record, "audit-source", record.source_release_id);
     return record;
   }
-  if (!record.release_checks_passed || !["prepared", "sponsor-period", "public"].includes(record.state)) {
+  if (!eligibleForPublication(record) || !["prepared", "sponsor-period", "public"].includes(record.state)) {
     throw requestError("source release is not eligible for publication", 409);
   }
   if (!Array.isArray(record.source_assets) || record.source_assets.length === 0) throw requestError("verified Debian source assets are required", 409);
@@ -3368,7 +3375,7 @@ async function publishOneUnlocked(env, key, now) {
     await resetAuditProgress(env, record, "audit-source", record.source_release_id);
     return;
   }
-  if (!record.release_checks_passed) return;
+  if (!eligibleForPublication(record)) return;
   const sponsorDeadline = record.state === "sponsor-period" && !record.sponsor_clock_pending
     ? parseSponsorDeadline(record.public_after) : null;
   if (!Number.isSafeInteger(record.source_release_id)) {
@@ -3423,7 +3430,7 @@ async function reconcileScheduledRelease(env, now = new Date()) {
 }
 
 function dueForReconciliation(record, now) {
-  if (!record.release_checks_passed) return false;
+  if (!eligibleForPublication(record)) return false;
   if (record.state === "prepared") return true;
   if (record.state !== "sponsor-period") return false;
   if (record.sponsor_clock_pending) return true;

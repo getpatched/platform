@@ -1106,7 +1106,7 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
   const bytes = Buffer.from("private-package");
   const digest = createHash("sha256").update(bytes).digest();
   const sha256 = digest.toString("hex");
-  const record = { id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+  const record = { id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
     required_assets: [{ name: "libxml2.deb", sha256, r2_key: `staging/pilot/${sha256}` }] };
   const bucket = new MemoryAssetBucket(record);
@@ -1163,7 +1163,7 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
 test("sponsor publication starts an exact 168-hour clock only after every private asset passes readback", async () => {
   const digest = createHash("sha256").update("private-package").digest();
   const release = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
     required_assets: [{ name: "libxml2.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
     source_assets: [{ name: "libxml2_1.2.3.dsc", sha256: "a".repeat(64), r2_key: `staging/pilot/source/${"a".repeat(64)}` }],
@@ -3058,7 +3058,7 @@ test("public release staging copies remain for 30 days and are deleted after an 
 test("prepared seven-day releases cannot bypass the private sponsor publication transition", async () => {
   const bucket = new MemoryBucket({
     "release-state/pilot.json": {
-      id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+      id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
       sponsor_delay_hours: 168, release_checks_passed: true,
       required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/libxml2" }],
     },
@@ -3069,7 +3069,7 @@ test("prepared seven-day releases cannot bypass the private sponsor publication 
 
 test("prepared releases are not reconciled until the immutable source release is recorded", async () => {
   const record = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libarchive", tag: "getpatched/1.2.3+getpatched1",
+    id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libarchive", tag: "getpatched/1.2.3+getpatched1",
     source_commit: "b".repeat(40), release_checks_passed: true, sponsor_delay_hours: 0,
     required_assets: [{ name: "libarchive.deb", sha256: "a".repeat(64), r2_key: "staging/pilot/binary" }],
     source_assets: [{ name: "libarchive.dsc", sha256: "c".repeat(64), r2_key: "staging/pilot/source" }],
@@ -3158,7 +3158,7 @@ test("zero-hour package publication is authenticated and completes synchronously
   const bytes = Buffer.from("public package bytes");
   const digest = createHash("sha256").update(bytes).digest();
   const release = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libgit2", target_id: "ubuntu-jammy-amd64", tag: "getpatched/1.2.3",
+    id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libgit2", target_id: "ubuntu-jammy-amd64", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), staging_run_id: 40210000000, staging_run_ids: [40210000000, 40210000001], sponsor_delay_hours: 0, release_checks_passed: true,
     required_assets: [{ name: "libgit2.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
     source_assets: [{ name: "libgit2_1.2.3.dsc", sha256: createHash("sha256").update("source").digest("hex"), r2_key: `staging/pilot/source/${createHash("sha256").update("source").digest("hex")}` }],
@@ -3563,7 +3563,7 @@ test("release reconciliation lease rejects overlapping publication and allows ex
   const key = "release-state/pilot.json";
   const lockKey = "release-reconciliation-lock/pilot.json";
   const record = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     sponsor_delay_hours: 168, release_checks_passed: true,
     required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot/asset" }],
   };
@@ -3879,7 +3879,7 @@ test("scheduled recovery starts the sponsor window only after source and staged 
   const digest = createHash("sha256").update(bytes).digest();
   const sha256 = digest.toString("hex");
   const record = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
     source_release_id: 902, required_assets: [{ name: "libxml2.deb", sha256, r2_key: `staging/pilot/${sha256}` }],
   };
@@ -4033,7 +4033,7 @@ test("sponsor clock is recorded after availability and recovers interrupted cloc
   const digest = createHash("sha256").update(bytes).digest();
   const sha256 = digest.toString("hex");
   const record = {
-    id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
+    id: "pilot", state: "prepared", verification: { package_tests_verified: true }, repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true,
     source_release_id: 902, required_assets: [{ name: "libxml2.deb", sha256, r2_key: `staging/pilot/${sha256}` }],
   };
@@ -4311,4 +4311,29 @@ test("community evidence requires the exact active release and never returns pri
   bucket.entries.get("release-state/pilot.json").value = published;
   bucket.entries.get("repository-current/public.json").value.inventory_pending = { state:"public" };
   assert.deepEqual(await proof(), []);
+});
+
+test("legacy prepared records cannot start publication directly or through reconciliation", async () => {
+  for (const delay of [0, 168]) {
+    const record = {
+      id: "pilot", state: "prepared", repository: delay ? "getpatched/packaging-libxml2" : "getpatched/packaging-libgit2", tag: "getpatched/1.2.3",
+      source_commit: "b".repeat(40), sponsor_delay_hours: delay, release_checks_passed: true,
+      verification: { run_id: 123 }, source_release_id: 902,
+      required_assets: [{ name: "libxml2.deb", sha256: "a".repeat(64), r2_key: "staging/pilot/" + "a".repeat(64) }],
+    };
+    const bucket = new MemoryAssetBucket(record);
+    bucket.head = () => { throw new Error("should not reach staged assets"); };
+    const env = { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" };
+    const key = "release-state/pilot.json";
+    for (const route of ["publish-sources", delay ? "publish-sponsor" : "publish-now"]) {
+      const response = await gateway.fetch(new Request(`https://worker.test/internal/releases/pilot/${route}`, {
+        method: "POST", headers: { authorization: "Bearer admin-secret" },
+      }), env);
+      assert.equal(response.status, 409);
+      assert.match((await response.json()).error, /not eligible/);
+    }
+    await publishOne(env, key, new Date());
+    await reconcileScheduledRelease(env, new Date());
+    assert.deepEqual(await (await bucket.get(key)).json(), record);
+  }
 });
