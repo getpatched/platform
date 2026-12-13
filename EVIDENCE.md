@@ -1,5 +1,38 @@
 # GetPatched evidence index
 
+## Package test results · 13 December 2026 UTC
+
+At 06:21 UTC, 29 of 34 package changes had merged through normal PR checks. Across the 17 repositories, 55 of 63 package build jobs passed, covering 24 of 27 distinct package and target combinations. The [branch and target record](evidence/package-checks-20261213.json) links the PRs, individual jobs, commits and post-merge evidence. These counts include baseline-only recipes. They are separate from release and downstream campaign counts.
+
+We verified 52 target reports across 29 post-merge runs. Each checked ZIP matched the SHA-256 digest GitHub reported for its build inputs. The reports match the target, recipe and workflow commits and candidate version. They record positive upstream results, smoke and compatibility tests, paired scanning, signed test APT metadata and source retrieval. No skip exceptions were used. A distro hook is optional. The python-msgpack distro check is marked superficial and runs alongside its upstream and installed tests.
+
+[FFmpeg](https://github.com/getpatched/packaging-ffmpeg/actions/runs/49068643519/job/150937632873) recorded 1,631 successful FATE cases. [ImageMagick](https://github.com/getpatched/packaging-imagemagick/actions/runs/49068624642/job/150937548564) recorded 174 Automake passes. Two curl branches and three Poppler branches remain blocked.
+
+- [curl on Trixie](https://github.com/getpatched/packaging-curl/actions/runs/49068626235/job/150937831741) reported unapproved skips in its distribution tests. Review the missing features and services before accepting a new run. The separate file-transfer cases cannot clear those skips.
+- [Poppler on Bookworm](https://github.com/getpatched/packaging-poppler/actions/runs/49068552288/job/150936565702) failed 47 of 61 tests and [Trixie](https://github.com/getpatched/packaging-poppler/actions/runs/49068552288/job/150936565688) failed 53 of 71. CMake reported missing test data. Provide a reviewed checksum-pinned fixture corpus at `/build/test` before the offline distribution build and rerun the suites. The packaging rules ignored the error. The evidence check blocked both targets.
+
+### Platform verification without staging
+
+[Platform checks](https://github.com/getpatched/platform/actions/runs/49071067031) passed on [the merged revision](https://github.com/getpatched/platform/commit/0c85c9296f778165ce641c2ab98c491e81a9fa18). Of 13 targets in release policy, 11 had a passing push at the required tooling revision on their declared branch. The two Debian Poppler targets lacked that prerequisite. Across the 11 verification-only runs, 9 passed and 2 failed.
+
+| Package and target | Result |
+| --- | --- |
+| [brotli · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071872235) | Passed CTest (70), smoke, compatibility, autopkgtest |
+| [c-ares · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071867690) | Passed 1 upstream suite (2 setup), smoke, compatibility |
+| [libarchive · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071376760) | Passed Automake (4), smoke, compatibility |
+| [libgit2 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071095964) | Passed CTest (2), smoke, compatibility, autopkgtest |
+| [libgit2 · ubuntu-jammy-amd64](https://github.com/getpatched/platform/actions/runs/49071372995) | Passed CTest (1), smoke, compatibility, autopkgtest |
+| [libpng1.6 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071090944) | Baseline 1.6.37-2 did not reproduce CVE-2025-65018 |
+| [libxml2 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071845398) | Passed 2 upstream suites (1 setup), smoke, compatibility |
+| [poppler · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071849521) | Passed 4 upstream suites (1 setup), smoke, compatibility, autopkgtest |
+| [tiff · debian-bookworm-amd64](https://github.com/getpatched/platform/actions/runs/49071857619) | Baseline 4.5.0-6+deb12u5 did not reproduce CVE-2025-61144 |
+| [tiff · debian-trixie-amd64](https://github.com/getpatched/platform/actions/runs/49071861821) | Passed Automake (107), smoke, compatibility |
+| [tiff · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071853680) | Passed Automake (89), smoke, compatibility |
+
+CTest and Automake counts are harness results. Command-based suites list setup steps separately. The raw branch record counts all configured commands in `observed` for that format. For each passing run the installed binary hashes matched the candidate manifest. Baseline and patched regression reports passed in the builder and scan images. Temporary APT clients verified InRelease, Release.gpg, by-hash retrieval and source download. Each passing report recorded `releaseEligible=false`. A failed baseline leaves the fix unverified even when package CI passed.
+
+All 11 [private staging runs](evidence/package-checks-20261213.json) for this revision were skipped. Verification-only runs do not exercise release approvals or staging-only proof checks. [Worker PR 370](https://github.com/getpatched/platform/pull/370) remains a draft. The [protected inventory](https://github.com/getpatched/platform/actions/runs/49070223710/job/150941841525) found the existing Focal libxml2 sponsor release still active. Preserve its deadline and verify promotion and inventory before any Worker deployment. No authenticated sponsor test, production publication or live transition is claimed.
+
 ## Package test rollout · 13 December 2026 UTC
 
 [Shared tooling CI](https://github.com/getpatched/actions/actions/runs/49068554763), [starter CI](https://github.com/getpatched/packaging-template/actions/runs/49068718519) and [handbook CI](https://github.com/getpatched/docs/actions/runs/49069126000) completed on main. The new Platform resolver accepted the [libpng Focal push](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49069009427/attempts/1) with build-input digest `sha256:3a401c88d3d5850c35339a8905f032ef200ff3bd87a5352e4272fcdb71aac016`. A local workflow test rejected a changed binary hash and a missing compatibility result.
