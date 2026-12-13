@@ -3674,8 +3674,10 @@ async function communityEvidence(env) {
             !configured.binaryPackages.length || !configured.binaryPackages.every(name =>
               record.required_assets.some(asset => asset.name === name + "_" + check.version + "_" + target.architecture + ".deb" ||
                 asset.name === name + "_" + check.version + "_all.deb"))) continue;
-        const cves = candidate.cves.filter(cve => (configured.targetCves || [configured.targetCve]).includes(cve));
-        const proof = { source: check.source, target: id, version: check.version, cves, binaries: configured.binaryPackages,
+        const cves = candidate.cves.filter(cve => configured.targetCves.includes(cve));
+        const advisoryPackages = Object.fromEntries(cves.map(cve => [cve, configured.advisoryPackagesByCve
+          ? configured.advisoryPackagesByCve[cve] : configured.advisoryPackages ?? configured.binaryPackages]));
+        const proof = { source: check.source, target: id, version: check.version, advisoryPackages, binaries: configured.binaryPackages,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
         if (channel === "early") {
           if (!record.sponsor_publication_complete || record.sponsor_clock_pending ||

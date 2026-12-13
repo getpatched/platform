@@ -4242,7 +4242,8 @@ test("community evidence requires the exact active release and never returns pri
   const result = await proof();
   assert.equal(result.length, 1);
   const expected = { source:"libxml2", version, target, commit, run:123, checked:updated, binaries:["libxml2","libxml2-utils"],
-    cves: JSON.parse(readFileSync(new URL("../../site/catalogue.json",import.meta.url))).packages.find(p=>p.source==="libxml2").targets[target].cves };
+    advisoryPackages: Object.fromEntries(config.packages.libxml2.targets[target].targetCves.map(cve =>
+      [cve, ["libxml2","libxml2-utils"]])) };
   assert.deepEqual(result[0], { ...expected, channel:"early", until });
   for (const change of [{tag:"getpatched/wrong"}, {sponsor_clock_pending:true}, {release_checks_passed:false},
     {public_after:new Date(start).toISOString()}, {verification:undefined}, {required_assets:record.required_assets.slice(1)}]) {
