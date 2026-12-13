@@ -4,6 +4,12 @@
 
 Only that workflow can replace the website directory in `website/recipe-directory-v1.json` through GitHub OIDC. It has no release or signing authority. A missing target, bad index or stale write stops the update. Keep retired targets in history where possible. If a target is removed upstream or a maintained branch must revert to the default branch, review its exact `source/target-id` entry in `site/recipe-removals.json` through a Platform PR before omitting it. Remove that exception when reinstating the target. The site uses the last successful refresh, or the bundled files if storage is unavailable. The `x-getpatched-directory-run` response header on `/recipes.json` identifies the live refresh. Verified rows link to the public check for the exact version. Index presence alone does not qualify a new recipe or prove a sponsor transition.
 
+## Retiring a final target
+
+This procedure applies only to patched targets outside the verified catalogue. Keep baseline and verified records unchanged until a separate reviewed migration covers their history, release policy and display rules. Empty retired rows cannot represent unpatched baselines. Verified catalogue entries require a matching recipe.
+
+Keep the public repository, its final valid manifest, target file, patch metadata and maintained branch available for history. Before retirement, remove any pending release requests and review release policy separately. Add the exact source and target pair to `RETIRED` in the generator through a Platform PR. Regenerate the bundled snapshot, check its history entry and run the directory tests. Keep at least one declared target in the package manifest. The removal exception alone cannot turn an empty manifest into a valid archive.
+
 ## Updating the bundled fallback
 
 Run `python3 -B scripts/recipe_directory.py` from Platform with Git and an authenticated GitHub CLI. Review the diff of `site/recipes.json` in a pull request. Run with `--check` to detect drift without writing. Refresh after adding a repository, updating a recipe or changing a maintained branch. This is a reviewed snapshot. There is no browser dependency on GitHub API access.

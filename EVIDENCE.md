@@ -1,5 +1,43 @@
 # GetPatched evidence index
 
+## Catalogue automation and package-owned requests — 13 December 2026 UTC
+
+[Public libgit2 request](https://github.com/getpatched/packaging-libgit2/pull/32) · [Package push checks](https://github.com/getpatched/packaging-libgit2/actions/runs/49042819001) · [Catalogue PR](https://github.com/getpatched/platform/pull/359) · [Request PR](https://github.com/getpatched/platform/pull/360) · [Combined main checks](https://github.com/getpatched/platform/actions/runs/49045488457)
+
+Main passed 333 Python tests, 94 Worker tests, seven catalogue tests and two account tests. The main-only directory workflow uses its own OIDC identity and writes only the website record. Public recipe repositories receive no signing or dispatch credential. The shared request reader covers the 13 configured targets in eight repositories. The live pilot is one Jammy amd64 request from libgit2. Other packages can opt in using the [same four fields](docs/package-requests.md).
+
+### Live website and public APT
+
+The [protected deployment](https://github.com/getpatched/platform/actions/runs/49045362307) passed four stock Ubuntu amd64 client checks. The clients authenticated both signature formats with the pinned primary fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`, checked index and file hashes, installed the selected versions and retrieved their source packages. Counts come from the retained client reports. A separate anonymous release audit matched every filename, size and SHA-256 to eight immutable GitHub releases. These four legacy source releases predate the two provenance sidecars.
+
+| Source | Suite | Version | Binaries | Source files |
+| --- | --- | --- | ---: | ---: |
+| libarchive | Focal | `3.4.0-2ubuntu1.5+getpatched1` | 2 | 4 |
+| libgit2 | Focal | `0.28.4+dfsg.1-2ubuntu0.1+getpatched1` | 2 | 3 |
+| Poppler | Focal | `0.86.1-0ubuntu1.7+getpatched1` | 12 | 3 |
+| libgit2 | Jammy | `1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1` | 2 | 3 |
+
+The [first refresh](https://github.com/getpatched/platform/actions/runs/49045489179) picked up two changed historical libgit2 links at `13de4afac9045fcdcc4747e88813e1cbf32a28a5` without changing the bundled snapshot. The [read-only inventory](https://github.com/getpatched/platform/actions/runs/49045607179) then triggered [another successful refresh](https://github.com/getpatched/platform/actions/runs/49045668956). Both live responses matched independently generated JSON. The second returned run 49045668956 and attempt 1 in the directory headers. Ego showed 31 records across 17 public repositories and seven dated observations on [getpatched.dev](https://getpatched.dev/#catalogue). Four versions were listed and three were absent. Reviewed release status is kept separate. The remaining two verified catalogue rows are Debian targets without production indexes.
+
+Both public InRelease SHA-256 values matched the pre-deployment checks and the live observations.
+
+- Focal `9ce86e5cc094f7658e1948f22b94d7f3dcee9b12e002cceb77d281123ecb82f0`
+- Jammy `60a4ff4e86455631f1913c739f5bd31a9f9fcfabc73d603284c47f623dd7994e`
+
+Website JSON returned HTTP 200 in Ego, curl and an identified GetPatched client. Cloudflare returned HTTP 403 with code 1010 to the default Python 3.15 urllib user agent on those website routes. The Focal APT InRelease returned 200 with that client. No Cloudflare security rule was changed.
+
+### Request delivery and release gates
+
+The [first automatic reconciliation](https://github.com/getpatched/platform/actions/runs/49045540870) resolved [Package CI attempt 1](https://github.com/getpatched/packaging-libgit2/actions/runs/49010709220/attempts/1) on `getpatched/jammy` to `dc0f86e4fd044a9436ae8b196a42fd18acab562f`. The build-input artifact digest was `sha256:c5479b2c13ea05b12fce45d97ac107ca52d42892db895aa41926b2c11356e56b`. The [second automatic reconciliation](https://github.com/getpatched/platform/actions/runs/49045719786) skipped the previously dispatched request. The workflow history contained exactly one [Platform verification](https://github.com/getpatched/platform/actions/runs/49045571007) for request `49010709220-1`.
+
+The seven-minute verification passed. Reports recorded passing baseline and patched regressions, scanner-verified regressions and advisory comparison. The build log confirmed installed consumer and signed APT checks. The eligibility report recorded `verificationChecksPassed=true` and `releaseEligible=false` because staging was not requested. No new staging run appeared. A [dispatch-enabled repeat after completion](https://github.com/getpatched/platform/actions/runs/49046287734) also skipped the request, leaving one verification run.
+
+No production release, tag, binary or APT index was published by this rollout. The production request path requires the [separate dispatch credential and exact annotated tag approval](docs/package-requests.md#request-a-release). Actual release dispatch and downstream staging remain untested. The hourly and four-hour schedules are configured. These observations establish event delivery only. The last native snapshot run observed at the initial audit was [12 December at 15:09 UTC](https://github.com/getpatched/platform/actions/runs/48989650117).
+
+The inventory reported three current public Focal records and one Jammy record. Focal libxml2 was active in early inventory and absent publicly. Anonymous early InRelease returned HTTP 401. The real 168-hour deadline is 14 December at 07:11:05.031 UTC. Authenticated sponsor installation remains deferred. Bookworm and Trixie have no active production indexes. The [existing target limitations](#website-rollout-and-package-verification-handoff--12-december-2026-utc) remain.
+
+After a successful Jammy client check, the [KLayout packaging rule](https://github.com/KLayout/klayout/blob/ec5e3e21cfe716bdf0900e75b0f1ec3f7794c8d6/scripts/makedeb.sh) still declared `libgit2-1.1`, but the [workflow](https://github.com/KLayout/klayout/blob/ec5e3e21cfe716bdf0900e75b0f1ec3f7794c8d6/.github/workflows/build.yml) did not establish a matching Jammy amd64 install and safe fetch. A GitHub code search for the repository host with that binary produced no qualifying match. No new downstream PR. [Armada #235](https://github.com/armadaplatform/armada/pull/235) remained open and clean. Campaign counts were **0 merged, 1 ready, 0 patches left to prepare**.
+
 ## Website rollout and package verification handoff — 12 December 2026 UTC
 
 [Directory PR](https://github.com/getpatched/platform/pull/356) · [Main quality](https://github.com/getpatched/platform/actions/runs/49038024372) · [Deployment and four public APT clients](https://github.com/getpatched/platform/actions/runs/49038024336)
