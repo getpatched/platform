@@ -1,5 +1,11 @@
 # GetPatched implementation status
 
+## Package checks · 13 December 2026 UTC
+
+The [shared workflow](https://github.com/getpatched/actions/pull/17), [package starter](https://github.com/getpatched/packaging-template/pull/1) and [handbook](https://github.com/getpatched/docs/pull/2) merged. The rollout covers 34 branches across 17 public repositories. The 63 matrix entries include repeated targets and represent 27 distinct combinations. Passing recipe validation alone does not establish a successful build. Debian Poppler failed native tests and curl has historical ignored failures. Keep both blocked until fresh evidence clears all gates.
+
+[Platform 369](https://github.com/getpatched/platform/pull/369) checks approved requests, upstream evidence and installed consumers during verification and staging. The stricter Worker is a separate deployment on [hold](docs/operations-runbook.md#release-test-evidence-and-cancellation) to preserve existing early access. No publication is included in this work.
+
 ## Community intake · 13 December 2026 UTC
 
 [Public requests](https://github.com/getpatched/requests) collect package, public CVE and target suggestions. [Platform PR 364](https://github.com/getpatched/platform/pull/364) adds the queue, roadmap and catalogue links. Community requests have no authority over the [package-owned release process](docs/package-requests.md). A maintainer links each request to reviewed work before the site can show verified progress.

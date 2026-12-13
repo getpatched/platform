@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})"
                      r"(?:/attempts/([1-9][0-9]{0,8}))?")
 PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
-TOOLING = "a777d68174a0c9ec801c2f59918121c17eb7c51b"
+TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -58,7 +58,8 @@ def resolve(policy, url, target, api=github):
                 or job["run_id"] != int(run_id) or job["head_sha"] != commit):
             raise ValueError(f"Wrong attempt, commit or conclusion for {name}")
         if name == build:
-            for step in ("Build, test and install", "Validate required build evidence", "Upload verified build inputs"):
+            for step in ("Build, test and install", f"Require upstream and installed test evidence ({TOOLING})",
+                         "Validate required build evidence", "Upload verified build inputs"):
                 if one(job["steps"], step)["conclusion"] != "success":
                     raise ValueError(f"Required step did not pass: {step}")
     artifacts = api(endpoint + "/artifacts?per_page=100")["artifacts"]
