@@ -3488,6 +3488,17 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
 
 const DIRECTORY_KEY = "website/recipe-directory-v1.json";
 
+async function directoryCompatible(env, rows, digest, catalogue) {
+  const policy = await env.ASSETS.fetch(new Request("https://getpatched.dev/packages.json"));
+  if (!policy.ok || digest !== await sha256Hex(new Uint8Array(await policy.arrayBuffer()))) return false;
+  if (!catalogue) {
+    const asset = await env.ASSETS.fetch(new Request("https://getpatched.dev/catalogue.json"));
+    if (!asset.ok) return false;
+    catalogue = await asset.json();
+  }
+  return rows.every(row => row.state === "unselected" || Object.hasOwn(catalogue.targets, row.target));
+}
+
 async function refreshDirectory(request, env) {
   const identity = await githubActionsIdentity(request, env, true);
   if (identity?.workflow !== "recipe-directory") return json({ error: "directory workflow required" }, 401);
@@ -3502,6 +3513,7 @@ async function refreshDirectory(request, env) {
       checks.some(check => typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease))) {
     return json({ error: "invalid directory" }, 400);
   }
+  if (!await directoryCompatible(env, rows, policy)) return json({ error: "directory deployment mismatch" }, 409);
   const last = await readRecord(env.RELEASES, DIRECTORY_KEY);
   const keys = new Set(rows.filter(r => r.target).map(r => r.source + "/" + r.target));
   const missing = last?.record.rows.filter(r => r.target && !keys.has(r.source + "/" + r.target)) || [];
@@ -3521,16 +3533,17 @@ async function refreshDirectory(request, env) {
   return json({ rows: rows.length, listed: checks.filter(check => check.listed).length, run: data.run });
 }
 
-async function directoryData(env) {
-  try { return (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record; }
+async function directoryData(env, catalogue) {
+  try {
+    const data = (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record;
+    return data && await directoryCompatible(env, data.rows, data.policy, catalogue) ? data : null;
+  }
   catch { return null; } // The bundled directory stays available during storage outages.
 }
 
 async function applyAvailability(catalogue, env) {
-  const data = await directoryData(env);
+  const data = await directoryData(env, catalogue);
   if (!data) return catalogue;
-  const policy = await env.ASSETS.fetch(new Request("https://getpatched.dev/packages.json"));
-  if (!policy.ok || data.policy !== await sha256Hex(new Uint8Array(await policy.arrayBuffer()))) return catalogue;
   const checks = new Map(data.checks.map(c => [c.source + "/" + c.target, c]));
   for (const pkg of catalogue.packages) {
     for (const [id, target] of Object.entries(pkg.targets)) {

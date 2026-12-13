@@ -4123,6 +4123,14 @@ test("only the public directory workflow updates website data and cannot sign or
       assert.deepEqual(await (await get("recipes.json")).json(), rows);
     }
     const bundled = env.ASSETS.fetch;
+    assert.equal((await post({ run_attempt: 2 }, { rows: [...rows, { ...baseline, target: "unknown" }], checks })).status, 409);
+    env.ASSETS.fetch = req => req.url.endsWith("/catalogue.json") ? Response.json({ targets: {} }) : bundled(req);
+    assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+    env.ASSETS.fetch = async req => {
+      if (req.url.endsWith("/packages.json")) throw new Error("policy unavailable");
+      return bundled(req);
+    };
+    assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
     env.ASSETS.fetch = req => req.url.endsWith("/recipe-removals.json")
       ? Response.json([rows[0].source + "/" + rows[0].target]) : bundled(req);
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 200);
