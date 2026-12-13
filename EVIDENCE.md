@@ -1,5 +1,40 @@
 # GetPatched evidence index
 
+## Package follow-up · 13 December 2026 UTC
+
+The [follow-up record](evidence/package-recheck-20261213.json) updates five open PRs from the [06:21 branch record](evidence/package-checks-20261213.json). Keep the 29 merged outcomes from that record. Count each branch and target once, regardless of retries. The separate TIFF repair updates an existing target.
+
+### Public APT clients
+
+Four stock amd64 clients used the live vendor archives and default APT priorities on [Platform c087fe2](https://github.com/getpatched/platform/commit/c087fe2b9987f481504d9f52fd44187258ef2248). Each verified the pinned key, InRelease and detached Release signatures, signed indexes and immutable release assets. All 18 binaries installed and all 13 source files matched. The four historical source releases lack separate build and source provenance files. These runs verified asset identity without requiring those files.
+
+| Public client | Binaries | Source files |
+| --- | ---: | ---: |
+| [Focal libarchive](https://github.com/getpatched/platform/actions/runs/49083743160) | 2 | 4 |
+| [Focal libgit2](https://github.com/getpatched/platform/actions/runs/49083745716) | 2 | 3 |
+| [Jammy libgit2](https://github.com/getpatched/platform/actions/runs/49083748038) | 2 | 3 |
+| [Focal Poppler](https://github.com/getpatched/platform/actions/runs/49083750359) | 12 | 3 |
+
+At 07:49 UTC, both Ubuntu InRelease digests matched [the earlier observations](#catalogue-automation-and-package-owned-requests--13-december-2026-utc). Both Debian routes returned 503. The [live catalogue](https://getpatched.dev/api/community-evidence) listed four public releases and Focal libxml2 in early access. Anonymous early Focal InRelease returned 401. Replaying all [11 anonymous requests](evidence/production-apt-libxml2-sponsor-window-20261207.json) yielded six 401s and five 404s with no redirects. Authenticated sponsor checks remain deferred. The real 168-hour deadline is 14 December at 07:11:05.031 UTC. Keep [Worker PR 370](https://github.com/getpatched/platform/pull/370) in draft pending verified promotion and protected inventory checks.
+
+### Isolated release verification
+
+[TIFF PR 48](https://github.com/getpatched/packaging-tiff/pull/48) records the Bookworm baseline stack observed on [two attempts](https://github.com/getpatched/platform/actions/runs/49071857619/attempts/2) for `4.5.0-6+deb12u5`. The [merged package run](https://github.com/getpatched/packaging-tiff/actions/runs/49081320679) passed all three targets. [Verification only](https://github.com/getpatched/platform/actions/runs/49081658157) passed 99 Automake tests, installed smoke and compatibility checks, candidate digest comparison, signed temporary APT and source retrieval. Baseline and patched regression checks passed in both builder and scanner images. The candidate lacks release approval and [staging skipped](https://github.com/getpatched/platform/actions/runs/49081983164).
+
+That gives ten passing verification results across 13 release-policy targets, including the nine earlier passes below. [Focal libpng1.6](https://github.com/getpatched/platform/actions/runs/49071090944) still lacks baseline confirmation for CVE-2025-65018 on `1.6.37-2`. Obtain independently validated upstream evidence or a reviewed distribution applicability decision. Both Debian Poppler targets need successful pushes on their configured branches before Platform verification.
+
+### Package CI follow-up
+
+[Shared fixture loading](https://github.com/getpatched/actions/pull/18) supplies the pinned unit corpus before native tests. [The second loader revision](https://github.com/getpatched/actions/actions/runs/49082857717) also copies the sibling PDF directory used by font and overprint tests. [Platform](https://github.com/getpatched/platform/actions/runs/49083112528), the [template](https://github.com/getpatched/packaging-template/actions/runs/49083333032) and [handbook](https://github.com/getpatched/docs/actions/runs/49083339382) passed their main-branch checks.
+
+All three Poppler matrices passed Focal and Bookworm. The Bookworm jobs passed 61 of 61 CTest entries, up from 14 before the fixture repairs. All six successful build-input archives matched GitHub’s ZIP digests. Their tested revisions matched the temporary PR merge commits. The reports confirmed four extra upstream suites, installed smoke and compatibility checks, paired scanning, signed test APT and source retrieval with zero approved skips. The Bookworm reports also matched the pinned test archive. See [main](https://github.com/getpatched/packaging-poppler/actions/runs/49082982916), [Bookworm](https://github.com/getpatched/packaging-poppler/actions/runs/49082986511) and [Trixie](https://github.com/getpatched/packaging-poppler/actions/runs/49082988321).
+
+Trixie passed 70 of 71 CTest entries in each matrix. [Qt6 signature validation](https://github.com/getpatched/packaging-poppler/actions/runs/49082988321/job/150982064417) failed in `testPgp(gpg)`. [Stock Trixie also rejects the original signed fixture](#poppler-openpgp-compatibility--11-december-2026). A compatible upstream fix or fixture is needed. Retain the signature assertion and the full matrix on each branch.
+
+The [unprivileged builder](https://github.com/getpatched/actions/actions/runs/49083598768) removed 52 SSH startup skips per curl suite compared with [the root build](https://github.com/getpatched/packaging-curl/actions/runs/49081371121). The [main](https://github.com/getpatched/packaging-curl/actions/runs/49083622968) and [Trixie](https://github.com/getpatched/packaging-curl/actions/runs/49083624569) PRs each ran two native suites with 1,850 cases apiece. Both PRs reported 135 and 138 skips, including 94 debug-only cases, 14 disabled cases and a failed HTTP/3 server start per suite. Three of the four suite executions reported an ignored failure in connection-cache test 1510. The comparison in the [Trixie log](https://github.com/getpatched/packaging-curl/actions/runs/49083624569/job/150984019477) lacks the fourth expected connection message. All eight supplemental file-transfer cases passed on both branches. Investigate test 1510 and the service dependencies. Mutually exclusive feature cases need a reviewed coverage plan. Aggregate skips and ignored failures remain blocking.
+
+The failed Trixie jobs stopped at upstream evidence validation, before candidate installation and paired scans. No failed matrix merged. No production binary, release or index was published by these changes.
+
 ## Package test results · 13 December 2026 UTC
 
 At 06:21 UTC, 29 of 34 package changes had merged through normal PR checks. Across the 17 repositories, 55 of 63 package build jobs passed, covering 24 of 27 distinct package and target combinations. The [branch and target record](evidence/package-checks-20261213.json) links the PRs, individual jobs, commits and post-merge evidence. These counts include baseline-only recipes. They are separate from release and downstream campaign counts.
