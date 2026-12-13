@@ -40,6 +40,7 @@ def check_source_version(base):
 
 def check_version(base, version):
     check_source_version(base)
+    check_source_version(version)
     if (not isinstance(version, str)
             or not re.fullmatch(re.escape(base) + r"\+getpatched[1-9][0-9]*", version)):
         raise ValueError("Invalid package version or release serial")

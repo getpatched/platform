@@ -3517,21 +3517,33 @@ async function directoryCompatible(env, { rows, checks, policy }, catalogue, pre
   const keys = new Set(rows.map(key));
   if (keys.size !== rows.length || rows.some(r => r.state !== "unselected" && !Object.hasOwn(catalogue.targets, r.target))) return false;
   const bundled = await (await asset("recipes.json")).json();
-  const missing = [...bundled, ...previous].filter(r => r.target && !keys.has(key(r)));
+  const current = new Map(rows.map(r => [key(r), r]));
+  const missing = [...bundled, ...previous].filter(r => {
+    if (!r.target) return false;
+    const preferred = config.targets[r.target]?.sourceBranch;
+    return !keys.has(key(r)) || (preferred && r.branch === preferred && current.get(key(r)).branch !== preferred);
+  });
   if (!missing.length) return true;
   const removed = await (await asset("recipe-removals.json")).json();
   return Array.isArray(removed) && missing.every(r => removed.includes(key(r)));
 }
 
+function directoryVersion(value) {
+  try {
+    compareDebianVersions(value, "0");
+    return !value.includes(":") || Number(value.split(":")[0]) <= 2147483647;
+  } catch { return false; }
+}
+
 function validPatchScope(entry, allowRange) {
   if (typeof entry?.target !== "string" || !entry.target) return false;
   if ("sourceVersion" in entry) {
-    return typeof entry.sourceVersion === "string" && !!entry.sourceVersion && !("sourceVersionRange" in entry);
+    return directoryVersion(entry.sourceVersion) && !("sourceVersionRange" in entry);
   }
   const range = entry.sourceVersionRange;
   if (!allowRange || !range || !(range.minimum || range.maximum)) return false;
   return ["minimum", "maximum"].every(bound => !(bound in range) ||
-    (typeof range[bound] === "string" && range[bound] && typeof range[bound + "Inclusive"] === "boolean")) &&
+    (directoryVersion(range[bound]) && typeof range[bound + "Inclusive"] === "boolean")) &&
     (!(range.minimum && range.maximum) || compareDebianVersions(range.minimum, range.maximum) < 0 ||
       (compareDebianVersions(range.minimum, range.maximum) === 0 && range.minimumInclusive && range.maximumInclusive));
 }
@@ -3541,8 +3553,8 @@ function validDirectory({ rows, checks, policy }) {
       rows.some(row => !row || typeof row.source !== "string" ||
         (row.state === "unselected" ? row.target !== null : !/^[a-f0-9]{40}$/.test(row.commit)) ||
         (row.state !== "unselected" && (
-        ![row.baseVersion, row.version, row.commit, row.target].every(value => typeof value === "string" && value) ||
-        !/^(?:[0-9]+:)?[0-9][0-9A-Za-z.+~:-]*$/.test(row.baseVersion) ||
+        ![row.baseVersion, row.version, row.commit, row.target, row.branch].every(value => typeof value === "string" && value) ||
+        !directoryVersion(row.baseVersion) || !directoryVersion(row.version) ||
         !row.version.startsWith(row.baseVersion) || !/^\+getpatched[1-9][0-9]*$/.test(row.version.slice(row.baseVersion.length)))) ||
         !/^[a-z0-9][a-z0-9.+-]+$/.test(row.source) || !Array.isArray(row.patches) ||
         row.patches.some(p => !p || typeof p.title !== "string" || typeof p.id !== "string" ||
@@ -3559,11 +3571,15 @@ function validDirectory({ rows, checks, policy }) {
         typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease)));
 }
 
-function validStoredDirectory(data) {
+async function directoryChecksum({ run, attempt, updated, rows, checks, policy }) {
+  return sha256Hex(new TextEncoder().encode(JSON.stringify([run, attempt, updated, rows, checks, policy])));
+}
+
+async function validStoredDirectory(data) {
   return data && Number.isSafeInteger(data.run) && data.run > 0 &&
     Number.isSafeInteger(data.attempt) && data.attempt > 0 &&
     typeof data.updated === "string" && Number.isFinite(Date.parse(data.updated)) &&
-    validDirectory(data);
+    validDirectory(data) && data.checksum === await directoryChecksum(data);
 }
 
 async function refreshDirectory(request, env) {
@@ -3574,7 +3590,7 @@ async function refreshDirectory(request, env) {
   let last;
   try {
     last = await readRecord(env.RELEASES, DIRECTORY_KEY);
-    if (last && (!last.etag || !validStoredDirectory(last.record))) {
+    if (last && (!last.etag || !await validStoredDirectory(last.record))) {
       return json({ error: "directory history needs recovery" }, 409);
     }
   } catch (error) {
@@ -3589,6 +3605,7 @@ async function refreshDirectory(request, env) {
     return json({ error: "stale or incomplete refresh" }, 409);
   }
   const data = { run: identity.run_id, attempt: identity.run_attempt, updated: new Date().toISOString(), rows, checks, policy };
+  data.checksum = await directoryChecksum(data);
   if (!await writeRecord(env.RELEASES, DIRECTORY_KEY, data, last?.etag)) return json({ error: "concurrent refresh" }, 409);
   return json({ rows: rows.length, listed: checks.filter(check => check.listed).length, run: data.run });
 }
@@ -3596,7 +3613,7 @@ async function refreshDirectory(request, env) {
 async function directoryData(env, catalogue) {
   try {
     const data = (await readRecord(env.RELEASES, DIRECTORY_KEY))?.record;
-    return validStoredDirectory(data) && await directoryCompatible(env, data, catalogue) ? data : null;
+    return await validStoredDirectory(data) && await directoryCompatible(env, data, catalogue) ? data : null;
   }
   catch { return null; } // The bundled directory stays available during storage outages.
 }

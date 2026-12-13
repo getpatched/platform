@@ -4147,6 +4147,18 @@ test("only the public directory workflow updates website data and cannot sign or
     stored.rows = rows.slice(1);
     assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
     stored.rows = rows;
+    const maintained = rows.find(row => row.branch === config.targets[row.target]?.sourceBranch && row.target);
+    const reverted = rows.map(row => row === maintained ? { ...row, branch: "main" } : row);
+    assert.equal((await post({ run_attempt: 2 }, { rows: reverted, checks })).status, 409);
+    for (const bad of ["1-", "1:bad", "1invalid:bad", "bad/version"]) {
+      const malformed = structuredClone(rows);
+      Object.assign(malformed[0], { baseVersion: bad, version: bad + "+getpatched1" });
+      assert.equal((await post({ run_attempt: 2 }, { rows: malformed, checks })).status, 400);
+      stored.rows = malformed;
+      assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+      assert.equal((await post({ run_attempt: 2 })).status, 409);
+      stored.rows = rows;
+    }
     const observed = xml(await (await get("catalogue.json")).json());
     assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
     assert.equal(observed.publicIndex.listed, true);
