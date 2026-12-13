@@ -61,6 +61,8 @@ test("empty, malformed, stale and failed responses are distinct", async () => {
 });
 
 test("version aliases do not cross distribution boundaries", async () => {
+  const older=await boot([{...sample,target:"ubuntu-bionic-amd64"}]);
+  assert.match(older.results.children[0].children[0].children[1].textContent,/^Ubuntu 18.04 \(bionic\) · amd64/);
   const ui=await boot([{...sample,target:"debian-jammy-amd64"}]);
   assert.match(ui.results.children[0].children[0].children[1].textContent,/^Debian jammy · amd64/);
 });

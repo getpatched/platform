@@ -8,8 +8,8 @@ const label = value => value[0].toUpperCase() + value.slice(1);
 const time = value => new Date(value).toISOString().slice(0,16).replace("T", " ") + " UTC";
 const day = 86400000;
 const releases = {
-  ubuntu: { focal: "20.04", jammy: "22.04", noble: "24.04", resolute: "26.04" },
-  debian: { bullseye: "11", bookworm: "12", trixie: "13" },
+  ubuntu: { xenial: "16.04", bionic: "18.04", focal: "20.04", jammy: "22.04", noble: "24.04", resolute: "26.04" },
+  debian: { stretch: "9", buster: "10", bullseye: "11", bookworm: "12", trixie: "13" },
 };
 function targetName(target) {
   const [distro, release, arch] = target.split("-");
