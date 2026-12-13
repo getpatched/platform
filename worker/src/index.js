@@ -3749,10 +3749,10 @@ async function communityEvidence(env, publicOnly = false) {
   return json({ releases });
 }
 
-async function currentMedia(env) {
+async function currentMedia(env, rejected) {
   const { catalogue, releases } = await communityEvidence(env, true);
   if (!catalogue) throw Error("No verified public inventory");
-  return plan(catalogue, releases);
+  return plan(catalogue, releases, rejected);
 }
 
 function normalizedMediaPath(path) {
@@ -3773,11 +3773,12 @@ async function serveMedia(request, url, env) {
   const head = request.method === "HEAD";
   const path = normalizedMediaPath(url.pathname);
   if (path === "/api/media") {
-    const items = await available(env.RELEASES, await currentMedia(env));
+    const rejected = [];
+    const items = await available(env.RELEASES, await currentMedia(env, rejected));
     if (url.searchParams.get("render") === "1") {
       const candidates = items.map(({ key, path, scope, builds, patches, record, art, themes }) =>
         ({ key, path, scope, builds, patches, record, art, themes }));
-      return json({ renderer, candidates });
+      return json({ renderer, candidates, rejected });
     }
     return json({ renderer, items: items.filter(item => item.themes.length) });
   }
@@ -3787,9 +3788,10 @@ async function serveMedia(request, url, env) {
   if (!item) return notFoundJson(request);
   if (route) return download(env.RELEASES, item, route[2], route[3], head);
   const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
-  const ready = await hasTheme(env.RELEASES, item, theme);
-  if (!ready && !await hasTheme(env.RELEASES, item, theme === "dark" ? "light" : "dark")) return notFoundJson(request);
-  return mediaPage({ ...item, themes: ready ? [theme] : [] }, theme, request.method);
+  const ready = (await available(env.RELEASES, items)).filter(i => i.themes.length);
+  const page = ready.find(i => i.path === path);
+  if (!page) return notFoundJson(request);
+  return mediaPage(page, theme, request.method, new Set(ready.map(i => i.path)));
 }
 
 async function previewFor(env, path, theme) {

@@ -4315,7 +4315,9 @@ test("community evidence requires the exact active release and never returns pri
     const key = "website/media/v1/" + item.key + "/dark.zip";
     bucket.entries.set(key, {etag:"test"});
     bucket.assets.set(key, {etag:"test",size:5, bytes:Buffer.from("image"), customMetadata:{ranges:'{"x":{"offset":0,"length":5}}'}});
-    assert.match(await (await get(path + "?theme=dark")).text(), /og:image.*social\/dark\/facebook.png/);
+    const html = await (await get(path + "?theme=dark")).text();
+    assert.match(html, /og:image.*social\/dark\/facebook.png/);
+    if (item.scope === "package") assert.doesNotMatch(html, /href="\/packages\/libxml2\/patches/);
     assert.equal((await get(path + "/social/light/x.png")).status, 404);
     assert.equal((await get(path + "/social/other/x.png")).status, 404);
     assert.equal((await get(path + "/social/dark/other.png")).status, 404);
@@ -4326,6 +4328,7 @@ test("community evidence requires the exact active release and never returns pri
     assert.equal(head.body,null);
   }
   assert.equal((await kits()).length, media.length);
+  assert.match(await (await get("packages/libxml2")).text(), /href="\/packages\/libxml2\/patches/);
   assert.equal((await get("vulnerabilities/CVE-2025-49794/social/dark/x.png")).status,200);
   assert.match(await (await get("patches/cve-2025-49794-49796?theme=dark")).text(),/twitter:image/);
   const legacy = { ...published, platform_policy_sha256:undefined,

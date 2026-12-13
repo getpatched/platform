@@ -424,7 +424,9 @@ export function notFoundJson(request) {
   return jsonResponse({ error: "not_found" }, 404, method, "no-store");
 }
 
-export function mediaPage(item, theme, method) {
+export function mediaPage(item, theme, method, ready) {
+  const pageLink = (path, text) => ready.has(path)
+    ? `<a href="${path}?theme=${theme}">${escapeHtml(text)}</a>` : escapeHtml(text);
   const { name, record, builds, patches, link, scope } = item;
   const preview = item.themes.includes(theme) ? { item, theme } : null;
   const targetList = builds.map(b => `<li><strong>${escapeHtml(b.platform)}</strong>
@@ -434,7 +436,7 @@ export function mediaPage(item, theme, method) {
   const patchList = patches.map(p => {
     const build = builds.find(b => b.target === p.target && b.source === p.source);
     const path = `/packages/${p.source}/patches/${p.slug}`;
-    return `<li><a href="${path}">${escapeHtml(p.title)}</a> · <a href="${path}/${p.target}">${escapeHtml(build.platform)}</a>
+    return `<li>${pageLink(path, p.title)} · ${pageLink(path + "/" + p.target, build.platform)}
       · <a href="https://github.com/getpatched/packaging-${p.source}/blob/${build.commit}/patches/${p.file}">View patch ↗</a>
       ${p.cves.map(cve => `<a href="/vulnerabilities/${cve.toLowerCase()}">${cve}</a>`).join(" ")}</li>`;
   }).join("");

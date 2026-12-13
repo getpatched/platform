@@ -8,49 +8,63 @@ const count = (n, word) => n + " " + word + (n === 1 ? "" : word === "patch" ? "
 const distinct = values => [...new Set(values)].sort();
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export function mediaGroups(catalogue, releases) {
+export function mediaGroups(catalogue, releases, rejected = []) {
   const groups = new Map();
   const packages = new Map(catalogue.packages.map(p => [p.source, p.targets]));
+  const blockedSources = new Set(), blockedCves = new Set();
   const seen = new Set();
   for (const proof of releases) {
     const { source, target, version, commit, run, channel, advisoryPackages } = proof;
     if (channel !== "public") continue;
     const record = packages.get(source)?.[target];
     const profile = catalogue.targets[target];
-    if (!profile || !record || record.version !== version || !/^[a-f0-9]{40}$/.test(commit) ||
-        !Number.isSafeInteger(run) || run <= 0 || !/^[a-z0-9][a-z0-9.+-]+$/.test(source) ||
-        !slug.test(target) || seen.has(source + "/" + target)) throw Error("Invalid public build");
-    seen.add(source + "/" + target);
-    const platform = profile.distribution + " " + profile.releaseVersion + " / " + profile.architecture;
-    const base = "/packages/" + source;
-    const build = { source, target, version, commit, run, platform };
-    const add = (path, scope, patch, cve) => {
-      if (!groups.has(path)) groups.set(path, { path, scope, builds: [], patches: [] });
-      const group = groups.get(path);
-      if (!group.builds.includes(build)) group.builds.push(build);
-      if (patch) group.patches.push({ ...patch, source, target });
-      if (cve) group.cve = cve;
-    };
-    add(base, "package");
-    for (const p of record.patches) {
-      const file = p.fileUrl.split("/").pop();
-      if (!slug.test(p.slug) || !/^[A-Za-z0-9._+-]+\.patch$/.test(file) ||
-          !/^[a-f0-9]{64}$/.test(p.sha256) || !["security", "build-compatibility"].includes(p.kind) ||
-          (p.kind === "security") !== Boolean(p.cves.length)) throw Error("Invalid patch");
-      const patch = { id: p.id, slug: p.slug, kind: p.kind, file, title: p.title, sha256: p.sha256, cves: p.cves };
-      const path = base + "/patches/" + patch.slug;
-      add(base, "package", patch);
-      add(path, "patch", patch);
-      add(path + "/" + target, "target", patch);
-      for (const cve of patch.cves) {
-        if (!/^CVE-\d{4}-\d{4,}$/.test(cve) || !advisoryPackages[cve]?.length ||
-            !record.vulnerabilities.some(v => v.id === cve && v.patched === true && v.patchSlugs.includes(p.slug)))
-          throw Error("Unconfirmed patch scope");
-        add("/vulnerabilities/" + cve.toLowerCase(), "vulnerability", patch, cve);
+    try {
+      if (!profile || !record || record.version !== version || !/^[a-f0-9]{40}$/.test(commit) ||
+          !Number.isSafeInteger(run) || run <= 0 || !/^[a-z0-9][a-z0-9.+-]+$/.test(source) ||
+          !slug.test(target) || seen.has(source + "/" + target)) throw Error("Invalid public build");
+      seen.add(source + "/" + target);
+      const platform = profile.distribution + " " + profile.releaseVersion + " / " + profile.architecture;
+      const base = "/packages/" + source;
+      const build = { source, target, version, commit, run, platform };
+      const add = (path, scope, patch, cve) => {
+        if (!groups.has(path)) groups.set(path, { path, scope, builds: [], patches: [] });
+        const group = groups.get(path);
+        if (!group.builds.includes(build)) group.builds.push(build);
+        if (patch) group.patches.push({ ...patch, source, target });
+        if (cve) group.cve = cve;
+      };
+      add(base, "package");
+      for (const p of record.patches) {
+        const file = p.fileUrl.split("/").pop();
+        if (typeof p.title !== "string" || !Array.isArray(p.cves) || !slug.test(p.slug) || !/^[A-Za-z0-9._+-]+\.patch$/.test(file) ||
+            !/^[a-f0-9]{64}$/.test(p.sha256) || !["security", "build-compatibility"].includes(p.kind) ||
+            (p.kind === "security") !== Boolean(p.cves.length)) throw Error("Invalid patch");
+        const patch = { id: p.id, slug: p.slug, kind: p.kind, file, title: p.title, sha256: p.sha256, cves: p.cves };
+        const path = base + "/patches/" + patch.slug;
+        add(base, "package", patch);
+        add(path, "patch", patch);
+        add(path + "/" + target, "target", patch);
+        for (const cve of patch.cves) {
+          if (!/^CVE-\d{4}-\d{4,}$/.test(cve) || !advisoryPackages[cve]?.length ||
+              !record.vulnerabilities.some(v => v.id === cve && v.patched === true && v.patchSlugs.includes(p.slug)))
+            throw Error("Unconfirmed patch scope");
+          add("/vulnerabilities/" + cve.toLowerCase(), "vulnerability", patch, cve);
+        }
       }
+    } catch {
+      // Suppress all related aggregates, including groups added before validation failed.
+      blockedSources.add(source);
+      for (const id of Object.keys(advisoryPackages || {})) blockedCves.add(id);
+      for (const id of Array.isArray(record?.cves) ? record.cves : []) blockedCves.add(id);
+      for (const patch of Array.isArray(record?.patches) ? record.patches : []) {
+        for (const id of Array.isArray(patch?.cves) ? patch.cves : []) blockedCves.add(id);
+      }
+      rejected.push({ source, target });
     }
   }
-  return [...groups.values()].map(group => {
+  const valid = [...groups.values()].filter(group => !blockedCves.has(group.cve) &&
+    !group.builds.some(build => blockedSources.has(build.source)));
+  return valid.map(group => {
     const { scope, builds, patches, cve, path } = group;
     const sources = distinct(builds.map(b => b.source));
     const systems = distinct(builds.map(b => b.platform.split(" / ")[0]));
@@ -85,8 +99,8 @@ export function mediaGroups(catalogue, releases) {
   });
 }
 
-export async function plan(catalogue, releases) {
-  return Promise.all(mediaGroups(catalogue, releases).map(async item => {
+export async function plan(catalogue, releases, rejected) {
+  return Promise.all(mediaGroups(catalogue, releases, rejected).map(async item => {
     const bytes = new TextEncoder().encode(JSON.stringify([renderer, item]));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const key = [...digest].map(b => b.toString(16).padStart(2, "0")).join("");

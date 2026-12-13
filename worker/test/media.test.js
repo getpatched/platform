@@ -24,9 +24,13 @@ test("the same patch on two packages and two targets retains all evidence withou
   assert.equal(items.filter(item=>item.scope === "patch").length, 2);
   assert.equal(new Set(items.map(item=>item.key)).size,items.length);
   assert.deepEqual(await plan(catalogue, [{...proof,channel:"early"}]), []);
-  await assert.rejects(plan(catalogue,[proof,proof]));
-  await assert.rejects(plan(catalogue,[{...proof,version:"wrong"}]));
-  await assert.rejects(plan(catalogue,[{...proof,advisoryPackages:{}}]));
+  assert.deepEqual(await plan(catalogue,[proof,proof]), []);
+  assert.deepEqual(await plan(catalogue,[{...proof,version:"wrong"}]), []);
+  const rejected = [];
+  const partial = await plan(catalogue, [proof, {...proof,source:"second",advisoryPackages:{}}], rejected);
+  assert.deepEqual(rejected, [{ source:"second", target }]);
+  assert.deepEqual(partial.map(i => i.scope), ["package","patch","target"]);
+  assert.ok(partial.every(i => i.path.startsWith("/packages/first")));
   assert.notEqual((await plan(catalogue,[{...proof,run:43}]))[0].key,items[0].key);
   assert.match(readFileSync(new URL("../../.github/workflows/social-media.yml",import.meta.url),"utf8"), new RegExp(renderer));
 });

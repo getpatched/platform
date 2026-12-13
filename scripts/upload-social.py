@@ -28,11 +28,13 @@ def upload(folder):
     if len(files) != int((folder / "count.txt").read_text()):
         raise RuntimeError("Incomplete render artifact")
     expires = 0
-    stale = 0
+    failed = 0
     for path in files:
         match = re.fullmatch(r"([a-f0-9]{64})-(light|dark)\.json", path.name)
         if not match or path.is_symlink() or path.stat().st_size > 10 * 1024 * 1024:
-            raise RuntimeError("Bad artwork artifact")
+            failed += 1
+            print("Skipped invalid artwork artifact")
+            continue
         url = "https://getpatched.dev/internal/media/" + "/".join(match.groups())
         for attempt in range(4):
             if time.monotonic() >= expires:
@@ -45,17 +47,18 @@ def upload(folder):
                     if response.status not in (201, 204):
                         raise RuntimeError("Unexpected media response")
                 break
-            except urllib.error.URLError as error:
-                if getattr(error, "code", None) == 409:
-                    stale += 1
-                    print(f"Skipped stale media key {path.stem}")
-                    break
-                if attempt == 3 or getattr(error, "code", 503) not in (429, 500, 502, 503, 504):
+            except (urllib.error.URLError, TimeoutError) as error:
+                status = getattr(error, "code", 503)
+                if status in (401, 403):
                     raise
+                if attempt == 3 or status not in (429, 500, 502, 503, 504):
+                    failed += 1
+                    print(f"Skipped {path.stem} after upload error {status}")
+                    break
                 time.sleep(2 ** attempt)
-    print(f"Processed {len(files) - stale} public media kits")
-    if stale:
-        raise RuntimeError(f"{stale} stale kits skipped. Refresh the media plan.")
+    print(f"Processed {len(files) - failed} public media kits")
+    if failed:
+        raise RuntimeError(f"{failed} kits skipped. Refresh the media plan.")
 
 
 if __name__ == "__main__":

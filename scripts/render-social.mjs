@@ -12,7 +12,7 @@ async function get(url) {
   if (!response.ok) throw Error("Public input returned " + response.status + " for " + url);
   return response;
 }
-const { candidates: items, renderer: expected } = await (await get(origin + "/api/media?render=1")).json();
+const { candidates: items, rejected = [], renderer: expected } = await (await get(origin + "/api/media?render=1")).json();
 if (renderer !== expected) throw Error("Media deployment and artwork pin differ");
 const verified = new Set();
 const documents = new Map();
@@ -52,6 +52,7 @@ const { total, failures } = await processPending(items, themes, verify, async (i
   }
   await writeFile(output + "/" + item.key + "-" + theme + ".json", JSON.stringify(images));
 });
+failures.push(...rejected);
 await writeFile(output + "/count.txt", String(total));
 await writeFile(output + "/failures.txt", String(failures.length));
 console.log("Rendered", total, "new kits across", items.length, "public records");
