@@ -10,7 +10,7 @@ The [shared workflow](https://github.com/getpatched/actions/pull/17), [package s
 
 29 of 34 package PRs merged. 55 of 63 matrix jobs passed, covering 24 of 27 distinct package and target combinations. Both curl branches stopped on unapproved skips. Three Poppler branches stopped on missing Debian test data. Focal Poppler passed its package checks. We verified 52 target reports across 29 post-merge runs.
 
-Of the 11 Platform runs with staging disabled, 9 passed and 2 failed. Focal libpng and Bookworm TIFF failed baseline checks. The two Debian Poppler targets still need a passing push with the new checks. See the [run evidence](EVIDENCE.md#package-test-results--13-december-2026-utc) and [branch results](evidence/package-checks-20261213.json). Keep [Worker PR 370](https://github.com/getpatched/platform/pull/370) in draft pending verified promotion and protected inventory.
+Of the 11 Platform runs with staging disabled, 9 passed and 2 failed. Focal libpng failed baseline verification. Bookworm TIFF needs a reviewed expected stack signature and a successful rerun. The two Debian Poppler targets still need a passing push with the new checks. See the [run evidence](EVIDENCE.md#package-test-results--13-december-2026-utc) and [branch results](evidence/package-checks-20261213.json). Keep [Worker PR 370](https://github.com/getpatched/platform/pull/370) in draft pending verified promotion and protected inventory.
 
 ## Community intake · 13 December 2026 UTC
 

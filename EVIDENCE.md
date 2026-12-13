@@ -22,10 +22,10 @@ We verified 52 target reports across 29 post-merge runs. Each checked ZIP matche
 | [libarchive · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071376760) | Passed Automake (4), smoke, compatibility |
 | [libgit2 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071095964) | Passed CTest (2), smoke, compatibility, autopkgtest |
 | [libgit2 · ubuntu-jammy-amd64](https://github.com/getpatched/platform/actions/runs/49071372995) | Passed CTest (1), smoke, compatibility, autopkgtest |
-| [libpng1.6 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071090944) | Baseline 1.6.37-2 did not reproduce CVE-2025-65018 |
+| [libpng1.6 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071090944) | Baseline 1.6.37-2 did not establish reproduction of CVE-2025-65018. |
 | [libxml2 · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071845398) | Passed 2 upstream suites (1 setup), smoke, compatibility |
 | [poppler · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071849521) | Passed 4 upstream suites (1 setup), smoke, compatibility, autopkgtest |
-| [tiff · debian-bookworm-amd64](https://github.com/getpatched/platform/actions/runs/49071857619) | Baseline 4.5.0-6+deb12u5 did not reproduce CVE-2025-61144 |
+| [tiff · debian-bookworm-amd64](https://github.com/getpatched/platform/actions/runs/49071857619) | Baseline 4.5.0-6+deb12u5 reported memory errors. The [recipe](https://github.com/getpatched/packaging-tiff/blob/35c46b3cd5bd4d8402c776f1bdad19cbd97b05d5/patches/metadata.json#L314) lacks the expected Bookworm stack signature, so the [verifier](verification/regression.py#L81) could not confirm CVE-2025-61144. |
 | [tiff · debian-trixie-amd64](https://github.com/getpatched/platform/actions/runs/49071861821) | Passed Automake (107), smoke, compatibility |
 | [tiff · ubuntu-focal-amd64](https://github.com/getpatched/platform/actions/runs/49071853680) | Passed Automake (89), smoke, compatibility |
 
