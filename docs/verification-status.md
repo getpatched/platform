@@ -1,5 +1,7 @@
 # Verification status and when to stop
 
+Read the [independent verification standard](independent-verification.md) for what counts as an installed result and how to proceed without vendor-private evidence. Run `python3 -B scripts/verification_status.py --check` to see the current reviewed count and holds offline.
+
 **Stop here for Focal amd64 libpng1.6.** This recipe is build validated and on hold.
 Both [the original run](https://github.com/getpatched/platform/actions/runs/49144112191)
 and [its confirmation](https://github.com/getpatched/platform/actions/runs/49146525506)
@@ -109,6 +111,8 @@ Reviewers must verify the decision and linked PR. No such decision exists for Fo
    workflow artifact ID and service-provided SHA-256. Retain the original evidence
    according to existing retention policy. For partial builds include the paired
    comparison report and, if available, the public reference directory.
+   Pin the exact Platform revision, attempt, policy and runner digests as
+   [described here](independent-verification.md#recording-and-reproducing-a-decision).
 2. Download ZIPs to a disposable directory. For each pin use
    `gh api "repos/getpatched/platform/actions/artifacts/$artifact/zip" > "$archive_dir/$run.zip"`.
    Check the artifact belongs to the named run. If expired, use a retained copy
@@ -122,7 +126,8 @@ Reviewers must verify the decision and linked PR. No such decision exists for Fo
    unchanged required CVE coverage and unchanged supporting comparison files.
    This preserves an existing review without claiming a fresh verification.
    A new or changed review needs its archive. A present ZIP must match its digest.
-   Review the resulting [snapshot](../site/verification-status.json), identity,
+   Review the [independent execution records](../evidence/independent-verification.json),
+   [snapshot](../site/verification-status.json), identity,
    evidence hashes and catalogue changes. The generator reads archives without
    extracting or executing them. Ordinary CI checks the committed snapshot offline.
 4. Run `python3 -B -m unittest discover -s verification -p test_verification_status.py`
