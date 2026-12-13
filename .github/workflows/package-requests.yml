@@ -1,0 +1,49 @@
+name: Reconcile package requests
+on:
+  workflow_dispatch:
+    inputs:
+      dispatch:
+        description: Start new verification requests and explicitly approved releases
+        type: boolean
+        default: false
+  schedule:
+    - cron: "16 * * * *"
+  workflow_run:
+    workflows: [Refresh public recipe directory]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: getpatched-package-requests
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: >-
+      github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: getpatched-index-build
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate public requests against protected branches and Package CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_ENABLED: ${{ vars.GETPATCHED_REPOSITORY_ENABLED }}
+          APPROVED_TAG_OBJECT: ${{ vars.GETPATCHED_APPROVED_TAG_OBJECT }}
+          RELEASE_DISPATCH_TOKEN: ${{ secrets.GETPATCHED_RELEASE_DISPATCH_TOKEN }}
+          DISPATCH: ${{ github.event_name != 'workflow_dispatch' || inputs.dispatch }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$DISPATCH" == true ]]; then args+=(--dispatch); fi
+          python3 -B scripts/package_requests.py "${args[@]}"
