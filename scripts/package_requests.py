@@ -209,7 +209,7 @@ def reconcile(policy, dispatch=False, api=github):
                     request = read_json(repo, tip, "requests/" + file["path"], api)
                     process(policy, source, target, request, default, tip, now, seen, dispatch, api)
                 except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:
-                    failures.append((source, str(error)))
+                    failures.append((source, target, str(error)))
         except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:
             failures.append((source, str(error)))
     if failures:

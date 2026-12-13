@@ -177,7 +177,7 @@ class Requests(unittest.TestCase):
                 return self.api(path)
             return dict(private=False, full_name=path[6:], archived=False, default_branch="main")
 
-        with self.assertRaisesRegex(SystemExit, "libarchive.*unexpected files.*regular target"):
+        with self.assertRaisesRegex(SystemExit, "libarchive.*unexpected files.*ubuntu-focal-amd64.*regular target"):
             requests.reconcile(self.policy, True, api)
         process.assert_called_once()
         self.assertEqual(process.call_args.args[1:4], (SOURCE, TARGET, self.request))
