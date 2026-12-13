@@ -7,6 +7,7 @@ import subprocess
 
 from platform_policy import package_target_policy, target_source_branch
 from installed_runtime import tooling_ref
+from verification_hold import require_fresh_attempt
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN_URL = re.compile(r"https://github\.com/getpatched/packaging-([a-z0-9][a-z0-9.+-]+)/actions/runs/([1-9][0-9]{0,18})"
@@ -81,6 +82,7 @@ def resolve(policy, url, target, api=github):
 
 
 def dispatch_args(candidate):
+    require_fresh_attempt(candidate["package"], candidate["target_id"], candidate["source_commit"])
     return ["gh", "workflow", "run", "package-verification.yml", "--repo", "getpatched/platform",
             "--ref", "main", "-f", "package=" + candidate["package"], "-f", "target_id=" + candidate["target_id"],
             "-f", "source_commit=" + candidate["source_commit"], "-f", "stage_on_success=false"]

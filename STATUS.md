@@ -2,6 +2,8 @@
 
 ## Package verification update · 13 December 2026 UTC
 
+**12 security verified · 1 build validated · 13 reviewed.** Focal libpng remains on hold. [Check the stop rule before retrying](docs/verification-status.md). Public Jammy and Bullseye descriptors match its upstream archive. Patch equivalence and installed security outcomes remain separate questions. The [catalogue](https://getpatched.dev/#catalogue) reports verification separately from release policy.
+
 This update supersedes the earlier rollout totals below. See [retained evidence](EVIDENCE.md#package-verification-update--13-december-2026-utc).
 
 Both maintained Debian Poppler branches and main passed after merge. Isolated Platform verification passed for Bookworm and Trixie, bringing the release-policy total to **12 of 13**. Both Debian targets still have publication disabled.

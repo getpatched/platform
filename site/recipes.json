@@ -22,7 +22,7 @@
   {
     "source": "brotli",
     "branch": "getpatched/focal",
-    "commit": "8fcc04c2384b447ec810ee58394b6f1e0ef5b4eb",
+    "commit": "2c44ab25d986c140d8bf3ec81023fd22606aec39",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "1.0.7-6ubuntu0.1",
     "version": "1.0.7-6ubuntu0.1+getpatched1",
@@ -74,7 +74,7 @@
   {
     "source": "c-ares",
     "branch": "getpatched/focal",
-    "commit": "d1477dca9c614178e2513b796525f6c1fe2306ca",
+    "commit": "6b7d3f17faf8a555c0fa00a84ceef4b7f6dd0d78",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "1.15.0-1ubuntu0.5",
     "version": "1.15.0-1ubuntu0.5+getpatched1",
@@ -265,7 +265,7 @@
   {
     "source": "libarchive",
     "branch": "getpatched/focal",
-    "commit": "dfb6855524fa42e94e48e8019caef3fb3151ba94",
+    "commit": "fcce1fb247d1d15f30d90aee49f7caefdabdc7bd",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "3.4.0-2ubuntu1.5",
     "version": "3.4.0-2ubuntu1.5+getpatched1",
@@ -294,7 +294,7 @@
   {
     "source": "libgit2",
     "branch": "getpatched/focal",
-    "commit": "76bfb53038992a8bfc52486231de98ff09b4e4e9",
+    "commit": "56c79275aad6f5435f3d25d01303458adfc41936",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "0.28.4+dfsg.1-2ubuntu0.1",
     "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
@@ -335,7 +335,7 @@
   {
     "source": "libgit2",
     "branch": "getpatched/jammy",
-    "commit": "dc0f86e4fd044a9436ae8b196a42fd18acab562f",
+    "commit": "987e15c041f08c444ad48683d2ca45a1a4a971c7",
     "target": "ubuntu-jammy-amd64",
     "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
     "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
@@ -419,7 +419,7 @@
   {
     "source": "libpng1.6",
     "branch": "getpatched/focal",
-    "commit": "7090e035727a5b36f677ec4ebcb0b550cdb3fd91",
+    "commit": "9efc2651550b9bd1cc266596a37b762d2a1f5f06",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "1.6.37-2",
     "version": "1.6.37-2+getpatched1",
@@ -522,7 +522,7 @@
   {
     "source": "libxml2",
     "branch": "getpatched/focal",
-    "commit": "05466e7e95e68e7b80a56b2d9fd73459b77b23b9",
+    "commit": "1b0552658155570df4cb7a42c6f91d1acbca5ec8",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "2.9.10+dfsg-5ubuntu0.20.04.10",
     "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
@@ -564,7 +564,7 @@
   {
     "source": "poppler",
     "branch": "getpatched/debian-bookworm",
-    "commit": "60674cc283eee0e36938de5809262befabc9e8fb",
+    "commit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
     "target": "debian-bookworm-amd64",
     "baseVersion": "22.12.0-2+deb12u3",
     "version": "22.12.0-2+deb12u3+getpatched1",
@@ -585,7 +585,7 @@
   {
     "source": "poppler",
     "branch": "getpatched/debian-trixie",
-    "commit": "d58542a5f9335ae49a4ab1fd3d8655f635f4e29f",
+    "commit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
     "target": "debian-trixie-amd64",
     "baseVersion": "25.03.0-5+deb13u4",
     "version": "25.03.0-5+deb13u4+getpatched1",
@@ -606,7 +606,7 @@
   {
     "source": "poppler",
     "branch": "getpatched/focal",
-    "commit": "02ac9e02cae5fd8a6e51822a7b68175a964a0fa7",
+    "commit": "d525116497dbc48961015a776cf3ff98ea819f15",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "0.86.1-0ubuntu1.7",
     "version": "0.86.1-0ubuntu1.7+getpatched1",
@@ -669,7 +669,7 @@
   {
     "source": "tiff",
     "branch": "getpatched/debian-bookworm",
-    "commit": "d8abae7304eeb9fe7450a341447821e6e058260a",
+    "commit": "ea3b6a4d6cd41f670d9326a528bfecfccf567237",
     "target": "debian-bookworm-amd64",
     "baseVersion": "4.5.0-6+deb12u5",
     "version": "4.5.0-6+deb12u5+getpatched1",
@@ -690,7 +690,7 @@
   {
     "source": "tiff",
     "branch": "getpatched/debian-trixie",
-    "commit": "aa7410d8001659a1199866f125945dbe8c09f033",
+    "commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
     "target": "debian-trixie-amd64",
     "baseVersion": "4.7.0-3+deb13u3",
     "version": "4.7.0-3+deb13u3+getpatched3",
@@ -721,7 +721,7 @@
   {
     "source": "tiff",
     "branch": "getpatched/focal",
-    "commit": "ea9deb015e8c8398d457ce7b79b00ca94254f37b",
+    "commit": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
     "target": "ubuntu-focal-amd64",
     "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
     "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",

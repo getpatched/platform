@@ -10,14 +10,56 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[character]));
 
+const levels = { "build-validated": "Build validated", "vendor-corroborated": "Vendor corroborated",
+  "security-verified": "Security verified" };
+
+function reviewFor(recipe, snapshot) {
+  if (recipe.state !== "recipe" || snapshot?.schemaVersion !== 1 || !Array.isArray(snapshot.targets)) return;
+  const matches = snapshot.targets.filter(r => r?.source === recipe.source && r.target === recipe.target);
+  const r = matches[0];
+  if (matches.length !== 1 || r.commit !== recipe.commit || r.baseVersion !== recipe.baseVersion ||
+      r.version !== recipe.version || !Array.isArray(r.patches) || r.patches.length !== recipe.patches.length ||
+      !recipe.patches.every((patch, i) => patch.sha256 === r.patches[i]) ||
+      !Array.isArray(r.checkedCves) || !r.checkedCves.length ||
+      !r.checkedCves.every(id => typeof id === "string" && /^CVE-\d{4}-\d{4,}$/.test(id)) ||
+      !recipe.patches.every(patch => patch.cves.every(id => r.checkedCves.includes(id))) ||
+      !Number.isSafeInteger(r.run) || r.run <= 0 || !Number.isSafeInteger(r.artifact) || r.artifact <= 0 ||
+      !/^[a-f0-9]{64}$/.test(r.sha256)) return;
+  if (r.level === "security-verified") return r.conclusion === "success" && !("pending" in r) ? r : undefined;
+  if (["build-validated", "vendor-corroborated"].includes(r.level) && r.conclusion === "failure" &&
+      Array.isArray(r.pending) && r.pending.length && r.pending.every(id => r.checkedCves.includes(id)) &&
+      (r.vendorReferences === undefined || (Array.isArray(r.vendorReferences) &&
+        r.vendorReferences.every(name => typeof name === "string")))) return r;
+}
+
+function reviewLabel(item) {
+  const index = item.publicIndex;
+  if (!item.state && item.review?.level === "security-verified" && item.verification &&
+      index?.listed === true && Number.isSafeInteger(index.run) && index.run > 0 &&
+      Number.isSafeInteger(index.attempt) && index.attempt > 0 && /^[a-f0-9]{64}$/.test(index.sha256) &&
+      typeof index.checked === "string" && Number.isFinite(Date.parse(index.checked))) return "Released";
+  return levels[item.review?.level] || (item.state === "recipe" ? "Candidate" : "");
+}
+
+function reviewLink(item) {
+  const r = item.review;
+  const link = "https://github.com/getpatched/platform/actions/runs/" + r.run;
+  const label = reviewLabel(item);
+  if (r.level === "security-verified") {
+    return `<a class="verification-link review" href="${link}"><span class="verified-check" aria-hidden="true">✓</span>${label}<small>${label === "Released" ? "Security verified · " : ""}Platform checks passed ↗</small></a>`;
+  }
+  const refs = r.vendorReferences?.length ? `<small>Matching upstream source · ${escapeHtml(r.vendorReferences.join(" and "))}</small>` : "";
+  return `<a class="verification-link review pending" href="${link}">${label}<small>Baseline inconclusive · ${escapeHtml(r.pending.join(", "))} ↗</small><small>Candidate security checks did not run.</small>${refs}</a>`;
+}
+
 function packageRow(item) {
   const cves = item.cves.map((cve) => `<a href="/vulnerabilities/${encodeURIComponent(cve.toLowerCase())}">${escapeHtml(cve)}</a>`).join("<span class=\"cve-separator\"> / </span>");
   const patchLinks = (item.patches || []).map((patch) => `<a href="/patches/${encodeURIComponent(patch.slug)}">${patch.kind === "security" ? "Patch details" : "Build patch"} ↗</a>`).join("");
   const policy = item.access === "sponsor"
     ? `<span class="policy-dot policy-sponsor"></span><span class="policy-main">Sponsor first</span><span class="policy-detail">Any active individual GitHub Sponsors tier, no minimum · public ${escapeHtml(item.delayHours)} hours later</span><small>Private and commercial use; no redistribution of official early binaries</small>`
     : `<span class="policy-dot policy-public"></span><span class="policy-main">Public immediately</span><span class="policy-detail">After release checks pass</span>`;
-  const checks = item.verification
-    ? `<a class="verification-link" href="${escapeHtml(item.verification)}"><span class="verified-check" aria-hidden="true">✓</span>Hosted verification passed<small>Build, CVE scans, regressions and signed APT client ↗</small></a>`
+  const checks = item.review ? reviewLink(item) : item.verification
+    ? `<a class="verification-link review" href="${escapeHtml(item.verification)}">Earlier policy review<small>Hosted verification passed ↗</small></a>`
     : `<span class="verification-pending">Verification pending<small>Hosted build, CVE scans, installed regressions and signed-client checks required</small></span>`;
   return `<tr data-source="${escapeHtml(item.source)}">
     <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)} source package</small></th>
@@ -71,12 +113,12 @@ function recipeRow(item) {
     <td class="version-cell" data-label="PACKAGE VERSION">${version}</td>
     <td class="cve-cell" data-label="PATCH FOCUS">${links || "Unmodified source"}</td>
     <td class="policy-cell" data-label="BINARY ACCESS"><span class="policy-main">${label}</span><small class="policy-detail">${archived ? "For reference only" : "No release listed"}</small></td>
-    <td data-label="DEVELOPMENT CHECKS"><a class="verification-link" href="${repo}/actions">Package CI ↗<small>Browse runs</small></a></td>
+    <td data-label="DEVELOPMENT CHECKS">${item.review ? reviewLink(item) : `<a class="verification-link" href="${repo}/actions">${item.state === "recipe" ? "Candidate" : "Package CI"} ↗<small>Browse runs</small></a>`}</td>
     <td class="row-action" data-label="PACKAGE EVIDENCE"><nav class="evidence-links">${evidence}<a href="${repo}">Repository ↗</a></nav></td>
   </tr>`;
 }
 
-function addRecipes(recipes, catalogue) {
+function addRecipes(recipes, catalogue, snapshot) {
   const verified = packages.map(item => ({ ...item }));
   const candidates = new Map(verified.map((item) => [item.source + "/" + item.targetId, item]));
   const extra = [];
@@ -98,15 +140,18 @@ function addRecipes(recipes, catalogue) {
           (historical && !/^[a-f0-9]{40}$/.test(patch.commit))) throw new Error("Invalid patch");
     }
     const candidate = candidates.get(recipe.source + "/" + recipe.target);
+    const review = reviewFor(recipe, snapshot);
     const targetPath = target && ["targets", target.distribution.toLowerCase(), target.codename + "-" + target.architecture + ".json"].map(encodeURIComponent).join("/");
-    if (candidate && recipe.state === "recipe" && candidate.version === recipe.version &&
+    if (candidate && review?.level === "security-verified" && candidate.baseVersion === recipe.baseVersion &&
+        candidate.version === recipe.version &&
         Array.isArray(candidate.patches) && candidate.patches.length === recipe.patches.length &&
         candidate.patches.every((patch, i) => patch.sha256 === recipe.patches[i].sha256)) {
       candidate.snapshot = { source: recipe.source, commit: recipe.commit, targetPath };
+      candidate.review = review;
       continue;
     }
     const row = {
-      ...recipe, targetPath, targetName: target?.displayName || "Patch archive",
+      ...recipe, review, targetPath, targetName: target?.displayName || "Patch archive",
       access: ["retired", "unselected"].includes(recipe.state) ? "archive" : recipe.state,
       cves: recipe.patches.flatMap((patch) => patch.cves),
     };
@@ -114,13 +159,28 @@ function addRecipes(recipes, catalogue) {
     extra.push(row);
   }
   packages = verified.concat(extra);
+  const overview = document.querySelector("#verification-overview");
+  const reviews = new Set(packages.map(item => item.review).filter(Boolean));
+  if (!reviews.size) {
+    overview.textContent = "Current verification summary unavailable.";
+    return;
+  }
+  const total = snapshot.targets.length;
+  const number = level => [...reviews].filter(r => r.level === level).length;
+  const parts = [`${number("security-verified")} of ${total} reviewed targets passed security checks`];
+  for (const level of ["build-validated", "vendor-corroborated"]) {
+    if (number(level)) parts.push(number(level) + " " + levels[level].toLowerCase());
+  }
+  if (reviews.size !== total) parts.push(`${total - reviews.size} awaiting a current match`);
+  overview.textContent = parts.join(" · ") + ".";
 }
 
 function render() {
   const query = search.value.trim().toLowerCase();
   const filtered = packages.filter((item) => {
     const matchesPolicy = activeFilter === "all" || item.access === activeFilter;
-    const searchable = [item.source, item.targetName, item.baseVersion, item.version, ...item.cves,
+    const searchable = [item.source, item.targetName, item.baseVersion, item.version, reviewLabel(item),
+      levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
       ...(item.patches || []).flatMap((patch) => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return matchesPolicy && searchable.includes(query);
   });
@@ -182,13 +242,16 @@ fetch("/catalogue.json", { headers: { Accept: "application/json" } })
     packages = catalogue.packages.flatMap((item) => Object.entries(item.targets || {}).map(([targetId, targetPolicy]) => {
       const target = catalogue.targets[targetId];
       if (!target) throw new Error("Package target is missing from catalogue target matrix");
-      return { ...item, ...targetPolicy, targetId, targetName: target.displayName };
+      return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName };
     }));
     render();
     try {
       const response = await fetch("/recipes.json");
       if (!response.ok) throw new Error("Recipe directory unavailable");
-      addRecipes(await response.json(), catalogue);
+      const recipes = await response.json();
+      const snapshot = await fetch("/verification-status.json")
+        .then(result => result.ok ? result.json() : null).catch(() => null);
+      addRecipes(recipes, catalogue, snapshot);
       render();
     } catch {
       document.querySelector("#recipe-error").hidden = false;

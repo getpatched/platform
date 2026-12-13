@@ -43,10 +43,13 @@ jobs:
       - name: Resolve target runner
         id: target
         env:
+          SOURCE: ${{ inputs.package }}
+          SOURCE_COMMIT: ${{ inputs.source_commit }}
           TARGET_ID: ${{ inputs.target_id }}
           REQUEST_ID: ${{ inputs.request_id }}
           STAGE: ${{ inputs.stage_on_success }}
         run: |
+          python3 -B scripts/verification_hold.py "$SOURCE" "$TARGET_ID" "$SOURCE_COMMIT"
           if [[ "$STAGE" == true && "$GITHUB_REF" != refs/heads/main ]]; then
             echo "Staging requires main. Disable staging for verification on another ref." >&2
             exit 1
@@ -63,6 +66,7 @@ jobs:
           source_branch="$(python3 scripts/resolve-target-branch.py --target "$TARGET_ID")"
           echo "source_branch=$source_branch" >> "$GITHUB_OUTPUT"
   release-approval:
+    needs: resolve-target
     if: inputs.stage_on_success && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -5,7 +5,8 @@ import vm from "node:vm";
 
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
-async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json"))) {
+async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
+                    status = JSON.parse(asset("verification-status.json"))) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -21,7 +22,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const fetch = async path => ({
     ok: path !== "/recipes.json" || !!recipes,
-    json: () => path === "/recipes.json" ? recipes : catalogue,
+    json: () => path === "/recipes.json" ? recipes : path === "/verification-status.json" ? status : catalogue,
   });
   await vm.runInNewContext(asset("catalogue.js"), { document, fetch });
   return {
@@ -32,6 +33,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
       field.input();
     },
     html: () => element("#package-rows").innerHTML,
+    overview: () => element("#verification-overview").textContent,
     partial: () => !element("#recipe-error").hidden,
   };
 }
@@ -122,4 +124,68 @@ test("dated signed index observations are distinct from earlier release reviews"
   assert.match(ui.html(), /At last release review · Published/);
   assert.match(ui.html(), /Absent from signed public APT indexes · Refreshed 2026-12-13 04:15 UTC/);
   assert.match(ui.html(), /platform\/actions\/runs\/42\/attempts\/2/);
+});
+
+test("reviewed builds, security outcomes and release evidence stay distinct", async () => {
+  const ui = await boot();
+  assert.match(ui.overview(), /12 of 13 reviewed targets passed security checks.*1 build validated/);
+  ui.search("build validated");
+  assert.match(ui.html(), /libpng1.6.*Build validated.*CVE-2025-65018.*Debian Bullseye.*Ubuntu Jammy/s);
+  assert.match(ui.html(), /Baseline inconclusive · CVE-2025-65018.*Candidate security checks did not run/s);
+  assert.doesNotMatch(ui.html(), /Security verified|Released|Published|\/releases/);
+  ui.search("tiff");
+  assert.match(ui.html(), /Development.*Security verified/s);
+  assert.doesNotMatch(ui.html(), /Released|\/releases/);
+  const catalogue = JSON.parse(asset("catalogue.json"));
+  const focal = catalogue.packages.find(p => p.source === "brotli").targets["ubuntu-focal-amd64"];
+  focal.publicIndex = { listed: true, checked: "2026-12-13T14:00:00Z", run: 500, attempt: 1, sha256: "f".repeat(64) };
+  const signed = await boot(undefined, catalogue);
+  signed.search("brotli");
+  assert.match(signed.html(), /Released/);
+  focal.publicIndex.listed = false;
+  const absent = await boot(undefined, catalogue);
+  absent.search("brotli");
+  assert.doesNotMatch(absent.html(), /Released/);
+});
+
+test("stale, invalid or missing snapshots cannot promote candidates", async () => {
+  for (const change of [r => r.commit = "f".repeat(40), r => r.patches.reverse(),
+                        r => r.patches[0].cves.push("CVE-2025-12345"),
+                        r => r.baseVersion += "1", r => r.version += "1"]) {
+    const recipes = JSON.parse(asset("recipes.json"));
+    const row = recipes.find(r => r.source === "libpng1.6" && r.state === "recipe");
+    change(row);
+    row.review = { level: "security-verified" };
+    const ui = await boot(recipes);
+    ui.search("libpng1.6");
+    assert.match(ui.html(), /Candidate/);
+    assert.doesNotMatch(ui.html(), /Build validated|Security verified/);
+    assert.doesNotMatch(ui.overview(), /12 of 12/);
+  }
+  const bad = JSON.parse(asset("verification-status.json"));
+  bad.targets.find(r => r.source === "libpng1.6").level = "security-verified";
+  const missingScope = JSON.parse(asset("verification-status.json"));
+  delete missingScope.targets.find(r => r.source === "libpng1.6").checkedCves;
+  for (const status of [null, bad, missingScope, { schemaVersion: 1, targets: [null] }]) {
+    const ui = await boot(undefined, undefined, status);
+    assert.equal(ui.partial(), false);
+    assert.match(ui.html(), /Published in the public signed APT repository/);
+    ui.search("libpng1.6");
+    assert.match(ui.html(), /Candidate/);
+    assert.doesNotMatch(ui.html(), /Build validated|Security verified/);
+  }
+});
+
+test("a new policy-backed commit cannot inherit earlier verification", async () => {
+  const recipes = JSON.parse(asset("recipes.json"));
+  const recipe = recipes.find(r => r.source === "brotli" && r.state === "recipe");
+  recipe.commit = "d".repeat(40);
+  const ui = await boot(recipes);
+  ui.search("brotli");
+  assert.match(ui.overview(), /11 of 13.*1 awaiting a current match/);
+  assert.match(ui.html(), /Earlier policy review/);
+  ui.select("recipe");
+  assert.match(ui.html(), /Candidate/);
+  assert.ok(ui.html().includes("/blob/" + recipe.commit + "/"));
+  assert.doesNotMatch(ui.html(), /Hosted verification passed|Security verified|Released|Published/);
 });

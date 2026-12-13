@@ -438,6 +438,8 @@ tbody tr:hover { background: var(--surface-hover); }
 .policy-detail { color: var(--muted); font-size: 9px; }
 .verification-link { color: var(--blue); font-size: 10px; }
 .verification-link small { font-size: 9px; }
+.verification-link.review, .verification-link.review small { white-space: normal; line-height: 1.5; }
+.verification-link.review.pending { color: var(--amber); }
 .verification-pending { color: var(--muted); display: inline-flex; flex-direction: column; gap: 4px; font-size: 10px; font-weight: 600; }
 .verification-pending small { font-size: 9px; font-weight: 400; }
 .verification-pending a { color: var(--blue); font-size: 9px; font-weight: 600; text-decoration-thickness: 1px; }
