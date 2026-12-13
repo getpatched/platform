@@ -18,3 +18,7 @@ The generator enumerates public `getpatched/packaging-*` repositories, reads onl
 - OS and architecture describe the target userspace. Builds share the runner kernel. A kernel ABI claim would require its own configuration and tests.
 
 The [release runbook](operations-runbook.md) covers separate release gates. Changing the directory never authorizes a release, alters a target policy or publishes an APT index.
+
+## Recovery
+
+If a stored record is corrupt, reads fall back to bundled data. A record without readable rows can block the next refresh. Do not delete the object or overwrite it blindly. Retain the corrupt object's ETag, stop concurrent refresh jobs, and recover the last known successful directory from a verified operator copy if available. Compare the source and target list against the last successful run, the bundled fallback, current public trees and the reviewed removals. Check the policy digest, run ID and attempt. Restore only that website object with a conditional write matching the corrupt ETag after independent review and operator approval. If there is no verified copy, review a fresh generation and a new website key version in a Platform PR before switching the reader and writer together. Check the deployed fallback, dispatch a fresh main-branch refresh, then check both public JSON routes and the run header. Recovery never requires a change to release objects, signing or snapshot pointers.

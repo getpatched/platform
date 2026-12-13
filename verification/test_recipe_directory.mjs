@@ -112,3 +112,14 @@ test("legacy patchUrl rows remain available alongside separate recipes", async (
   assert.match(ui.html(), /data-state="recipe"/);
   assert.equal(ui.html().match(/data-source="libarchive"/g).length, 3);
 });
+
+test("dated signed index observations are distinct from earlier release reviews", async () => {
+  const catalogue = JSON.parse(asset("catalogue.json"));
+  const focal = catalogue.packages.find(p => p.source === "libarchive").targets["ubuntu-focal-amd64"];
+  focal.publicIndex = { listed: false, checked: "2026-12-13T04:15:00Z", run: 42 };
+  const ui = await boot(undefined, catalogue);
+  ui.search("libarchive");
+  assert.match(ui.html(), /At last release review · Published/);
+  assert.match(ui.html(), /Absent from signed public APT indexes · 2026-12-13 04:15 UTC/);
+  assert.match(ui.html(), /platform\/actions\/runs\/42/);
+});
