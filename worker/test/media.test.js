@@ -97,6 +97,7 @@ test("one immutable ZIP backs the five images, with range reads and paged discov
     data.write("49454e44ae426082",52,"hex");
     images[key] = data.toString("base64");
   }
+  assert.equal((await uploadKit(bucket,item,"light",{...images,x:"iVBORw0KGgo!"})).status,400);
   assert.equal((await uploadKit(bucket,item,"light",{...images,x:images.square})).status,400);
   assert.equal((await uploadKit(bucket,item,"light",images)).status,201);
   assert.equal((await uploadKit(bucket,item,"light",images)).status,204);

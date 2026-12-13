@@ -48,13 +48,23 @@ export function makeKit(item, theme, images) {
   return { archive, ranges };
 }
 
+function decodeImage(base64) {
+  if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(base64);
+  const raw = atob(base64);
+  const data = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+  return data;
+}
+
 export async function uploadKit(bucket, item, theme, body) {
   const images = {};
   for (const [name, [width, height]] of Object.entries(sizes)) {
     const b64 = body?.[name];
     if (typeof b64 !== "string" || !b64.startsWith("iVBORw0KGgo") || b64.length > 2_800_000)
       return new Response("Invalid image", { status: 400 });
-    const data = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    let data;
+    try { data = decodeImage(b64); }
+    catch { return new Response("Invalid image", { status: 400 }); }
     if (data.length < 45 || new DataView(data.buffer).getUint32(16) !== width ||
         new DataView(data.buffer).getUint32(20) !== height ||
         data.slice(-8).join() !== "73,69,78,68,174,66,96,130") return new Response("Invalid PNG", { status: 400 });
