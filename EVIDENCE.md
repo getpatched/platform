@@ -20,6 +20,16 @@ The Trixie run reported 71 of 71 with the original GPG assertion. All nine push 
 
 ### Focal libpng1.6
 
+**Verification after PR #388** — [Run 49146525506](https://github.com/getpatched/platform/actions/runs/49146525506/job/151183455020) used the same maintained recipe and Actions revisions as the comparison below. The [new evidence](evidence/libpng-focal-49146525506.json) records both GitHub artifact digests and each file hash. [Staging was skipped](https://github.com/getpatched/platform/actions/runs/49147157214).
+
+The [baseline archive](https://github.com/getpatched/platform/actions/runs/49146525506/artifacts/16689688944) matched the earlier policy, source provenance, build inventory and runner hashes. The individual outcomes agree with the failed verdict. CVE-2025-65018 remained inconclusive on installed amd64 `1.6.37-2`. The two other expectations passed and no check timed out. The [runtime archive](https://github.com/getpatched/platform/actions/runs/49146525506/artifacts/16690530579) passed independent replay. All 216 routine toolchain entries appear in the baseline inventory alongside the three original libpng packages. The library observation covers only the ordinary consumer. The security process has no separate loaded-library record.
+
+**Public QA coverage.** [Ubuntu’s original Focal amd64 test log](https://autopkgtest.ubuntu.com/results/autopkgtest-focal/focal/amd64/libp/libpng1.6/20250305_152950_48564@/log.gz) records a skip because the package supplied no tests. The [Ubuntu advisory](https://ubuntu.com/security/CVE-2025-65018) lists a later Focal revision. [Debian’s tracker](https://security-tracker.debian.org/tracker/CVE-2025-65018) lists `1.6.37-3+deb11u1` for Bullseye. Neither record supplies a paired installed result for these exact Focal packages. Both Ubuntu archive signatures and the signed source and binary indexes were rechecked. The shared library extracted from the original Ubuntu package matched the file loaded by the ordinary consumer.
+
+**What would clear the hold.** The [unchanged audit](https://github.com/getpatched/platform/blob/8a8ab510a57080bcdbbc709c1514a279b5a2e613/scripts/advisory-audit.py#L110-L119) requires passing baseline and candidate evidence for every configured target CVE. The missing first result is a passing CVE-2025-65018 baseline on installed Focal amd64 `1.6.37-2`. Independent confirmation and a complete Platform run must also cover installed `1.6.37-2+getpatched1`, the remaining security checks, the paired security scans and matching candidate binaries. No change to the checks or release policy was made.
+
+#### Reproducibility comparison from PR #388
+
 **Still unverified, 12 of 13 targets verified.** [Platform verification](https://github.com/getpatched/platform/actions/runs/49144112191/job/151175690030) and [package CI](https://github.com/getpatched/packaging-libpng1.6/actions/runs/49144057873) used the same [maintained Focal commit](https://github.com/getpatched/packaging-libpng1.6/commit/9efc2651550b9bd1cc266596a37b762d2a1f5f06). [The retained comparison](evidence/libpng-focal-49144112191.json) records the digests of the three evidence archives, individual files, installed packages and loaded libraries. All three archives matched GitHub’s SHA-256 digests for attempt 1.
 
 | Focal amd64 | Ordinary installed consumer | Platform security verification |
