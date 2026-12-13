@@ -77,7 +77,24 @@ title against the actual inputs. Confirm that the artifact belongs to this run
 and attempt. Record `platformCommit` and `attempt`. At that exact Platform commit
 compute `policySha256` from `packages.json` and `runnerSha256` from
 `verification/regression.py`. Use the original file bytes. Review those pins
-independently of the ZIP contents.
+independently of the ZIP contents. Pin `scopeSha256` using the historical
+policy bytes. With that commit's policy saved as `original-policy.json`,
+run this from Platform root for the selected source and target. Confirm
+the first hash matches `policySha256` before recording the second.
+
+```sh
+PYTHONPATH=scripts python3 -B - original-policy.json libpng1.6 ubuntu-focal-amd64 <<'PY'
+import hashlib, json, pathlib, sys
+from independent_evidence import scope_hash
+from verification_status import reviewed_target
+data = pathlib.Path(sys.argv[1]).read_bytes()
+print(hashlib.sha256(data).hexdigest())
+print(scope_hash(reviewed_target(dict(source=sys.argv[2], target=sys.argv[3]), json.loads(data))))
+PY
+```
+
+Changing the current assessment cannot retroactively qualify an older run.
+Never replace a historical scope pin with a digest from a different policy.
 
 - `python3 -B scripts/verification_status.py --archives "$archive_dir"` rebuilds
   both the catalogue snapshot and confirmation records. Only use trusted,

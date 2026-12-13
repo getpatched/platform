@@ -208,6 +208,7 @@ def validate_record(row, record, pin):
             and all(is_digest(pair[phase]) for phase in PHASES for pair in (primary, scanner))
             and len({pair[phase] for phase in PHASES for pair in (primary, scanner)}) == 4
             and all(is_digest(record["scans"][k]) for k in ("before", "after"))
+            and record["scans"]["before"] != record["scans"]["after"]
             and all(re.fullmatch("sha256:[0-9a-f]{64}", record["images"][k]) for k in PHASES)
             and record["images"]["baseline"] != record["images"]["patched"],
             "Incomplete independent confirmation")

@@ -195,7 +195,7 @@ def validate(snapshot, records=None, policy=None):
         target = reviewed_target(pin, policy)
         require(row["baseVersion"] == target["baselineVersion"] and row["version"] == target["packageVersion"],
                 "Reviewed package version changed")
-        require(record["scopeSha256"] == scope_hash(target)
+        require(record["scopeSha256"] == pin["scopeSha256"] == scope_hash(target)
                 and row["checkedCves"] == sorted(required_scope(pin, policy)), "Changed verification scope")
         if pin["conclusion"] == "success":
             require(not hold and row["level"] == "security-verified" and "pending" not in row, "Invalid pass")

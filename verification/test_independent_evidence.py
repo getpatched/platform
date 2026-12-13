@@ -142,6 +142,7 @@ class IndependentEvidence(unittest.TestCase):
                        lambda r: r["targets"][0].update(policySha256="b"*64),
                        lambda r: r["targets"][0].update(platformCommit="c"*40),
                        lambda r: r["targets"][0].update(scanner=None),
+                       lambda r: r["targets"][0]["scans"].update(after=r["targets"][0]["scans"]["before"]),
                        lambda r: r["targets"][0]["scanner"].update(id=r["targets"][0]["primary"]["id"]),
                        lambda r: r["targets"][0]["primary"].update(patched=None),
                        lambda r: r["targets"][-1].update(decision="confirmed")):
@@ -178,6 +179,21 @@ class IndependentEvidence(unittest.TestCase):
         held["followUpAssessments"]["CVE-2026-22695"]["regressionTestId"] += "-changed"
         with self.assertRaisesRegex(ValueError, "scope"):
             validate(snapshot, policy=policy)
+
+    def test_a_replay_cannot_rebind_the_original_assessment_to_a_changed_fix(self):
+        from independent_evidence import RECORDS, scope_hash
+        from verification_status import OUTPUT, reviewed_target, validate
+        snapshot = json.loads(OUTPUT.read_text())
+        records = json.loads(RECORDS.read_text())
+        policy = json.loads((ROOT / "packages.json").read_text())
+        row = next(r for r in snapshot["targets"] if r["source"] == "libpng1.6")
+        target = policy["packages"][row["source"]]["targets"][row["target"]]
+        target["followUpAssessments"]["CVE-2026-22695"]["fixedBy"] = "f"*40
+        # Even a freshly recomputed scope must agree with the historical pin.
+        record = next(r for r in records["targets"] if r["run"] == row["run"])
+        record["scopeSha256"] = scope_hash(reviewed_target(row, policy))
+        with self.assertRaisesRegex(ValueError, "scope"):
+            validate(snapshot, records, policy)
 
     def test_summary_lists_holds_even_outside_the_current_catalogue(self):
         from contextlib import redirect_stdout
