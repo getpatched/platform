@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from recipe_handoff import resolve, dispatch_args
+from recipe_handoff import BASELINE_TOOLING, resolve, dispatch_args
 
 URL = "https://github.com/getpatched/packaging-poppler/actions/runs/123"
 TARGET = "debian-bookworm-amd64"
@@ -58,6 +58,16 @@ class Handoff(unittest.TestCase):
             self.jobs[1]["steps"][1].update(change)
             with self.assertRaises(ValueError):
                 self.resolve()
+
+    def test_template_and_schedule_cannot_authorize_handoff(self):
+        self.run["event"] = "schedule"
+        with self.assertRaises(ValueError):
+            self.resolve()
+        self.run["event"] = "push"
+        self.run["referenced_workflows"] = [dict(path=SHARED + BASELINE_TOOLING, sha=BASELINE_TOOLING)]
+        self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({BASELINE_TOOLING})"
+        with self.assertRaises(ValueError):
+            self.resolve()
 
     def test_fixture_workflow_revision_must_match_test_evidence(self):
         old = "e2f2ea3c995fb909b73d7bb643177315bf058798"
