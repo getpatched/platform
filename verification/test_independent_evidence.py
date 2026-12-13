@@ -135,19 +135,25 @@ class IndependentEvidence(unittest.TestCase):
         self.assertIsNone(focal["primary"]["patched"])
         self.assertEqual(focal["inconclusiveBaseline"], ["CVE-2025-65018"])
         self.assertEqual(len([r for r in records["targets"] if r["decision"] == "confirmed"]), 12)
-        for mutate in (lambda r: r["targets"].pop(),
-                       lambda r: r["targets"][-1]["primary"].pop("id"),
-                       lambda r: r["targets"][-1]["primary"].update(id="unknown"),
-                       lambda r: r["targets"][0].update(runnerSha256="a"*64),
-                       lambda r: r["targets"][0].update(policySha256="b"*64),
-                       lambda r: r["targets"][0].update(platformCommit="c"*40),
-                       lambda r: r["targets"][0].update(scanner=None),
-                       lambda r: r["targets"][0]["scans"].update(after=r["targets"][0]["scans"]["before"]),
-                       lambda r: r["targets"][0]["scanner"].update(id=r["targets"][0]["primary"]["id"]),
-                       lambda r: r["targets"][0]["primary"].update(patched=None),
-                       lambda r: r["targets"][-1].update(decision="confirmed")):
+        missing = deepcopy(records)
+        missing["targets"].pop()
+        with self.assertRaises(ValueError):
+            validate(snapshot, missing)
+        confirmed = next(r for r in records["targets"] if r["decision"] == "confirmed")
+        for selected, mutate in (
+            (focal, lambda r: r["primary"].pop("id")),
+            (focal, lambda r: r["primary"].update(id="unknown")),
+            (focal, lambda r: r.update(decision="confirmed")),
+            (confirmed, lambda r: r.update(runnerSha256="a"*64)),
+            (confirmed, lambda r: r.update(policySha256="b"*64)),
+            (confirmed, lambda r: r.update(platformCommit="c"*40)),
+            (confirmed, lambda r: r.update(scanner=None)),
+            (confirmed, lambda r: r["scans"].update(after=r["scans"]["before"])),
+            (confirmed, lambda r: r["scanner"].update(id=r["primary"]["id"])),
+            (confirmed, lambda r: r["primary"].update(patched=None)),
+        ):
             changed = deepcopy(records)
-            mutate(changed)
+            mutate(next(r for r in changed["targets"] if r["run"] == selected["run"]))
             with self.assertRaises(ValueError):
                 validate(snapshot, changed)
         snapshot["targets"][0]["version"] += ".changed"
