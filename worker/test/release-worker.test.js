@@ -4114,6 +4114,11 @@ test("only the public directory workflow updates website data and cannot sign or
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 409);
     assert.deepEqual([...env.RELEASES.entries.keys()], ["website/recipe-directory-v1.json"]);
     assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), "40210000000");
+    for (const path of ["recipes.json", "catalogue.json"]) {
+      const head = await gateway.fetch(new Request("https://getpatched.dev/" + path, { method: "HEAD" }), env);
+      assert.deepEqual([...head.headers], [...(await get(path)).headers]);
+      assert.equal(head.body, null);
+    }
     const observed = xml(await (await get("catalogue.json")).json());
     assert.equal(observed.releaseStatus, xml(catalogue).releaseStatus);
     assert.equal(observed.publicIndex.listed, true);

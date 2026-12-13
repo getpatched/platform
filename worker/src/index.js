@@ -3566,19 +3566,20 @@ export default {
       try { return await refreshDirectory(request, env); }
       catch (error) { return json({ error: "directory refresh failed" }, error.status || 503); }
     }
-    if (url.hostname === "getpatched.dev" && request.method === "GET") {
+    if (url.hostname === "getpatched.dev" && ["GET", "HEAD"].includes(request.method)) {
+      const respond = response => request.method === "HEAD" ? new Response(null, response) : response;
       if (url.pathname === "/recipes.json") {
         const data = await directoryData(env);
         if (data) {
           const response = json(data.rows);
           response.headers.set("x-getpatched-directory-run", String(data.run));
-          return response;
+          return respond(response);
         }
       }
       if (url.pathname === "/catalogue.json" && env.ASSETS) {
         const response = await env.ASSETS.fetch(new Request(url));
-        if (!response.ok) return response;
-        return json(await applyAvailability(await response.json(), env));
+        if (!response.ok) return respond(response);
+        return respond(json(await applyAvailability(await response.json(), env)));
       }
     }
     const securityPage = await handleSecurityPage(request, env);
