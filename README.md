@@ -55,7 +55,9 @@ and regenerated recipe policy to recheck the archive. Verify its GitHub digest f
 
 This separate build can report both versions even if the original security
 baseline blocks the release build. Its evidence cannot satisfy an installed
-security regression or authorize staging. Both checks must succeed for a green run.
+security regression or authorize staging. After a successful Platform build,
+the workflow requires the same source commit, target, policy and exact binary
+names, versions, architectures and SHA-256 values in both builds.
 
 ## Public catalogue preview
 

@@ -43,6 +43,28 @@ def check_checkout(path, expected):
         raise ValueError(f"Expected clean checkout of {expected} at {path}")
 
 
+def match_candidate(reports, manifest):
+    """A second build is only evidence for a release if its selected binaries match."""
+    candidate = json.loads(manifest.read_text())
+    inputs = json.loads((reports / "build-inputs.json").read_text())
+    installed = json.loads((reports / "runtime-candidate.json").read_text())["installed"]
+    if (candidate["sourceCommit"] != inputs["recipeCommit"]
+            or candidate["sourceVersion"] != inputs["candidateVersion"]
+            or any(candidate[key] != inputs[key] for key in
+                   ("source", "platformPolicySha256", "targetId", "architecture"))):
+        raise ValueError("Platform candidate differs from the runtime build inputs")
+    expected = []
+    for package in installed:
+        version = package["version"].split(":")[-1]
+        filename = f"{package['package']}_{version}_{package['architecture']}.deb"
+        expected.append((package["package"], package["version"], package["architecture"],
+                         filename, package["debSha256"]))
+    actual = [(item["package"], item["version"], item["architecture"], item["name"], item["sha256"])
+              for item in candidate["packages"]]
+    if not expected or sorted(expected) != sorted(actual):
+        raise ValueError("Platform candidate binaries differ from the installed consumer evidence")
+
+
 def run_checks(source, target, commit, recipe, tooling, output):
     check_checkout(tooling, tooling_ref(source, target))
     check_checkout(recipe, commit.lower())
@@ -64,13 +86,18 @@ def run_checks(source, target, commit, recipe, tooling, output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True)
-    parser.add_argument("--target", required=True)
+    parser.add_argument("--source")
+    parser.add_argument("--target")
+    parser.add_argument("--manifest", type=Path)
     parser.add_argument("--resolve", action="store_true")
     parser.add_argument("--commit")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    if args.resolve:
+    if args.manifest and args.output:
+        match_candidate(args.output, args.manifest)
+    elif not args.source or not args.target:
+        parser.error("--source and --target are required")
+    elif args.resolve:
         print(tooling_ref(args.source, args.target))
     elif not args.commit or not args.output:
         parser.error("--commit and --output are required for verification")

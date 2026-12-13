@@ -34,3 +34,31 @@ class RuntimeGate(unittest.TestCase):
         self.assertNotIn("continue-on-error", step)
         self.assertIn("scripts/installed_runtime.py", step)
         self.assertIn("if-no-files-found: error", workflow.split("- name: Retain installed runtime evidence")[1])
+        self.assertIn("steps.platform_build.outcome == 'success'", workflow)
+        self.assertIn("--manifest build/output/release-candidates.json", workflow)
+
+    def test_require_the_exact_platform_candidate_on_success(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as work:
+            reports = Path(work)
+            manifest = reports / "release-candidates.json"
+            item = dict(package="libsample", version="1-1", architecture="amd64", debSha256="a"*64)
+            inputs = dict(recipeCommit="b"*40, platformPolicySha256="c"*64, source="sample",
+                          targetId="ubuntu-focal-amd64", architecture="amd64", candidateVersion="1-1")
+            (reports / "runtime-candidate.json").write_text(json.dumps({"installed": [item]}))
+            (reports / "build-inputs.json").write_text(json.dumps(inputs))
+            with self.assertRaises(FileNotFoundError):
+                runtime.match_candidate(reports, manifest)
+            binary = dict(package="libsample", version="1-1", architecture="amd64",
+                          name="libsample_1-1_amd64.deb", sha256="a"*64)
+            data = dict(source="sample", sourceVersion="1-1", sourceCommit="b"*40, platformPolicySha256="c"*64,
+                        targetId="ubuntu-focal-amd64", architecture="amd64", packages=[binary])
+            manifest.write_text(json.dumps(data))
+            runtime.match_candidate(reports, manifest)
+            cases = [dict(packages=[]), dict(packages=[binary, binary]), dict(sourceCommit="d"*40)]
+            cases += [dict(packages=[{**binary, field: "wrong"}]) for field in binary]
+            for change in cases:
+                manifest.write_text(json.dumps({**data, **change}))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    runtime.match_candidate(reports, manifest)

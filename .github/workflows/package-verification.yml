@@ -155,6 +155,7 @@ jobs:
           path: runtime-tooling
           persist-credentials: false
       - name: Build and verify without publishing binaries
+        id: platform_build
         env:
           TARGET_ID: ${{ inputs.target_id }}
           STAGE_ON_SUCCESS: ${{ inputs.stage_on_success }}
@@ -231,3 +232,8 @@ jobs:
             ${{ runner.temp }}/installed-runtime/*.txt
           if-no-files-found: error
           retention-days: 30
+      - name: Match the Platform candidate to the installed consumer binaries
+        if: ${{ !cancelled() && steps.platform_build.outcome == 'success' && steps.runtime_pair.outcome == 'success' }}
+        run: |
+          python3 -B scripts/installed_runtime.py --manifest build/output/release-candidates.json \
+            --output "$RUNNER_TEMP/installed-runtime"
