@@ -178,6 +178,10 @@ def validate_record(row, record, pin):
             and all(is_digest(record[k]) for k in ("runnerSha256", "policySha256")),
             "Independent evidence belongs to another review")
     primary, scanner = record["primary"], record["scanner"]
+    require(isinstance(primary, dict) and "id" in primary and (
+        (row["conclusion"] == "failure" and primary["id"] is None)
+        or (isinstance(primary["id"], str) and re.fullmatch("[0-9a-f]{32}", primary["id"]))),
+        "Missing or malformed primary execution identity")
     if row["conclusion"] == "failure":
         require(record["decision"] == "incomplete" and record["inconclusiveBaseline"] == row["pending"]
                 and is_digest(primary["baseline"]) and primary["patched"] is None

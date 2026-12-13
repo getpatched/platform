@@ -95,4 +95,7 @@ and advisory package lists, CVE mappings and follow-up assessments. Changes
 to that scope invalidate reuse. The record retains execution IDs, image
 identities and file digests.
 A baseline-only record explicitly leaves candidate and scanner evidence absent.
+If the run stopped before assigning a paired execution ID, preserve the
+original report's explicit `null` in `primary.id`. Omitting the field or
+inventing an identifier is invalid. Confirmed pairs always require both IDs.
 The release workflow never reads these records to authorize publication.

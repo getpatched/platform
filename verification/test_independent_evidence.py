@@ -107,11 +107,14 @@ class IndependentEvidence(unittest.TestCase):
         by_run = {r["run"]: r for r in records["targets"]}
         focal = by_run[49146525506]
         self.assertEqual(focal["decision"], "incomplete")
+        self.assertIsNone(focal["primary"]["id"])
         self.assertIsNone(focal["scanner"])
         self.assertIsNone(focal["primary"]["patched"])
         self.assertEqual(focal["inconclusiveBaseline"], ["CVE-2025-65018"])
         self.assertEqual(len([r for r in records["targets"] if r["decision"] == "confirmed"]), 12)
         for mutate in (lambda r: r["targets"].pop(),
+                       lambda r: r["targets"][-1]["primary"].pop("id"),
+                       lambda r: r["targets"][-1]["primary"].update(id="unknown"),
                        lambda r: r["targets"][0].update(runnerSha256="a"*64),
                        lambda r: r["targets"][0].update(policySha256="b"*64),
                        lambda r: r["targets"][0].update(platformCommit="c"*40),
