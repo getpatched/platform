@@ -4140,6 +4140,9 @@ test("only the public directory workflow updates website data and cannot sign or
     assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
     for (const incomplete of [saved.slice(1), [...saved, { ...saved[0], listed: false }],
       [{ ...saved[0], inRelease: "b".repeat(64) }, ...saved.slice(1)]]) {
+      stored.checks = saved;
+      assert.equal((await post({ run_attempt: 2 }, { rows, checks: incomplete })).status, 409);
+      assert.equal(env.RELEASES.entries.get(key), originalEntry);
       stored.checks = incomplete;
       assert.deepEqual(await (await get("catalogue.json")).json(), catalogue);
     }

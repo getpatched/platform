@@ -105,7 +105,7 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
                 state="retired" if (source, key) in RETIRED else "baseline" if baseline else "recipe")
 
 
-def inventory(repo, default, profiles):
+def inventory(repo, default, profiles, removed=()):
     source = repo.name.removeprefix("packaging-")
     branches = set(git(repo, "branch", "--format=%(refname:short)").decode().splitlines())
     targets = {}
@@ -148,7 +148,7 @@ def inventory(repo, default, profiles):
             if target.get("schemaVersion") != 2 or ref["file"] != path or target["id"] != key or key in targets:
                 raise ValueError(f"Ambiguous target {source} {key}")
             targets[key] = collect_target(source, profile, branch, commit, target, metadata, read)
-    if not targets or set(targets) != declared:
+    if not declared or any(f"{source}/{key}" not in removed for key in declared - set(targets)):
         raise ValueError(f"No targets found for {source}")
     rows = [targets[k] for k in sorted(targets)]
     selected = {patch["sha256"] for row in rows for patch in row["patches"]}
@@ -160,6 +160,7 @@ def inventory(repo, default, profiles):
 
 def generate(directory, repositories, fetch):
     profiles = json.loads((ROOT / "packages.json").read_text())["targets"]
+    removed = json.loads((ROOT / "site/recipe-removals.json").read_text())
     rows = []
     for line in sorted(repositories.splitlines()):
         name, default = line.split()
@@ -174,7 +175,7 @@ def generate(directory, repositories, fetch):
             specs = [f"{ref}:{ref}" for _, ref in (line.split() for line in available)
                      if ref.removeprefix("refs/heads/") in refs]
             git(repo, "fetch", "-q", "--depth=1", "--no-tags", remote, *specs)
-        rows.extend(inventory(repo, default, profiles))
+        rows.extend(inventory(repo, default, profiles, removed))
     if not rows:
         raise ValueError("Empty public inventory")
     return json.dumps(rows, indent=2, ensure_ascii=False) + "\n"

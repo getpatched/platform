@@ -128,3 +128,10 @@ class RecipeDirectory(unittest.TestCase):
             revision(b"invalid")
             with self.assertRaises(ValueError):
                 inventory(repo, "main", {key: profile})
+            manifest = json.loads((repo / "package-manifest.json").read_text())
+            write("package-manifest.json", dict(manifest, targets=[]))
+            revision(b"removed")
+            with self.assertRaises(ValueError):
+                inventory(repo, "main", {key: profile}, ["other/" + key])
+            archived, = inventory(repo, "main", {key: profile}, ["example/" + key])
+            self.assertEqual(archived["state"], "unselected")
