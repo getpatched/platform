@@ -1,0 +1,32 @@
+# Package-owned requests
+
+[Reconcile package requests](https://github.com/getpatched/platform/actions/workflows/package-requests.yml) reads the protected default branch of each public package in `packages.json`. It runs hourly and after a successful recipe directory refresh. Manual dispatch defaults to checking only. GitHub may delay scheduled events. Run it on Platform main with `dispatch=true` to process the same queue immediately.
+
+## Request a verification
+
+1. Merge the changes on the target's maintained branch through Package CI. Use a successful push run with the reviewed shared CI pin and its current, unexpired build inputs.
+2. On the package default branch submit a PR for `requests/<target-id>.json`. Use the exact version, commit and attempt. The [libgit2 example](https://github.com/getpatched/packaging-libgit2/blob/13de4afac9045fcdcc4747e88813e1cbf32a28a5/requests/ubuntu-jammy-amd64.json) requests verification only.
+
+```json
+{
+  "operation": "verify",
+  "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+  "commit": "dc0f86e4fd044a9436ae8b196a42fd18acab562f",
+  "run": "https://github.com/getpatched/packaging-libgit2/actions/runs/49010709220/attempts/1"
+}
+```
+
+3. If the default branch is also the build branch, change only `requests/` after the tested commit. Platform compares the remaining Git tree entries and ancestry. Package code runs only in the separate build workflow.
+4. Follow [verification runs](https://github.com/getpatched/platform/actions/workflows/package-verification.yml) for the exact target and commit. Verification requests include the public run and attempt in the title. Remove processed requests through the next PR. New dispatches require a package run created within 14 days.
+
+The reconciler serializes runs and checks recent dispatch history including queued, failed and cancelled runs. It stops on incomplete history. If a dispatch response is lost, check the exact title in Actions before retrying. Do not delete runs to reset the queue. Investigate failures and rerun the original Platform verification when appropriate. For a changed recipe submit a new push and request. Never retry a release without checking existing staging, immutable releases and active pointers.
+
+## Request a release
+
+Use `operation` of `release` only with explicit release authorization. The package supplies no secrets, channel override, delay or build commands. Platform requires matching recipe and target policy, an enabled suite, an approved candidate, repository enablement, and a GitHub-verified annotated tag `getpatched/<target-id>/<version>` on the exact commit.
+
+A Platform operator must approve the specific tag object by setting `GETPATCHED_APPROVED_TAG_OBJECT` to `getpatched/packaging-<source>@<40-character-annotated-tag-object-SHA>` in the main-only `getpatched-index-build` environment. Clear approval after processing. Only one tag is approved at a time. This does not substitute for the Worker's independent signer, protection and immutable release checks.
+
+For release dispatch only, configure `GETPATCHED_RELEASE_DISPATCH_TOKEN` in the same main-only environment. Use a dedicated short-lived fine-grained credential selected only for getpatched/platform with Actions read/write and metadata read. Never grant this credential to package repositories. The built-in workflow token can start verification but the observed bot dispatch did not create the downstream workflow-run event. [GitHub event restrictions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+
+The normal [protected staging and snapshot procedure](operations-runbook.md) still applies. Confirm the staging event after successful verification and inspect signed APT and immutable assets. A successful dispatch alone does not establish publication. The sponsor-first policy retains the full 168-hour minimum. Production restrictions apply to manual and automated operations.

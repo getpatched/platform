@@ -1,0 +1,183 @@
+"""Reconcile package-owned requests from protected public default branches."""
+import argparse
+import base64
+from datetime import datetime, timedelta, timezone
+import json
+import os
+import re
+import subprocess
+from urllib.parse import quote
+
+from platform_policy import package_target_policy, target_source_branch
+from recipe_handoff import ROOT, RUN_URL, SHA, dispatch_args, github, resolve
+
+PLATFORM = "repos/getpatched/platform"
+MAX_AGE = timedelta(days=14)
+
+
+def branch(repo, name, api):
+    ref = api(f"{repo}/branches/{quote(name, safe='')}")
+    if ref["name"] != name or ref["protected"] is not True or not SHA.fullmatch(ref["commit"]["sha"]):
+        raise ValueError("expected protected package branch")
+    return ref["commit"]["sha"]
+
+
+def entries(repo, sha, api):
+    tree = api(f"{repo}/git/trees/{sha}")
+    if tree["truncated"]:
+        raise ValueError("truncated Git tree")
+    return tree["tree"]
+
+
+def read_json(repo, commit, path, api):
+    data = api(f"{repo}/contents/{path}?ref={commit}")
+    if data["type"] != "file" or data["encoding"] != "base64" or data["size"] > 65536 or data["path"] != path:
+        raise ValueError("expected a bounded JSON file")
+    return json.loads(base64.b64decode(data["content"]))
+
+
+def history(now, api):
+    # Cover the full acceptance window, including a day of clock skew.
+    since = (now - MAX_AGE - timedelta(days=1)).date().isoformat()
+    query = f"branch=main&event=workflow_dispatch&created=%3E%3D{since}&per_page=100"
+    seen = set()
+    for page in range(1, 11):
+        data = api(f"{PLATFORM}/actions/workflows/package-verification.yml/runs?{query}&page={page}")
+        seen.update(r["display_title"] for r in data["workflow_runs"])
+        if page * 100 >= data["total_count"]:
+            return seen
+    raise ValueError("incomplete dispatch history")
+
+
+def release_tag(repo, target, request, config, api):
+    if (config["candidateStatus"] != "development-verified-production-release-pending"
+            or os.environ.get("REPOSITORY_ENABLED") != "true"):
+        raise ValueError("production release gate is closed")
+    tag = f"getpatched/{target}/{request['version']}"
+    ref = api(f"{repo}/git/ref/tags/{quote(tag, safe='/')}")
+    sha = ref["object"]["sha"]
+    if (ref["ref"] != "refs/tags/" + tag or ref["object"]["type"] != "tag"
+            or not SHA.fullmatch(sha) or f"{repo[6:]}@{sha}" != os.environ.get("APPROVED_TAG_OBJECT")):
+        raise ValueError("exact signed tag object requires explicit Platform approval")
+    annotated = api(f"{repo}/git/tags/{sha}")
+    if (annotated["sha"] != sha or annotated["tag"] != tag or annotated["object"]["type"] != "commit"
+            or annotated["object"]["sha"] != request["commit"] or annotated["verification"]["verified"] is not True
+            or annotated["verification"]["reason"] != "valid"):
+        raise ValueError("release tag is not verified for this request")
+    return sha
+
+
+def current_source(repo, default, source_branch, tip, commit, api):
+    current = branch(repo, source_branch, api)
+    if current == commit:
+        return current
+    if default == source_branch and current == tip:
+        # A request on the source branch must itself create a new commit. Compare
+        # complete top-level tree entries rather than a paginated changed-file list.
+        comparison = api(f"{repo}/compare/{commit}...{tip}?per_page=1")
+
+        def inputs(sha):
+            return [(f["path"], f["mode"], f["sha"]) for f in entries(repo, sha, api) if f["path"] != "requests"]
+
+        if (comparison["status"] == "ahead" and comparison["merge_base_commit"]["sha"] == commit
+                and inputs(commit) == inputs(tip)):
+            return current
+    raise ValueError("requested revision is not the maintained branch tip")
+
+
+def process(policy, source, target, request, default, tip, now, seen, dispatch, api=github):
+    config = package_target_policy(policy, source, target)
+    repo = f"repos/getpatched/packaging-{source}"
+    profile = policy["targets"][target]
+    if (set(request) != {"operation", "version", "commit", "run"}
+            or request["operation"] not in ("verify", "release") or not SHA.fullmatch(request["commit"])
+            or request["version"] != config["packageVersion"]):
+        raise ValueError("incorrect request or policy version")
+    match = RUN_URL.fullmatch(request["run"])
+    if not match or match[1] != source or not match[3]:
+        raise ValueError("pin a CI run and attempt from this repository")
+    release = request["operation"] == "release"
+    title = ("Verify" if release else "Verification only") + f" {source} on {target} at {request['commit']}"
+    request_id = match[2] + "-" + match[3]
+    if not release:
+        title += " request " + request_id
+    if title in seen:
+        print(source, target, "already dispatched", request_id, flush=True)
+        return
+    run_path = f"{repo}/actions/runs/{match[2]}"
+    created = datetime.fromisoformat(api(run_path)["created_at"].replace("Z", "+00:00"))
+    if now - created > MAX_AGE:
+        print(source, target, "expired request", request_id, flush=True)
+        return
+    if now < created:
+        raise ValueError("unexpected future run")
+    source_tip = current_source(repo, default, target_source_branch(policy, target), tip, request["commit"], api)
+    path = f"targets/{profile['distribution'].lower()}/{profile['codename']}-{profile['architecture']}.json"
+    recipe = read_json(repo, request["commit"], path, api)
+    if (recipe["id"] != target or recipe["packageVersion"] != request["version"]
+            or not recipe["patches"] or recipe["releaseAccess"] != config["releaseAccess"]):
+        raise ValueError("recipe version, patches or release policy mismatch")
+    candidate = resolve(policy, request["run"], target, api)
+    if candidate["source_commit"] != request["commit"]:
+        raise ValueError("CI did not test the requested commit")
+    run = api(run_path)
+    if run["run_attempt"] != candidate["attempt"] or run["conclusion"] != "success":
+        raise ValueError("CI changed during reconciliation")
+    args = dispatch_args(candidate)
+    env = os.environ.copy()
+    token = env.pop("RELEASE_DISPATCH_TOKEN", "")
+    if release:
+        if profile["repository"]["enabled"] is not True:
+            raise ValueError("target publication is disabled")
+        release_tag(repo, target, request, config, api)
+        if not token:
+            raise ValueError("missing dedicated Platform release dispatch credential")
+        env["GH_TOKEN"] = token
+        args[-1] = "stage_on_success=true"
+    else:
+        args.extend(["-f", "request_id=" + request_id])
+    print("Validated", json.dumps(candidate), request["operation"], flush=True)
+    if dispatch:
+        if (branch(repo, default, api) != tip or branch(repo, target_source_branch(policy, target), api) != source_tip
+                or branch(PLATFORM, "main", api) != os.environ["GITHUB_SHA"]):
+            raise ValueError("branch changed before dispatch")
+        subprocess.run(args, env=env, check=True)
+        seen.add(title)
+
+
+def reconcile(policy, dispatch=False, api=github):
+    now = datetime.now(timezone.utc)
+    seen = history(now, api)
+    failures = []
+    for source in sorted(policy["packages"]):
+        try:
+            repo = f"repos/getpatched/packaging-{source}"
+            meta = api(repo)
+            if meta["private"] is not False or meta["full_name"] != repo[6:] or meta["archived"]:
+                raise ValueError("expected maintained public package")
+            default = meta["default_branch"]
+            tip = branch(repo, default, api)
+            folder = next((f for f in entries(repo, tip, api) if f["path"] == "requests"), None)
+            if not folder:
+                continue
+            if folder["type"] != "tree":
+                raise ValueError("expected requests directory")
+            for file in entries(repo, folder["sha"], api):
+                try:
+                    if file["mode"] != "100644" or not re.fullmatch(r"[a-z0-9-]+\.json", file["path"]):
+                        raise ValueError("expected a regular target request")
+                    target = file["path"][:-5]
+                    request = read_json(repo, tip, "requests/" + file["path"], api)
+                    process(policy, source, target, request, default, tip, now, seen, dispatch, api)
+                except (KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+                    failures.append((source, str(error)))
+        except (KeyError, TypeError, ValueError, subprocess.CalledProcessError) as error:
+            failures.append((source, str(error)))
+    if failures:
+        raise SystemExit("Package request errors: " + json.dumps(failures))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dispatch", action="store_true")
+    reconcile(json.loads((ROOT / "packages.json").read_text()), parser.parse_args().dispatch)

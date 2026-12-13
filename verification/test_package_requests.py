@@ -1,0 +1,135 @@
+import base64
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import package_requests as requests
+
+SOURCE = "libgit2"
+TARGET = "ubuntu-jammy-amd64"
+SHA = "a" * 40
+TIP = "b" * 40
+TAG = "c" * 40
+NOW = datetime.now(timezone.utc)
+
+
+class Requests(unittest.TestCase):
+    def setUp(self):
+        self.policy = json.loads((ROOT / "packages.json").read_text())
+        self.config = self.policy["packages"][SOURCE]["targets"][TARGET]
+        self.request = dict(operation="verify", version=self.config["packageVersion"], commit=SHA,
+                            run="https://github.com/getpatched/packaging-libgit2/actions/runs/123/attempts/1")
+        self.recipe = dict(id=TARGET, packageVersion=self.config["packageVersion"],
+                           releaseAccess=self.config["releaseAccess"], patches=["security"])
+        self.seen = set()
+        self.candidate = dict(package=SOURCE, target_id=TARGET, source_commit=SHA, attempt=1)
+        self.created = NOW
+        self.signed = True
+        self.protected = True
+        self.tag = f"getpatched/{TARGET}/{self.request['version']}"
+        environment = patch.dict(os.environ, {"GITHUB_SHA": TIP, "GH_TOKEN": "fixture",
+                                             "REPOSITORY_ENABLED": "true"}, clear=True)
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def api(self, path):
+        if "/branches/" in path:
+            name = path.split("/branches/")[1].replace("%2F", "/")
+            return dict(name=name, protected=self.protected, commit=dict(sha=TIP if name == "main" else SHA))
+        if "/contents/" in path:
+            content = json.dumps(self.recipe).encode()
+            return dict(type="file", encoding="base64", path="targets/ubuntu/jammy-amd64.json",
+                        size=len(content), content=base64.b64encode(content))
+        if path.endswith("/runs/123"):
+            return dict(created_at=self.created.isoformat(), run_attempt=1, conclusion="success")
+        if "/git/ref/tags/" in path:
+            return dict(ref="refs/tags/" + self.tag, object=dict(type="tag", sha=TAG))
+        if "/git/tags/" in path:
+            return dict(sha=TAG, tag=self.tag, object=dict(type="commit", sha=SHA),
+                        verification=dict(verified=self.signed, reason="valid"))
+        self.fail(path)
+
+    def process(self):
+        with patch.object(requests, "resolve", return_value=self.candidate):
+            requests.process(self.policy, SOURCE, TARGET, self.request, "main", TIP, NOW, self.seen, True, self.api)
+
+    @patch("subprocess.run")
+    def test_verify_only_and_duplicate(self, dispatch):
+        self.process()
+        self.process()
+        dispatch.assert_called_once()
+        self.assertIn("stage_on_success=false", dispatch.call_args.args[0])
+        self.assertIn("request_id=123-1", dispatch.call_args.args[0])
+        self.assertEqual(self.seen, {f"Verification only {SOURCE} on {TARGET} at {SHA} request 123-1"})
+
+    @patch("subprocess.run")
+    def test_rejects_untrusted_inputs_and_expired_runs(self, dispatch):
+        self.created -= timedelta(days=15)
+        self.process()
+        self.created = NOW
+        for changes in [dict(run=self.request["run"].replace("libgit2", "libxml2")), dict(operation="publish"),
+                        dict(commit=TIP), dict(version="other"), dict(extra=True)]:
+            with patch.dict(self.request, changes), self.assertRaises(ValueError):
+                self.process()
+        self.protected = False
+        with self.assertRaises(ValueError):
+            self.process()
+        dispatch.assert_not_called()
+
+    @patch("subprocess.run")
+    def test_release_needs_verified_tag_exact_approval_policy_and_credential(self, dispatch):
+        self.request["operation"] = "release"
+        with self.assertRaisesRegex(ValueError, "approval"):
+            self.process()
+        os.environ["APPROVED_TAG_OBJECT"] = "getpatched/packaging-libgit2@" + TAG
+        with self.assertRaisesRegex(ValueError, "credential"):
+            self.process()
+        os.environ["RELEASE_DISPATCH_TOKEN"] = "fixture-release"
+        self.signed = False
+        with self.assertRaisesRegex(ValueError, "tag"):
+            self.process()
+        self.signed = True
+        with patch.dict(self.policy["targets"][TARGET]["repository"], enabled=False), self.assertRaises(ValueError):
+            self.process()
+        with patch.dict(self.config, candidateStatus="development-verified-sponsor-flow-pending"), self.assertRaises(ValueError):
+            self.process()
+        dispatch.assert_not_called()
+        self.process()
+        dispatch.assert_called_once()
+        self.assertEqual(dispatch.call_args.args[0][-1], "stage_on_success=true")
+        self.assertEqual(dispatch.call_args.kwargs["env"]["GH_TOKEN"], "fixture-release")
+        self.assertEqual(self.seen, {f"Verify {SOURCE} on {TARGET} at {SHA}"})
+
+    def test_shared_default_and_target_branch_may_change_only_requests(self):
+        def api(path):
+            if "/compare/" in path:
+                return dict(status="ahead", merge_base_commit=dict(sha=SHA))
+            if "/trees/" in path:
+                return dict(truncated=False, tree=[dict(path="requests", mode="040000", sha=path[-40:]),
+                                                   dict(path="patches", mode="040000", sha=patches[path[-40:]])])
+            return self.api(path)
+        patches = {SHA: SHA, TIP: SHA}
+        args = ("repo", "main", "main", TIP, SHA, api)
+        self.assertEqual(requests.current_source(*args), TIP)
+        patches[TIP] = TIP
+        with self.assertRaises(ValueError):
+            requests.current_source(*args)
+
+    def test_fail_closed_if_history_is_incomplete(self):
+        with self.assertRaises(ValueError):
+            requests.history(NOW, lambda path: dict(total_count=1001, workflow_runs=[]))
+
+    def test_workflow_boundaries(self):
+        workflow = (ROOT / ".github/workflows/package-requests.yml").read_text()
+        self.assertIn("github.ref == 'refs/heads/main'", workflow)
+        self.assertIn("github.repository == 'getpatched/platform'", workflow)
+        self.assertIn("cancel-in-progress: false", workflow)
+        self.assertNotIn("id-token", workflow)
+        self.assertNotIn("contents: write", workflow)
+        self.assertNotIn("stage_on_success", workflow)
