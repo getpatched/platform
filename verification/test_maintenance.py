@@ -58,7 +58,8 @@ class MaintenanceHandoff(unittest.TestCase):
         records = {"sample": {PATCH: {"releases": {"trixie": {"status": "open"}}}}}
         policy = {"sample": {"targets": {target: {"packageVersion": row["version"]}}}}
         review = dict(source="sample", target=target, version=row["version"], baseVersion=row["baseVersion"],
-                      level="security-verified", conclusion="success", commit=row["commit"], patches=["d" * 64])
+                      level="security-verified", conclusion="success", commit=row["commit"], patches=["d" * 64],
+                      checkedCves=[PATCH])
         def result(packages, reviews, recipe=row):
             with patch("maintenance_feeds.checks", return_value={"outcome": "success", "run": 1}):
                 report = assess(recipe, DEBIAN, archive, records, set(), packages, reviews)
@@ -68,7 +69,8 @@ class MaintenanceHandoff(unittest.TestCase):
         self.assertFalse(missing["incomplete"])
         issue = self.issue(missing)
         self.assertEqual("skip", plan("sample", result({}, []), [issue], 2)[0])
-        for reviews in ([], [dict(review, commit="c" * 40)], [dict(review, patches=["a" * 64])]):
+        for reviews in ([], [dict(review, commit="c" * 40)], [dict(review, patches=["a" * 64])],
+                        [dict(review, checkedCves=[OTHER])], [dict(review, pending=[PATCH])]):
             stale = result(policy, reviews)
             self.assertIn("Awaiting verification", stale["text"])
             self.assertEqual("update", plan("sample", stale, [issue], 3)[0])
@@ -150,6 +152,23 @@ class MaintenanceHandoff(unittest.TestCase):
         issue["body"] = issue["body"].replace(OTHER, "removed")
         with self.assertRaises(ValueError):
             plan("sample", result, [issue], 2)
+
+    def test_retired_only_source_clears_stale_instructions_without_opening_an_issue(self):
+        from unittest.mock import patch
+        import maintenance
+        row = dict(source="sample", target="debian-trixie-amd64", state="retired")
+        with patch("maintenance.repositories", return_value={"sample": "packaging-sample main"}), \
+                patch("maintenance.inventory", return_value=([row], [], [])):
+            report = maintenance.collect()
+        self.assertEqual(report["active"], 0)
+        recovered = render("sample", report["packages"]["sample"], {}, {})
+        self.assertFalse(recovered["active"])
+        self.assertEqual(plan("sample", recovered, [], 3)[0], "skip")
+        issue = dict(self.issue(self.decision(ordering="overtakes")), state="closed")
+        action, _, payload = plan("sample", recovered, [issue], 3)
+        self.assertEqual(action, "update")
+        self.assertNotIn("state", payload)
+        self.assertIn("retired", payload["body"])
 
 
 class ReportStatus(unittest.TestCase):

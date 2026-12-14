@@ -148,6 +148,8 @@ def verification_gap(row, packages, reviews):
     if len(matches) == 1:
         review = matches[0]
         if (review["level"] == "security-verified" and review["conclusion"] == "success"
+                and "pending" not in review and isinstance(review.get("checkedCves"), list)
+                and all(cve in review["checkedCves"] for p in row["patches"] for cve in p["cves"])
                 and all(review[k] == row[k] for k in ("commit", "baseVersion", "version"))
                 and review["patches"] == [p["sha256"] for p in row["patches"]]):
             return None
@@ -223,6 +225,10 @@ def collect():
     packages = {s: {"targets": [], "upstream": watch(s, refs)} for s in sorted({r["source"] for r in active})}
     for source, package in packages.items():
         package["defaultCI"] = default_checks(source, public[source].split()[1], active)
+    for row in rows:
+        if row["state"] == "retired":
+            # Keep a neutral report so existing issues lose obsolete release instructions.
+            packages.setdefault(row["source"], {"targets": [], "upstream": {}, "retiredOnly": True})
     for source in missing:
         packages[source] = {"targets": [], "upstream": {"error": "inventory"}}
     present = {(r["source"], r["target"]) for r in rows}

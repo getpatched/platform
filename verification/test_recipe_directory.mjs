@@ -22,7 +22,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const files = {
     "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
-    "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence } : evidence,
+    "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence, sponsorComplete: true } : evidence,
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
   const loaded = vm.runInNewContext(asset("release-inventory.js") + asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
@@ -235,7 +235,7 @@ async function releaseList(releases, evidence = [], clock = { Date, setTimeout()
   const document = { querySelector, createElement: element };
   const files = {
     "/api/public-releases": releases && { releases },
-    "/api/community-evidence": evidence && { releases: evidence },
+    "/api/community-evidence": evidence && { releases: evidence, sponsorComplete: true },
     "/catalogue.json": JSON.parse(asset("catalogue.json")),
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
@@ -347,6 +347,10 @@ test("the release queue distinguishes current verification, publication, holds, 
 });
 
 test("incomplete sponsor snapshots leave channel totals and sponsor availability unknown", async () => {
+  for (const sponsorComplete of [undefined, null, "false"]) {
+    const partial = await boot(undefined, undefined, undefined, [], { releases: [], sponsorComplete });
+    assert.equal(partial.count("sponsor"), "—");
+  }
   const ui = await boot(undefined, undefined, undefined, [build("poppler")], { releases: [], sponsorComplete: false });
   assert.equal(ui.count("publication"), "—");
   assert.equal(ui.count("sponsor"), "—");

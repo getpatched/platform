@@ -124,7 +124,8 @@ advisory lists, excluding volatile run links. The second covers the managed
 body. Add notes outside the markers or in comments. Identical observations
 leave open and closed issues untouched. Changed active evidence reopens a
 closed issue. Recovery updates the report without automatically closing
-or reopening anything. Locked issues stay untouched.
+or reopening anything. Retiring the last active recipe replaces stale instructions
+on the existing issue without creating a new issue. Locked issues stay untouched.
 
 If collection fails globally, inspect the failed run before trusting older
 data. For partial gaps or issue conflicts, check the job summary. The job

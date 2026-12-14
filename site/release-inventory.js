@@ -20,7 +20,7 @@ const releaseInventory = (() => {
   }
 
   function sponsorRecords(feed, catalogue, published) {
-    if (feed?.sponsorComplete === false || !Array.isArray(feed?.releases) || !feed.releases.every(r => identified(r) &&
+    if (feed?.sponsorComplete !== true || !Array.isArray(feed.releases) || !feed.releases.every(r => identified(r) &&
         (r.channel === "public" || (r.channel === "early" && Number.isFinite(Date.parse(r.until))))) ||
         catalogue?.schemaVersion !== 3 || !Array.isArray(catalogue.packages)) return;
     const publicKeys = new Set((published || []).map(key));

@@ -170,6 +170,9 @@ def render(source, package, profiles, refs):
             summary[0] = "**Package CI failed. Investigate the failing stage before proposing a fix.**"
         elif not incomplete and any(t.get("verificationGap") and not t["held"] for t in package["targets"]):
             summary[0] = "**Platform verification needed. Review the patched targets below.**"
+    elif package.get("retiredOnly"):
+        summary = ["**No current signal.** All selected recipes for this source are retired. "
+                   "Review the retirement record before closing. Do not publish a superseded build."]
     else:
         summary = ["**No current signal.** Check the latest report before closing. "
                    "This does not prove a fix or public availability."]
