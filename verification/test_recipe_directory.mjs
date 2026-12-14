@@ -6,7 +6,7 @@ import vm from "node:vm";
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
 async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
-                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = []) {
+                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -25,7 +25,9 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     "/api/public-releases": releases && { releases }, "/api/community-evidence": evidence && { releases: evidence },
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
-  await vm.runInNewContext(asset("catalogue.js"), { document, fetch, AbortSignal, setTimeout() {} });
+  const loaded = vm.runInNewContext(asset("catalogue.js"), { document, fetch, AbortSignal, setTimeout() {} });
+  whileLoading?.(filters);
+  await loaded;
   return {
     select: name => filters.find(button => button.dataset.filter === name).click(),
     search(value) {
@@ -320,5 +322,16 @@ test("legacy method, about and catalogue fragments resolve on both entry points"
     const location = { pathname, hash, search: "?q=1", replace(url) { destination = url; } };
     vm.runInNewContext(asset("legacy-links.js"), { location, window: { addEventListener() {} } });
     assert.equal(destination, expected ? expected + "?q=1" + hash : undefined);
+  }
+});
+
+test("an early filter click cannot strand the catalogue on a failed feed", async () => {
+  for (const group of ["public", "sponsor"]) {
+    const ui = await boot(undefined, undefined, undefined, null, null, filters => {
+      filters.find(button => button.dataset.filter === group).click();
+    });
+    assert.equal(ui.count(group), "—");
+    assert.match(ui.html(), /data-source="libarchive"/);
+    assert.ok(asset("releases.html").includes('disabled data-filter="' + group + '"'));
   }
 });

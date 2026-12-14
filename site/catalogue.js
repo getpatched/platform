@@ -268,6 +268,7 @@ function render() {
 
 document.querySelectorAll(".filter-button").forEach((button) => {
   button.addEventListener("click", () => {
+    if (!ready || button.disabled) return;
     activeFilter = button.dataset.filter;
     document.querySelectorAll(".filter-button").forEach((item) => {
       const selected = item === button;
@@ -298,7 +299,7 @@ document.addEventListener("keydown", (event) => {
 
 async function optional(path) {
   try {
-    const response = await fetch(path, { signal: AbortSignal.timeout(15000) });
+    const response = await fetch(path, { signal: AbortSignal.timeout?.(15000) });
     if (response.ok) return await response.json();
   } catch {
     // Each feed has its own fallback. Keep unrelated evidence visible.
