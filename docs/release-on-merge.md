@@ -106,6 +106,21 @@ git diff --cached
   observed channel in a reviewed evidence update. Refresh the [request mapping](https://github.com/getpatched/requests#triage)
   against the actual release run. A green merge alone proves no availability.
 
+### When a public client hits a GitHub rate limit
+
+Check the failed step and the exact message. An anonymous release lookup
+can report an explicit GitHub API rate limit with HTTP 403 or 429 after
+publication. Confirm that staging and the signed snapshot succeeded.
+Respect any retry or reset time for the affected client. Retry just the
+failed read-only client job on an available runner. For a directory run
+with a successful refresh and only rate-limited clients, use
+`gh run rerun RUN_ID --failed -R getpatched/platform`. Check the successful
+attempt's client archive for exact installed versions and source retrieval.
+Record its digest and attempt number. Do not redispatch signing, staging
+or publication. Investigate other 403 responses separately, especially
+Worker permission errors. A missing asset or signature mismatch needs
+investigation before a retry.
+
 ## Preserve the sponsor observation
 
 During an early window, scheduled snapshot runs periodically match the
