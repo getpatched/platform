@@ -3732,6 +3732,7 @@ async function communityEvidence(env, publicOnly = false) {
         const proof = { source: check.source, target: id, version: check.version, advisoryPackages, binaries: configured.binaryPackages,
           policySha256, platformCommit: record.verification.head_sha,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
+        if (publicOnly) proof.publishedAt = record.public_published_at;
         if (channel === "early") {
           if (!record.sponsor_publication_complete || record.sponsor_clock_pending ||
               record.sponsor_delay_hours !== 168 || !record.sponsor_published_at || !record.public_after) continue;
@@ -3752,6 +3753,32 @@ async function communityEvidence(env, publicOnly = false) {
     return { catalogue, releases, missing };
   }
   return json({ releases });
+}
+
+// Use the same signed-index and active-snapshot join as the public media pages.
+// Only expose public display fields. A directory refresh is not a publication.
+async function publicReleases(env) {
+  const { catalogue, releases, missing } = await communityEvidence(env, true);
+  if (!catalogue || missing.length) throw Error("Incomplete public inventory");
+  const seen = new Set();
+  const builds = releases.map(({ source, target, version, advisoryPackages, publishedAt, checked }) => {
+    const key = source + "/" + target;
+    const published = parseUtc(publishedAt);
+    if (seen.has(key) || published > parseUtc(checked) || published.getTime() > Date.now()) {
+      throw Error("Ambiguous public inventory");
+    }
+    seen.add(key);
+    const { distribution, releaseVersion, architecture } = catalogue.targets[target];
+    const entry = catalogue.packages.find(pkg => pkg.source === source).targets[target];
+    const cves = Object.keys(advisoryPackages);
+    if (!cves.length || cves.length !== entry.cves.length || cves.some(id => !entry.cves.includes(id) ||
+        !entry.vulnerabilities.some(v => v.id === id && v.patched === true))) {
+      throw Error("Unconfirmed patch scope");
+    }
+    return { source, target, version, publishedAt: published.toISOString(), distribution, releaseVersion,
+      architecture, cves };
+  });
+  return json({ releases: builds.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)) });
 }
 
 async function currentMedia(env, rejected) {
@@ -3840,7 +3867,11 @@ export default {
     if (url.hostname === "getpatched.dev" && ["GET", "HEAD"].includes(request.method)) {
       const respond = response => request.method === "HEAD" ? new Response(null, response) : response;
       if (url.pathname === "/packages") {
-        return Response.redirect("https://getpatched.dev/" + url.search + "#catalogue", 302);
+        return Response.redirect("https://getpatched.dev/releases" + url.search + "#catalogue", 302);
+      }
+      if (url.pathname === "/api/public-releases") {
+        try { return respond(await publicReleases(env)); }
+        catch { return respond(json({ error: "public releases unavailable" }, 503)); }
       }
       if (url.pathname === "/api/community-evidence") {
         try { return respond(await communityEvidence(env)); }

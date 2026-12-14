@@ -189,3 +189,63 @@ test("a new policy-backed commit cannot inherit earlier verification", async () 
   assert.ok(ui.html().includes("/blob/" + recipe.commit + "/"));
   assert.doesNotMatch(ui.html(), /Hosted verification passed|Security verified|Released|Published/);
 });
+
+async function releaseList(releases, recent = true) {
+  function element() {
+    return {
+      children: [], hidden: true,
+      append(node) { this.children.push(node); },
+      replaceChildren(node) { this.children = [node]; },
+      setAttribute(key, value) { this[key] = value; },
+      createTHead: element,
+      createTBody() { return this.body = element(); },
+      insertRow() { const row = element(); this.append(row); return row; },
+      insertCell() { const cell = element(); this.append(cell); return cell; },
+    };
+  }
+  const nodes = { "[data-feed-status]": { hidden: false } };
+  const querySelector = key => nodes[key] ??= element();
+  nodes[".release-list"] = { id: recent ? "recent" : "", querySelector };
+  const document = { querySelector, createElement: element };
+  const fetch = async path => ({
+    ok: path === "/api/public-releases" && releases !== null,
+    json: async () => ({ releases }),
+  });
+  await vm.runInNewContext(asset("releases.js"), { document, fetch });
+  return { nodes, rows: nodes["[data-release-table]"]?.children[0]?.body.children };
+}
+
+test("recent builds are capped, totals cover all builds, CVEs and releases are distinct", async () => {
+  const builds = ["22.04", "20.04", "20.04", "20.04"].map((releaseVersion, i) => ({
+    source: "pkg-" + i, target: "ubuntu-focal-amd64", distribution: "Ubuntu", releaseVersion,
+    architecture: "amd64", version: "1.2+getpatched1", publishedAt: "2026-12-07T04:05:00.000Z",
+    cves: [i === 3 ? "CVE-2026-1234" : "CVE-2026-1235"],
+  }));
+  const { nodes, rows } = await releaseList(builds);
+  assert.equal(rows.length, 3);
+  assert.equal(nodes["#builds"].textContent, 4);
+  assert.equal(nodes["#cves"].textContent, 2);
+  assert.equal(nodes["#distros"].textContent, 2);
+  assert.equal(nodes["#scope"].textContent, "Ubuntu releases");
+  assert.match(nodes["#release-date"].textContent, /7 Dec 2026 · UTC/);
+  assert.equal(rows[1].children[0].children[0].textContent, "04:05");
+  assert.equal(rows[1].children[5].children[0].href,
+    "https://github.com/getpatched/packaging-pkg-1/releases/tag/getpatched/ubuntu-focal-amd64/1.2%2Bgetpatched1");
+  builds[2].publishedAt = "2026-12-06T22:34:00.000Z";
+  builds[2].distribution = "Debian";
+  const mixed = await releaseList(builds);
+  assert.match(mixed.rows[2].children[0].children[0].textContent, /6 Dec 2026 22:34 UTC/);
+  assert.equal(mixed.nodes["#distros"].textContent, 3);
+  const archive = await releaseList(builds, false);
+  assert.equal(archive.rows.length, 4);
+  assert.match(archive.rows[0].children[0].children[0].textContent, /7 Dec 2026 04:05 UTC/);
+});
+
+test("an unavailable inventory never displays zero public builds", async () => {
+  const failed = await releaseList(null);
+  assert.match(failed.nodes["[data-feed-status]"].textContent, /unavailable/);
+  assert.equal(failed.nodes["#builds"], undefined);
+  const empty = await releaseList([]);
+  assert.equal(empty.nodes["#builds"].textContent, 0);
+  assert.match(empty.nodes["[data-feed-status]"].textContent, /No public builds/);
+});

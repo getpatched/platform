@@ -4229,13 +4229,15 @@ test("community evidence requires the exact active release and never returns pri
   const bucket = new MemoryAssetBucket(record);
   const env = { RELEASES: bucket, ASSETS: { fetch: req => req.url.endsWith("/packages.json")
     ? new Response(policyFile) : new Response(readFileSync(new URL("../../site" + new URL(req.url).pathname, import.meta.url))) } };
-  assert.equal((await get("packages")).headers.get("location"), "https://getpatched.dev/#catalogue");
+  assert.equal((await get("packages")).headers.get("location"), "https://getpatched.dev/releases#catalogue");
+  assert.equal((await get("packages?q=libgit2")).headers.get("location"), "https://getpatched.dev/releases?q=libgit2#catalogue");
+  assert.equal((await get("api/public-releases")).status, 503);
   assert.equal((await get("api/community-evidence")).status, 503);
   const updated = new Date().toISOString();
-  function directory(listed, hash = "a".repeat(64)) {
+  function directory(listed, hash = "a".repeat(64), onlyXml = false) {
     const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
       .filter(([id]) => config.targets[id].repository.enabled)
-      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed, inRelease:hash})));
+      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed: listed && (!onlyXml || source === "libxml2"), inRelease:hash})));
     const checksum = createHash("sha256").update(JSON.stringify([10,1,updated,rows,checks,policy])).digest("hex");
     bucket.entries.set("website/recipe-directory-v1.json", { value: { run:10, attempt:1, updated, rows, checks, policy, checksum } });
   }
@@ -4253,6 +4255,7 @@ test("community evidence requires the exact active release and never returns pri
     advisoryPackages: Object.fromEntries(config.packages.libxml2.targets[target].targetCves.map(cve =>
       [cve, ["libxml2","libxml2-utils"]])) };
   assert.deepEqual(result[0], { ...expected, channel:"early", until });
+  assert.deepEqual(await (await get("api/public-releases")).json(), { releases: [] });
   const kits = async () => (await (await get("api/media")).json()).items;
   assert.deepEqual(await kits(), []);
   assert.equal((await get("packages/libxml2/social/dark/x.png")).status, 404);
@@ -4279,6 +4282,18 @@ test("community evidence requires the exact active release and never returns pri
   }
   bucket.entries.get("release-state/pilot.json").value = published;
   assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
+  // A listed build with no matching active release cannot silently lower the totals.
+  assert.equal((await get("api/public-releases")).status, 503);
+  directory(true, manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256, true);
+  const publishedAt = new Date(start - 1000).toISOString();
+  bucket.entries.get("release-state/pilot.json").value = { ...published, public_published_at: publishedAt };
+  assert.deepEqual(await (await get("api/public-releases")).json(), { releases: [{
+    source: "libxml2", target, version, publishedAt, distribution: "Ubuntu", releaseVersion: "20.04",
+    architecture: "amd64", cves: config.packages.libxml2.targets[target].targetCves,
+  }] });
+  bucket.entries.get("release-state/pilot.json").value = published;
+  assert.equal((await get("api/public-releases")).status, 503);
+  directory(true, manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256);
   assert.deepEqual(await kits(), []);
   const media = (await (await get("api/media?render=1")).json()).candidates;
   assert.ok(media.every(item => !item.captions));
