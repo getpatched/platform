@@ -59,6 +59,7 @@ class RecipeDirectory(unittest.TestCase):
         self.assertEqual(len(by_key), len(rows))
         self.assertGreaterEqual(len({row["source"] for row in rows}), 17)
         self.assertEqual(by_key["c-ares", "debian-trixie-amd64"]["state"], "retired")
+        self.assertEqual(by_key["imagemagick", "debian-trixie-amd64"]["state"], "retired")
         self.assertEqual(by_key["apache2", "debian-trixie-amd64"]["state"], "baseline")
         self.assertEqual(by_key["expat", "debian-bookworm-amd64"]["branch"], "getpatched/debian-bookworm")
         for row in rows:

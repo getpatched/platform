@@ -3707,6 +3707,7 @@ async function communityEvidence(env, view = "community") {
   if (!data) return json({ error: "directory unavailable" }, 503);
   const policy = await loadPlatformPolicy(env);
   const releases = [];
+  let sponsorComplete = true;
   const now = Date.now();
   for (const [id, profile] of Object.entries(catalogue.targets)) {
     const target = repositoryTarget(profile.codename, profile.architecture);
@@ -3715,6 +3716,8 @@ async function communityEvidence(env, view = "community") {
     if (!observations.length) continue;
     for (const channel of publicOnly ? ["public"] : ["public", "early"]) {
       const checks = observations.filter(c => c.listed === (channel === "public"));
+      const sponsor = channel === "early" && checks.some(c =>
+        policy.packages[c.source].targets[id].releaseAccess.policy === "sponsor-first");
       // An all-negative observation can predate the first public build on this target.
       if (!checks.length && !inventory) continue;
       const key = repositoryCurrentKey(channel, target);
@@ -3722,12 +3725,14 @@ async function communityEvidence(env, view = "community") {
       if (!pointer && !checks.length) continue;
       if (!pointer?.etag || pointer.record.inventory_pending) {
         if (inventory) throw Error("Public inventory is changing");
+        if (sponsor) sponsorComplete = false;
         continue;
       }
       const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, pointer.record.id)))?.record;
       if (!snapshot || snapshot.id !== pointer.record.id || snapshot.channel !== channel ||
           (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) {
         if (inventory) throw Error("Public snapshot unavailable");
+        if (sponsor) sponsorComplete = false;
         continue;
       }
       const inRelease = snapshot.files.find(f => f.path === "dists/" + target.suite + "/InRelease");
@@ -3735,10 +3740,16 @@ async function communityEvidence(env, view = "community") {
         if (inventory) throw Error("Directory refresh pending");
         continue;
       }
-      if (channel === "early" && !(await activeSnapshotHealth(env, channel, snapshot.id, target.suite, target.architecture))?.healthy) continue;
+      if (channel === "early" && !(await activeSnapshotHealth(env, channel, snapshot.id, target.suite, target.architecture))?.healthy) {
+        if (sponsor) sponsorComplete = false;
+        continue;
+      }
       const matches = [];
+      let mirroredPublic = 0;
       for (const releaseId of snapshot.release_ids) {
         const record = (await readRecord(env.RELEASES, stateKey(releaseId)))?.record;
+        // Early indexes also mirror public builds. Only exclusive builds need early evidence.
+        if (sponsor && record?.id === releaseId && record.state === "public" && record.target_id === id) mirroredPublic++;
         if (!record || record.id !== releaseId || record.release_checks_passed !== true ||
             record.state !== (channel === "public" ? "public" : "sponsor-period") ||
             record.target_id !== id || !/^[0-9a-f]{40}$/.test(record.source_commit) ||
@@ -3789,6 +3800,7 @@ async function communityEvidence(env, view = "community") {
       }
       const unchanged = (await readRecord(env.RELEASES, key))?.etag === pointer.etag;
       if (inventory && (!unchanged || matches.length !== snapshot.release_ids.length)) throw Error("Incomplete snapshot");
+      if (sponsor && (!unchanged || matches.length + mirroredPublic !== snapshot.release_ids.length)) sponsorComplete = false;
       if (unchanged) releases.push(...matches);
     }
   }
@@ -3799,7 +3811,7 @@ async function communityEvidence(env, view = "community") {
       .map(c => ({ ...c, cves: policy.packages[c.source].targets[c.target].targetCves }));
     return { catalogue, releases, missing };
   }
-  return json({ releases });
+  return json({ releases, sponsorComplete });
 }
 
 // Use the same signed-index and active-snapshot join as the public media pages.
