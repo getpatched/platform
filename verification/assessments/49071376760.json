@@ -1,0 +1,48 @@
+{
+  "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+  "decision": "clear",
+  "evidenceSha256": "f34ab8289ba78c2d5011f958a051d3cd5e347e23790e46e394f79eecfc947dc8",
+  "observation": {
+    "after": [],
+    "before": [],
+    "binaries": {
+      "libarchive-tools": {
+        "architecture": "amd64",
+        "sha256": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4"
+      },
+      "libarchive13": {
+        "architecture": "amd64",
+        "sha256": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "review": {
+      "artifact": 16658438218,
+      "baseVersion": "3.4.0-2ubuntu1.5",
+      "checkedCves": [
+        "CVE-2026-4111"
+      ],
+      "commit": "fcce1fb247d1d15f30d90aee49f7caefdabdc7bd",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "c28af7bc479260c9147b56b70216f3fead4f3aeeb5e7358e09b25449357a9d48",
+        "0efbd115dbd3912108e7cf7f9286cdf50de4c4e223b5d893ac5c0c2b932ed2c3"
+      ],
+      "run": 49071376760,
+      "sha256": "cf987f28b687cf89dbcef5e74a20c823cf10f5c4bfda4df8bf02762f61b866f6",
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2026-4111": [
+        "libarchive13",
+        "libarchive-tools"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14"
+}

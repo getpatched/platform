@@ -1,0 +1,64 @@
+{
+  "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
+  "decision": "reconciled",
+  "evidenceSha256": "152c90e998e17ddc82da687142ec3f1093686cec70efeec9af6b4b934ce7918a",
+  "observation": {
+    "after": [
+      [
+        "libtiff-tools",
+        "CVE-2025-61144"
+      ],
+      [
+        "libtiff6",
+        "CVE-2025-61144"
+      ]
+    ],
+    "before": [
+      [
+        "libtiff-tools",
+        "CVE-2025-61144"
+      ],
+      [
+        "libtiff6",
+        "CVE-2025-61144"
+      ]
+    ],
+    "binaries": {
+      "libtiff-tools": {
+        "architecture": "amd64",
+        "sha256": "fc32eff22f47c221cc2a417887dbc28ecba18c66748bad933a07bb4b1d913c25"
+      },
+      "libtiff6": {
+        "architecture": "amd64",
+        "sha256": "0312a8dd33900953460aa6e82210ac9145a0cf810888147c3c049df7f5674cad"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "review": {
+      "artifact": 16662508284,
+      "baseVersion": "4.5.0-6+deb12u5",
+      "checkedCves": [
+        "CVE-2025-61144"
+      ],
+      "commit": "ea3b6a4d6cd41f670d9326a528bfecfccf567237",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3"
+      ],
+      "run": 49081658157,
+      "sha256": "6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598",
+      "source": "tiff",
+      "target": "debian-bookworm-amd64",
+      "version": "4.5.0-6+deb12u5+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2025-61144": [
+        "libtiff-tools"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14"
+}

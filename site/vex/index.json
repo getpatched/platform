@@ -1,0 +1,923 @@
+{
+  "schemaVersion": 1,
+  "targets": [
+    {
+      "artifact": 16658467506,
+      "assessmentSha256": "2fd1c70c08e97ab984fc16ed7b6aaf8597527c583b6139180943fe541b39768f",
+      "baseVersion": "1.0.7-6ubuntu0.1",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "brotli": {
+          "architecture": "amd64",
+          "sha256": "f921a36c98aa015d3d92b6c21a51c0a75ebf8a54079656fc88257ff423d65c2c"
+        },
+        "libbrotli-dev": {
+          "architecture": "amd64",
+          "sha256": "be358ba0fb6056d46b6bc24934bd457e134ba7f4e2d6942e223a794a6454ae2f"
+        },
+        "libbrotli1": {
+          "architecture": "amd64",
+          "sha256": "28afa8ce40265b77ab66e4be8811115714a3db14b958ec28f29220bbbca068e8"
+        },
+        "python3-brotli": {
+          "architecture": "amd64",
+          "sha256": "5bb38284707387878b129ba621872eecd6c419bf7da7d70a490a3e600041957e"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-111497"
+      ],
+      "commit": "2c44ab25d986c140d8bf3ec81023fd22606aec39",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "44209e642d901a6d7a554cd12743bd88614f5574754c54a7f9b9ea13a721d87a"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071872235,
+      "sha256": "cfcc5418b49f930d5118ea7e566b9f1ac4bab08ee35946f95a3d9955306af511",
+      "source": "brotli",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.0.7-6ubuntu0.1+getpatched1",
+      "vexSha256": "ef10a8fc4f81786d405d11039e1c899b9a6c1a70e662ce95c9e15a49d62207ec"
+    },
+    {
+      "artifact": 16657699011,
+      "assessmentSha256": "7feb92f03638b2859835c2ce9c76ef24e94b0be7d63af132a0aa7adc7e084df4",
+      "baseVersion": "1.15.0-1ubuntu0.5",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "libc-ares-dev": {
+          "architecture": "amd64",
+          "sha256": "1bca4e280b0c908029450d01b219e359d1611f930bdc26056cd0c5eed8bbff77"
+        },
+        "libc-ares2": {
+          "architecture": "amd64",
+          "sha256": "2259f8a836dd8ec6e1e0a483509f6ed18d63d59a1915f32caa86642624fc6f5a"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-69184"
+      ],
+      "commit": "6b7d3f17faf8a555c0fa00a84ceef4b7f6dd0d78",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "6bc711a379a0dc567551da0f3a98dce7f73c969dbc56af179c71376ca384e1e4"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071867690,
+      "sha256": "2dccf9116c431fcd6e4096c8b23ee517c43501a3b02dfa08e2a38221be4a24cd",
+      "source": "c-ares",
+      "target": "ubuntu-focal-amd64",
+      "version": "1.15.0-1ubuntu0.5+getpatched1",
+      "vexSha256": "58d08972cacb4ed62baec7af6fccc2f14c2fc581a1f4ab3c32512cd47b54e89e"
+    },
+    {
+      "artifact": 16658438218,
+      "assessmentSha256": "0d1331b5323e87732199866f23a9ad440921ab35eecb853b615dbef571058b12",
+      "baseVersion": "3.4.0-2ubuntu1.5",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "libarchive-tools": {
+          "architecture": "amd64",
+          "sha256": "25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4"
+        },
+        "libarchive13": {
+          "architecture": "amd64",
+          "sha256": "f71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-4111"
+      ],
+      "commit": "fcce1fb247d1d15f30d90aee49f7caefdabdc7bd",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "c28af7bc479260c9147b56b70216f3fead4f3aeeb5e7358e09b25449357a9d48",
+        "0efbd115dbd3912108e7cf7f9286cdf50de4c4e223b5d893ac5c0c2b932ed2c3"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071376760,
+      "sha256": "cf987f28b687cf89dbcef5e74a20c823cf10f5c4bfda4df8bf02762f61b866f6",
+      "source": "libarchive",
+      "target": "ubuntu-focal-amd64",
+      "version": "3.4.0-2ubuntu1.5+getpatched1",
+      "vexSha256": "03b331382c40b1f80f3c5a97635c7d6ac313e0924e95569f85946d60d3c15ae4"
+    },
+    {
+      "artifact": 16657769039,
+      "assessmentSha256": "c9d87bfa1a33896bd6bd782ba177c2343757dee90021e7a872db9e22bc346366",
+      "baseVersion": "0.28.4+dfsg.1-2ubuntu0.1",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "libgit2-28": {
+          "architecture": "amd64",
+          "sha256": "a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320"
+        },
+        "libgit2-dev": {
+          "architecture": "amd64",
+          "sha256": "85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-53584",
+        "CVE-2026-53585",
+        "CVE-2026-53586"
+      ],
+      "commit": "56c79275aad6f5435f3d25d01303458adfc41936",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "68fac34287ea839bf425864959c8a19a2b874c79a04af33ee51c5d1f2c31d216",
+        "2063f9e1442d693a738acffa7ac9a491daa71b2f2fd322e18e96954c24dcac0c",
+        "58d26adfe51215153e369416241dcfcfd100da1c52b9a9c71b0e65b0f23ee677"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071095964,
+      "sha256": "d36ac2dd7ae2f36a20775ba420e8e54edba740c5be81297dd89b41e822f3b998",
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
+      "vexSha256": "836bb1bd56a4f20a0bdbbcc0be3b04a5519397b7f065e48cf6871cba32e6bed3"
+    },
+    {
+      "artifact": 16658184013,
+      "assessmentSha256": "5f435c7dd1703b01f890059d7e8cac8b62d6f19b2433ccf3c072d3c7eae11332",
+      "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
+      "basis": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained.",
+      "binaries": {
+        "libgit2-1.1": {
+          "architecture": "amd64",
+          "sha256": "2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23"
+        },
+        "libgit2-dev": {
+          "architecture": "amd64",
+          "sha256": "a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-53584",
+        "CVE-2026-53585",
+        "CVE-2026-53586"
+      ],
+      "commit": "987e15c041f08c444ad48683d2ca45a1a4a971c7",
+      "conclusion": "success",
+      "decision": "reconciled",
+      "level": "security-verified",
+      "patches": [
+        "c1b7d2ba4829ed3d4e611057f1bc3a738dfab38ef9bfab63f6d42de948ceb78f",
+        "9eeb848206ad722884f4ec71389a7fc95eae77a9b2c1ffe4f74e90ab91507414",
+        "94e8fb4eea04e5a22cf544f94679d3628168780094100b7c08373a56619c25a1"
+      ],
+      "rawAfter": [
+        [
+          "libgit2-1.1",
+          "CVE-2026-53584"
+        ],
+        [
+          "libgit2-1.1",
+          "CVE-2026-53585"
+        ],
+        [
+          "libgit2-1.1",
+          "CVE-2026-53586"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-53584"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-53585"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-53586"
+        ]
+      ],
+      "rawBefore": [
+        [
+          "libgit2-1.1",
+          "CVE-2026-53584"
+        ],
+        [
+          "libgit2-1.1",
+          "CVE-2026-53585"
+        ],
+        [
+          "libgit2-1.1",
+          "CVE-2026-53586"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-53584"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-53585"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-53586"
+        ]
+      ],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071372995,
+      "sha256": "a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28",
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
+      "vexSha256": "76ebe5cb8a1c83bf663c27bc1be2ac6c8d115f840b8dd4295c1e8193a99ee497"
+    },
+    {
+      "artifact": 16658129829,
+      "assessmentSha256": "0c77702a3497aab24f7ee6f532462007391b686b809f2ecda378a1f86bc4d18c",
+      "baseVersion": "2.9.10+dfsg-5ubuntu0.20.04.10",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "libxml2": {
+          "architecture": "amd64",
+          "sha256": "3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610"
+        },
+        "libxml2-utils": {
+          "architecture": "amd64",
+          "sha256": "085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034"
+        }
+      },
+      "checkedCves": [
+        "CVE-2025-49794",
+        "CVE-2025-49796"
+      ],
+      "commit": "1b0552658155570df4cb7a42c6f91d1acbca5ec8",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "4ad0454ea7c0dcab6de5519b84ef49d84b849924c7717a215481a0f9f7632f73"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071845398,
+      "sha256": "5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66",
+      "source": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
+      "vexSha256": "5d1b9858b942fd6e8dd66792b27c5c6a8446655c03fbaf2f3d2ea99a504fc0e9"
+    },
+    {
+      "artifact": 16673120288,
+      "assessmentSha256": "d12f84667c3771ddf73097598b9bfd5bad2fe778922f481db073afc8b9d3505c",
+      "baseVersion": "22.12.0-2+deb12u3",
+      "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
+      "binaries": {
+        "gir1.2-poppler-0.18": {
+          "architecture": "amd64",
+          "sha256": "c91b181439cb5db2b286239751ed79ac143fa99030b657555be4e0f8309eae57"
+        },
+        "libpoppler-cpp-dev": {
+          "architecture": "amd64",
+          "sha256": "672378cdeddc53139e81f442aa60e28e0705e2952074989eee801cac9444b0f5"
+        },
+        "libpoppler-cpp0v5": {
+          "architecture": "amd64",
+          "sha256": "05d38aa007ae4fc7d635b5898fce2d9f02dcaf7e98835c80e380fa3e49acee42"
+        },
+        "libpoppler-dev": {
+          "architecture": "amd64",
+          "sha256": "3bb00123af44de033915187632d75d504daba58bc5afbbca476e68244be155b6"
+        },
+        "libpoppler-glib-dev": {
+          "architecture": "amd64",
+          "sha256": "93491d177efae1f6f64ce09b34fb632861a1bf8ee2d496d2236f11e1cbd3ce8d"
+        },
+        "libpoppler-glib-doc": {
+          "architecture": "all",
+          "sha256": "7ed51e68aa27e8b9c1e45ebebb60d88aa98d217891252e228ab907a2fa826dae"
+        },
+        "libpoppler-glib8": {
+          "architecture": "amd64",
+          "sha256": "6893704084d97ced5fe0a1e6b7d068d6823ad37cb5fec4f58b9f27436a690c2d"
+        },
+        "libpoppler-private-dev": {
+          "architecture": "amd64",
+          "sha256": "36887854b66b7686100e5301f79fc3c898e02ea8c2f60ea17a871c0e18121a51"
+        },
+        "libpoppler-qt5-1": {
+          "architecture": "amd64",
+          "sha256": "d71304c2d208b2d4e6d5ab6f06dd12c366d5a9db47ef44b0b31f57ac67e51200"
+        },
+        "libpoppler-qt5-dev": {
+          "architecture": "amd64",
+          "sha256": "a755a8d0b9ac49928befcf3b49acdbcee633aeb375ae7c5fb7fffac0dd16ddf1"
+        },
+        "libpoppler-qt6-3": {
+          "architecture": "amd64",
+          "sha256": "085928aabd0db9183d24acd9b8ce895a39883bc50b4507b7fb88cc3fe6842320"
+        },
+        "libpoppler-qt6-dev": {
+          "architecture": "amd64",
+          "sha256": "be0946780b30cf2c02ceab57d9e76a5f0ea7c106dc31acf201a611b57cf45d6f"
+        },
+        "libpoppler126": {
+          "architecture": "amd64",
+          "sha256": "8f258c0d9b992e30cf2f8046b50742a4dfbafc521a9eeeef7d1549f7ac38950b"
+        },
+        "poppler-utils": {
+          "architecture": "amd64",
+          "sha256": "ec9be510950b6fa26c2d6a78e81238e6c13436042452cfc4834bd983d123131f"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-107705"
+      ],
+      "commit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+      "conclusion": "success",
+      "decision": "reconciled",
+      "level": "security-verified",
+      "patches": [
+        "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
+      ],
+      "rawAfter": [
+        [
+          "gir1.2-poppler-0.18",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp0v5",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-doc",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib8",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-private-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-1",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-3",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler126",
+          "CVE-2026-107705"
+        ],
+        [
+          "poppler-utils",
+          "CVE-2026-107705"
+        ]
+      ],
+      "rawBefore": [
+        [
+          "gir1.2-poppler-0.18",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp0v5",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-doc",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib8",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-private-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-1",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-3",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler126",
+          "CVE-2026-107705"
+        ],
+        [
+          "poppler-utils",
+          "CVE-2026-107705"
+        ]
+      ],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49104520706,
+      "sha256": "47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21",
+      "source": "poppler",
+      "target": "debian-bookworm-amd64",
+      "version": "22.12.0-2+deb12u3+getpatched1",
+      "vexSha256": "be56bfe480b93363997470b2c527dbe0d20c675a5277f0c0707dcc4d1e598d75"
+    },
+    {
+      "artifact": 16673061964,
+      "assessmentSha256": "c6e292cd72cd57b09baacfaa91c9c5b2ecc763c9c8b131a0fa3f15771524f391",
+      "baseVersion": "25.03.0-5+deb13u4",
+      "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
+      "binaries": {
+        "gir1.2-poppler-0.18": {
+          "architecture": "amd64",
+          "sha256": "59f16f56952103dc11a9b3b073e5350915684600c2b98cfb37a2ee1ef54e7ced"
+        },
+        "libpoppler-cpp-dev": {
+          "architecture": "amd64",
+          "sha256": "8f63ef2f21a010e8fe5f5600d165a00b0e1a037f1acc0c65c3666877f569a1ee"
+        },
+        "libpoppler-cpp2": {
+          "architecture": "amd64",
+          "sha256": "7ebf536015965849c6f3f3210c035c3093dd5b0c97eae5bb0b20452bb0ccef6f"
+        },
+        "libpoppler-dev": {
+          "architecture": "amd64",
+          "sha256": "ec66cba1147784b57bfb956250807fffac7184ec3aa379120d4d696d87a83426"
+        },
+        "libpoppler-glib-dev": {
+          "architecture": "amd64",
+          "sha256": "04ad53510b28ba35799a12630377b1beb4e13c4bc37071f9ba29bfc32940310c"
+        },
+        "libpoppler-glib-doc": {
+          "architecture": "all",
+          "sha256": "c3c2ed939edba6e4f03ab29b5f38c188c9555178bbb690eb88b77ef15d8f37dd"
+        },
+        "libpoppler-glib8t64": {
+          "architecture": "amd64",
+          "sha256": "1c225be4f6a7a44eeb3a7f578e097345d5ea0c1456980fbdc5ae5c2b94bfc20f"
+        },
+        "libpoppler-private-dev": {
+          "architecture": "amd64",
+          "sha256": "3a0364a73f9f41945bc2c5144577bd7016c491ff3bf752c2cf46fa1b8fdd34a7"
+        },
+        "libpoppler-qt5-1t64": {
+          "architecture": "amd64",
+          "sha256": "0ffe1af350a46b2a44472a4b2b7edee60e5a5b0409e2373acc88f9ef9fcce269"
+        },
+        "libpoppler-qt5-dev": {
+          "architecture": "amd64",
+          "sha256": "3ff14e78b1ba973c88d79a0529dda61fb7676b66316c3a78da756a96448b7c58"
+        },
+        "libpoppler-qt6-3t64": {
+          "architecture": "amd64",
+          "sha256": "18ea77cc261150a299652baef39730e5a347455b4e60154e0ce113532ebb632e"
+        },
+        "libpoppler-qt6-dev": {
+          "architecture": "amd64",
+          "sha256": "01901f98544797f605a25a731f7e53fc96c44176c8890dfc9a5c6c8901e26508"
+        },
+        "libpoppler147": {
+          "architecture": "amd64",
+          "sha256": "2129ff30be9df5a95cea5e3b84e31d2ad301143a61a4b8c1391d19d519a3b287"
+        },
+        "poppler-utils": {
+          "architecture": "amd64",
+          "sha256": "901f65be9a9d0067a2980e7fdff9a8aa753281bee49f6d5707ebd500eb3fbc56"
+        }
+      },
+      "checkedCves": [
+        "CVE-2026-107705"
+      ],
+      "commit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+      "conclusion": "success",
+      "decision": "reconciled",
+      "level": "security-verified",
+      "patches": [
+        "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
+      ],
+      "rawAfter": [
+        [
+          "gir1.2-poppler-0.18",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp2",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-doc",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib8t64",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-private-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-1t64",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-3t64",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler147",
+          "CVE-2026-107705"
+        ],
+        [
+          "poppler-utils",
+          "CVE-2026-107705"
+        ]
+      ],
+      "rawBefore": [
+        [
+          "gir1.2-poppler-0.18",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-cpp2",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib-doc",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-glib8t64",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-private-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-1t64",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt5-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-3t64",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler-qt6-dev",
+          "CVE-2026-107705"
+        ],
+        [
+          "libpoppler147",
+          "CVE-2026-107705"
+        ],
+        [
+          "poppler-utils",
+          "CVE-2026-107705"
+        ]
+      ],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49104513972,
+      "sha256": "452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2",
+      "source": "poppler",
+      "target": "debian-trixie-amd64",
+      "version": "25.03.0-5+deb13u4+getpatched1",
+      "vexSha256": "ac7d95a32aef17335c1bbee1c73ecf26747bd8c55744d09215310a69296f761b"
+    },
+    {
+      "artifact": 16659590499,
+      "assessmentSha256": "6015bdbac1aceb407e747603f2af95baddd8478c806c55b316de395a4cfc825e",
+      "baseVersion": "0.86.1-0ubuntu1.7",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "gir1.2-poppler-0.18": {
+          "architecture": "amd64",
+          "sha256": "08902abc23f102f3bb13a48b295390b29f4fe7c5c9344bb4de1ea8b02da84b74"
+        },
+        "libpoppler-cpp-dev": {
+          "architecture": "amd64",
+          "sha256": "0a39cb32bee3747cdf09f9862657c616fe8aafd0d893ecd03e17dbb59ec7e7f1"
+        },
+        "libpoppler-cpp0v5": {
+          "architecture": "amd64",
+          "sha256": "1cd56aa1401f7adf91d7a775b3e7767ef4e3a66bec587af9de48c5aa4607a62b"
+        },
+        "libpoppler-dev": {
+          "architecture": "amd64",
+          "sha256": "71cb54080733274f2ef762d60f70c05e20660720c3a189c42a770e714200ee8c"
+        },
+        "libpoppler-glib-dev": {
+          "architecture": "amd64",
+          "sha256": "34cc9e0666577e43da55139f9ca13c0ad3e0cf3232a663c87d0b640bbf0cc98d"
+        },
+        "libpoppler-glib-doc": {
+          "architecture": "all",
+          "sha256": "83f9e06b23f01ea7ef65517320e7f08bd5518d9514e50c2317c76d569504a10f"
+        },
+        "libpoppler-glib8": {
+          "architecture": "amd64",
+          "sha256": "5de5188be85561fe4560a0a2947308048afe8c915b4abc4e12cf469149899331"
+        },
+        "libpoppler-private-dev": {
+          "architecture": "amd64",
+          "sha256": "9b46d7e2b6045f7ab26815cb959131bc31f994391f619a45966144e3dde3d79f"
+        },
+        "libpoppler-qt5-1": {
+          "architecture": "amd64",
+          "sha256": "f24b3cb3a57ff3881de4acee3be729b0615757f0ccd971570752be7c33701755"
+        },
+        "libpoppler-qt5-dev": {
+          "architecture": "amd64",
+          "sha256": "353ea9605c2b41b3ea30e740c80fb2d471a9b9c50717cc7dfc1f4893ad62f68c"
+        },
+        "libpoppler97": {
+          "architecture": "amd64",
+          "sha256": "6fb38cc3bb99bd4f682583158d2e3021903c78c4f12088c0f40c9482671c8d57"
+        },
+        "poppler-utils": {
+          "architecture": "amd64",
+          "sha256": "536b0f63a28792f0097fa238e85a7dd04dca3fbe551c63342c7fbc865ec38022"
+        }
+      },
+      "checkedCves": [
+        "CVE-2025-52885"
+      ],
+      "commit": "d525116497dbc48961015a776cf3ff98ea819f15",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "2488d5d4b331a37d07ca60e2c0ccc7a6e4f3272cd7052ff00d4ba4462d9e1b72"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071849521,
+      "sha256": "aeaf4a8fcbb0d5cb2b0980cd09d0fcf566d8a9f108aff6f1923da079b0ef5edd",
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1",
+      "vexSha256": "c7a072f472fd6b9e4f4c257bac5a23f60372d13a92df0e1fff902f1bdbfd3c5d"
+    },
+    {
+      "artifact": 16662508284,
+      "assessmentSha256": "405daa3838ad922c8a592441473fbf1378eb1a7c791667f4c399d91b5256d289",
+      "baseVersion": "4.5.0-6+deb12u5",
+      "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
+      "binaries": {
+        "libtiff-tools": {
+          "architecture": "amd64",
+          "sha256": "fc32eff22f47c221cc2a417887dbc28ecba18c66748bad933a07bb4b1d913c25"
+        },
+        "libtiff6": {
+          "architecture": "amd64",
+          "sha256": "0312a8dd33900953460aa6e82210ac9145a0cf810888147c3c049df7f5674cad"
+        }
+      },
+      "checkedCves": [
+        "CVE-2025-61144"
+      ],
+      "commit": "ea3b6a4d6cd41f670d9326a528bfecfccf567237",
+      "conclusion": "success",
+      "decision": "reconciled",
+      "level": "security-verified",
+      "patches": [
+        "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3"
+      ],
+      "rawAfter": [
+        [
+          "libtiff-tools",
+          "CVE-2025-61144"
+        ],
+        [
+          "libtiff6",
+          "CVE-2025-61144"
+        ]
+      ],
+      "rawBefore": [
+        [
+          "libtiff-tools",
+          "CVE-2025-61144"
+        ],
+        [
+          "libtiff6",
+          "CVE-2025-61144"
+        ]
+      ],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49081658157,
+      "sha256": "6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598",
+      "source": "tiff",
+      "target": "debian-bookworm-amd64",
+      "version": "4.5.0-6+deb12u5+getpatched1",
+      "vexSha256": "05c57c77a4a0fb90c2476fb761d774ad38d5b06718a6f3e73bfc62f2dd719dde"
+    },
+    {
+      "artifact": 16658478265,
+      "assessmentSha256": "77eb6f1cff1089d9e5afb7996efe21f82d97a97793a33a863e9acf1dbe4657e3",
+      "baseVersion": "4.7.0-3+deb13u3",
+      "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
+      "binaries": {
+        "libtiff-tools": {
+          "architecture": "amd64",
+          "sha256": "096b55380bf4c4c2e40712358a0bd950d93d6ce03c606302ca96228871385a40"
+        },
+        "libtiff6": {
+          "architecture": "amd64",
+          "sha256": "37cb20fbb8b8bb60bd2a43d8257359ea91d2c6af42b863b398a969c2528fff75"
+        }
+      },
+      "checkedCves": [
+        "CVE-2025-61144",
+        "CVE-2026-52490"
+      ],
+      "commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+      "conclusion": "success",
+      "decision": "reconciled",
+      "level": "security-verified",
+      "patches": [
+        "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+        "92ee9a37eff6d6366627a3a2939824f10d2c539aba2964ef777b5fd061d93926"
+      ],
+      "rawAfter": [
+        [
+          "libtiff-tools",
+          "CVE-2025-61144"
+        ],
+        [
+          "libtiff-tools",
+          "CVE-2026-52490"
+        ],
+        [
+          "libtiff6",
+          "CVE-2025-61144"
+        ],
+        [
+          "libtiff6",
+          "CVE-2026-52490"
+        ]
+      ],
+      "rawBefore": [
+        [
+          "libtiff-tools",
+          "CVE-2025-61144"
+        ],
+        [
+          "libtiff-tools",
+          "CVE-2026-52490"
+        ],
+        [
+          "libtiff6",
+          "CVE-2025-61144"
+        ],
+        [
+          "libtiff6",
+          "CVE-2026-52490"
+        ]
+      ],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071861821,
+      "sha256": "069e68c385c9981f7df0cc44627aef3fa5903fe4ce56951e5705bddee2dd4a03",
+      "source": "tiff",
+      "target": "debian-trixie-amd64",
+      "version": "4.7.0-3+deb13u3+getpatched3",
+      "vexSha256": "29b6f6d54bccd186d6044fd5bd917c5a890ae1d3c71a31fd774c5a295056bc33"
+    },
+    {
+      "artifact": 16658736178,
+      "assessmentSha256": "375f20bd4f0082f8516573a782f0dd0acc803d69d5b89eab856e83e1d7d109d9",
+      "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+      "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+      "binaries": {
+        "libtiff-tools": {
+          "architecture": "amd64",
+          "sha256": "39720cbb61167ac421c9166cb0360f263d3f61714e10d65f96b08d73d6679553"
+        },
+        "libtiff5": {
+          "architecture": "amd64",
+          "sha256": "03bf0f146cccf3875c726e2d660a998f8a94a7950d865b2f43b48b259df53152"
+        }
+      },
+      "checkedCves": [
+        "CVE-2025-61144"
+      ],
+      "commit": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+      "conclusion": "success",
+      "decision": "clear",
+      "level": "security-verified",
+      "patches": [
+        "f669281532d1da467e40e9a31581b26450cdeedf63dc245b54f923a57ab2bfc2"
+      ],
+      "rawAfter": [],
+      "rawBefore": [],
+      "reviewBy": "2027-03-14",
+      "reviewed": "2026-12-14",
+      "run": 49071853680,
+      "sha256": "ca22dbf9d5855514bedafecc75cafd5a41a9dd2184586646ed928b126fe1e845",
+      "source": "tiff",
+      "target": "ubuntu-focal-amd64",
+      "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+      "vexSha256": "2df2fb89b18a790e94404e5be6ce2fe0dbf1902a0e2d6a77b8fd8cae9ea4f9f0"
+    }
+  ]
+}

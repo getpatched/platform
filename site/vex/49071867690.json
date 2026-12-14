@@ -1,0 +1,23 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071867690.json",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libc-ares2@1.15.0-1ubuntu0.5%2Bgetpatched1?arch=amd64&checksum=sha256%3A2259f8a836dd8ec6e1e0a483509f6ed18d63d59a1915f32caa86642624fc6f5a&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071867690 (archive SHA-256 2dccf9116c431fcd6e4096c8b23ee517c43501a3b02dfa08e2a38221be4a24cd). Recipe 6b7d3f17faf8a555c0fa00a84ceef4b7f6dd0d78. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-69184",
+        "name": "CVE-2026-69184"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

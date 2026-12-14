@@ -20,7 +20,8 @@ Finish unrelated targets. No release PR for that revision.
    through protected CI. Use a successful push on the configured source
    branch, [request verification only](package-requests.md#request-a-verification)
    and independently review all installed outcomes for the exact build.
-   Land reviewed pins, evidence, status and policy first. The exact commit,
+   Land reviewed pins, evidence, [scanner reconciliation and signed OpenVEX](scanner-assessments.md),
+   status and policy first. Check the deployed document before requesting a tag. The exact commit,
    version and target must have a security-verified record backed by the
    successful run, reviewed attempt and unexpired artifact digest. Check
    `STATUS.md` and `EVIDENCE.md` for separate deployment and sponsor holds.

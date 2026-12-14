@@ -1,0 +1,23 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49104513972.json",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/debian/libpoppler147@25.03.0-5%2Bdeb13u4%2Bgetpatched1?arch=amd64&checksum=sha256%3A2129ff30be9df5a95cea5e3b84e31d2ad301143a61a4b8c1391d19d519a3b287&distro=trixie"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages. Evidence https://github.com/getpatched/platform/actions/runs/49104513972 (archive SHA-256 452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2). Recipe d8f758d90cc4359c961eb1d515b09991d80f64ec. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-107705",
+        "name": "CVE-2026-107705"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

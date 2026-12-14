@@ -95,6 +95,34 @@ class MaintenanceHandoff(unittest.TestCase):
         self.assertIn("No usable advisory feed", result["text"])
         self.assertIn("Verification hold", result["text"])
 
+    def test_scanner_evidence_drift_routes_to_the_existing_issue(self):
+        first = self.decision(assessmentGap="expiry")
+        self.assertTrue(first["active"])
+        self.assertIn("review deadline", first["text"])
+        issue = self.issue(first)
+        self.assertEqual("skip", plan("sample", first, [issue], 2)[0])
+        changed = self.decision(assessmentGap="assets")
+        self.assertIn("immutable", changed["text"])
+        self.assertIn("Investigation needed", changed["text"])
+        self.assertEqual("update", plan("sample", changed, [issue], 3)[0])
+
+    def test_daily_inventory_requires_exact_identity_and_timely_reviews(self):
+        from datetime import date
+        from maintenance import assessment_gap
+        row = dict(source="sample", target="debian-trixie-amd64", version="1+getpatched1", commit="a"*40)
+        item = dict(row, reviewBy="2027-01-31")
+        status = dict(verificationGap=None, state="recipe")
+        def gap(items, today=date(2027, 1, 1), **signals):
+            return assessment_gap(row, dict(status, **signals), items, today)
+        self.assertIsNone(gap([item]))
+        self.assertEqual("expiry", gap([item], date(2027, 1, 25)))
+        self.assertEqual("signature", gap(None))
+        self.assertEqual("assets", gap([dict(item, problem="assets")]))
+        self.assertEqual("vendor", gap([item], vendorReview=[PATCH]))
+        self.assertEqual("review", gap([dict(item, commit="c"*40)]))
+        self.assertIsNone(gap(None, state="baseline"))
+        self.assertIsNone(gap(None, verificationGap="missing"))
+
     def test_pro_only_coverage_requires_investigation_without_reporting_a_feed_outage(self):
         from unittest.mock import patch
         from maintenance import assess

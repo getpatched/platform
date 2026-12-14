@@ -1,0 +1,208 @@
+{
+  "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
+  "decision": "reconciled",
+  "evidenceSha256": "c17ac4564a5c60e853c1f6585cea1c1717322ff3167a45812a37466e8734c265",
+  "observation": {
+    "after": [
+      [
+        "gir1.2-poppler-0.18",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-cpp-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-cpp0v5",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-glib-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-glib-doc",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-glib8",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-private-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt5-1",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt5-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt6-3",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt6-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler126",
+        "CVE-2026-107705"
+      ],
+      [
+        "poppler-utils",
+        "CVE-2026-107705"
+      ]
+    ],
+    "before": [
+      [
+        "gir1.2-poppler-0.18",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-cpp-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-cpp0v5",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-glib-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-glib-doc",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-glib8",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-private-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt5-1",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt5-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt6-3",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler-qt6-dev",
+        "CVE-2026-107705"
+      ],
+      [
+        "libpoppler126",
+        "CVE-2026-107705"
+      ],
+      [
+        "poppler-utils",
+        "CVE-2026-107705"
+      ]
+    ],
+    "binaries": {
+      "gir1.2-poppler-0.18": {
+        "architecture": "amd64",
+        "sha256": "c91b181439cb5db2b286239751ed79ac143fa99030b657555be4e0f8309eae57"
+      },
+      "libpoppler-cpp-dev": {
+        "architecture": "amd64",
+        "sha256": "672378cdeddc53139e81f442aa60e28e0705e2952074989eee801cac9444b0f5"
+      },
+      "libpoppler-cpp0v5": {
+        "architecture": "amd64",
+        "sha256": "05d38aa007ae4fc7d635b5898fce2d9f02dcaf7e98835c80e380fa3e49acee42"
+      },
+      "libpoppler-dev": {
+        "architecture": "amd64",
+        "sha256": "3bb00123af44de033915187632d75d504daba58bc5afbbca476e68244be155b6"
+      },
+      "libpoppler-glib-dev": {
+        "architecture": "amd64",
+        "sha256": "93491d177efae1f6f64ce09b34fb632861a1bf8ee2d496d2236f11e1cbd3ce8d"
+      },
+      "libpoppler-glib-doc": {
+        "architecture": "all",
+        "sha256": "7ed51e68aa27e8b9c1e45ebebb60d88aa98d217891252e228ab907a2fa826dae"
+      },
+      "libpoppler-glib8": {
+        "architecture": "amd64",
+        "sha256": "6893704084d97ced5fe0a1e6b7d068d6823ad37cb5fec4f58b9f27436a690c2d"
+      },
+      "libpoppler-private-dev": {
+        "architecture": "amd64",
+        "sha256": "36887854b66b7686100e5301f79fc3c898e02ea8c2f60ea17a871c0e18121a51"
+      },
+      "libpoppler-qt5-1": {
+        "architecture": "amd64",
+        "sha256": "d71304c2d208b2d4e6d5ab6f06dd12c366d5a9db47ef44b0b31f57ac67e51200"
+      },
+      "libpoppler-qt5-dev": {
+        "architecture": "amd64",
+        "sha256": "a755a8d0b9ac49928befcf3b49acdbcee633aeb375ae7c5fb7fffac0dd16ddf1"
+      },
+      "libpoppler-qt6-3": {
+        "architecture": "amd64",
+        "sha256": "085928aabd0db9183d24acd9b8ce895a39883bc50b4507b7fb88cc3fe6842320"
+      },
+      "libpoppler-qt6-dev": {
+        "architecture": "amd64",
+        "sha256": "be0946780b30cf2c02ceab57d9e76a5f0ea7c106dc31acf201a611b57cf45d6f"
+      },
+      "libpoppler126": {
+        "architecture": "amd64",
+        "sha256": "8f258c0d9b992e30cf2f8046b50742a4dfbafc521a9eeeef7d1549f7ac38950b"
+      },
+      "poppler-utils": {
+        "architecture": "amd64",
+        "sha256": "ec9be510950b6fa26c2d6a78e81238e6c13436042452cfc4834bd983d123131f"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "review": {
+      "artifact": 16673120288,
+      "baseVersion": "22.12.0-2+deb12u3",
+      "checkedCves": [
+        "CVE-2026-107705"
+      ],
+      "commit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "4e5ddff2aebb279f96a33930e1540635025e476e1c975c012335534c998df7de"
+      ],
+      "run": 49104520706,
+      "sha256": "47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21",
+      "source": "poppler",
+      "target": "debian-bookworm-amd64",
+      "version": "22.12.0-2+deb12u3+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2026-107705": [
+        "libpoppler126"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14"
+}

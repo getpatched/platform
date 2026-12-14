@@ -1,0 +1,59 @@
+{
+  "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+  "decision": "clear",
+  "evidenceSha256": "5c72473ea3351757d57b4865bb818b74a35657fc404bd1453a48db80d3163c98",
+  "observation": {
+    "after": [],
+    "before": [],
+    "binaries": {
+      "libgit2-28": {
+        "architecture": "amd64",
+        "sha256": "a4b44bfb79a6bc987cd7a5c9ddc32c68c9accb0ec1a62604652c78cb77283320"
+      },
+      "libgit2-dev": {
+        "architecture": "amd64",
+        "sha256": "85369308274297783e3e5de049ab2dafd9e06d4df8eb214b9a376901a6f51cbe"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "review": {
+      "artifact": 16657769039,
+      "baseVersion": "0.28.4+dfsg.1-2ubuntu0.1",
+      "checkedCves": [
+        "CVE-2026-53584",
+        "CVE-2026-53585",
+        "CVE-2026-53586"
+      ],
+      "commit": "56c79275aad6f5435f3d25d01303458adfc41936",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "68fac34287ea839bf425864959c8a19a2b874c79a04af33ee51c5d1f2c31d216",
+        "2063f9e1442d693a738acffa7ac9a491daa71b2f2fd322e18e96954c24dcac0c",
+        "58d26adfe51215153e369416241dcfcfd100da1c52b9a9c71b0e65b0f23ee677"
+      ],
+      "run": 49071095964,
+      "sha256": "d36ac2dd7ae2f36a20775ba420e8e54edba740c5be81297dd89b41e822f3b998",
+      "source": "libgit2",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2026-53584": [
+        "libgit2-28",
+        "libgit2-dev"
+      ],
+      "CVE-2026-53585": [
+        "libgit2-28",
+        "libgit2-dev"
+      ],
+      "CVE-2026-53586": [
+        "libgit2-28",
+        "libgit2-dev"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14"
+}

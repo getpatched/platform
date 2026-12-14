@@ -1,0 +1,23 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071853680.json",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libtiff-tools@4.1.0%2Bgit191117-2ubuntu0.20.04.14%2Bgetpatched2?arch=amd64&checksum=sha256%3A39720cbb61167ac421c9166cb0360f263d3f61714e10d65f96b08d73d6679553&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071853680 (archive SHA-256 ca22dbf9d5855514bedafecc75cafd5a41a9dd2184586646ed928b126fe1e845). Recipe 274ab555ed19a9afe95bc93c30067a1b1e02c0f1. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2025-61144",
+        "name": "CVE-2025-61144"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

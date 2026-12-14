@@ -1,5 +1,13 @@
 # GetPatched implementation status
 
+## Scanner reconciliation · 14 December 2026 UTC
+
+[The reviewed assessments](docs/scanner-assessments.md) replace the historical
+Debian TIFF signing exclusion for the exact Bookworm and Trixie candidates.
+Both still require their own promotion, staging, signed indexes and client
+verification. Historical inventory counts below predate these promotions.
+The sponsor and Focal libpng holds continue.
+
 ## Public releases after delegated signing · 14 December 2026 UTC
 
 The [live catalogue](https://getpatched.dev/releases) and [directory refresh](https://github.com/getpatched/platform/actions/runs/49342025505)

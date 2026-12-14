@@ -13,6 +13,7 @@ from platform_policy import package_target_policy
 from recipe_handoff import github, SHA
 from verification_hold import ROOT, require_fresh_attempt
 from verification_status import OUTPUT, validate
+from assessment import review
 
 PLATFORM = "repos/getpatched/platform"
 POLICY_FILE = ROOT / "packages.json"
@@ -27,7 +28,7 @@ def encode(value):
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
 
 
-def readiness(policy, proof):
+def readiness(policy, proof, *, today=None):
     source, target, commit = (proof[k] for k in ("package", "target_id", "source_commit"))
     require_fresh_attempt(source, target, commit)
     config = package_target_policy(policy, source, target)
@@ -40,7 +41,9 @@ def readiness(policy, proof):
             and rows[0]["version"] == config["packageVersion"], "Missing exact independent verification")
     raw_policy = POLICY_FILE.read_bytes()
     require(json.loads(raw_policy) == policy, "Release policy differs from checkout")
+    assessment = review(rows[0], policy, today=today)
     return dict(schemaVersion=1, proof=proof, version=config["packageVersion"], access=config["releaseAccess"],
+                assessmentSha256=hashlib.sha256(encode(assessment)).hexdigest(),
                 verificationRun=rows[0]["run"], verificationSha256=rows[0]["sha256"],
                 policySha256=hashlib.sha256(raw_policy).hexdigest())
 
@@ -277,6 +280,8 @@ def vendor_check(policy, proof, output, audit):
 def prepare(policy):
     from datetime import datetime, timezone
     from package_requests import branch, history, release_proof
+    from maintenance_feeds import curl
+    from vex import check_deployed
     source, target, commit = (os.environ[k] for k in ("SOURCE", "TARGET", "COMMIT"))
     path = path_for(dict(package=source, target_id=target, source_commit=commit))
     require_fresh_attempt(source, target, commit)
@@ -287,6 +292,9 @@ def prepare(policy):
                          int(os.environ["GITHUB_RUN_ATTEMPT"]), history(datetime.now(timezone.utc), github))
     require_unpublished(doc, github)
     verification_run(doc, github)
+    subprocess.run(["python3", "-B", "scripts/assessment.py", "replay",
+                    "--run", str(doc["verificationRun"])], check=True)
+    check_deployed(doc["verificationRun"], curl)
     vendor_check(policy, proof, Path(os.environ["RUNNER_TEMP"]) / "vendor",
                  runpy.run_path(str(ROOT / "scripts/check-vendor-apt-versions.py")))
     raw = encode(doc)

@@ -1,5 +1,5 @@
 """Collect an evidence-only maintenance report for every public packaging repository."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -211,6 +211,30 @@ def default_checks(source, branch, active):
     return result
 
 
+def assessment_gap(row, result, items, today):
+    if result["state"] != "recipe" or result["verificationGap"]:
+        return None  # The existing verification issue owns missing enrollment and holds.
+    if items is None:
+        return "signature"
+    matches = [item for item in items if all(item[k] == row[k] for k in ("source", "target", "version", "commit"))]
+    if len(matches) != 1:
+        return "review"
+    item = matches[0]
+    if item.get("problem"):
+        return item["problem"]
+    if date.fromisoformat(item["reviewBy"]) <= today + timedelta(days=14):
+        return "expiry"
+    if any(result.get(key) for key in ("vendorReview", "ordering", "vendorChanges")):
+        return "vendor"
+    return None
+
+
+def public_assessments():
+    from vex import public_index
+    with tempfile.TemporaryDirectory() as work:
+        return public_index(Path(work), feeds.curl, feeds.github)
+
+
 def collect():
     policy = json.loads((ROOT / "packages.json").read_bytes())
     reviews = json.loads((ROOT / "site/verification-status.json").read_bytes())["targets"]
@@ -222,6 +246,7 @@ def collect():
     active = [r for r in rows if r["state"] in ("recipe", "baseline")]
     profiles = policy["targets"]
     held = holds()
+    assessments = read("signed OpenVEX inventory", public_assessments) if active else []
     packages = {s: {"targets": [], "upstream": watch(s, refs)} for s in sorted({r["source"] for r in active})}
     for source, package in packages.items():
         package["defaultCI"] = default_checks(source, public[source].split()[1], active)
@@ -254,6 +279,9 @@ def collect():
             target = row["target"]
             result = assess(row, profiles[target], archives[target], data[1] if data else None, held,
                             policy["packages"], reviews)
+            result["assessmentGap"] = assessment_gap(row, result, assessments, datetime.now(timezone.utc).date())
+            if result["assessmentGap"]:
+                result["status"] = "investigate"
             watch_result = packages[row["source"]]["upstream"]
             # Debian's +really suffix identifies the upstream version after a rollback.
             version = row["baseVersion"].split(":")[-1].split("+really")[-1]

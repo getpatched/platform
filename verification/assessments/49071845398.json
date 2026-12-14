@@ -1,0 +1,52 @@
+{
+  "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+  "decision": "clear",
+  "evidenceSha256": "9e956951304763970e25196c95b1a51b87ed4b7a6892f3bf27dee5d804b4c966",
+  "observation": {
+    "after": [],
+    "before": [],
+    "binaries": {
+      "libxml2": {
+        "architecture": "amd64",
+        "sha256": "3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610"
+      },
+      "libxml2-utils": {
+        "architecture": "amd64",
+        "sha256": "085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "review": {
+      "artifact": 16658129829,
+      "baseVersion": "2.9.10+dfsg-5ubuntu0.20.04.10",
+      "checkedCves": [
+        "CVE-2025-49794",
+        "CVE-2025-49796"
+      ],
+      "commit": "1b0552658155570df4cb7a42c6f91d1acbca5ec8",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "4ad0454ea7c0dcab6de5519b84ef49d84b849924c7717a215481a0f9f7632f73"
+      ],
+      "run": 49071845398,
+      "sha256": "5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66",
+      "source": "libxml2",
+      "target": "ubuntu-focal-amd64",
+      "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2025-49794": [
+        "libxml2",
+        "libxml2-utils"
+      ],
+      "CVE-2025-49796": [
+        "libxml2",
+        "libxml2-utils"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14"
+}

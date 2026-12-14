@@ -1,0 +1,67 @@
+"""Release, evidence and public statement contracts. No live signing required."""
+import copy
+import json
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+
+class AssessmentTests(unittest.TestCase):
+    def test_exact_review_is_required_for_release(self):
+        from release_merge import readiness
+        policy = json.loads((ROOT / "packages.json").read_bytes())
+        proof = dict(package="tiff", target_id="debian-bookworm-amd64",
+                     source_commit="ea3b6a4d6cd41f670d9326a528bfecfccf567237")
+        receipt = readiness(policy, proof)
+        self.assertRegex(receipt["assessmentSha256"], "^[a-f0-9]{64}$")
+        with self.assertRaises(ValueError):
+            readiness(policy, dict(proof, source_commit="0"*40))
+        from datetime import date
+        with self.assertRaisesRegex(ValueError, "renewed review"):
+            readiness(policy, proof, today=date(2027, 3, 14))
+
+    def test_build_rejects_changed_binaries_new_findings_and_missing_pairs(self):
+        from assessment import check_observation
+        doc = json.loads((ROOT / "verification/assessments/49081658157.json").read_bytes())
+        check_observation(doc, doc["observation"])
+        for field in ("after", "before", "binaries", "database"):
+            fresh = copy.deepcopy(doc["observation"])
+            fresh[field] = None
+            with self.assertRaises(ValueError):
+                check_observation(doc, fresh)
+        from assessment import pairs
+        sample = {"Results": [{"Packages": [{"Name": "tools", "ID": "tools@1.2"}]}]}
+        with self.assertRaises(ValueError):
+            pairs(sample, {"tools", "runtime"}, "1.2")
+
+    def test_signed_inputs_are_exact_and_exclude_unverified_claims(self):
+        from vex import documents, check_files
+        import tempfile
+        files = documents()
+        index = json.loads(files["index.json"])
+        self.assertNotIn("libpng1.6", {a["source"] for a in index["targets"]})
+        doc = json.loads(files["49081658157.json"])
+        statement, = doc["statements"]
+        self.assertEqual(statement["status"], "fixed")
+        self.assertEqual(statement["vulnerability"]["name"], "CVE-2025-61144")
+        product, = statement["products"]
+        self.assertIn("libtiff-tools@4.5.0-6%2Bdeb12u5%2Bgetpatched1", product["@id"])
+        self.assertIn("fc32eff22f47c221cc2a417887dbc28ecba18c66748bad933a07bb4b1d913c25", product["@id"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            for name, data in files.items():
+                (path / name).write_bytes(data)
+            check_files(path)
+            (path / "49081658157.json").write_bytes(b"{}")
+            with self.assertRaises(ValueError):
+                check_files(path)
+
+    def test_preflight_refuses_a_signature_for_the_wrong_bytes(self):
+        from vex import check_deployed
+        def changed(url, dest, limit):
+            dest.write_bytes(b"{}")
+        with self.assertRaisesRegex(ValueError, "deployed"):
+            check_deployed(49081658157, changed)

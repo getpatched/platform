@@ -1,0 +1,85 @@
+{
+  "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
+  "decision": "reconciled",
+  "evidenceSha256": "60610bc0d6409a71ca06c4a008edd5188a396fdcc7ebfb7b7e04c4bdae186990",
+  "observation": {
+    "after": [
+      [
+        "libtiff-tools",
+        "CVE-2025-61144"
+      ],
+      [
+        "libtiff-tools",
+        "CVE-2026-52490"
+      ],
+      [
+        "libtiff6",
+        "CVE-2025-61144"
+      ],
+      [
+        "libtiff6",
+        "CVE-2026-52490"
+      ]
+    ],
+    "before": [
+      [
+        "libtiff-tools",
+        "CVE-2025-61144"
+      ],
+      [
+        "libtiff-tools",
+        "CVE-2026-52490"
+      ],
+      [
+        "libtiff6",
+        "CVE-2025-61144"
+      ],
+      [
+        "libtiff6",
+        "CVE-2026-52490"
+      ]
+    ],
+    "binaries": {
+      "libtiff-tools": {
+        "architecture": "amd64",
+        "sha256": "096b55380bf4c4c2e40712358a0bd950d93d6ce03c606302ca96228871385a40"
+      },
+      "libtiff6": {
+        "architecture": "amd64",
+        "sha256": "37cb20fbb8b8bb60bd2a43d8257359ea91d2c6af42b863b398a969c2528fff75"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "review": {
+      "artifact": 16658478265,
+      "baseVersion": "4.7.0-3+deb13u3",
+      "checkedCves": [
+        "CVE-2025-61144",
+        "CVE-2026-52490"
+      ],
+      "commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+        "92ee9a37eff6d6366627a3a2939824f10d2c539aba2964ef777b5fd061d93926"
+      ],
+      "run": 49071861821,
+      "sha256": "069e68c385c9981f7df0cc44627aef3fa5903fe4ce56951e5705bddee2dd4a03",
+      "source": "tiff",
+      "target": "debian-trixie-amd64",
+      "version": "4.7.0-3+deb13u3+getpatched3"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2025-61144": [
+        "libtiff-tools"
+      ],
+      "CVE-2026-52490": [
+        "libtiff-tools"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14"
+}

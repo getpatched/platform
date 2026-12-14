@@ -55,8 +55,39 @@ jobs:
       - name: Check Python verification suite
         run: python3 -B -m unittest discover -s verification -p 'test_*.py' -v
 
-  deploy:
+  attest:
     needs: verify
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.repository == 'getpatched/platform'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -B scripts/vex.py
+      - name: Sign exact OpenVEX files and inventory with GitHub OIDC
+        id: sign
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-path: site/vex/*.json
+          create-storage-record: false
+      - name: Retain the public Sigstore bundle
+        env:
+          BUNDLE: ${{ steps.sign.outputs.bundle-path }}
+        run: cp "$BUNDLE" "$RUNNER_TEMP/vex.sigstore.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: vex-signatures-${{ github.run_id }}
+          path: ${{ runner.temp }}/vex.sigstore.json
+          if-no-files-found: error
+          overwrite: true
+
+  deploy:
+    needs: attest
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' ||
@@ -68,6 +99,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: vex-signatures-${{ github.run_id }}
+          path: ${{ runner.temp }}/vex
+      - name: Require this protected revision and verify every signed file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/vex.py --bundle "$RUNNER_TEMP/vex/vex.sigstore.json" --revision "$GITHUB_SHA"
+          install -m 0644 "$RUNNER_TEMP/vex/vex.sigstore.json" site/vex/bundle.json
       - name: Include the verified package policy in Worker assets
         run: install -m 0644 packages.json site/packages.json
       - name: Deploy production Worker and static site

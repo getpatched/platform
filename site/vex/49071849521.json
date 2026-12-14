@@ -1,0 +1,53 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071849521.json",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/gir1.2-poppler-0.18@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A08902abc23f102f3bb13a48b295390b29f4fe7c5c9344bb4de1ea8b02da84b74&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-cpp-dev@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A0a39cb32bee3747cdf09f9862657c616fe8aafd0d893ecd03e17dbb59ec7e7f1&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-cpp0v5@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A1cd56aa1401f7adf91d7a775b3e7767ef4e3a66bec587af9de48c5aa4607a62b&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-dev@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A71cb54080733274f2ef762d60f70c05e20660720c3a189c42a770e714200ee8c&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-glib-dev@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A34cc9e0666577e43da55139f9ca13c0ad3e0cf3232a663c87d0b640bbf0cc98d&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-glib8@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A5de5188be85561fe4560a0a2947308048afe8c915b4abc4e12cf469149899331&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-private-dev@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A9b46d7e2b6045f7ab26815cb959131bc31f994391f619a45966144e3dde3d79f&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-qt5-1@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3Af24b3cb3a57ff3881de4acee3be729b0615757f0ccd971570752be7c33701755&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler-qt5-dev@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A353ea9605c2b41b3ea30e740c80fb2d471a9b9c50717cc7dfc1f4893ad62f68c&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libpoppler97@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A6fb38cc3bb99bd4f682583158d2e3021903c78c4f12088c0f40c9482671c8d57&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/poppler-utils@0.86.1-0ubuntu1.7%2Bgetpatched1?arch=amd64&checksum=sha256%3A536b0f63a28792f0097fa238e85a7dd04dca3fbe551c63342c7fbc865ec38022&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071849521 (archive SHA-256 aeaf4a8fcbb0d5cb2b0980cd09d0fcf566d8a9f108aff6f1923da079b0ef5edd). Recipe d525116497dbc48961015a776cf3ff98ea819f15. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2025-52885",
+        "name": "CVE-2025-52885"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

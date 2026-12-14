@@ -6,7 +6,8 @@ import vm from "node:vm";
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
 async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
-                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} }) {
+                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} },
+                    vex = JSON.parse(asset("vex/index.json"))) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -21,6 +22,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   }));
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const files = {
+    "/vex/index.json": vex,
     "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
     "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence, sponsorComplete: true } : evidence,
   };
@@ -44,6 +46,22 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     partial: () => !element("#recipe-error").hidden,
   };
 }
+
+test("exact scanner review and downloads are independent of publication and fail closed on drift", async () => {
+  const ui = await boot();
+  ui.search("tiff");
+  assert.match(ui.html(), /Scanner review/);
+  assert.match(ui.html(), /href="\/vex\/49081658157.json"/);
+  assert.match(ui.html(), /href="\/vex\/bundle.json"/);
+  assert.match(ui.html(), /2 raw matches/);
+  ui.search("libpng");
+  assert.doesNotMatch(ui.html(), /OpenVEX/);
+  const index = JSON.parse(asset("vex/index.json"));
+  for (const r of index.targets) r.commit = "0".repeat(40);
+  const stale = await boot(undefined, undefined, undefined, [], [], undefined, undefined, index);
+  assert.doesNotMatch(stale.html(), /OpenVEX/);
+  assert.match(stale.html(), /Scanner review unavailable/);
+});
 
 test("package search keeps verification, development, baseline and history separate", async () => {
   const ui = await boot();

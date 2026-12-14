@@ -62,7 +62,8 @@ asking for another routine tag confirmation. Do not waive a hold.
    full Package CI push URL ending in `/attempts/N`, target ID and tested
    40-character recipe SHA. Match these against the request and use the
    returned signing run ID, distinct from the Package CI run number.
-   Debian TIFF remains excluded pending the documented reconciliation.
+   Require a current [scanner assessment](scanner-assessments.md) for the exact build.
+   Never authorize another version from the same package name.
 
    ```sh
    python3 -B scripts/tag_authorization.py sign "$RUN_ID" "$PACKAGE_RUN" "$TARGET" "$COMMIT"

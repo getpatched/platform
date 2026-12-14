@@ -12,6 +12,10 @@ on:
     paths:
       - ".github/workflows/package-maintenance.yml"
       - "scripts/maintenance*"
+      - "scripts/assessment.py"
+      - "scripts/vex.py"
+      - "site/vex/**"
+      - "verification/assessments/**"
       - "maintenance-upstreams.json"
       - "verification/test_maintenance*"
 
