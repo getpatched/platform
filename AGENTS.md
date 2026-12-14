@@ -13,6 +13,8 @@ For a [community issue goal](https://github.com/getpatched/requests/blob/main/GO
 
 Keep catalogue labels separate from release authorization. Never count source comparisons, routine builds or missing security results as a security pass. Obtain fresh independent review and wait for CI before merging changes.
 
+For an authorized release, apply the [delegated tag policy](docs/package-tag-signing.md#delegated-release-policy). Use the trusted operator checkout to validate and record each exact tag without another personal approval prompt. Independently review each promotion, respect sequencing and verify the live client before continuing. Only merge a promotion with explicit authority to publish that target. Never infer publication authority from tag approval, an issue or a package request alone.
+
 For each active patched recipe, check the daily maintenance report's `verificationGap`. Confirm signed vendor ordering before enrollment. Require the exact recipe revision and patch set in the independent review. Preserve holds. Keep unmodified baselines and superseded revisions out of the release queue.
 
 Check for leftover task resources before starting and after finishing. Clean up only disposable resources owned by the task. Preserve source, evidence, review records and anything with uncertain ownership.

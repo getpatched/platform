@@ -1,5 +1,5 @@
 name: Sign package tag
-run-name: Package signing ${{ inputs.mode }} · ${{ inputs.target }} · ${{ inputs.commit }}
+run-name: Package signing ${{ inputs.mode }} · ${{ inputs.target }} · ${{ inputs.commit }} · ${{ inputs.package_run }}
 on:
   workflow_dispatch:
     inputs:
