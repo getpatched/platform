@@ -1,12 +1,24 @@
 # GetPatched implementation status
 
-## Scanner reconciliation · 14 December 2026 UTC
+## Debian TIFF released · 14 December 2026 UTC
 
-[The reviewed assessments](docs/scanner-assessments.md) replace the historical
-Debian TIFF signing exclusion for the exact Bookworm and Trixie candidates.
-Both still require their own promotion, staging, signed indexes and client
-verification. Historical inventory counts below predate these promotions.
-The sponsor and Focal libpng holds continue.
+The [live catalogue](https://getpatched.dev/releases) showed **10 releases,
+0 sponsor-only and 10 public** across 31 records after both Debian TIFF
+promotions. The other 21 records comprised 2 awaiting publication, 8 awaiting
+verification, 1 blocked verification, 5 unmodified baselines and 5 historical
+records. See the [release evidence](EVIDENCE.md#debian-tiff-releases) and
+[scanner assessments](docs/scanner-assessments.md). All counts below are
+earlier checkpoints.
+
+| Remaining targets | Next check |
+| --- | --- |
+| Focal Brotli and c-ares | Confirm Worker access to immutable release settings and authenticated sponsor installation. Preserve the 168-hour minimum before public access. |
+| [Eight Debian targets](docs/debian-verification.md) | Confirm installed test and independent validator coverage for each. |
+| Focal libpng | Keep the [existing hold](docs/verification-status.md#retry-decision) until material evidence changes. No private Ubuntu Pro comparison is required. |
+
+The [daily job](docs/maintenance.md) monitors the signed assessment inventory
+and exact public binary hashes. See the [post-release run](https://github.com/getpatched/platform/actions/runs/49379133400)
+for the current investigation queue.
 
 ## Public releases after delegated signing · 14 December 2026 UTC
 
@@ -25,7 +37,7 @@ handled both Poppler tags without further personal prompts. Independent
 review and CI still apply to every promotion. All three approvals were
 cleared after staging.
 
-| Remaining targets | Decision |
+| Earlier queue before Debian TIFF publication | Decision at that time |
 | --- | --- |
 | TIFF on Debian Bookworm and Trixie | Hold both pending resolution of the [scanner discrepancy](https://github.com/getpatched/packaging-tiff/blob/bf123f5f6345150bb83396f1455bc4bd4dae3718/README.md#L43) for the exact candidates. The signer blocks both suites. |
 | Brotli and c-ares on Focal | Recheck [Worker access to immutable-release settings](docs/operations-runbook.md#current-verified-state) before registration. Confirm authenticated sponsor installation and preserve the 168-hour minimum before public promotion. |
