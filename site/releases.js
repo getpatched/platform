@@ -4,17 +4,16 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
 
-function showStats(builds) {
+function showCoverage(builds) {
   const distributions = new Set(builds.map(build => build.distribution));
   const versions = new Set(builds.map(build => build.distribution + "/" + build.releaseVersion));
-  document.querySelector("#builds").textContent = builds.length;
   document.querySelector("#cves").textContent = new Set(builds.flatMap(build => build.cves ?? [])).size;
   if (builds.some(build => build.cves === null)) {
     document.querySelector("#cve-label").textContent = "CVEs in current builds";
   }
   document.querySelector("#distros").textContent = versions.size;
   if (distributions.size === 1) document.querySelector("#scope").textContent = builds[0].distribution + " releases";
-  document.querySelector(".stats").hidden = false;
+  document.querySelector("#coverage").hidden = false;
 }
 
 function renderTable(builds) {
@@ -65,21 +64,33 @@ function renderTable(builds) {
 }
 
 async function loadReleases() {
-  try {
-    const response = await fetch("/api/public-releases");
-    if (!response.ok) throw Error("No public inventory");
-    const { releases } = await response.json();
-    if (!Array.isArray(releases)) throw Error("Invalid inventory");
+  const { optional, publicRecords, sponsorRecords, onExpiry } = releaseInventory;
+  const [published, evidence, catalogue] = await Promise.all([
+    optional("/api/public-releases"), optional("/api/community-evidence"), optional("/catalogue.json"),
+  ]);
+  const releases = publicRecords(published);
+  const sponsors = sponsorRecords(evidence, catalogue, releases);
+  if (releases) {
+    document.querySelector("#builds").textContent = releases.length;
     if (releases.length) {
       renderTable(releases.slice(0, 3));
+      showCoverage(releases);
       status.hidden = true;
     } else {
       status.textContent = "No public builds are listed yet.";
     }
-    showStats(releases);
-  } catch {
+  } else {
     status.textContent = "Public release data is temporarily unavailable. The package catalogue is still available.";
   }
+  function updateCounts() {
+    const active = sponsors?.filter(r => Date.parse(r.until) > Date.now()).length;
+    document.querySelector("#sponsor-builds").textContent = active ?? "—";
+    document.querySelector("#release-total").textContent = releases && sponsors ? releases.length + active : "—";
+    document.querySelector("#sponsor-status").hidden = !!sponsors;
+    document.querySelector(".stats").hidden = !releases && !sponsors;
+  }
+  updateCounts();
+  onExpiry(sponsors, updateCounts);
 }
 
 loadReleases();

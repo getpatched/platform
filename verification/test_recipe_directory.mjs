@@ -15,7 +15,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     });
     return elements.get(selector);
   }
-  const filters = ["all", "public", "sponsor", "recipe", "archive"].map(filter => ({
+  const filters = ["all", "released", "public", "sponsor", "recipe", "archive"].map(filter => ({
     ...element(filter), dataset: { filter }, classList: { toggle() {} },
     querySelector: () => element(filter + "-count"), setAttribute() {},
   }));
@@ -25,7 +25,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     "/api/public-releases": releases && { releases }, "/api/community-evidence": evidence && { releases: evidence },
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
-  const loaded = vm.runInNewContext(asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
+  const loaded = vm.runInNewContext(asset("release-inventory.js") + asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
   whileLoading?.(filters);
   await loaded;
   return {
@@ -204,7 +204,7 @@ test("a new policy-backed commit cannot inherit earlier verification", async () 
   assert.doesNotMatch(ui.html(), /Hosted verification passed|Security verified|Released|Published/);
 });
 
-async function releaseList(releases) {
+async function releaseList(releases, evidence = [], clock = { Date, setTimeout() {} }) {
   function element() {
     return {
       children: [], hidden: true,
@@ -221,11 +221,13 @@ async function releaseList(releases) {
   const querySelector = key => nodes[key] ??= element();
   nodes[".release-list"] = { id: "recent", querySelector };
   const document = { querySelector, createElement: element };
-  const fetch = async path => ({
-    ok: path === "/api/public-releases" && releases !== null,
-    json: async () => ({ releases }),
-  });
-  await vm.runInNewContext(asset("releases.js"), { document, fetch });
+  const files = {
+    "/api/public-releases": releases && { releases },
+    "/api/community-evidence": evidence && { releases: evidence },
+    "/catalogue.json": JSON.parse(asset("catalogue.json")),
+  };
+  const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
+  await vm.runInNewContext(asset("release-inventory.js") + asset("releases.js"), { document, fetch, AbortSignal, ...clock });
   return { nodes, rows: nodes["[data-release-table]"]?.children[0]?.body.children };
 }
 
@@ -276,6 +278,19 @@ function build(source) {
     distribution: "Ubuntu", releaseVersion: "20.04", architecture: "amd64" };
 }
 
+test("the homepage counts a sponsor build once and moves it to public on promotion", async () => {
+  const early = { ...build("libxml2"), channel: "early", until: new Date(Date.now()+60000).toISOString() };
+  const published = build("libarchive");
+  const { nodes } = await releaseList([published], [early, early, { ...early, version: "wrong" }]);
+  assert.equal(nodes["#release-total"].textContent, 2);
+  assert.equal(nodes["#sponsor-builds"].textContent, 1);
+  assert.equal(nodes["#builds"].textContent, 1);
+  const after = await releaseList([published, build("libxml2")], [early]);
+  assert.equal(after.nodes["#release-total"].textContent, 2);
+  assert.equal(after.nodes["#sponsor-builds"].textContent, 0);
+  assert.equal(after.nodes["#builds"].textContent, 2);
+});
+
 test("one catalogue joins public releases by source, target and version without copying CVEs to old builds", async () => {
   const current = build("libgit2");
   const old = { ...current, version: "0.0.9+getpatched1", cves: null, publishedAt: "2026-12-01T04:05:00.000Z" };
@@ -296,6 +311,26 @@ test("one catalogue joins public releases by source, target and version without 
   ui.select("recipe");
   ui.search("poppler");
   assert.match(ui.html(), /Debian/);
+});
+
+test("the Releases filter combines both channels without counting development or history", async () => {
+  const early = { ...build("libxml2"), channel: "early", until: new Date(Date.now()+60000).toISOString() };
+  const ui = await boot(undefined, undefined, undefined, [build("poppler")], [early]);
+  assert.equal(ui.count("released"), "2");
+  ui.select("released");
+  assert.equal(ui.html().match(/data-source=/g).length, 2);
+  assert.match(ui.html(), /libxml2/);
+  assert.match(ui.html(), /poppler/);
+  ui.search("libxml2");
+  assert.equal(ui.count("released"), "1");
+  assert.equal(ui.count("recipe"), "2");
+  const partial = await boot(undefined, undefined, undefined, [build("poppler")], null);
+  assert.equal(partial.count("released"), "—");
+  assert.equal(partial.count("public"), "1");
+  const home = await releaseList([build("poppler")], null);
+  assert.equal(home.nodes["#release-total"].textContent, "—");
+  assert.equal(home.nodes["#sponsor-builds"].textContent, "—");
+  assert.equal(home.nodes["#builds"].textContent, 1);
 });
 
 test("only active, exact sponsor evidence qualifies and public releases take priority", async () => {
@@ -352,6 +387,7 @@ test("an expired early window cannot infer the next state from the previous publ
   };
   const early = { ...build("libxml2"), channel: "early", until: new Date(now + 60000).toISOString() };
   const ui = await boot(undefined, undefined, undefined, [], [early], undefined, clock);
+  assert.equal(ui.count("released"), "1");
   assert.match(ui.html(), /Sponsor early access/);
   const rows = ui.document.querySelector("#package-rows");
   const button = { getAttribute: () => "details-other", setAttribute(name, value) { this[name] = value; } };
@@ -367,6 +403,7 @@ test("an expired early window cannot infer the next state from the previous publ
   assert.ok(link.focused);
   ui.search(early.version);
   assert.equal(ui.count("sponsor"), "0");
+  assert.equal(ui.count("released"), "0");
   assert.match(ui.html(), /Availability unconfirmed/);
   assert.doesNotMatch(ui.html(), /In development|Publicly available|Sponsor early access/);
 });

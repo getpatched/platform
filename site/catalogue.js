@@ -261,12 +261,14 @@ function render() {
       ...(item.patches || []).flatMap(patch => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return searchable.includes(query);
   });
-  const selected = filter => matches.filter(item => filter === "all" || item.group === filter);
+  const selected = filter => matches.filter(item => filter === "all" || item.group === filter ||
+    (filter === "released" && ["public", "sponsor"].includes(item.group)));
   const filtered = selected(activeFilter);
   rows.innerHTML = filtered.map(renderRow).join("");
   document.querySelectorAll(".filter-button").forEach(button => {
     const filter = button.dataset.filter;
     button.disabled = (filter === "public" && !publicBuilds) || (filter === "sponsor" && !sponsorBuilds) ||
+      (filter === "released" && (!publicBuilds || !sponsorBuilds)) ||
       (filter === "archive" && !recipesLoaded) || (filter === "recipe" && !developmentKnown);
     button.querySelector("span").textContent = button.disabled ? "—" : String(selected(filter).length);
   });
@@ -328,24 +330,14 @@ function refreshAvailability() {
   }
 }
 
-async function optional(path) {
-  try {
-    const response = await fetch(path, { signal: AbortSignal.timeout?.(15000) });
-    if (response.ok) return await response.json();
-  } catch {
-    // Each feed has its own fallback. Keep unrelated evidence visible.
-  }
-}
-
 async function loadCatalogue() {
+  const { optional, publicRecords, sponsorRecords, onExpiry } = releaseInventory;
   const [catalogue, recipes, snapshot, published, evidence] = await Promise.all([
     optional("/catalogue.json"), optional("/recipes.json"), optional("/verification-status.json"),
     optional("/api/public-releases"), optional("/api/community-evidence"),
   ]);
-  if (Array.isArray(published?.releases) && published.releases.every(build =>
-    build?.source && build.target && build.version && Number.isFinite(Date.parse(build.publishedAt)) &&
-    (build.cves === null || Array.isArray(build.cves)))) publicBuilds = published.releases;
-  if (Array.isArray(evidence?.releases) && evidence.releases.every(record => record?.channel)) sponsorBuilds = evidence.releases;
+  publicBuilds = publicRecords(published);
+  sponsorBuilds = sponsorRecords(evidence, catalogue, publicBuilds);
   document.querySelector("#public-error").hidden = !!publicBuilds;
   document.querySelector("#sponsor-error").hidden = !!sponsorBuilds;
   document.querySelector("#verification-overview").textContent = "Current verification summary unavailable.";
@@ -366,10 +358,7 @@ async function loadCatalogue() {
   ready = true;
   render();
   // Expire sponsor labels even if the visitor leaves this page open.
-  for (const record of sponsorBuilds || []) {
-    const delay = Date.parse(record.until) - Date.now();
-    if (record.channel === "early" && delay > 0) setTimeout(refreshAvailability, delay + 1);
-  }
+  onExpiry(sponsorBuilds, refreshAvailability);
 }
 
 loadCatalogue().catch(() => {

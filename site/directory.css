@@ -67,7 +67,7 @@ article h2 { font-size: clamp(25px, 2.2vw, 34px); line-height: 1.12; letter-spac
 #about { border-top: 1px solid var(--line-dark); padding-top: 34px; }
 #about h2, details { margin-bottom: 24px; }
 summary { cursor: pointer; margin-bottom: 12px; }
-@media (max-width: 1180px) {
+@media (max-width: 1350px) {
   .search { order: -1; width: 100%; }
   .search input { flex: 1; }
   .filters { justify-content: space-between; width: 100%; }
@@ -96,4 +96,8 @@ summary { cursor: pointer; margin-bottom: 12px; }
   .actions button, .actions a { margin: 0; padding-block: 8px; }
   .arch { align-self: center; grid-column: 2; grid-row: 2; }
   .availability small { display: block; margin-left: 0; }
+}
+@media (max-width: 650px) {
+  .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-button { justify-self: start; text-align: left; }
 }
