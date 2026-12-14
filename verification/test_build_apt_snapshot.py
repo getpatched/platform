@@ -39,6 +39,18 @@ def release_record(state="public"):
 
 
 class SnapshotAssemblyContract(unittest.TestCase):
+    def test_new_debian_sources_are_limited_to_enrolled_suites(self):
+        for source in ("curl", "expat", "python-msgpack"):
+            record = dict(release_record(), repository="getpatched/packaging-" + source)
+            for suite in ("bookworm", "trixie", "focal"):
+                target = ("ubuntu-" if suite == "focal" else "debian-") + suite + "-amd64"
+                record["tag"] = "getpatched/" + target + "/1.0+getpatched1"
+                if suite == "focal" or (source == "curl" and suite == "bookworm"):
+                    with self.assertRaises(ValueError):
+                        BUILD.validate_release(record, suite)
+                else:
+                    BUILD.validate_release(record, suite)
+
     def test_snapshot_targets_are_suite_scoped_and_arm64_stays_disabled(self):
         for suite in ("focal", "jammy", "bookworm", "trixie"):
             BUILD.validate_snapshot_target(suite, "amd64")

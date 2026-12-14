@@ -1,5 +1,18 @@
 # GetPatched implementation status
 
+## Debian verification queue · 14 December 2026 UTC
+
+[Directory refresh 49282107291](https://github.com/getpatched/platform/actions/runs/49282107291)
+showed 31 records. Five releases were public, none sponsor-only. Seven verified
+candidates awaited publication. Eight patched targets awaited verification,
+one verification was blocked, five targets were unmodified baselines and five
+records were historical. This supersedes the earlier development count below.
+
+The [eight Debian candidates](docs/debian-verification.md) have protected
+Package CI evidence and unverified Platform policies. They have no release
+authorization. The superseded ImageMagick version is historical. The
+[maintenance job](docs/maintenance.md) tracks enrollment and stale evidence.
+
 ## Release inventory · 14 December 2026 UTC
 
 The [catalogue](https://getpatched.dev/releases) showed **5 releases, 0 sponsor

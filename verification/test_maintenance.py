@@ -73,6 +73,7 @@ class MaintenanceHandoff(unittest.TestCase):
                         [dict(review, checkedCves=[OTHER])], [dict(review, pending=[PATCH])]):
             stale = result(policy, reviews)
             self.assertIn("Awaiting verification", stale["text"])
+            self.assertIn("docs/debian-verification.md", stale["text"])
             self.assertEqual("update", plan("sample", stale, [issue], 3)[0])
         self.assertFalse(result(policy, [review])["active"])
         baseline = result({}, [], dict(row, state="baseline", patches=[]))

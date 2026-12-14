@@ -17,14 +17,9 @@ PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
 BASELINE_TOOLING = "20dc96a00b1464032d004d745e774549a4730728"
 TOOLING = "48d581a498b3b174ac10feb9079562f602d015db"
 PREVIOUS_TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
-DEBIAN_TOOLING = "67bb1a2e9f477b62c13b9e3fd1fc34951593c473"
+# Pin the executed push build. The separate scheduled drift job may use another revision.
 PACKAGE_CI_REVISIONS = {
     ("curl", "debian-trixie-amd64"): "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
-    ("expat", "debian-bookworm-amd64"): DEBIAN_TOOLING,
-    ("expat", "debian-trixie-amd64"): DEBIAN_TOOLING,
-    ("libxml2", "debian-trixie-amd64"): DEBIAN_TOOLING,
-    ("python-msgpack", "debian-bookworm-amd64"): DEBIAN_TOOLING,
-    ("python-msgpack", "debian-trixie-amd64"): DEBIAN_TOOLING,
     ("poppler", "debian-bookworm-amd64"): TOOLING,
     ("poppler", "debian-trixie-amd64"): TOOLING,
 }

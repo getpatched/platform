@@ -12,6 +12,11 @@ The read-only [community evidence endpoint](https://getpatched.dev/api/community
 
 ## Request a verification
 
+Before dispatch, confirm that both the installed runner and independent
+validator support the exact target and selected checks. See the
+[Debian verification queue](debian-verification.md) for known missing
+coverage. A valid handoff identifies a successful package build only.
+
 1. Merge the changes on the target's maintained branch through Package CI. Use a successful push run with the reviewed shared CI pin and its current, unexpired build inputs.
 2. On the package default branch submit a PR for `requests/<target-id>.json`. Use the exact version, commit and attempt. The [libgit2 example](https://github.com/getpatched/packaging-libgit2/blob/13de4afac9045fcdcc4747e88813e1cbf32a28a5/requests/ubuntu-jammy-amd64.json) requests verification only.
 

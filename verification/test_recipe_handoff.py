@@ -61,14 +61,18 @@ class Handoff(unittest.TestCase):
 
     def test_debian_expat_only_accepts_its_reviewed_workflow_for_verification(self):
         repository = "getpatched/packaging-expat"
-        ref = "67bb1a2e9f477b62c13b9e3fd1fc34951593c473"
+        ref = "e2f2ea3c995fb909b73d7bb643177315bf058798"
+        drift = "67bb1a2e9f477b62c13b9e3fd1fc34951593c473"
         self.run["repository"]["full_name"] = repository
         url = URL.replace("packaging-poppler", "packaging-expat")
         def verify():
             return resolve(self.policy, url, TARGET, lambda path: self.api(path.replace(repository, "getpatched/packaging-poppler")))
         with self.assertRaisesRegex(ValueError, "workflow revision"):
             verify()
-        self.run["referenced_workflows"] = [dict(path=SHARED + ref, sha=ref)]
+        self.run["referenced_workflows"] = [dict(path=SHARED + pin, sha=pin) for pin in (drift, ref)]
+        self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({drift})"
+        with self.assertRaises(ValueError):
+            verify()
         self.jobs[1]["steps"][1]["name"] = f"Require upstream and installed test evidence ({ref})"
         self.assertIn("stage_on_success=false", dispatch_args(verify()))
 
