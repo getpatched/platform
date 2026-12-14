@@ -1,0 +1,23 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49081658157.json#sha256-4d2b6b0d030a66679af3773da0f65b0d23be5157ea22c0ded39e74f12f7641ad",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/debian/libtiff-tools@4.5.0-6%2Bdeb12u5%2Bgetpatched1?arch=amd64&checksum=sha256%3Afc32eff22f47c221cc2a417887dbc28ecba18c66748bad933a07bb4b1d913c25&distro=bookworm"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed. Evidence https://github.com/getpatched/platform/actions/runs/49081658157 (archive SHA-256 6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598). Recipe ea3b6a4d6cd41f670d9326a528bfecfccf567237. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2025-61144",
+        "name": "CVE-2025-61144"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

@@ -1,0 +1,150 @@
+{
+  "basis": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained.",
+  "decision": "reconciled",
+  "evidenceSha256": "0a79806de1e1e1bbc0a2450ad9a3320b746ea15100362f204dc6e7c5c0c2037f",
+  "observation": {
+    "advisorySha256": {
+      "after": "ae7a8f10c959b9b44e629d50a46e9b3af49e7fd8c6b696cf00107e2965bdfc24",
+      "before": "499a2eff9bb196152ea8335fbdb3c4600a6d2bdc6be1bbf2571f0a0d34ab3632"
+    },
+    "after": [
+      [
+        "libgit2-1.1",
+        "CVE-2026-53584"
+      ],
+      [
+        "libgit2-1.1",
+        "CVE-2026-53585"
+      ],
+      [
+        "libgit2-1.1",
+        "CVE-2026-53586"
+      ],
+      [
+        "libgit2-dev",
+        "CVE-2026-53584"
+      ],
+      [
+        "libgit2-dev",
+        "CVE-2026-53585"
+      ],
+      [
+        "libgit2-dev",
+        "CVE-2026-53586"
+      ]
+    ],
+    "before": [
+      [
+        "libgit2-1.1",
+        "CVE-2026-53584"
+      ],
+      [
+        "libgit2-1.1",
+        "CVE-2026-53585"
+      ],
+      [
+        "libgit2-1.1",
+        "CVE-2026-53586"
+      ],
+      [
+        "libgit2-dev",
+        "CVE-2026-53584"
+      ],
+      [
+        "libgit2-dev",
+        "CVE-2026-53585"
+      ],
+      [
+        "libgit2-dev",
+        "CVE-2026-53586"
+      ]
+    ],
+    "binaries": {
+      "libgit2-1.1": {
+        "architecture": "amd64",
+        "sha256": "2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23"
+      },
+      "libgit2-dev": {
+        "architecture": "amd64",
+        "sha256": "a2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "databaseReference": "mirror.gcr.io/aquasec/trivy-db@sha256:b8efa8fc3ddd6b76c0c6267292768efa113bf02ac27c5ef26b95c6844aa81ed4",
+    "inventorySha256": {
+      "after": "1ad85a5e7e5d2bcd8758eccdec5065b1d11ae7678dbed7963193d44188a5c263",
+      "before": "1ad85a5e7e5d2bcd8758eccdec5065b1d11ae7678dbed7963193d44188a5c263"
+    },
+    "outsideScope": {
+      "after": [
+        [
+          "libgit2-1.1",
+          "CVE-2026-5917"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-5917"
+        ]
+      ],
+      "before": [
+        [
+          "libgit2-1.1",
+          "CVE-2026-5917"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-5917"
+        ]
+      ]
+    },
+    "review": {
+      "artifact": 16658184013,
+      "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
+      "checkedCves": [
+        "CVE-2026-53584",
+        "CVE-2026-53585",
+        "CVE-2026-53586"
+      ],
+      "commit": "987e15c041f08c444ad48683d2ca45a1a4a971c7",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "c1b7d2ba4829ed3d4e611057f1bc3a738dfab38ef9bfab63f6d42de948ceb78f",
+        "9eeb848206ad722884f4ec71389a7fc95eae77a9b2c1ffe4f74e90ab91507414",
+        "94e8fb4eea04e5a22cf544f94679d3628168780094100b7c08373a56619c25a1"
+      ],
+      "run": 49071372995,
+      "sha256": "a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28",
+      "source": "libgit2",
+      "target": "ubuntu-jammy-amd64",
+      "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2026-53584": [
+        "libgit2-1.1",
+        "libgit2-dev"
+      ],
+      "CVE-2026-53585": [
+        "libgit2-1.1",
+        "libgit2-dev"
+      ],
+      "CVE-2026-53586": [
+        "libgit2-1.1",
+        "libgit2-dev"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14",
+  "unchangedOutsideScope": [
+    [
+      "libgit2-1.1",
+      "CVE-2026-5917"
+    ],
+    [
+      "libgit2-dev",
+      "CVE-2026-5917"
+    ]
+  ]
+}

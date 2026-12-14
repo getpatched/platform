@@ -11,7 +11,7 @@ from urllib.parse import quote
 from package_requests import MAX_AGE, PLATFORM, branch, current_source
 from recipe_handoff import ROOT, RUN_URL, SHA, github, resolve
 from release_merge import (path_for, readiness, require, require_unpublished,
-                           unique_version, verification_run)
+                           require_deployed, unique_version, verification_run)
 
 FINGERPRINT = "F40E5C96320634B8FF3706916002CD85CB816FFE"
 TAGGER = "GetPatched Package Release <mark@ulties.com>"
@@ -25,11 +25,11 @@ def prepare(url, target, commit, api=github, *, existing=False):
     policy = json.loads((ROOT / "packages.json").read_bytes())
     proof = resolve(policy, url, target, api)
     require(proof["source_commit"] == commit, "Package CI tested a different commit")
-    require(source != "tiff" or not target.startswith("debian-"), "Debian TIFF hold in STATUS.md")
-    doc = readiness(policy, proof)
+    doc = readiness(policy, proof, today=datetime.now(timezone.utc).date())
     unique_version(doc)
     require(not (ROOT / path_for(proof)).exists(), "Already promoted")
     verification_run(doc, api)
+    require_deployed(doc)
     default = api(repo)["default_branch"]
     tip = branch(repo, default, api)
     current_source(repo, default, policy["targets"][target]["sourceBranch"], tip, commit, api)

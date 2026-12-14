@@ -1,5 +1,6 @@
 """Prepare and validate a release-only Platform PR. No signing or dispatch here."""
 import argparse
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ from platform_policy import package_target_policy
 from recipe_handoff import github, SHA
 from verification_hold import ROOT, require_fresh_attempt
 from verification_status import OUTPUT, validate
+from assessment import review
 
 PLATFORM = "repos/getpatched/platform"
 POLICY_FILE = ROOT / "packages.json"
@@ -27,7 +29,7 @@ def encode(value):
     return (json.dumps(value, sort_keys=True, indent=2) + "\n").encode()
 
 
-def readiness(policy, proof):
+def readiness(policy, proof, *, today=None):
     source, target, commit = (proof[k] for k in ("package", "target_id", "source_commit"))
     require_fresh_attempt(source, target, commit)
     config = package_target_policy(policy, source, target)
@@ -40,7 +42,9 @@ def readiness(policy, proof):
             and rows[0]["version"] == config["packageVersion"], "Missing exact independent verification")
     raw_policy = POLICY_FILE.read_bytes()
     require(json.loads(raw_policy) == policy, "Release policy differs from checkout")
+    assessment = review(rows[0], policy, today=today)
     return dict(schemaVersion=1, proof=proof, version=config["packageVersion"], access=config["releaseAccess"],
+                assessmentSha256=hashlib.sha256(encode(assessment)).hexdigest(),
                 verificationRun=rows[0]["run"], verificationSha256=rows[0]["sha256"],
                 policySha256=hashlib.sha256(raw_policy).hexdigest())
 
@@ -82,7 +86,7 @@ def unique_version(doc):
                     "Another promotion already reserved this version")
 
 
-def check_receipt(policy, raw, path, api, *, base=None, proof=None):
+def check_receipt(policy, raw, path, api, *, base=None, proof=None, today=None):
     require(len(raw) <= 16384, "Oversized release record")
     doc = json.loads(raw)
     number, attempt, revision = doc["run"], doc["attempt"], doc["base"]
@@ -91,7 +95,8 @@ def check_receipt(policy, raw, path, api, *, base=None, proof=None):
             "Stale or invalid preflight")
     if proof is not None:
         require(encode(proof) == encode(doc["proof"]), "Current release proof changed")
-    expected = dict(readiness(policy, doc["proof"]), run=number, attempt=attempt, base=revision)
+    current = today if today is not None else datetime.now(timezone.utc).date()
+    expected = dict(readiness(policy, doc["proof"], today=current), run=number, attempt=attempt, base=revision)
     require(path == path_for(doc["proof"]) and encode(expected) == raw, "Release record differs from review")
     unique_version(doc)
     endpoint = f"{PLATFORM}/actions/runs/{number}"
@@ -127,6 +132,12 @@ def merged_pr(path, raw, base, api):
             "Expected one merged Platform release PR")
 
 
+def require_deployed(doc):
+    from maintenance_feeds import curl
+    from vex import check_deployed
+    check_deployed(doc["verificationRun"], curl)
+
+
 def require_promotion(policy, proof, api):
     path = path_for(proof)
     require((ROOT / path).is_file(), "Missing merged release PR")
@@ -134,6 +145,7 @@ def require_promotion(policy, proof, api):
     record = check_receipt(policy, raw, path, api, proof=proof)
     verification_run(record, api)
     merged_pr(path, raw, record["base"], api)
+    require_deployed(record)
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -287,6 +299,9 @@ def prepare(policy):
                          int(os.environ["GITHUB_RUN_ATTEMPT"]), history(datetime.now(timezone.utc), github))
     require_unpublished(doc, github)
     verification_run(doc, github)
+    subprocess.run(["python3", "-B", "scripts/assessment.py", "replay",
+                    "--run", str(doc["verificationRun"])], check=True)
+    require_deployed(doc)
     vendor_check(policy, proof, Path(os.environ["RUNNER_TEMP"]) / "vendor",
                  runpy.run_path(str(ROOT / "scripts/check-vendor-apt-versions.py")))
     raw = encode(doc)
@@ -317,6 +332,7 @@ def check_pr(policy):
     file = ROOT / path
     require(file.is_file() and not file.is_symlink() and file.stat().st_size <= 16384, "Invalid release file")
     doc = check_receipt(policy, file.read_bytes(), path, github, base=base)
+    require_deployed(doc)
     require_unpublished(doc, github)
     verification_run(doc, github)
     proof = doc["proof"]

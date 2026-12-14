@@ -51,6 +51,10 @@ small, code, .policy-detail { display: block; color: var(--muted); font-size: 13
 .evidence-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 6px 12px; font-size: 14px; line-height: 1.6; }
 .evidence-grid strong { display: block; margin-bottom: 6px; font-size: 16px; }
 .evidence-grid small { margin-bottom: 10px; }
+.scanner-review { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 16px 24px; padding-top: 16px; border-top: 1px solid var(--line-dark); text-align: left; }
+.scanner-review small { display: block; margin: 6px 0 0; color: var(--muted); }
+.scanner-review b { font-weight: 600; }
+.scanner-review .links { margin: 0 0 4px; }
 .links { display: flex; gap: 4px 16px; flex-wrap: wrap; margin-block: 8px; }
 .empty-state, .error-state { text-align: center; padding: 44px 0; line-height: 2; }
 .empty-title { font-size: 22px; font-weight: bold; }

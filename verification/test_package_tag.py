@@ -44,7 +44,12 @@ class TagSigning(unittest.TestCase):
             def prepare(commit, getter=api):
                 return tag.prepare("https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/attempts/1",
                                    r["target"], commit, getter)
+            deployed = self.enterContext(patch.object(tag, "require_deployed"))
             self.assertEqual(prepare(r["commit"])["tag"], "getpatched/" + r["target"] + "/" + r["version"])
+            deployed.assert_called_once()
+            with patch.object(tag, "require_deployed", side_effect=ValueError("Invalid attestation")):
+                with self.assertRaisesRegex(ValueError, "Invalid attestation"):
+                    prepare(r["commit"])
             with self.assertRaises(ValueError):
                 prepare("a"*40)
             with self.assertRaises(ValueError):

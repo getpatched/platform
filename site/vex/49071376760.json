@@ -1,0 +1,26 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071376760.json#sha256-8cdd664dafe7e070bff410537fe65fff7ec35e11a0803ab0d13c788de2a6d4f2",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libarchive-tools@3.4.0-2ubuntu1.5%2Bgetpatched1?arch=amd64&checksum=sha256%3A25ce1a83940c4e44d3df48e5947ceb993d377c9ba0dd21aaa17e82912c9b2ca4&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libarchive13@3.4.0-2ubuntu1.5%2Bgetpatched1?arch=amd64&checksum=sha256%3Af71baa49a963191c163a846104c6e269c94be66dbec4b7c71391c91c27bd6a06&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071376760 (archive SHA-256 cf987f28b687cf89dbcef5e74a20c823cf10f5c4bfda4df8bf02762f61b866f6). Recipe fcce1fb247d1d15f30d90aee49f7caefdabdc7bd. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-4111",
+        "name": "CVE-2026-4111"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

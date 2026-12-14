@@ -1,6 +1,7 @@
 """Collect an evidence-only maintenance report for every public packaging repository."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -211,6 +212,81 @@ def default_checks(source, branch, active):
     return result
 
 
+def assessment_gap(row, result, items, today):
+    if result["state"] != "recipe" or result["verificationGap"]:
+        return None  # The existing verification issue owns missing enrollment and holds.
+    if items is None:
+        return "signature"
+    matches = [item for item in items if all(item[k] == row[k] for k in ("source", "target", "version", "commit"))]
+    if len(matches) != 1:
+        return "review"
+    item = matches[0]
+    if item.get("problem"):
+        return item["problem"]
+    if date.fromisoformat(item["reviewBy"]) <= today + timedelta(days=14):
+        return "expiry"
+    if any(result.get(key) for key in ("vendorReview", "ordering", "vendorChanges")):
+        return "vendor"
+    return None
+
+
+def other_assessments(packages, reviews, items, today):
+    """Keep earlier reviewed builds visible when a branch changes or retires."""
+    for item in items or []:
+        if item.get("problem") == "coverage":
+            package = packages.setdefault(item["source"], {"targets": [], "upstream": {}})
+            package.setdefault("uncovered", []).append((item["target"], item["version"]))
+    for row in reviews:
+        if row["level"] != "security-verified":
+            continue
+        package = packages.setdefault(row["source"], {"targets": [], "upstream": {}})
+        if any(t["state"] == "recipe" and not t["verificationGap"]
+               and all(t[k] == row[k] for k in ("target", "version", "commit"))
+               for t in package["targets"]):
+            continue  # Already covered by the exact recipe check.
+        gap = assessment_gap(row, {"state": "recipe", "verificationGap": None}, items, today)
+        if gap:
+            record = {k: row[k] for k in ("target", "baseVersion", "version", "commit")}
+            package.setdefault("otherAssessments", []).append(dict(record, assessmentGap=gap))
+
+
+def assessment_mode():
+    return "unsigned PR preview" if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else "live signatures"
+
+
+def archive_gap(item, today, github):
+    if item["public"]:
+        return None
+    artifact = read("verification archive", lambda: github(
+        f"repos/getpatched/platform/actions/artifacts/{item['artifact']}"))
+    try:
+        if (not artifact or artifact["expired"] is not False or artifact["id"] != item["artifact"]
+                or artifact["workflow_run"]["id"] != item["run"]
+                or artifact["digest"] != "sha256:" + item["sha256"]):
+            return "archive-missing"
+        expiry = datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")).date()
+        if expiry <= today:
+            return "archive-missing"
+        if expiry <= today + timedelta(days=7):
+            return "archive-due"
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return "archive-missing"
+    return None
+
+
+def public_assessments():
+    from vex import SITE, check_files, public_index
+    if assessment_mode() == "unsigned PR preview":
+        check_files(SITE)
+        return json.loads((SITE / "index.json").read_bytes())["targets"]
+    with tempfile.TemporaryDirectory() as work:
+        items = public_index(Path(work), feeds.curl, feeds.github)
+        for item in items:
+            if not item.get("problem"):
+                item["problem"] = archive_gap(item, datetime.now(timezone.utc).date(), feeds.github)
+        return items
+
+
 def collect():
     policy = json.loads((ROOT / "packages.json").read_bytes())
     reviews = json.loads((ROOT / "site/verification-status.json").read_bytes())["targets"]
@@ -222,6 +298,7 @@ def collect():
     active = [r for r in rows if r["state"] in ("recipe", "baseline")]
     profiles = policy["targets"]
     held = holds()
+    assessments = read("signed OpenVEX inventory", public_assessments)
     packages = {s: {"targets": [], "upstream": watch(s, refs)} for s in sorted({r["source"] for r in active})}
     for source, package in packages.items():
         package["defaultCI"] = default_checks(source, public[source].split()[1], active)
@@ -254,6 +331,9 @@ def collect():
             target = row["target"]
             result = assess(row, profiles[target], archives[target], data[1] if data else None, held,
                             policy["packages"], reviews)
+            result["assessmentGap"] = assessment_gap(row, result, assessments, datetime.now(timezone.utc).date())
+            if result["assessmentGap"]:
+                result["status"] = "investigate"
             watch_result = packages[row["source"]]["upstream"]
             # Debian's +really suffix identifies the upstream version after a rollback.
             version = row["baseVersion"].split(":")[-1].split("+really")[-1]
@@ -267,7 +347,9 @@ def collect():
                 elif watch_result.get("changes"):
                     result["status"] = "upstream review"
             packages[row["source"]]["targets"].append(result)
-    return dict(schema=1, observed=datetime.now(timezone.utc).isoformat(), repositories=len(public),
+    other_assessments(packages, reviews, assessments, datetime.now(timezone.utc).date())
+    return dict(schema=1, assessmentMode=assessment_mode(),
+                observed=datetime.now(timezone.utc).isoformat(), repositories=len(public),
                 active=len(active), starters=starters, retired=[r for r in rows if r["state"] == "retired"],
                 indexes=indexes, feeds=digests, packages=packages)
 

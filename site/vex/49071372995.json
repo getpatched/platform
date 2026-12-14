@@ -1,0 +1,58 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071372995.json#sha256-fefa8c4d193572a67edbcd4d766bf712e747357ded47ecee2f2c2f128d87e43e",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libgit2-1.1@1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3A2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23&distro=jammy"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libgit2-dev@1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3Aa2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f&distro=jammy"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained. Evidence https://github.com/getpatched/platform/actions/runs/49071372995 (archive SHA-256 a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28). Recipe 987e15c041f08c444ad48683d2ca45a1a4a971c7. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-53584",
+        "name": "CVE-2026-53584"
+      }
+    },
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libgit2-1.1@1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3A2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23&distro=jammy"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libgit2-dev@1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3Aa2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f&distro=jammy"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained. Evidence https://github.com/getpatched/platform/actions/runs/49071372995 (archive SHA-256 a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28). Recipe 987e15c041f08c444ad48683d2ca45a1a4a971c7. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-53585",
+        "name": "CVE-2026-53585"
+      }
+    },
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libgit2-1.1@1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3A2af4ab42159b742481c2a0cf54fd277d6adaea47459432afee0aa155e4898f23&distro=jammy"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libgit2-dev@1.1.0%2Bdfsg.1-4.1ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3Aa2828a036b65682e20770a8f44b5ac8b69df83231f97e7d2c1d12a8e37df2f4f&distro=jammy"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained. Evidence https://github.com/getpatched/platform/actions/runs/49071372995 (archive SHA-256 a7f1a800df820501c3fe65b95e0077102c6d9233123973572e4d16814f5cfb28). Recipe 987e15c041f08c444ad48683d2ca45a1a4a971c7. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-53586",
+        "name": "CVE-2026-53586"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

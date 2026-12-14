@@ -1,0 +1,29 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071872235.json#sha256-248826f534efcbb6fd614ddd0cbe39f0bf301d4d3dccf3194491e992e84b2de6",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/brotli@1.0.7-6ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3Af921a36c98aa015d3d92b6c21a51c0a75ebf8a54079656fc88257ff423d65c2c&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libbrotli1@1.0.7-6ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3A28afa8ce40265b77ab66e4be8811115714a3db14b958ec28f29220bbbca068e8&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/python3-brotli@1.0.7-6ubuntu0.1%2Bgetpatched1?arch=amd64&checksum=sha256%3A5bb38284707387878b129ba621872eecd6c419bf7da7d70a490a3e600041957e&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071872235 (archive SHA-256 cfcc5418b49f930d5118ea7e566b9f1ac4bab08ee35946f95a3d9955306af511). Recipe 2c44ab25d986c140d8bf3ec81023fd22606aec39. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2026-111497",
+        "name": "CVE-2026-111497"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

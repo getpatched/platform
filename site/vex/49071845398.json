@@ -1,0 +1,42 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://getpatched.dev/vex/49071845398.json#sha256-550e67437fc03ea16dd42b84de1d9e647ae221e88d5eab1630635a1c99c40565",
+  "author": "https://github.com/getpatched",
+  "role": "Document Creator",
+  "statements": [
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libxml2@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1?arch=amd64&checksum=sha256%3A3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libxml2-utils@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1?arch=amd64&checksum=sha256%3A085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071845398 (archive SHA-256 5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66). Recipe 1b0552658155570df4cb7a42c6f91d1acbca5ec8. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2025-49794",
+        "name": "CVE-2025-49794"
+      }
+    },
+    {
+      "products": [
+        {
+          "@id": "pkg:deb/ubuntu/libxml2@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1?arch=amd64&checksum=sha256%3A3b07c97f56fdd41bf9ff6563978b073c2e3f8d04a74808afefc32747fabab610&distro=focal"
+        },
+        {
+          "@id": "pkg:deb/ubuntu/libxml2-utils@2.9.10%2Bdfsg-5ubuntu0.20.04.10%2Bgetpatched1?arch=amd64&checksum=sha256%3A085594320541f271ee94aedbf4609bd4ac7ea73c0d4c9c0837e26fb52621e034&distro=focal"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence. Evidence https://github.com/getpatched/platform/actions/runs/49071845398 (archive SHA-256 5e5cbdd2b07865696aec8305e4b629ac69af001e1bf81f6b13f1357edf741a66). Recipe 1b0552658155570df4cb7a42c6f91d1acbca5ec8. Review by 2027-03-14.",
+      "vulnerability": {
+        "@id": "https://www.cve.org/CVERecord?id=CVE-2025-49796",
+        "name": "CVE-2025-49796"
+      }
+    }
+  ],
+  "timestamp": "2026-12-14T00:00:00Z",
+  "version": 1
+}

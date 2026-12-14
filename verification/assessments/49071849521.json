@@ -1,0 +1,110 @@
+{
+  "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
+  "decision": "clear",
+  "evidenceSha256": "75978f02f0a6fd1045574dfb025ff201c8fff93fd645cd7455f82e355bc3d941",
+  "observation": {
+    "advisorySha256": {
+      "after": "cf3a801ad8d537ec5c35e258612dcc17cdc7a54cdc5ecabdea6d61f999878805",
+      "before": "63728cfba09f2162a77d353a64530a4066d2447a5918a375857a734661d83be4"
+    },
+    "after": [],
+    "before": [],
+    "binaries": {
+      "gir1.2-poppler-0.18": {
+        "architecture": "amd64",
+        "sha256": "08902abc23f102f3bb13a48b295390b29f4fe7c5c9344bb4de1ea8b02da84b74"
+      },
+      "libpoppler-cpp-dev": {
+        "architecture": "amd64",
+        "sha256": "0a39cb32bee3747cdf09f9862657c616fe8aafd0d893ecd03e17dbb59ec7e7f1"
+      },
+      "libpoppler-cpp0v5": {
+        "architecture": "amd64",
+        "sha256": "1cd56aa1401f7adf91d7a775b3e7767ef4e3a66bec587af9de48c5aa4607a62b"
+      },
+      "libpoppler-dev": {
+        "architecture": "amd64",
+        "sha256": "71cb54080733274f2ef762d60f70c05e20660720c3a189c42a770e714200ee8c"
+      },
+      "libpoppler-glib-dev": {
+        "architecture": "amd64",
+        "sha256": "34cc9e0666577e43da55139f9ca13c0ad3e0cf3232a663c87d0b640bbf0cc98d"
+      },
+      "libpoppler-glib-doc": {
+        "architecture": "all",
+        "sha256": "83f9e06b23f01ea7ef65517320e7f08bd5518d9514e50c2317c76d569504a10f"
+      },
+      "libpoppler-glib8": {
+        "architecture": "amd64",
+        "sha256": "5de5188be85561fe4560a0a2947308048afe8c915b4abc4e12cf469149899331"
+      },
+      "libpoppler-private-dev": {
+        "architecture": "amd64",
+        "sha256": "9b46d7e2b6045f7ab26815cb959131bc31f994391f619a45966144e3dde3d79f"
+      },
+      "libpoppler-qt5-1": {
+        "architecture": "amd64",
+        "sha256": "f24b3cb3a57ff3881de4acee3be729b0615757f0ccd971570752be7c33701755"
+      },
+      "libpoppler-qt5-dev": {
+        "architecture": "amd64",
+        "sha256": "353ea9605c2b41b3ea30e740c80fb2d471a9b9c50717cc7dfc1f4893ad62f68c"
+      },
+      "libpoppler97": {
+        "architecture": "amd64",
+        "sha256": "6fb38cc3bb99bd4f682583158d2e3021903c78c4f12088c0f40c9482671c8d57"
+      },
+      "poppler-utils": {
+        "architecture": "amd64",
+        "sha256": "536b0f63a28792f0097fa238e85a7dd04dca3fbe551c63342c7fbc865ec38022"
+      }
+    },
+    "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "databaseReference": "mirror.gcr.io/aquasec/trivy-db@sha256:b8efa8fc3ddd6b76c0c6267292768efa113bf02ac27c5ef26b95c6844aa81ed4",
+    "inventorySha256": {
+      "after": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "before": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
+    "outsideScope": {
+      "after": [],
+      "before": []
+    },
+    "review": {
+      "artifact": 16659590499,
+      "baseVersion": "0.86.1-0ubuntu1.7",
+      "checkedCves": [
+        "CVE-2025-52885"
+      ],
+      "commit": "d525116497dbc48961015a776cf3ff98ea819f15",
+      "conclusion": "success",
+      "level": "security-verified",
+      "patches": [
+        "2488d5d4b331a37d07ca60e2c0ccc7a6e4f3272cd7052ff00d4ba4462d9e1b72"
+      ],
+      "run": 49071849521,
+      "sha256": "aeaf4a8fcbb0d5cb2b0980cd09d0fcf566d8a9f108aff6f1923da079b0ef5edd",
+      "source": "poppler",
+      "target": "ubuntu-focal-amd64",
+      "version": "0.86.1-0ubuntu1.7+getpatched1"
+    },
+    "scanner": "aquasec/trivy:0.70.0@sha256:85e87be1a96459c38a4eea47dc64eb2d342bb14cd4b4cef96adcf6ff03378b7c",
+    "scope": {
+      "CVE-2025-52885": [
+        "libpoppler97",
+        "libpoppler-dev",
+        "libpoppler-private-dev",
+        "libpoppler-glib8",
+        "libpoppler-glib-dev",
+        "gir1.2-poppler-0.18",
+        "libpoppler-qt5-1",
+        "libpoppler-qt5-dev",
+        "libpoppler-cpp0v5",
+        "libpoppler-cpp-dev",
+        "poppler-utils"
+      ]
+    }
+  },
+  "reviewBy": "2027-03-14",
+  "reviewed": "2026-12-14",
+  "unchangedOutsideScope": []
+}

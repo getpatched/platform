@@ -10,6 +10,7 @@ let activeFilter = "all";
 let ready = false;
 let recipesLoaded = false;
 let reviewsLoaded = false;
+let assessments = [];
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -59,6 +60,46 @@ function reviewLink(item) {
   }
   const refs = r.vendorReferences?.length ? `<small>Matching upstream source · ${escapeHtml(r.vendorReferences.join(" and "))}</small>` : "";
   return `<a class="verification-link review pending" href="${link}">${label}<small>Baseline inconclusive · ${escapeHtml(r.pending.join(", "))} ↗</small><small>Candidate security checks did not run.</small>${refs}</a>`;
+}
+
+function publishedReview(item, snapshot) {
+  // A new recipe can advance independently of the signed release.
+  return snapshot.targets.find(r => r.level === "security-verified" &&
+    r.source === item.source && r.target === item.targetId && r.version === item.version &&
+    r.baseVersion === item.baseVersion && Array.isArray(item.patches) &&
+    item.patches.length === r.patches.length &&
+    item.patches.every((p, i) => p?.sha256 === r.patches[i]) &&
+    Array.isArray(item.cves) && item.cves.length === r.checkedCves.length &&
+    r.checkedCves.every(id => item.cves.includes(id)));
+}
+
+function scannerReview(item) {
+  const review = ["public", "sponsor"].includes(item.group) ? item.publishedReview : item.review;
+  const missing = '<div class="scanner-review">Scanner review unavailable for this build.</div>';
+  if (review?.level !== "security-verified")
+    return ["public", "sponsor"].includes(item.group) ? missing : "";
+  const matches = assessments.filter(a => a?.run === review.run);
+  const a = matches[0];
+  if (matches.length !== 1 || !validReview(a) || a.level !== review.level ||
+      !["source", "target", "commit", "baseVersion", "version", "artifact", "sha256", "patches", "checkedCves"]
+        .every(k => JSON.stringify(a[k]) === JSON.stringify(review[k])) ||
+      !Array.isArray(a.rawAfter) || !Array.isArray(a.rawBefore) ||
+      a.decision !== (a.rawAfter.length ? "reconciled" : "clear") ||
+      typeof a.basis !== "string" || !a.basis.trim() || !/^[a-f0-9]{64}$/.test(a.vexSha256) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(a.reviewBy) || !Number.isFinite(Date.parse(a.reviewBy))) return missing;
+  const n = a.rawAfter.length;
+  const due = Date.now() >= Date.parse(a.reviewBy);
+  const title = due ? "Review due" : n ? "Discrepancy reviewed" : "No targeted raw matches";
+  return `<div class="scanner-review">
+    <div><strong>Scanner review</strong><b>${title}</b>
+      <small>Trivy · ${a.rawBefore.length} before · ${n} raw ${n === 1 ? "match" : "matches"} after</small></div>
+    <div><strong>What the evidence covers</strong>${escapeHtml(a.basis)}
+      <small>Selected CVEs only · Review by ${escapeHtml(a.reviewBy)}</small></div>
+    <div><strong>Signed assessment</strong>
+      <div class="links"><a download href="/vex/${review.run}.json">OpenVEX ↓</a>
+        <a download href="/vex/bundle.json">Signature ↓</a></div>
+      <a href="https://github.com/getpatched/platform/blob/main/docs/scanner-assessments.md">Verify downloads ↗</a></div>
+  </div>`;
 }
 
 function packageEvidence(item) {
@@ -298,7 +339,8 @@ function renderRow(item) {
     "/releases/tag/getpatched/" + encodeURIComponent(build.target) + "/" + encodeURIComponent(version) : "";
   const caption = build ? timestamp(build.publishedAt) : item.until ? "Eligible " + timestamp(item.until)
     : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
-  const evidence = installPanel(build) + (item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item));
+  const evidence = installPanel(build) + (item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item))
+    + scannerReview(item);
   const title = [source, displayedVersion, distro, profile?.architecture, label].filter(Boolean).join(" ");
   return `<tr id="record-${key}" data-source="${escapeHtml(source)}"${state ? ` data-state="${escapeHtml(state)}"` : ""}>
     <th scope="row">${escapeHtml(source)}<code>${escapeHtml(displayedVersion || "No selected target")}</code></th>
@@ -405,10 +447,12 @@ function refreshAvailability() {
 
 async function loadCatalogue() {
   const { optional, publicRecords, sponsorRecords, onExpiry } = releaseInventory;
-  const [catalogue, recipes, snapshot, published, evidence, pins] = await Promise.all([
+  const [catalogue, recipes, snapshot, published, evidence, pins, vex] = await Promise.all([
     optional("/catalogue.json"), optional("/recipes.json"), optional("/verification-status.json"),
     optional("/api/public-releases"), optional("/api/community-evidence"), optional("/install-packages.json"),
+    optional("/vex/index.json"),
   ]);
+  assessments = vex?.schemaVersion === 1 && Array.isArray(vex.targets) ? vex.targets : [];
   installPackages = Array.isArray(pins) ? pins.filter(p => Array.isArray(p) && p.length === 5 && p.every(v => typeof v === "string")) : [];
   publicBuilds = publicRecords(published);
   sponsorBuilds = sponsorRecords(evidence, catalogue, publicBuilds);
@@ -420,11 +464,15 @@ async function loadCatalogue() {
     packages = catalogue.packages.flatMap(item => Object.entries(item.targets || {}).map(([targetId, targetPolicy]) => {
       const target = catalogue.targets[targetId];
       if (!target) throw Error("Unknown target");
-      return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName, profile: target };
+      return { ...item, ...targetPolicy, review: undefined, publishedReview: undefined,
+        targetId, targetName: target.displayName, profile: target };
     }));
     reviewsLoaded = snapshot?.schemaVersion === 1 && Array.isArray(snapshot.targets) && snapshot.targets.length > 0 &&
       snapshot.targets.every(validReview) &&
       new Set(snapshot.targets.map(r => r.source + "/" + r.target)).size === snapshot.targets.length;
+    if (reviewsLoaded) {
+      for (const item of packages) item.publishedReview = publishedReview(item, snapshot);
+    }
     addRecipes(recipes, catalogue, snapshot);
     recipesLoaded = true;
   } catch {

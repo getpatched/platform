@@ -6,7 +6,8 @@ import vm from "node:vm";
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
 async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
-                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} }) {
+                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} },
+                    vex = JSON.parse(asset("vex/index.json"))) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -21,6 +22,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   }));
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const files = {
+    "/vex/index.json": vex,
     "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
     "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence, sponsorComplete: true } : evidence,
   };
@@ -44,6 +46,22 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     partial: () => !element("#recipe-error").hidden,
   };
 }
+
+test("exact scanner review and downloads are independent of publication and fail closed on drift", async () => {
+  const ui = await boot();
+  ui.search("tiff");
+  assert.match(ui.html(), /Scanner review/);
+  assert.match(ui.html(), /href="\/vex\/49081658157.json"/);
+  assert.match(ui.html(), /href="\/vex\/bundle.json"/);
+  assert.match(ui.html(), /2 raw matches/);
+  ui.search("libpng");
+  assert.doesNotMatch(ui.html(), /OpenVEX/);
+  const index = JSON.parse(asset("vex/index.json"));
+  for (const r of index.targets) r.commit = "0".repeat(40);
+  const stale = await boot(undefined, undefined, undefined, [], [], undefined, undefined, index);
+  assert.doesNotMatch(stale.html(), /OpenVEX/);
+  assert.match(stale.html(), /Scanner review unavailable/);
+});
 
 test("package search keeps verification, development, baseline and history separate", async () => {
   const ui = await boot();
@@ -290,6 +308,27 @@ function build(source) {
     distribution: "Ubuntu", releaseVersion: "20.04", architecture: "amd64" };
 }
 
+test("a successor recipe retains the published build's assessment only on the exact public row", async () => {
+  const recipes = JSON.parse(asset("recipes.json"));
+  const live = build("libarchive");
+  const next = recipes.find(r => r.source === live.source && r.target === live.target);
+  next.version = live.version.replace(/getpatched1$/, "getpatched2");
+  next.commit = "d".repeat(40);
+  const ui = await boot(recipes, undefined, undefined, [live]);
+  ui.search(live.source);
+  ui.select("public");
+  assert.match(ui.html(), /href="\/vex\/49071376760.json"/);
+  assert.match(ui.html(), /href="\/vex\/bundle.json"/);
+  ui.select("verification");
+  assert.ok(ui.html().includes(next.version));
+  assert.doesNotMatch(ui.html(), /49071376760/);
+  const changed = JSON.parse(asset("catalogue.json"));
+  changed.packages.find(p => p.source === live.source).targets[live.target].patches[0].sha256 = "0".repeat(64);
+  const stale = await boot(recipes, changed, undefined, [live]);
+  stale.select("public");
+  assert.doesNotMatch(stale.html(), /49071376760/);
+});
+
 test("the homepage counts a sponsor build once and moves it to public on promotion", async () => {
   const early = { ...build("libxml2"), channel: "early", until: new Date(Date.now()+60000).toISOString() };
   const published = build("libarchive");
@@ -317,6 +356,8 @@ test("one catalogue joins public releases by source, target and version without 
   ui.search("0.0.9+getpatched1");
   assert.match(ui.html(), /releases\/tag\/getpatched\/ubuntu-focal-amd64\/0\.0\.9%2Bgetpatched1/);
   assert.doesNotMatch(ui.html(), /CVE-\d|Security verified/);
+  assert.match(ui.html(), /Scanner review unavailable for this build/);
+  assert.doesNotMatch(ui.html(), /OpenVEX/);
   ui.search(current.cves[0]);
   assert.equal(ui.html().match(/data-source=/g).length, 1);
   assert.match(ui.html(), /04:05 UTC/);

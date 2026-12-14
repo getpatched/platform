@@ -7,6 +7,11 @@ It cannot authorize a build, a verification retry, a retirement or a release.
 
 ## What changes an issue
 
+- **Scanner evidence** checks [signed OpenVEX](scanner-assessments.md), the
+  reviewed identity, public asset hashes and the next review date. Investigate
+  `assessmentGap` separately from `verificationGap`. The latter covers
+  missing package verification. Neither authorizes automatic release.
+
 - **Inventory** comes from public `getpatched/packaging-*` repositories
   using the recipe directory's branch and manifest rules. Monitor both
   selected recipes and CI baselines. Exclude the template, empty starters

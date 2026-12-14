@@ -1,5 +1,11 @@
 # Platform verification work
 
+For every package, follow [scanner reconciliation](docs/scanner-assessments.md).
+Check assessmentGap, exact release hashes, scope per CVE and review deadline.
+Preserve all raw findings. Never infer a fix from a version suffix, issue or VEX
+file. Require independent evidence, a reviewed decision and verified deployed
+signature before promotion. Renew on drift. Never override unrelated holds.
+
 For a daily maintenance issue, start with [the maintenance runbook](docs/maintenance.md).
 Confirm each signal independently. Record open questions explicitly. Keep
 maintenance findings separate from community form decisions, verification

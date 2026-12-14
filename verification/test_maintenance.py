@@ -95,6 +95,95 @@ class MaintenanceHandoff(unittest.TestCase):
         self.assertIn("No usable advisory feed", result["text"])
         self.assertIn("Verification hold", result["text"])
 
+    def test_scanner_evidence_drift_routes_to_the_existing_issue(self):
+        first = self.decision(assessmentGap="expiry")
+        self.assertTrue(first["active"])
+        self.assertIn("review deadline", first["text"])
+        issue = self.issue(first)
+        self.assertEqual("skip", plan("sample", first, [issue], 2)[0])
+        changed = self.decision(assessmentGap="assets")
+        self.assertIn("immutable", changed["text"])
+        self.assertIn("Investigation needed", changed["text"])
+        self.assertEqual("update", plan("sample", changed, [issue], 3)[0])
+
+    def test_daily_inventory_requires_exact_identity_and_timely_reviews(self):
+        from datetime import date
+        from maintenance import assessment_gap
+        row = dict(source="sample", target="debian-trixie-amd64", version="1+getpatched1", commit="a"*40)
+        item = dict(row, reviewBy="2027-01-31")
+        status = dict(verificationGap=None, state="recipe")
+        def gap(items, today=date(2027, 1, 1), **signals):
+            return assessment_gap(row, dict(status, **signals), items, today)
+        self.assertIsNone(gap([item]))
+        self.assertEqual("expiry", gap([item], date(2027, 1, 25)))
+        self.assertEqual("signature", gap(None))
+        self.assertEqual("assets", gap([dict(item, problem="assets")]))
+        self.assertEqual("vendor", gap([item], vendorReview=[PATCH]))
+        self.assertEqual("review", gap([dict(item, commit="c"*40)]))
+        self.assertIsNone(gap(None, state="baseline"))
+        self.assertIsNone(gap(None, verificationGap="missing"))
+
+    def test_reviewed_predecessor_remains_visible_during_recipe_turnover(self):
+        from datetime import date
+        from maintenance import other_assessments
+        target = "debian-trixie-amd64"
+        prior = dict(source="sample", target=target, version="1.2.3-1+getpatched1",
+                     commit="a" * 40, level="security-verified", baseVersion="1.2.3-1")
+        successor = dict(prior, version="1.2.3-1+getpatched2", commit="b" * 40,
+                         current="1.2.3-1", state="recipe", ci={"outcome": "success"},
+                         selected=[PATCH], gaps=[], held=False, verificationGap="missing")
+        for inventory in (None, [dict(prior, problem="assets")], [dict(prior, problem="signature")]):
+            package = dict(upstream={}, targets=[successor])
+            other_assessments({"sample": package}, [prior], inventory, date(2027, 1, 1))
+            result = render("sample", package, {target: DEBIAN}, {})
+            self.assertTrue(result["incomplete"])
+            self.assertIn(prior["version"], result["text"])
+            self.assertIn(successor["version"], result["text"])
+
+    def test_published_version_outside_current_pins_has_its_own_warning(self):
+        from datetime import date
+        from maintenance import other_assessments
+        target = "debian-trixie-amd64"
+        item = dict(source="sample", target=target, version="1.2.3-1+getpatched1", problem="coverage")
+        packages = {"sample": dict(upstream={}, targets=[])}
+        other_assessments(packages, [], [item], date(2027, 1, 1))
+        result = render("sample", packages["sample"], {target: DEBIAN}, {})
+        self.assertTrue(result["incomplete"])
+        self.assertIn(item["version"], result["text"])
+        self.assertIn("published version", result["text"])
+
+    def test_preview_uses_unsigned_inputs_only_for_prs(self):
+        from unittest.mock import patch
+        import maintenance
+        with patch.dict("os.environ", GITHUB_EVENT_NAME="pull_request"):
+            self.assertTrue(maintenance.public_assessments())
+            self.assertEqual(maintenance.assessment_mode(), "unsigned PR preview")
+        for event in ("schedule", "workflow_dispatch"):
+            with patch.dict("os.environ", GITHUB_EVENT_NAME=event):
+                self.assertEqual(maintenance.assessment_mode(), "live signatures")
+
+    def test_candidate_archive_alerts_stop_once_public(self):
+        from datetime import date
+        from maintenance import archive_gap
+        item = dict(run=33, artifact=22, sha256="d"*64, public=False)
+        artifact = dict(id=22, expired=False, expires_at="2027-01-21T07:00:00Z",
+                        digest="sha256:" + "d"*64, workflow_run={"id":33})
+        def check(day):
+            return archive_gap(item, date(2027, 1, day), lambda path: artifact)
+        self.assertIsNone(check(1))
+        self.assertEqual("archive-due", check(19))
+        self.assertFalse(self.decision(assessmentGap=check(19))["incomplete"])
+        def unavailable(path):
+            raise OSError("GitHub unavailable")
+        problem = archive_gap(item, date(2027, 1, 1), unavailable)
+        failure = self.decision(assessmentGap=problem)
+        self.assertTrue(failure["incomplete"])
+        self.assertIn("Confirm access", failure["text"])
+        artifact["expired"] = True
+        self.assertEqual("archive-missing", check(19))
+        item["public"] = True
+        self.assertIsNone(check(19))
+
     def test_pro_only_coverage_requires_investigation_without_reporting_a_feed_outage(self):
         from unittest.mock import patch
         from maintenance import assess
@@ -159,7 +248,8 @@ class MaintenanceHandoff(unittest.TestCase):
         import maintenance
         row = dict(source="sample", target="debian-trixie-amd64", state="retired")
         with patch("maintenance.repositories", return_value={"sample": "packaging-sample main"}), \
-                patch("maintenance.inventory", return_value=([row], [], [])):
+                patch("maintenance.inventory", return_value=([row], [], [])), \
+                patch("maintenance.public_assessments", return_value=[]):
             report = maintenance.collect()
         self.assertEqual(report["active"], 0)
         recovered = render("sample", report["packages"]["sample"], {}, {})

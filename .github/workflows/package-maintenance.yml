@@ -12,6 +12,10 @@ on:
     paths:
       - ".github/workflows/package-maintenance.yml"
       - "scripts/maintenance*"
+      - "scripts/assessment.py"
+      - "scripts/vex.py"
+      - "site/vex/**"
+      - "verification/assessments/**"
       - "maintenance-upstreams.json"
       - "verification/test_maintenance*"
 
@@ -27,6 +31,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      actions: read
+      attestations: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

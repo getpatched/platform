@@ -111,6 +111,16 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/release_merge.py check-pr
+      - name: Require exact VEX files and replay changed assessment evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/vex.py
+          git diff --name-only --no-renames --diff-filter=AM HEAD^ HEAD -- verification/assessments/ |
+            while read -r path; do
+              [[ "$path" =~ ^verification/assessments/([0-9]+)\.json$ ]]
+              python3 -B scripts/assessment.py replay --run "${BASH_REMATCH[1]}"
+            done
       - name: Check out pinned Poppler package recipe
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
