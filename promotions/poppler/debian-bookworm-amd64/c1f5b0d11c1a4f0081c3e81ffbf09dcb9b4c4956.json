@@ -1,0 +1,33 @@
+{
+  "access": {
+    "earlyBinaryLicenseId": null,
+    "earlyRedistributionAllowed": false,
+    "earlyUse": [
+      "private",
+      "commercial"
+    ],
+    "policy": "public-after-checks",
+    "publicContributionSpdx": "MIT",
+    "publicLicenseScope": "getpatched-authored-contributions-only",
+    "sponsorDelayHours": 0,
+    "sponsorEligibility": null
+  },
+  "attempt": 1,
+  "base": "95bfc13c813323c3cd2f39f37e924b97a79c7faf",
+  "policySha256": "5c7db5cec6cab480b3b0f2f7b71430fdbca1c85cb3215b7249c46bd9e3c18c53",
+  "proof": {
+    "artifact_digest": "sha256:15053c69e5d3465f8bf8d1baf56ae6628e1a6b946cb9d1cda54a88a2ee5df81f",
+    "attempt": 1,
+    "package": "poppler",
+    "run_url": "https://github.com/getpatched/packaging-poppler/actions/runs/49102806770/attempts/1",
+    "sourceTip": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+    "source_commit": "c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956",
+    "tag": "a609372520636fadfc53e043c37bfc0543e1c1f6",
+    "target_id": "debian-bookworm-amd64"
+  },
+  "run": 49311292844,
+  "schemaVersion": 1,
+  "verificationRun": 49104520706,
+  "verificationSha256": "47f40569e6ccdf3a5f81544a875c9e1148a76b01d4e0988541ec43c833e5eb21",
+  "version": "22.12.0-2+deb12u3+getpatched1"
+}
