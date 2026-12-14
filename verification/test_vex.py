@@ -29,6 +29,31 @@ class AssessmentTests(unittest.TestCase):
         installed["after"].add(("lib", "new"))
         with self.assertRaises(ValueError):
             additional_evidence(source, installed)
+        installed["after"].clear()
+        source["after"]["targetRecords"] = {"CVE-2025-61144": ["old"]}
+        with self.assertRaises(ValueError):
+            additional_evidence(source, installed)
+
+    def test_unpublished_successor_is_separate_from_wrong_public_bytes(self):
+        from vex import public_index, documents
+        import tempfile
+        files = documents()
+        release = dict(source="tiff", target="debian-bookworm-amd64", version="older")
+        def fetch(url, dest, limit):
+            dest.write_bytes(files.get(dest.name, json.dumps({"releases": [release]}).encode()))
+        def api(path):
+            self.assertNotEqual(release["version"], "older", "Unpublished candidate should not be queried")
+            return dict(tag_name="getpatched/debian-bookworm-amd64/" + release["version"],
+                        draft=False, immutable=True,
+                        assets=[dict(name=f"{name}_{release['version']}_amd64.deb", digest="sha256:" + "0"*64)
+                                for name in ("libtiff-tools", "libtiff6")])
+        def audit():
+            with tempfile.TemporaryDirectory() as work:
+                return [i["problem"] for i in public_index(Path(work), fetch, api, verifier=lambda *_: None)
+                        if i.get("problem")]
+        self.assertEqual(audit(), [])
+        release["version"] = "4.5.0-6+deb12u5+getpatched1"
+        self.assertEqual(audit(), ["assets"])
 
     def test_scanner_policy_and_full_pair_inventory_must_still_match(self):
         from assessment import review, check_observation

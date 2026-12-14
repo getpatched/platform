@@ -132,7 +132,7 @@ def public_index(work, fetch, github, verifier=verify):
         except (OSError, ValueError, subprocess.SubprocessError):
             item["problem"] = "signature"
             continue
-        matches = [r for r in public if (r["source"], r["target"]) == (source, target)]
+        matches = [r for r in public if (r["source"], r["target"], r["version"]) == (source, target, version)]
         if not matches:
             continue
         try:
@@ -140,7 +140,7 @@ def public_index(work, fetch, github, verifier=verify):
             release = github(f"repos/getpatched/packaging-{source}/releases/tags/{quote(tag, safe='/')}")
             expected = {f"{p}_{version}_{b['architecture']}.deb": "sha256:" + b["sha256"]
                         for p, b in item["binaries"].items()}
-            require(any(r["version"] == version for r in matches)
+            require(len(matches) == 1
                     and release["immutable"] is True and not release["draft"] and release["tag_name"] == tag
                     and len(release["assets"]) == len(expected)
                     and {a["name"]: a["digest"] for a in release["assets"]} == expected,

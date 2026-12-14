@@ -39,6 +39,9 @@ def additional_evidence(source, installed):
     phases = ("before", "after")
     vendor = {p: sorted(set(source[p]["allRecordIds"])) for p in phases}
     require(not set(vendor["after"]) - set(vendor["before"]), "New vendor records require review")
+    mappings = {p: {(cve, record) for cve, records in source[p]["targetRecords"].items()
+                    for record in records} for p in phases}
+    require(not mappings["after"] - mappings["before"], "New vendor advisory mapping requires review")
     require(not installed["after"] - installed["before"], "New package findings require review")
     return {p: digest(encode(dict(vendor=vendor[p], selected=source[p]["targetRecords"],
                                   installed=sorted(installed[p])))) for p in phases}
