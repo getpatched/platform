@@ -62,8 +62,19 @@ function reviewLink(item) {
   return `<a class="verification-link review pending" href="${link}">${label}<small>Baseline inconclusive · ${escapeHtml(r.pending.join(", "))} ↗</small><small>Candidate security checks did not run.</small>${refs}</a>`;
 }
 
+function publishedReview(item, snapshot) {
+  // A new recipe can advance independently of the signed release.
+  return snapshot.targets.find(r => r.level === "security-verified" &&
+    r.source === item.source && r.target === item.targetId && r.version === item.version &&
+    r.baseVersion === item.baseVersion && Array.isArray(item.patches) &&
+    item.patches.length === r.patches.length &&
+    item.patches.every((p, i) => p?.sha256 === r.patches[i]) &&
+    Array.isArray(item.cves) && item.cves.length === r.checkedCves.length &&
+    r.checkedCves.every(id => item.cves.includes(id)));
+}
+
 function scannerReview(item) {
-  const review = item.review;
+  const review = ["public", "sponsor"].includes(item.group) ? item.publishedReview : item.review;
   if (review?.level !== "security-verified") return "";
   const missing = '<div class="scanner-review">Scanner review unavailable for this build.</div>';
   const matches = assessments.filter(a => a?.run === review.run);
@@ -452,11 +463,15 @@ async function loadCatalogue() {
     packages = catalogue.packages.flatMap(item => Object.entries(item.targets || {}).map(([targetId, targetPolicy]) => {
       const target = catalogue.targets[targetId];
       if (!target) throw Error("Unknown target");
-      return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName, profile: target };
+      return { ...item, ...targetPolicy, review: undefined, publishedReview: undefined,
+        targetId, targetName: target.displayName, profile: target };
     }));
     reviewsLoaded = snapshot?.schemaVersion === 1 && Array.isArray(snapshot.targets) && snapshot.targets.length > 0 &&
       snapshot.targets.every(validReview) &&
       new Set(snapshot.targets.map(r => r.source + "/" + r.target)).size === snapshot.targets.length;
+    if (reviewsLoaded) {
+      for (const item of packages) item.publishedReview = publishedReview(item, snapshot);
+    }
     addRecipes(recipes, catalogue, snapshot);
     recipesLoaded = true;
   } catch {
