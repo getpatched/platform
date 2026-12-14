@@ -14,6 +14,10 @@ The 22 development records include five unmodified baselines, nine other
 recipes, seven verified candidates and one build-only target. Four additional
 records are historical. The 12 of 13 verification result below still applies.
 
+GitHub's repository settings confirmed immutable releases enabled for TIFF,
+Poppler, Brotli and c-ares on 14 December. Recheck immutability and tag
+protection before staging each target.
+
 | Verified candidates awaiting publication | Remaining work |
 | --- | --- |
 | Poppler on Bookworm and Trixie | Both suites are enabled. Publish each first snapshot through [release on merge](docs/release-on-merge.md), then verify the signed indexes and client. |
