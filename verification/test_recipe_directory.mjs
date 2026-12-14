@@ -6,7 +6,7 @@ import vm from "node:vm";
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
 async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
-                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading) {
+                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} }) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -25,7 +25,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     "/api/public-releases": releases && { releases }, "/api/community-evidence": evidence && { releases: evidence },
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
-  const loaded = vm.runInNewContext(asset("catalogue.js"), { document, fetch, AbortSignal, setTimeout() {} });
+  const loaded = vm.runInNewContext(asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
   whileLoading?.(filters);
   await loaded;
   return {
@@ -336,4 +336,21 @@ test("an early filter click cannot strand the catalogue on a failed feed", async
     assert.match(ui.html(), /data-source="libarchive"/);
     assert.ok(asset("releases.html").includes('disabled data-filter="' + group + '"'));
   }
+});
+
+test("an expired early window cannot infer the next state from the previous public snapshot", async () => {
+  let now = Date.parse("2026-12-10T00:00:00Z");
+  let tick;
+  const clock = {
+    Date: class extends Date { static now() { return now; } },
+    setTimeout(callback, ms) { tick = () => { now += ms; callback(); }; },
+  };
+  const early = { ...build("libxml2"), channel: "early", until: new Date(now + 60000).toISOString() };
+  const ui = await boot(undefined, undefined, undefined, [], [early], undefined, clock);
+  ui.search(early.version);
+  assert.match(ui.html(), /Sponsor early access/);
+  tick();
+  assert.equal(ui.count("sponsor"), "0");
+  assert.match(ui.html(), /Availability unconfirmed/);
+  assert.doesNotMatch(ui.html(), /In development|Publicly available|Sponsor early access/);
 });

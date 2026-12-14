@@ -195,8 +195,12 @@ function inventory() {
   for (const record of sponsorBuilds || []) {
     const key = identity(record.source, record.target, record.version);
     const policy = policies.get(key);
-    if (policy?.access !== "sponsor" || record.channel !== "early" || !(Date.parse(record.until) > Date.now())) continue;
-    result.push({ ...policy, group: "sponsor", label: "Sponsor early access", until: record.until });
+    if (policy?.access !== "sponsor" || record.channel !== "early") continue;
+    // The public feed may predate this deadline. Only a fresh inventory can
+    // establish what happened after early access ended.
+    result.push(Date.parse(record.until) > Date.now()
+      ? { ...policy, group: "sponsor", label: "Sponsor early access", until: record.until }
+      : { ...policy, group: "unknown", label: "Availability unconfirmed" });
     policies.delete(key);
   }
   for (const item of policies.values()) {
