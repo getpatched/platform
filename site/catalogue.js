@@ -219,7 +219,7 @@ function inventory() {
 function renderRow(item, index) {
   const { source, version, profile, label, build, group, state } = item;
   const distro = profile ? profile.distribution + " " + profile.releaseVersion : "Patch archive";
-  const displayedVersion = state === "baseline" || state === "retired" ? item.baseVersion : version;
+  const displayedVersion = state === "baseline" ? item.baseVersion : version;
   const cves = [...new Set(item.cves)].map(id => `<span>${escapeHtml(id)}</span>`).join(" ") || (build ? "See release" : "—");
   const release = build ? "https://github.com/getpatched/packaging-" + encodeURIComponent(source) +
     "/releases/tag/getpatched/" + encodeURIComponent(build.target) + "/" + encodeURIComponent(version) : "";
@@ -252,7 +252,9 @@ rows.addEventListener("click", event => {
 function render() {
   if (!ready) return;
   const query = search.value.trim().toLowerCase();
-  const matches = inventory().filter(item => {
+  const records = inventory();
+  const developmentKnown = recipesLoaded || records.some(item => item.group === "recipe");
+  const matches = records.filter(item => {
     const searchable = [item.source, item.targetName, item.targetId, item.target, item.profile?.architecture, item.baseVersion, item.version, item.label,
       reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
       ...(item.patches || []).flatMap(patch => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
@@ -264,7 +266,7 @@ function render() {
   document.querySelectorAll(".filter-button").forEach(button => {
     const filter = button.dataset.filter;
     button.disabled = (filter === "public" && !publicBuilds) || (filter === "sponsor" && !sponsorBuilds) ||
-      (filter === "archive" && !recipesLoaded) || (filter === "recipe" && !packages.length);
+      (filter === "archive" && !recipesLoaded) || (filter === "recipe" && !developmentKnown);
     button.querySelector("span").textContent = button.disabled ? "—" : String(selected(filter).length);
   });
   rows.closest("table").hidden = filtered.length === 0;

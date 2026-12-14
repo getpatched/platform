@@ -358,3 +358,22 @@ test("an expired early window cannot infer the next state from the previous publ
   assert.match(ui.html(), /Availability unconfirmed/);
   assert.doesNotMatch(ui.html(), /In development|Publicly available|Sponsor early access/);
 });
+
+test("combined outages keep unknown counts distinct from observed development records", async () => {
+  const ui = await boot(null, undefined, null, null, null);
+  assert.ok(ui.disabled("recipe"));
+  assert.equal(ui.count("recipe"), "—");
+  const policyOnly = await boot(null);
+  assert.equal(policyOnly.disabled("recipe"), false);
+  policyOnly.select("recipe");
+  assert.match(policyOnly.html(), /brotli/);
+});
+
+test("retired build versions are visible with their source version", async () => {
+  const item = JSON.parse(asset("recipes.json")).find(row => row.state === "retired");
+  const ui = await boot();
+  ui.select("archive");
+  ui.search(item.version);
+  assert.ok(ui.html().includes("<code>" + item.version + "</code>"));
+  assert.ok(ui.html().includes("Source " + item.baseVersion));
+});
