@@ -44,7 +44,9 @@ def prepare(url, target, commit, api=github):
     require(re.fullmatch(r"getpatched/[a-z0-9-]+/[A-Za-z0-9.+_-]+", name)
             and subprocess.run(["git", "check-ref-format", "refs/tags/"+name]).returncode == 0,
             "Unsafe tag name")
-    require(api(f"{repo}/git/matching-refs/tags/{quote(name, safe='/')}") == [], "Tag already exists")
+    refs = api(f"{repo}/git/matching-refs/tags/{quote(name, safe='/')}")
+    require(isinstance(refs, list) and all(ref["ref"] != "refs/tags/" + name for ref in refs),
+            "Tag already exists or could not be checked")
     return {"repository": repo[6:], "commit": commit, "tag": name}
 
 

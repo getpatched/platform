@@ -59,6 +59,9 @@ class TagSigning(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare(r["commit"], lambda p: [{"ref": "refs/tags/getpatched/"+r["target"]+"/"+r["version"]}]
                         if "/matching-refs/" in p else api(p))
+            sibling = "refs/tags/getpatched/" + r["target"] + "/" + r["version"] + "0"
+            self.assertEqual(prepare(r["commit"], lambda p: [{"ref": sibling}] if "/matching-refs/" in p
+                                     else api(p))["commit"], r["commit"])
             tip = "b"*40
             with patch.object(tag, "branch", return_value=tip):
                 with self.assertRaises(ValueError):
@@ -115,6 +118,8 @@ class TagSigning(unittest.TestCase):
         self.assertIn("github.repository == 'getpatched/platform'", text)
         self.assertIn("github.ref_protected", text)
         self.assertIn("github.actor == 'marktopper'", text)
+        self.assertIn("github.triggering_actor == 'marktopper'", text)
+        self.assertIn("github.run_attempt == 1", text)
         self.assertIn("environment: getpatched-package-tags", text)
         self.assertIn("persist-credentials: false", text)
         self.assertIn("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", text)
