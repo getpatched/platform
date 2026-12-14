@@ -1,0 +1,34 @@
+{
+  "access": {
+    "earlyBinaryLicenseId": null,
+    "earlyRedistributionAllowed": false,
+    "earlyUse": [
+      "private",
+      "commercial"
+    ],
+    "policy": "public-after-checks",
+    "publicContributionSpdx": "MIT",
+    "publicLicenseScope": "getpatched-authored-contributions-only",
+    "sponsorDelayHours": 0,
+    "sponsorEligibility": null
+  },
+  "assessmentSha256": "3c2093289b48b66b6df57a987c2e0a1b35b8b046b2470f22ed06e00557b4e420",
+  "attempt": 1,
+  "base": "f1c8329b2462a2970559b4df9dbea8194ee0b4c4",
+  "policySha256": "5c7db5cec6cab480b3b0f2f7b71430fdbca1c85cb3215b7249c46bd9e3c18c53",
+  "proof": {
+    "artifact_digest": "sha256:bc6f1a99647196eb4dd0ae56421e924f3cb69b29cdaad16cd9a8bee701aa1962",
+    "attempt": 1,
+    "package": "tiff",
+    "run_url": "https://github.com/getpatched/packaging-tiff/actions/runs/49081320679/attempts/1",
+    "sourceTip": "ea3b6a4d6cd41f670d9326a528bfecfccf567237",
+    "source_commit": "ea3b6a4d6cd41f670d9326a528bfecfccf567237",
+    "tag": "7bba48b82cc5e11fadf31a9c2d19b1fc101fcea4",
+    "target_id": "debian-bookworm-amd64"
+  },
+  "run": 49365308948,
+  "schemaVersion": 1,
+  "verificationRun": 49081658157,
+  "verificationSha256": "6ba18465f11255cdf60ae17c32e0b959aef24f13dc42c2fee628afddaf59b598",
+  "version": "4.5.0-6+deb12u5+getpatched1"
+}
