@@ -31,3 +31,29 @@ Each release is supported only to the extent documented by its package metadata,
 ## Licensing
 
 GetPatched-authored platform code, schemas, recipes, patches, tests, and documentation are MIT-licensed from day one. Public source remains available, so users may independently build and redistribute under MIT and the applicable upstream and distribution licences. The MIT grant does not replace third-party rights or notices in source and compiled packages. Before downloading official sponsor-first binaries during the early period, a sponsor accepts the early-binary terms: private and commercial use are allowed, redistribution of the official early binaries is prohibited, and access ends when sponsorship becomes inactive. Upon public promotion, the early-channel restriction ends for that target's official binaries. Each package still retains all applicable upstream and distribution licences and notices.
+
+### Per-file licence metadata
+
+Declare third-party files, including patches derived from upstream code, in
+`licensing.fileLicenses` in `package-manifest.json`. Use the actual recipe
+`path`, such as `patches/example.patch`. Each entry must use exactly one
+of these fields.
+
+- Use `spdx` for a single identifier from the manifest schema's allowlist.
+- Use `spdxExpression` for combinations such as `(MIT OR ISC) AND BSD-2-Clause`.
+  The recipe validator accepts allowlisted identifiers, uppercase `AND` and
+  `OR` with one space on each side, and balanced parentheses with no spaces
+  just inside them. Limits are 256 characters, 64 tokens and eight levels of
+  nesting. The validator rejects `+`, `WITH` and `LicenseRef-`.
+
+An entry can include a `licenseFile` and a non-empty `notices` list. Each
+notice requires a `licenseFile` path and a nonblank `scope` describing the
+part it covers. Only the entry's own `licenseFile` can be `null` for
+compatibility. Paths must resolve to files inside the recipe. Declare each
+resolved path once and each notice file and scope pair once per entry.
+
+The schema checks structure. The recipe validator also checks expression
+grammar and file presence. Maintainers still review the applicable licences.
+Verify new identifiers against the [SPDX list](https://spdx.org/licenses/)
+and update both `schemas/package-manifest.schema.json` and
+`SUPPORTED_FILE_LICENSE_IDS` in `scripts/package_recipe.py`.
