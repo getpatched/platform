@@ -18,23 +18,27 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => (
 const levels = { "build-validated": "Build validated", "vendor-corroborated": "Vendor corroborated",
   "security-verified": "Security verified" };
 
-function reviewFor(recipe, snapshot) {
-  if (recipe.state !== "recipe" || snapshot?.schemaVersion !== 1 || !Array.isArray(snapshot.targets)) return;
-  const matches = snapshot.targets.filter(r => r?.source === recipe.source && r.target === recipe.target);
-  const r = matches[0];
-  if (matches.length !== 1 || r.commit !== recipe.commit || r.baseVersion !== recipe.baseVersion ||
-      r.version !== recipe.version || !Array.isArray(r.patches) || r.patches.length !== recipe.patches.length ||
-      !recipe.patches.every((patch, i) => patch.sha256 === r.patches[i]) ||
+function validReview(r) {
+  if (!r?.source || !r.target || !r.baseVersion || !r.version || !/^[a-f0-9]{40}$/.test(r.commit) ||
+      !Array.isArray(r.patches) || !r.patches.length || !r.patches.every(p => /^[a-f0-9]{64}$/.test(p)) ||
       !Array.isArray(r.checkedCves) || !r.checkedCves.length ||
       !r.checkedCves.every(id => typeof id === "string" && /^CVE-\d{4}-\d{4,}$/.test(id)) ||
-      !recipe.patches.every(patch => patch.cves.every(id => r.checkedCves.includes(id))) ||
       !Number.isSafeInteger(r.run) || r.run <= 0 || !Number.isSafeInteger(r.artifact) || r.artifact <= 0 ||
-      !/^[a-f0-9]{64}$/.test(r.sha256)) return;
-  if (r.level === "security-verified") return r.conclusion === "success" && !("pending" in r) ? r : undefined;
-  if (["build-validated", "vendor-corroborated"].includes(r.level) && r.conclusion === "failure" &&
+      !/^[a-f0-9]{64}$/.test(r.sha256)) return false;
+  if (r.level === "security-verified") return r.conclusion === "success" && !("pending" in r);
+  return ["build-validated", "vendor-corroborated"].includes(r.level) && r.conclusion === "failure" &&
       Array.isArray(r.pending) && r.pending.length && r.pending.every(id => r.checkedCves.includes(id)) &&
       (r.vendorReferences === undefined || (Array.isArray(r.vendorReferences) &&
-        r.vendorReferences.every(name => typeof name === "string")))) return r;
+        r.vendorReferences.every(name => typeof name === "string")));
+}
+
+function reviewFor(recipe, snapshot) {
+  if (recipe.state !== "recipe" || !reviewsLoaded) return;
+  const r = snapshot.targets.find(r => r.source === recipe.source && r.target === recipe.target);
+  if (r && r.commit === recipe.commit && r.baseVersion === recipe.baseVersion && r.version === recipe.version &&
+      r.patches.length === recipe.patches.length &&
+      recipe.patches.every((patch, i) => patch.sha256 === r.patches[i] &&
+        patch.cves.every(id => r.checkedCves.includes(id)))) return r;
 }
 
 function reviewLabel(item) {
@@ -220,7 +224,7 @@ function inventory() {
     } else if (item.review?.pending?.length) {
       result.push({ ...item, group: "blocked", label: "Verification blocked" });
     } else if (item.review?.level === "security-verified") {
-      result.push({ ...item, group: "publication", label: "Awaiting publication" });
+      result.push({ ...item, group: "unknown", label: "Availability unconfirmed" });
     } else {
       result.push({ ...item, group: "verification", label: "Awaiting verification" });
     }
@@ -361,11 +365,13 @@ async function loadCatalogue() {
       if (!target) throw Error("Unknown target");
       return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName, profile: target };
     }));
+    reviewsLoaded = snapshot?.schemaVersion === 1 && Array.isArray(snapshot.targets) && snapshot.targets.length > 0 &&
+      snapshot.targets.every(validReview) &&
+      new Set(snapshot.targets.map(r => r.source + "/" + r.target)).size === snapshot.targets.length;
     addRecipes(recipes, catalogue, snapshot);
     recipesLoaded = true;
-    reviewsLoaded = snapshot?.schemaVersion === 1 && Array.isArray(snapshot.targets) && snapshot.targets.length > 0 &&
-      snapshot.targets.every(r => r?.source && r.target);
   } catch {
+    reviewsLoaded = false;
     document.querySelector("#recipe-error").hidden = false;
     if (!packages.length) sponsorBuilds = undefined;
   }

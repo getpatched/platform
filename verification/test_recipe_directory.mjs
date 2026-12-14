@@ -126,6 +126,12 @@ test("legacy patchUrl rows remain available alongside separate recipes", async (
   assert.match(ui.html(), /Published in the public signed APT repository/);
   assert.match(ui.html(), /data-state="recipe"/);
   assert.equal(ui.html().match(/data-source="libarchive"/g).length, 3);
+  for (const releases of [[build("libarchive")], null]) {
+    const observed = await boot(undefined, catalogue, undefined, releases);
+    observed.search("libarchive");
+    assert.doesNotMatch(observed.html(), /Awaiting publication/);
+    assert.match(observed.html(), /Availability unconfirmed/);
+  }
 });
 
 test("dated signed index observations are distinct from earlier release reviews", async () => {
@@ -180,13 +186,18 @@ test("stale, invalid or missing snapshots cannot promote candidates", async () =
   bad.targets.find(r => r.source === "libpng1.6").level = "security-verified";
   const missingScope = JSON.parse(asset("verification-status.json"));
   delete missingScope.targets.find(r => r.source === "libpng1.6").checkedCves;
-  for (const status of [null, bad, missingScope, { schemaVersion: 1, targets: [null] }]) {
+  const duplicate = JSON.parse(asset("verification-status.json"));
+  duplicate.targets.push(duplicate.targets.find(r => r.source === "libpng1.6"));
+  for (const status of [null, bad, missingScope, duplicate, { schemaVersion: 1, targets: [null] }]) {
     const ui = await boot(undefined, undefined, status);
     assert.equal(ui.partial(), false);
     assert.match(ui.html(), /Published in the public signed APT repository/);
     ui.search("libpng1.6");
     assert.match(ui.html(), /Candidate/);
     assert.doesNotMatch(ui.html(), /Build validated|Security verified/);
+    assert.equal(ui.count("blocked"), "—");
+    assert.equal(ui.count("verification"), "—");
+    assert.doesNotMatch(ui.html(), /Awaiting verification/);
   }
 });
 
