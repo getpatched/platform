@@ -82,6 +82,10 @@ jobs:
           [[ "$TAG" =~ ^getpatched/packaging-[a-z0-9.+-]+@[0-9a-f]{40}$ ]]
           printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
   package:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     needs: [resolve-target, release-approval]
     if: >-
       always() && !cancelled() && needs.resolve-target.result == 'success' &&

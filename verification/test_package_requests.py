@@ -44,6 +44,8 @@ class Requests(unittest.TestCase):
         self.addCleanup(environment.stop)
 
     def api(self, path):
+        if "/workflows/" in path:
+            return dict(total_count=0, workflow_runs=[])
         if "/branches/" in path:
             name = path.split("/branches/")[1].replace("%2F", "/")
             return dict(name=name, protected=self.protected, commit=dict(sha=TIP if name == "main" else SHA))
@@ -78,6 +80,8 @@ class Requests(unittest.TestCase):
     def test_rejects_untrusted_inputs_and_expired_runs(self, dispatch):
         self.created -= timedelta(days=15)
         self.process()
+        with patch.dict(self.request, operation="release"), self.assertRaisesRegex(ValueError, "expired"):
+            self.process()
         self.created = NOW
         for changes in [dict(run=self.request["run"].replace("libgit2", "libxml2")), dict(operation="publish"),
                         dict(commit=TIP), dict(version="other"), dict(extra=True)]:
@@ -86,6 +90,23 @@ class Requests(unittest.TestCase):
         self.protected = False
         with self.assertRaises(ValueError):
             self.process()
+        dispatch.assert_not_called()
+
+    @patch("subprocess.run")
+    def test_aged_dispatch_is_never_retried_or_accepted_as_fresh(self, dispatch):
+        self.created -= timedelta(days=30)
+        self.request.update(operation="release")
+        title = f"Verify {SOURCE} on {TARGET} at {SHA}"
+        def api(path):
+            if "/workflows/" in path:
+                self.assertIn(self.created.date().isoformat(), path)
+                self.assertIn("..", path)
+                return dict(total_count=1, workflow_runs=[dict(id=111, display_title=title)])
+            return self.api(path)
+        args = (self.policy, SOURCE, TARGET, self.request, "main", TIP, NOW, set())
+        requests.process(*args, True, api)
+        with self.assertRaisesRegex(ValueError, "expired"):
+            requests.process(*args, False, api, recheck=True)
         dispatch.assert_not_called()
 
     @patch("subprocess.run")
@@ -111,9 +132,12 @@ class Requests(unittest.TestCase):
                 self.process()
         with patch.dict(self.recipe, releaseAccess={}), self.assertRaises(ValueError):
             self.process()
+        with self.assertRaisesRegex(ValueError, "merged release PR"):
+            self.process()
         dispatch.assert_not_called()
-        self.process()
-        self.process()
+        with patch("package_requests.require_promotion", return_value="1"*64):
+            self.process()
+            self.process()
         dispatch.assert_called_once()
         self.assertEqual(dispatch.call_args.args[0][-1], "stage_on_success=true")
         self.assertEqual(dispatch.call_args.kwargs["env"]["GH_TOKEN"], "fixture-release")
@@ -223,7 +247,10 @@ class Requests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "approval"):
             proof()
         os.environ["APPROVED_TAG_OBJECT"] = "getpatched/packaging-libgit2@" + TAG
-        self.assertEqual(proof(), dict(self.candidate, tag=TAG, sourceTip=SHA))
+        with self.assertRaisesRegex(ValueError, "merged release PR"):
+            proof()
+        with patch("package_requests.require_promotion", return_value="1"*64):
+            self.assertEqual(proof(), dict(self.candidate, tag=TAG, sourceTip=SHA, promotion="1"*64))
         with self.assertRaises(ValueError):
             proof(TIP)
         self.created -= timedelta(days=15)

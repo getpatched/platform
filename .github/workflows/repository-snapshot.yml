@@ -85,6 +85,7 @@ jobs:
     outputs:
       snapshot_ids: ${{ steps.build.outputs.snapshot_ids }}
       failed_suites: ${{ steps.build.outputs.failed_suites }}
+      capture: ${{ steps.observe.outputs.capture }}
     steps:
       - name: Check out trusted snapshot publisher
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,6 +120,49 @@ jobs:
           build_args=()
           if [[ "$GETPATCHED_FORCE_SNAPSHOT_REFRESH" == "true" ]]; then build_args+=(--force-refresh); fi
           python3 scripts/build-apt-snapshot.py --workflow-output "$GITHUB_OUTPUT" "${build_args[@]}"
+      - name: Schedule observations while sponsor releases are active
+        id: observe
+        if: github.event_name == 'schedule' && hashFiles('promotions/**/*.json') != ''
+        run: |
+          if (( 10#$(date -u +%H) % 4 == 0 )); then echo 'capture=true' >> "$GITHUB_OUTPUT"; fi
+
+  sponsor-evidence:
+    needs: build-indexes
+    if: needs.build-indexes.outputs.capture == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: getpatched-index-build
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      windows: ${{ steps.observe.outputs.windows }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: observe
+        run: python3 -B scripts/sponsor_receipt.py collect
+
+  retain-window:
+    needs: sponsor-evidence
+    if: needs.sponsor-evidence.outputs.windows != '' && needs.sponsor-evidence.outputs.windows != '[]'
+    permissions: {}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        window: ${{ fromJSON(needs.sponsor-evidence.outputs.windows) }}
+    steps:
+      - env:
+          WINDOW: ${{ toJSON(matrix.window) }}
+        run: printf '%s\n' "$WINDOW" > window.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: sponsor-window-${{ matrix.window.promotion }}
+          path: window.json
+          retention-days: 90
+          if-no-files-found: error
 
   report-build-failures:
     needs: build-indexes

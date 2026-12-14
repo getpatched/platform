@@ -117,4 +117,6 @@ A baseline-only record explicitly leaves candidate and scanner evidence absent.
 If the run stopped before assigning a paired execution ID, preserve the
 original report's explicit `null` in `primary.id`. Omitting the field or
 inventing an identifier is invalid. Confirmed pairs always require both IDs.
-The release workflow never reads these records to authorize publication.
+[Release preflight and reconciliation](release-on-merge.md) require the exact
+independently confirmed record. Confirmation alone cannot authorize publication.
+The signed tag, separate approval, merged promotion and all release checks still apply.

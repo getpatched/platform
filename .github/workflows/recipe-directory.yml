@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: getpatched-index-build
+    outputs:
+      clients: ${{ steps.publish.outputs.clients }}
+      pending: ${{ steps.publish.outputs.pending }}
     permissions:
       contents: read
       id-token: write
@@ -37,4 +40,44 @@ jobs:
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           python3 -B scripts/recipe_directory.py
       - name: Check signed binary and source indexes and update only the website directory
+        id: publish
         run: python3 -B scripts/refresh_catalogue.py --publish-directory
+
+  check-pending:
+    needs: refresh
+    if: github.event_name != 'workflow_run' && needs.refresh.outputs.pending != '' && needs.refresh.outputs.pending != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PENDING: ${{ needs.refresh.outputs.pending }}
+        run: python3 -B scripts/release_merge.py monitor
+
+  verify-public:
+    needs: refresh
+    if: github.event_name != 'workflow_run' && needs.refresh.outputs.clients != '' && needs.refresh.outputs.clients != '[]'
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.refresh.outputs.clients) }}
+    uses: ./.github/workflows/verify-public-apt.yml
+    with:
+      source: ${{ matrix.source }}
+      target_id: ${{ matrix.target }}
+      verify_promotion: ${{ matrix.promotion }}
+      promotion_commit: ${{ matrix.commit }}
+      promotion_policy: ${{ matrix.policy }}
+      verify_release_assets: true
+      require_provenance: true
+      live_vendor_sources: true
+      artifact_prefix: release-install-${{ matrix.source }}-${{ matrix.target }}
