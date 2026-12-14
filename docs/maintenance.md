@@ -28,7 +28,10 @@ It cannot authorize a build, a verification retry, a retirement or a release.
   against the source, suite, versions and selected patch IDs. Open Debian
   records and exact Ubuntu affected-version matches are leads. Review
   reported vendor fixes separately. Public Pro metadata may flag a question.
-  It cannot establish a public fix. No subscription or private QA is required.
+  It cannot establish a public fix. If only Pro records match, the report
+  sets `publicMissing` and opens an investigation. This is a known limit
+  of a successful lookup. An unusable feed still fails the monitoring job.
+  No subscription or private QA is required.
   Missing records do not establish safety. This check cannot prove the
   applicability or completeness of a backport.
 - **Package CI** checks the latest completed push for each recipe head

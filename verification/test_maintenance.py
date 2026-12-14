@@ -62,6 +62,26 @@ class MaintenanceHandoff(unittest.TestCase):
         self.assertIn("No usable advisory feed", result["text"])
         self.assertIn("Verification hold", result["text"])
 
+    def test_pro_only_coverage_requires_investigation_without_reporting_a_feed_outage(self):
+        from unittest.mock import patch
+        from maintenance import assess
+
+        target = "ubuntu-focal-amd64"
+        profile = dict(distribution="Ubuntu", advisoryEcosystem="Ubuntu:20.04:LTS",
+                       packageEcosystem="Ubuntu:Pro:20.04:LTS")
+        records = {("sample", profile["packageEcosystem"]): [(PATCH, {"1.2.3-1"}, [])]}
+        row = dict(ROW, target=target, version="1.2.3-1+getpatched1", state="recipe",
+                   commit="b" * 40, patches=[dict(cves=[PATCH], sha256="d" * 64)])
+        with patch("maintenance_feeds.checks", return_value={"outcome": "success", "run": 1}):
+            report = assess(row, profile, {"versions": {"sample": "1.2.3-1"}}, records, {("sample", target)})
+        self.assertEqual("investigate", report["status"])
+        result = render("sample", dict(upstream={}, targets=[report]), {target: profile}, {})
+        self.assertTrue(result["active"])
+        self.assertFalse(result["incomplete"])
+        self.assertIn("Only Pro records matched", result["text"])
+        self.assertIn("Investigation needed", result["text"])
+        self.assertIn("Verification hold", result["text"])
+
     def issue(self, result):
         action, _, payload = plan("sample", result, [], 1)
         self.assertEqual("create", action)

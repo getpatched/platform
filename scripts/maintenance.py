@@ -157,12 +157,10 @@ def assess(row, profile, archive, records, held):
         result["gaps"].append("advisories")
     else:
         result.update(status)
-        if status["publicMissing"]:
-            result["gaps"].append("public")
     if current and compare(current, base) != 0:
         result["ordering"] = ("older" if compare(current, base) < 0 else
                               "overtakes" if compare(current, row["version"]) >= 0 else "changed")
-    if result["gaps"] or result.get("unclear"):
+    if result["gaps"] or result.get("unclear") or result.get("publicMissing"):
         result["status"] = "investigate"
     elif result.get("ordering") == "overtakes":
         result["status"] = "check vendor replacement"

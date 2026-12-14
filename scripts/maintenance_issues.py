@@ -29,7 +29,6 @@ GAPS = {
     "archive": "Signed source indexes unavailable. Check archive health and signatures before comparing versions.",
     "source": "Source absent in the signed indexes. Check source naming, pockets and retirement.",
     "advisories": "No usable advisory feed for this source and suite. Check the vendor tracker manually.",
-    "public": "Only Pro records matched. Check public Ubuntu coverage independently without waiting for private QA.",
 }
 
 
@@ -64,6 +63,9 @@ def target_notes(source, row, profiles, include):
     notes = []
     for gap in row["gaps"]:
         notes.append(GAPS[gap])
+    if row.get("publicMissing"):
+        notes.append("Only Pro records matched. Public coverage is unknown. "
+                     "Check public Ubuntu evidence without waiting for private QA.")
     if ci["outcome"] not in ("unknown", "success"):
         require(type(ci["run"]) is int and ci["run"] > 0)
         notes.append(f"Package CI ended with {ci['outcome']}. Diagnose the current run before changing source.")
