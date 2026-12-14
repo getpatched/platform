@@ -4,7 +4,10 @@ const empty = document.querySelector("#empty-state");
 const error = document.querySelector("#error-state");
 const count = document.querySelector("#result-count");
 let packages = [];
+let publicBuilds;
+let sponsorBuilds;
 let activeFilter = "all";
+let ready = false;
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -52,31 +55,28 @@ function reviewLink(item) {
   return `<a class="verification-link review pending" href="${link}">${label}<small>Baseline inconclusive · ${escapeHtml(r.pending.join(", "))} ↗</small><small>Candidate security checks did not run.</small>${refs}</a>`;
 }
 
-function packageRow(item) {
+function packageEvidence(item) {
   const cves = item.cves.map((cve) => `<a href="/vulnerabilities/${encodeURIComponent(cve.toLowerCase())}">${escapeHtml(cve)}</a>`).join("<span class=\"cve-separator\"> / </span>");
   const patchLinks = (item.patches || []).map((patch) => `<a href="/patches/${encodeURIComponent(patch.slug)}">${patch.kind === "security" ? "Patch details" : "Build patch"} ↗</a>`).join("");
   const policy = item.access === "sponsor"
-    ? `<span class="policy-dot policy-sponsor"></span><span class="policy-main">Sponsor first</span><span class="policy-detail">Any active individual GitHub Sponsors tier, no minimum · public ${escapeHtml(item.delayHours)} hours later</span><small>Private and commercial use; no redistribution of official early binaries</small>`
-    : `<span class="policy-dot policy-public"></span><span class="policy-main">Public immediately</span><span class="policy-detail">After release checks pass</span>`;
+    ? `<span class="policy-main">Sponsor first</span><span class="policy-detail">Any active individual GitHub Sponsors tier, no minimum · eligible for public release after ${escapeHtml(item.delayHours)} hours</span><small>Private and commercial use; no redistribution of official early binaries</small>`
+    : `<span class="policy-main">Public release policy</span><span class="policy-detail">After release checks pass</span>`;
   const checks = item.review ? reviewLink(item) : item.verification
     ? `<a class="verification-link review" href="${escapeHtml(item.verification)}">Earlier policy review<small>Hosted verification passed ↗</small></a>`
     : `<span class="verification-pending">Verification pending<small>Hosted build, CVE scans, installed regressions and signed-client checks required</small></span>`;
-  return `<tr data-source="${escapeHtml(item.source)}">
-    <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)} source package</small></th>
-    <td class="version-cell" data-label="PACKAGE VERSION"><code>${escapeHtml(item.version)}</code></td>
-    <td class="cve-cell" data-label="PATCH FOCUS">${cves}<small>Patch and regression details</small></td>
-    <td class="policy-cell" data-label="BINARY ACCESS">${policy}</td>
-    <td data-label="DEVELOPMENT CHECKS">${checks}</td>
-    <td class="row-action" data-label="PACKAGE EVIDENCE"><nav class="evidence-links" aria-label="${escapeHtml(item.source)} package evidence">
-      <a href="${escapeHtml(item.sourceUrl)}">Source ↗</a>
-      ${patchLinks || `<a href="${escapeHtml(item.patchUrl)}">Patch ↗</a>`}
-      <a href="${escapeHtml(item.testsUrl)}">Tests ↗</a>
-      <a href="${escapeHtml(item.releasesUrl)}">Releases ↗</a>
-      <span class="release-status">At last release review · ${escapeHtml(item.releaseStatus)}</span>
+  return `<div><strong>Patch and regression details</strong>${cves}
+      <div class="links">
+        <a href="${escapeHtml(item.sourceUrl)}">Source ↗</a>
+        ${patchLinks || `<a href="${escapeHtml(item.patchUrl)}">Patch ↗</a>`}
+        <a href="${escapeHtml(item.testsUrl)}">Tests ↗</a>
+        <a href="${escapeHtml(item.releasesUrl)}">Releases ↗</a>
+      </div>
+      ${item.snapshot ? `<strong>Current recipe</strong><div class="links">${recipeLinks(item.snapshot)}</div>` : ""}
+    </div>
+    <div><strong>Verification</strong>${checks}
       ${Number.isSafeInteger(item.publicIndex?.run) && Number.isSafeInteger(item.publicIndex.attempt) ? `<a href="https://github.com/getpatched/platform/actions/runs/${item.publicIndex.run}/attempts/${item.publicIndex.attempt}">${item.publicIndex.listed ? "Listed in" : "Absent from"} signed public APT indexes · Refreshed ${escapeHtml(item.publicIndex.checked.slice(0, 16).replace("T", " ") + " UTC")} ↗</a>` : ""}
-      ${item.snapshot ? `<span class="recipe-caption">Current recipe</span>${recipeLinks(item.snapshot)}` : ""}
-    </nav></td>
-  </tr>`;
+    </div>
+    <div><strong>Release policy</strong>${policy}<small>At last release review · ${escapeHtml(item.releaseStatus)}</small></div>`;
 }
 
 function recipeLinks(item) {
@@ -94,7 +94,7 @@ function patchScope(patch) {
     scope.map(entry => entry.target + " · " + (entry.sourceVersion || JSON.stringify(entry.sourceVersionRange))).join(" / ");
 }
 
-function recipeRow(item) {
+function recipeEvidence(item) {
   const repo = "https://github.com/getpatched/packaging-" + encodeURIComponent(item.source);
   const links = item.patches.map((patch) => {
     const url = repo + "/blob/" + encodeURIComponent(patch.commit || item.commit) + "/patches/" + encodeURIComponent(patch.file);
@@ -102,20 +102,11 @@ function recipeRow(item) {
       `<small>${escapeHtml(patchScope(patch))} · <a href="${repo}/blob/${patch.commit}/patches/metadata.json">Metadata ↗</a></small>` : "";
     return `<a href="${url}">${escapeHtml(patch.title)} ↗</a><small>${escapeHtml(patch.cves.join(" / ") || "Build compatibility")} · ${escapeHtml(patch.sha256.slice(0, 10))}</small>${scope}`;
   }).join("");
-  const archived = item.state === "retired" || item.state === "unselected";
-  const label = { baseline: "Baseline only", recipe: "Development", retired: "Retired", unselected: "Other revisions" }[item.state];
-  const version = item.state === "unselected" ? "No selected target" :
-    `<small>Source</small><code>${escapeHtml(item.baseVersion)}</code>` +
-    (item.state === "recipe" ? `<small>Build</small><code>${escapeHtml(item.version)}</code>` : "");
   const evidence = item.state === "unselected" ? "" : recipeLinks(item);
-  return `<tr data-source="${escapeHtml(item.source)}" data-state="${escapeHtml(item.state)}">
-    <th scope="row" class="package-name"><span>${escapeHtml(item.source)}</span><small>${escapeHtml(item.targetName)}</small></th>
-    <td class="version-cell" data-label="PACKAGE VERSION">${version}</td>
-    <td class="cve-cell" data-label="PATCH FOCUS">${links || "Unmodified source"}</td>
-    <td class="policy-cell" data-label="BINARY ACCESS"><span class="policy-main">${label}</span><small class="policy-detail">${archived ? "For reference only" : "No release listed"}</small></td>
-    <td data-label="DEVELOPMENT CHECKS">${item.review ? reviewLink(item) : `<a class="verification-link" href="${repo}/actions">${item.state === "recipe" ? "Candidate" : "Package CI"} ↗<small>Browse runs</small></a>`}</td>
-    <td class="row-action" data-label="PACKAGE EVIDENCE"><nav class="evidence-links">${evidence}<a href="${repo}">Repository ↗</a></nav></td>
-  </tr>`;
+  return `<div><strong>Patch scope</strong>${links || "Unmodified source"}</div>
+    <div><strong>Development checks</strong>${item.review ? reviewLink(item) : `<a class="verification-link" href="${repo}/actions">${item.state === "recipe" ? "Candidate" : "Package CI"} ↗<small>Browse runs</small></a>`}</div>
+    <div><strong>Build inputs</strong>${item.baseVersion ? `<small>Source ${escapeHtml(item.baseVersion)}</small>` : ""}
+      <div class="links">${evidence}<a href="${repo}">Repository ↗</a></div></div>`;
 }
 
 function addRecipes(recipes, catalogue, snapshot) {
@@ -152,10 +143,10 @@ function addRecipes(recipes, catalogue, snapshot) {
     }
     const row = {
       ...recipe, review, targetPath, targetName: target?.displayName || "Patch archive",
-      access: ["retired", "unselected"].includes(recipe.state) ? "archive" : recipe.state,
+      profile: target,
       cves: recipe.patches.flatMap((patch) => patch.cves),
     };
-    recipeRow(row); // Check the whole snapshot before replacing the verified-only view.
+    recipeEvidence(row); // Check the whole snapshot before replacing the verified-only view.
     extra.push(row);
   }
   packages = verified.concat(extra);
@@ -175,27 +166,100 @@ function addRecipes(recipes, catalogue, snapshot) {
   overview.textContent = parts.join(" · ") + ".";
 }
 
+const identity = (source, target, version) => JSON.stringify([source, target, version]);
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
+});
+function timestamp(utc) {
+  const date = new Date(utc);
+  return dateFormat.format(date) + " " + date.toISOString().slice(11, 16) + " UTC";
+}
+
+// Join publications only to policy records. A recipe with the same version
+// can have different patches and must retain its own evidence.
+function inventory() {
+  const policies = new Map(packages.filter(item => !item.state)
+    .map(item => [identity(item.source, item.targetId, item.version), item]));
+  const result = [];
+  for (const build of publicBuilds || []) {
+    const key = identity(build.source, build.target, build.version);
+    const policy = policies.get(key);
+    const row = policy && build.cves !== null ? policy : {
+      source: build.source, version: build.version, targetId: build.target,
+      profile: build, targetName: build.distribution + " " + build.releaseVersion,
+      cves: build.cves || [], releaseOnly: true,
+    };
+    result.push({ ...row, build, group: "public", label: "Publicly available" });
+    policies.delete(key);
+  }
+  for (const record of sponsorBuilds || []) {
+    const key = identity(record.source, record.target, record.version);
+    const policy = policies.get(key);
+    if (policy?.access !== "sponsor" || record.channel !== "early" || !(Date.parse(record.until) > Date.now())) continue;
+    result.push({ ...policy, group: "sponsor", label: "Sponsor early access", until: record.until });
+    policies.delete(key);
+  }
+  for (const item of policies.values()) {
+    const unknown = !publicBuilds || (item.access === "sponsor" && !sponsorBuilds) || item.publicIndex?.listed;
+    result.push({ ...item, group: unknown ? "unknown" : "recipe", label: unknown ? "Availability unconfirmed" : "In development" });
+  }
+  const labels = { baseline: "Baseline only", recipe: "In development", retired: "Retired", unselected: "Other revisions" };
+  for (const item of packages.filter(item => item.state)) {
+    const group = ["retired", "unselected"].includes(item.state) ? "archive" : "recipe";
+    result.push({ ...item, group, label: labels[item.state] });
+  }
+  return result;
+}
+
+function renderRow(item, index) {
+  const { source, version, profile, label, build, group, state } = item;
+  const distro = profile ? profile.distribution + " " + profile.releaseVersion : "Patch archive";
+  const displayedVersion = state === "baseline" || state === "retired" ? item.baseVersion : version;
+  const cves = [...new Set(item.cves)].map(id => `<span>${escapeHtml(id)}</span>`).join(" ") || (build ? "See release" : "—");
+  const release = build ? "https://github.com/getpatched/packaging-" + encodeURIComponent(source) +
+    "/releases/tag/getpatched/" + encodeURIComponent(build.target) + "/" + encodeURIComponent(version) : "";
+  const caption = build ? timestamp(build.publishedAt) : item.until ? "Eligible " + timestamp(item.until)
+    : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
+  const evidence = item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item);
+  const title = [source, displayedVersion, distro, profile?.architecture, label].filter(Boolean).join(" ");
+  return `<tr data-source="${escapeHtml(source)}"${state ? ` data-state="${escapeHtml(state)}"` : ""}>
+    <th scope="row">${escapeHtml(source)}<code>${escapeHtml(displayedVersion || "No selected target")}</code></th>
+    <td class="distro">${escapeHtml(distro)}<small>${escapeHtml(profile?.codename || "")}</small></td>
+    <td class="arch">${escapeHtml(profile?.architecture || "—")}</td>
+    <td class="cves">${cves}</td>
+    <td class="availability ${group}">${escapeHtml(label)}<small>${escapeHtml(caption)}</small></td>
+    <td class="actions">
+      ${release ? `<a href="${release}" aria-label="Release for ${escapeHtml(title)}">Release ↗</a>` : ""}
+      ${item.until ? '<a href="/account">Access →</a>' : ""}
+      ${evidence ? `<button type="button" aria-expanded="false" aria-controls="details-${index}" aria-label="Details for ${escapeHtml(title)}">Details</button>` : ""}
+    </td>
+  </tr>${evidence ? `<tr id="details-${index}" class="details" hidden><td colspan="6"><div class="evidence-grid">${evidence}</div></td></tr>` : ""}`;
+}
+
+rows.addEventListener("click", event => {
+  const button = event.target.closest("button[aria-controls]");
+  if (!button) return;
+  const panel = document.getElementById(button.getAttribute("aria-controls"));
+  panel.hidden = !panel.hidden;
+  button.setAttribute("aria-expanded", String(!panel.hidden));
+});
+
 function render() {
+  if (!ready) return;
   const query = search.value.trim().toLowerCase();
-  const filtered = packages.filter((item) => {
-    const matchesPolicy = activeFilter === "all" || item.access === activeFilter;
-    const searchable = [item.source, item.targetName, item.baseVersion, item.version, reviewLabel(item),
-      levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
-      ...(item.patches || []).flatMap((patch) => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
-    return matchesPolicy && searchable.includes(query);
+  const matches = inventory().filter(item => {
+    const searchable = [item.source, item.targetName, item.profile?.architecture, item.baseVersion, item.version, item.label,
+      reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
+      ...(item.patches || []).flatMap(patch => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
+    return searchable.includes(query);
   });
-  rows.innerHTML = filtered.map((item) => item.state ? recipeRow(item) : packageRow(item)).join("");
-  const filterCounts = {
-    all: packages.length,
-    recipe: packages.filter((item) => item.access === "recipe").length,
-    baseline: packages.filter((item) => item.access === "baseline").length,
-    archive: packages.filter((item) => item.access === "archive").length,
-    sponsor: packages.filter((item) => item.access === "sponsor").length,
-    public: packages.filter((item) => item.access === "public").length,
-  };
-  document.querySelectorAll(".filter-button").forEach((button) => {
-    const value = filterCounts[button.dataset.filter];
-    if (value !== undefined) button.querySelector("span").textContent = String(value).padStart(2, "0");
+  const selected = filter => matches.filter(item => filter === "all" || item.group === filter);
+  const filtered = selected(activeFilter);
+  rows.innerHTML = filtered.map(renderRow).join("");
+  document.querySelectorAll(".filter-button").forEach(button => {
+    const filter = button.dataset.filter;
+    button.disabled = (filter === "public" && !publicBuilds) || (filter === "sponsor" && !sponsorBuilds);
+    button.querySelector("span").textContent = button.disabled ? "—" : String(selected(filter).length);
   });
   rows.closest("table").hidden = filtered.length === 0;
   empty.hidden = filtered.length !== 0;
@@ -217,8 +281,8 @@ document.querySelectorAll(".filter-button").forEach((button) => {
 search.addEventListener("input", render);
 document.querySelector("#clear-search").addEventListener("click", () => {
   search.value = "";
+  document.querySelector('[data-filter="all"]').click();
   search.focus();
-  render();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
@@ -232,33 +296,51 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-fetch("/catalogue.json", { headers: { Accept: "application/json" } })
-  .then((response) => {
-    if (!response.ok) throw new Error("Catalogue request failed");
-    return response.json();
-  })
-  .then(async (catalogue) => {
-    if (catalogue.schemaVersion !== 3 || !catalogue.targets || !Array.isArray(catalogue.packages)) throw new Error("Unsupported catalogue schema");
-    packages = catalogue.packages.flatMap((item) => Object.entries(item.targets || {}).map(([targetId, targetPolicy]) => {
+async function optional(path) {
+  try {
+    const response = await fetch(path, { signal: AbortSignal.timeout(15000) });
+    if (response.ok) return await response.json();
+  } catch {
+    // Each feed has its own fallback. Keep unrelated evidence visible.
+  }
+}
+
+async function loadCatalogue() {
+  const [catalogue, recipes, snapshot, published, evidence] = await Promise.all([
+    optional("/catalogue.json"), optional("/recipes.json"), optional("/verification-status.json"),
+    optional("/api/public-releases"), optional("/api/community-evidence"),
+  ]);
+  if (Array.isArray(published?.releases) && published.releases.every(build =>
+    build?.source && build.target && build.version && Number.isFinite(Date.parse(build.publishedAt)) &&
+    (build.cves === null || Array.isArray(build.cves)))) publicBuilds = published.releases;
+  if (Array.isArray(evidence?.releases) && evidence.releases.every(record => record?.channel)) sponsorBuilds = evidence.releases;
+  document.querySelector("#public-error").hidden = !!publicBuilds;
+  document.querySelector("#sponsor-error").hidden = !!sponsorBuilds;
+  document.querySelector("#verification-overview").textContent = "Current verification summary unavailable.";
+  try {
+    if (catalogue?.schemaVersion !== 3 || !catalogue.targets || !Array.isArray(catalogue.packages)) throw Error("Unsupported catalogue");
+    packages = catalogue.packages.flatMap(item => Object.entries(item.targets || {}).map(([targetId, targetPolicy]) => {
       const target = catalogue.targets[targetId];
-      if (!target) throw new Error("Package target is missing from catalogue target matrix");
-      return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName };
+      if (!target) throw Error("Unknown target");
+      return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName, profile: target };
     }));
-    render();
-    try {
-      const response = await fetch("/recipes.json");
-      if (!response.ok) throw new Error("Recipe directory unavailable");
-      const recipes = await response.json();
-      const snapshot = await fetch("/verification-status.json")
-        .then(result => result.ok ? result.json() : null).catch(() => null);
-      addRecipes(recipes, catalogue, snapshot);
-      render();
-    } catch {
-      document.querySelector("#recipe-error").hidden = false;
-    }
-  })
-  .catch(() => {
-    rows.closest("table").hidden = true;
-    count.textContent = "Unavailable";
-    error.hidden = false;
-  });
+    addRecipes(recipes, catalogue, snapshot);
+  } catch {
+    document.querySelector("#recipe-error").hidden = false;
+    if (!packages.length) sponsorBuilds = undefined;
+  }
+  if (!packages.length && !publicBuilds?.length) throw Error("No records available");
+  ready = true;
+  render();
+  // Expire sponsor labels even if the visitor leaves this page open.
+  for (const record of sponsorBuilds || []) {
+    const delay = Date.parse(record.until) - Date.now();
+    if (record.channel === "early" && delay > 0) setTimeout(render, delay + 1);
+  }
+}
+
+loadCatalogue().catch(() => {
+  rows.closest("table").hidden = true;
+  count.textContent = "Unavailable";
+  error.hidden = false;
+});

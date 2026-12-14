@@ -1,6 +1,5 @@
 const list = document.querySelector(".release-list");
 const status = list.querySelector("[data-feed-status]");
-const recent = list.id === "recent";
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
 });
@@ -23,7 +22,7 @@ function renderTable(builds) {
   table.setAttribute("aria-label", "Public builds by publication time");
   const heading = table.createTHead().insertRow();
   const body = table.createTBody();
-  const sameDay = recent && builds.every(build => build.publishedAt.slice(0, 10) === builds[0].publishedAt.slice(0, 10));
+  const sameDay = builds.every(build => build.publishedAt.slice(0, 10) === builds[0].publishedAt.slice(0, 10));
   if (sameDay) {
     document.querySelector("#release-date").textContent = dateFormat.format(new Date(builds[0].publishedAt)) + " · UTC";
   }
@@ -45,7 +44,7 @@ function renderTable(builds) {
     const name = document.createElement("th");
     name.scope = "row";
     name.textContent = source;
-    if (!recent || cves === null) {
+    if (cves === null) {
       const code = document.createElement("code");
       code.textContent = version;
       name.append(code);
@@ -72,12 +71,12 @@ async function loadReleases() {
     const { releases } = await response.json();
     if (!Array.isArray(releases)) throw Error("Invalid inventory");
     if (releases.length) {
-      renderTable(recent ? releases.slice(0, 3) : releases);
+      renderTable(releases.slice(0, 3));
       status.hidden = true;
     } else {
       status.textContent = "No public builds are listed yet.";
     }
-    if (recent) showStats(releases);
+    showStats(releases);
   } catch {
     status.textContent = "Public release data is temporarily unavailable. The package catalogue is still available.";
   }

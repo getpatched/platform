@@ -1,12 +1,3 @@
-// Preserve links to the catalogue and method sections from before the split.
-function followOldLink() {
-  if (["#catalogue", "#process", "#about", "#evidence"].includes(location.hash)) {
-    location.replace("/releases" + location.search + location.hash);
-  }
-}
-followOldLink();
-window.addEventListener("hashchange", followOldLink);
-
 const hero = document.querySelector(".hero");
 const motion = document.querySelector("#motion");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
