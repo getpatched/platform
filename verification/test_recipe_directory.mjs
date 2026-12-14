@@ -10,7 +10,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
-      value: "", hidden: true, closest: element,
+      value: "", hidden: true, closest: element, querySelectorAll: () => [], contains: () => false,
       addEventListener(event, callback) { this[event] = callback; },
     });
     return elements.get(selector);
@@ -29,6 +29,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   whileLoading?.(filters);
   await loaded;
   return {
+    document,
     select: name => filters.find(button => button.dataset.filter === name).click(),
     search(value) {
       const field = element("#package-search");
@@ -351,9 +352,20 @@ test("an expired early window cannot infer the next state from the previous publ
   };
   const early = { ...build("libxml2"), channel: "early", until: new Date(now + 60000).toISOString() };
   const ui = await boot(undefined, undefined, undefined, [], [early], undefined, clock);
-  ui.search(early.version);
   assert.match(ui.html(), /Sponsor early access/);
+  const rows = ui.document.querySelector("#package-rows");
+  const button = { getAttribute: () => "details-other", setAttribute(name, value) { this[name] = value; } };
+  const link = { href: "/patches/example", focus() { this.focused = true; } };
+  const panel = { hidden: true, previousElementSibling: { querySelector: () => button }, querySelectorAll: () => [link] };
+  rows.querySelectorAll = () => [button];
+  rows.contains = () => true;
+  ui.document.activeElement = { tagName: "A", href: link.href, closest: () => ({ id: "details-other" }) };
+  ui.document.getElementById = id => id === "details-other" ? panel : null;
   tick();
+  assert.equal(panel.hidden, false);
+  assert.equal(button["aria-expanded"], "true");
+  assert.ok(link.focused);
+  ui.search(early.version);
   assert.equal(ui.count("sponsor"), "0");
   assert.match(ui.html(), /Availability unconfirmed/);
   assert.doesNotMatch(ui.html(), /In development|Publicly available|Sponsor early access/);

@@ -216,8 +216,9 @@ function inventory() {
   return result;
 }
 
-function renderRow(item, index) {
+function renderRow(item) {
   const { source, version, profile, label, build, group, state } = item;
+  const key = encodeURIComponent(JSON.stringify([source, item.targetId ?? item.target, version, state]));
   const distro = profile ? profile.distribution + " " + profile.releaseVersion : "Patch archive";
   const displayedVersion = state === "baseline" ? item.baseVersion : version;
   const cves = [...new Set(item.cves)].map(id => `<span>${escapeHtml(id)}</span>`).join(" ") || (build ? "See release" : "—");
@@ -227,7 +228,7 @@ function renderRow(item, index) {
     : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
   const evidence = item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item);
   const title = [source, displayedVersion, distro, profile?.architecture, label].filter(Boolean).join(" ");
-  return `<tr data-source="${escapeHtml(source)}"${state ? ` data-state="${escapeHtml(state)}"` : ""}>
+  return `<tr id="record-${key}" data-source="${escapeHtml(source)}"${state ? ` data-state="${escapeHtml(state)}"` : ""}>
     <th scope="row">${escapeHtml(source)}<code>${escapeHtml(displayedVersion || "No selected target")}</code></th>
     <td class="distro">${escapeHtml(distro)}<small>${escapeHtml(profile?.codename || "")}</small></td>
     <td class="arch">${escapeHtml(profile?.architecture || "—")}</td>
@@ -236,9 +237,9 @@ function renderRow(item, index) {
     <td class="actions">
       ${release ? `<a href="${release}" aria-label="Release for ${escapeHtml(title)}">Release ↗</a>` : ""}
       ${item.until ? '<a href="/account">Access →</a>' : ""}
-      ${evidence ? `<button type="button" aria-expanded="false" aria-controls="details-${index}" aria-label="Details for ${escapeHtml(title)}">Details</button>` : ""}
+      ${evidence ? `<button type="button" aria-expanded="false" aria-controls="details-${key}" aria-label="Details for ${escapeHtml(title)}">Details</button>` : ""}
     </td>
-  </tr>${evidence ? `<tr id="details-${index}" class="details" hidden><td colspan="6"><div class="evidence-grid">${evidence}</div></td></tr>` : ""}`;
+  </tr>${evidence ? `<tr id="details-${key}" class="details" hidden><td colspan="6"><div class="evidence-grid">${evidence}</div></td></tr>` : ""}`;
 }
 
 rows.addEventListener("click", event => {
@@ -305,6 +306,28 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+// An expiring sponsor window must not interrupt someone reading another
+// record. The filter can remove rows, so retain identity independently of order.
+function refreshAvailability() {
+  const open = Array.from(rows.querySelectorAll('button[aria-expanded="true"]'), b => b.getAttribute("aria-controls"));
+  const active = document.activeElement;
+  const row = rows.contains(active) && active.closest("tr");
+  render();
+  for (const id of open) {
+    const panel = document.getElementById(id);
+    if (!panel) continue;
+    panel.hidden = false;
+    panel.previousElementSibling.querySelector("button").setAttribute("aria-expanded", "true");
+  }
+  if (row) {
+    const current = document.getElementById(row.id);
+    const target = active.tagName === "A"
+      ? Array.from(current?.querySelectorAll("a") || []).find(link => link.href === active.href)
+      : current?.querySelector("button");
+    (target || current?.querySelector("button") || search).focus({ preventScroll: true });
+  }
+}
+
 async function optional(path) {
   try {
     const response = await fetch(path, { signal: AbortSignal.timeout?.(15000) });
@@ -345,7 +368,7 @@ async function loadCatalogue() {
   // Expire sponsor labels even if the visitor leaves this page open.
   for (const record of sponsorBuilds || []) {
     const delay = Date.parse(record.until) - Date.now();
-    if (record.channel === "early" && delay > 0) setTimeout(render, delay + 1);
+    if (record.channel === "early" && delay > 0) setTimeout(refreshAvailability, delay + 1);
   }
 }
 
