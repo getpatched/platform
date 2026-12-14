@@ -1,6 +1,6 @@
 """Reconcile existing verification evidence with a reviewed, exact binary scope."""
 import argparse
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import io
 import json
 from pathlib import Path
@@ -64,6 +64,8 @@ def observe(read, row, config):
     def selected(items):
         return sorted([name, cve] for name, cve in items if cve in row["checkedCves"])
     return dict(review=row, binaries=binaries, database=audit["scanner"]["databaseSha256"],
+                databaseReference=audit["scanner"]["databaseReference"],
+                inventorySha256=dict(before=digest(encode(sorted(before))), after=digest(encode(sorted(after)))),
                 scanner=audit["scanner"]["image"], before=selected(before), after=selected(after),
                 scope=config["advisoryPackagesByCve"])
 
@@ -93,6 +95,10 @@ def review(row, policy, *, today=None, directory=REVIEWS):
             and set(obs["binaries"]) == set(config["binaryPackages"])
             and doc["evidenceSha256"] == digest(encode(obs))
             and set(map(tuple, obs["after"])) <= set(map(tuple, obs["before"]))
+            and all(is_digest(obs["inventorySha256"][phase]) for phase in ("before", "after"))
+            and obs["scanner"] == policy["scanner"]["image"]
+            and obs["databaseReference"] == policy["scanner"]["databaseReference"]
+            and obs["database"] == policy["scanner"]["databaseSha256"]
             and is_digest(obs["database"]), "Stale or incomplete assessment")
     expected = "reconciled" if obs["after"] else "clear"
     require(doc["decision"] == expected and doc["basis"].strip(), "Unresolved scanner evidence")
@@ -137,7 +143,7 @@ def main():
                 f.write(encode(dict(observation=observed, evidenceSha256=digest(encode(observed)),
                                     decision="pending", basis="", reviewed=None, reviewBy=None)))
         else:
-            doc = review(row, policy, today=date.today())
+            doc = review(row, policy, today=datetime.now(timezone.utc).date())
             check_observation(doc, observed)
         print(args.operation, row["run"], row["source"], row["target"], len(observed["after"]), flush=True)
 

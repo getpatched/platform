@@ -1,7 +1,7 @@
 {
   "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
   "decision": "reconciled",
-  "evidenceSha256": "152c90e998e17ddc82da687142ec3f1093686cec70efeec9af6b4b934ce7918a",
+  "evidenceSha256": "b57d4c2b6c259a69d9e954739488672bf526a92e34d8446a6124771dc3987d25",
   "observation": {
     "after": [
       [
@@ -34,6 +34,11 @@
       }
     },
     "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "databaseReference": "mirror.gcr.io/aquasec/trivy-db@sha256:b8efa8fc3ddd6b76c0c6267292768efa113bf02ac27c5ef26b95c6844aa81ed4",
+    "inventorySha256": {
+      "after": "8ec1dd4b716e966dc248208c176155c0d855a35f400bc88e86b03bca5ccab234",
+      "before": "8ec1dd4b716e966dc248208c176155c0d855a35f400bc88e86b03bca5ccab234"
+    },
     "review": {
       "artifact": 16662508284,
       "baseVersion": "4.5.0-6+deb12u5",

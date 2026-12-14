@@ -1,7 +1,7 @@
 {
   "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
   "decision": "clear",
-  "evidenceSha256": "f34ab8289ba78c2d5011f958a051d3cd5e347e23790e46e394f79eecfc947dc8",
+  "evidenceSha256": "1a183dc8bd6a81f70e6600baf25c3bac210ba1062e867029c3c03255cdf60943",
   "observation": {
     "after": [],
     "before": [],
@@ -16,6 +16,11 @@
       }
     },
     "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "databaseReference": "mirror.gcr.io/aquasec/trivy-db@sha256:b8efa8fc3ddd6b76c0c6267292768efa113bf02ac27c5ef26b95c6844aa81ed4",
+    "inventorySha256": {
+      "after": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "before": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+    },
     "review": {
       "artifact": 16658438218,
       "baseVersion": "3.4.0-2ubuntu1.5",

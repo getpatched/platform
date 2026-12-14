@@ -1,7 +1,7 @@
 {
   "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
   "decision": "reconciled",
-  "evidenceSha256": "c17ac4564a5c60e853c1f6585cea1c1717322ff3167a45812a37466e8734c265",
+  "evidenceSha256": "6617af2c9d1e1407017249ae78d36f613c328fdba5d472e7cc88aed7fcf1b340",
   "observation": {
     "after": [
       [
@@ -178,6 +178,11 @@
       }
     },
     "database": "05a1fa5372e54059b6a7c1fc41afb812fafd9bd56a8e0ab6aa20d7f3f154ff31",
+    "databaseReference": "mirror.gcr.io/aquasec/trivy-db@sha256:b8efa8fc3ddd6b76c0c6267292768efa113bf02ac27c5ef26b95c6844aa81ed4",
+    "inventorySha256": {
+      "after": "e4327b7cfbeac2a4439c4647bbed65c75cb37b6a39d67a312efb84f2dc5d97f8",
+      "before": "e4327b7cfbeac2a4439c4647bbed65c75cb37b6a39d67a312efb84f2dc5d97f8"
+    },
     "review": {
       "artifact": 16673120288,
       "baseVersion": "22.12.0-2+deb12u3",

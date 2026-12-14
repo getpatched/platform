@@ -10,6 +10,35 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 
 
 class AssessmentTests(unittest.TestCase):
+    def test_scanner_policy_and_full_pair_inventory_must_still_match(self):
+        from assessment import review, check_observation
+        policy = json.loads((ROOT / "packages.json").read_bytes())
+        doc = json.loads((ROOT / "verification/assessments/49081658157.json").read_bytes())
+        obs = doc["observation"]
+        for field in ("databaseReference", "databaseSha256", "image"):
+            altered = copy.deepcopy(policy)
+            altered["scanner"][field] += "x"
+            with self.assertRaises(ValueError):
+                review(obs["review"], altered)
+        changed = dict(obs, inventorySha256={"before": "0"*64, "after": "0"*64})
+        with self.assertRaises(ValueError):
+            check_observation(doc, changed)
+        self.assertEqual(set(obs["inventorySha256"]), {"before", "after"})
+
+    def test_public_audit_requires_a_signed_subject_for_each_document(self):
+        from vex import public_index, documents
+        import tempfile
+        files = documents()
+        def fetch(url, dest, limit):
+            dest.write_bytes(files.get(dest.name, b'{"releases":[]}'))
+        def audit(path, bundle):
+            if path.name == "49081658157.json":
+                raise ValueError("Missing subject")
+        with tempfile.TemporaryDirectory() as work:
+            items = public_index(Path(work), fetch, None, verifier=audit)
+        self.assertEqual([(i["run"], i["problem"]) for i in items if i.get("problem")],
+                         [(49081658157, "signature")])
+
     def test_exact_review_is_required_for_release(self):
         from release_merge import readiness
         policy = json.loads((ROOT / "packages.json").read_bytes())

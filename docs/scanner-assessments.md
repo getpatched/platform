@@ -75,7 +75,8 @@ serves the current reviewed set and refreshes the bundle on deployment.
    The deploy job verifies every subject against the exact protected revision.
    Preflight replays the pinned evidence and verifies the live document
    and inventory. The promotion binds the assessment digest. The final
-   release build compares the raw pairs, scanner and database, package set
+   release build compares the complete before and after finding-pair inventory
+   digests for shipped packages, selected raw pairs, scanner and database, package set
    and hashes again before staging. Other security, vendor and sponsor gates
    remain in force. No global exclusion or Trivy ignore list is used.
 

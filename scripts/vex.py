@@ -74,7 +74,8 @@ def verify(path, bundle, revision=None):
            "--source-ref", "refs/heads/main", "--deny-self-hosted-runners"]
     if revision:
         cmd.extend(["--source-digest", revision])
-    subprocess.run(cmd, check=True, timeout=90)
+    # Release proof callers reserve stdout for canonical JSON.
+    subprocess.run(cmd, check=True, timeout=90, stdout=subprocess.DEVNULL)
 
 
 def check_deployed(run, fetch):
@@ -89,13 +90,13 @@ def check_deployed(run, fetch):
             verify(path, bundle)
 
 
-def public_index(work, fetch, github):
+def public_index(work, fetch, github, verifier=verify):
     """Audit the signed index, each deployed document and immutable public binary set."""
     origin = "https://getpatched.dev"
     for name in ("index.json", "bundle.json"):
         fetch(f"{origin}/vex/{name}", work / name, 4000000)
     index = work / "index.json"
-    verify(index, work / "bundle.json")
+    verifier(index, work / "bundle.json")
     require(index.read_bytes() == documents()["index.json"], "Signed inventory differs from policy")
     fetch(origin + "/api/public-releases", work / "public", 4000000)
     public = json.loads((work / "public").read_bytes())["releases"]
@@ -106,6 +107,7 @@ def public_index(work, fetch, github):
         try:
             fetch(f"{origin}/vex/{name}", work / name, 1000000)
             require(digest((work / name).read_bytes()) == item["vexSha256"], "Changed OpenVEX")
+            verifier(work / name, work / "bundle.json")
         except (OSError, ValueError, subprocess.SubprocessError):
             item["problem"] = "signature"
             continue

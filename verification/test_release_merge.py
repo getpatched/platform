@@ -64,7 +64,11 @@ class ReleaseMerge(unittest.TestCase):
         for changes in [[("M", name)], [("D", name)], [("A", name), ("M", "scripts/foo.py")]]:
             with self.assertRaises(ValueError):
                 check_change(changes)
-        check_receipt(self.policy, raw, name, api, base=base)
+        from datetime import date
+        assessment = json.loads((ROOT / "verification/assessments" / f"{self.row['run']}.json").read_bytes())
+        check_receipt(self.policy, raw, name, api, base=base, today=date.fromisoformat(assessment["reviewed"]))
+        with self.assertRaisesRegex(ValueError, "renewed review"):
+            check_receipt(self.policy, raw, name, api, base=base, today=date(2099, 1, 1))
         for change in (dict(version="other"), dict(verificationRun=9), dict(proof=dict(self.proof, tag="e"*40))):
             with self.assertRaises(ValueError):
                 check_receipt(self.policy, encode(dict(doc, **change)), name, api, base=base)

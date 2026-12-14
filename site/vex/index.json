@@ -3,7 +3,7 @@
   "targets": [
     {
       "artifact": 16658467506,
-      "assessmentSha256": "2fd1c70c08e97ab984fc16ed7b6aaf8597527c583b6139180943fe541b39768f",
+      "assessmentSha256": "8612dd275f231681c8eaa7d40667e3b77bd3705d4fbb5e29e9b08218201f7cb1",
       "baseVersion": "1.0.7-6ubuntu0.1",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
@@ -47,7 +47,7 @@
     },
     {
       "artifact": 16657699011,
-      "assessmentSha256": "7feb92f03638b2859835c2ce9c76ef24e94b0be7d63af132a0aa7adc7e084df4",
+      "assessmentSha256": "576bd3e50556d28ba1836837d99842213225e8995bab9a6688543226c159a1b6",
       "baseVersion": "1.15.0-1ubuntu0.5",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
@@ -83,7 +83,7 @@
     },
     {
       "artifact": 16658438218,
-      "assessmentSha256": "0d1331b5323e87732199866f23a9ad440921ab35eecb853b615dbef571058b12",
+      "assessmentSha256": "0181f53b2446b1068a3e59cfbe4ebbeddb1aa18b48e222318cd775f5fb323f6b",
       "baseVersion": "3.4.0-2ubuntu1.5",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
@@ -120,7 +120,7 @@
     },
     {
       "artifact": 16657769039,
-      "assessmentSha256": "c9d87bfa1a33896bd6bd782ba177c2343757dee90021e7a872db9e22bc346366",
+      "assessmentSha256": "1365ec174ff35cdf82f7b66b66b2e846ba2c3a5de863213309b5907601b4e76b",
       "baseVersion": "0.28.4+dfsg.1-2ubuntu0.1",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
@@ -160,7 +160,7 @@
     },
     {
       "artifact": 16658184013,
-      "assessmentSha256": "5f435c7dd1703b01f890059d7e8cac8b62d6f19b2433ccf3c072d3c7eae11332",
+      "assessmentSha256": "3ca6d3a31a1bcddcd94c6dc0b6e09d0f04d8e52e4248f04d46e979a99909b713",
       "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
       "basis": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained.",
       "binaries": {
@@ -250,7 +250,7 @@
     },
     {
       "artifact": 16658129829,
-      "assessmentSha256": "0c77702a3497aab24f7ee6f532462007391b686b809f2ecda378a1f86bc4d18c",
+      "assessmentSha256": "c19fb2ba3fbbf26764bd904ff33a0a61e888d64bc3b4c4a6a9da3c1ff8f4d72b",
       "baseVersion": "2.9.10+dfsg-5ubuntu0.20.04.10",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
@@ -287,7 +287,7 @@
     },
     {
       "artifact": 16673120288,
-      "assessmentSha256": "d12f84667c3771ddf73097598b9bfd5bad2fe778922f481db073afc8b9d3505c",
+      "assessmentSha256": "bf6a48e28040784845e3bbaef0b27f9aadd51c9a34c61716f771cf370acbf9f6",
       "baseVersion": "22.12.0-2+deb12u3",
       "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
       "binaries": {
@@ -485,7 +485,7 @@
     },
     {
       "artifact": 16673061964,
-      "assessmentSha256": "c6e292cd72cd57b09baacfaa91c9c5b2ecc763c9c8b131a0fa3f15771524f391",
+      "assessmentSha256": "923b8a6805753394dea5d585ef9ca38d3c091236a7647056cccbf59fc7e3eb61",
       "baseVersion": "25.03.0-5+deb13u4",
       "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
       "binaries": {
@@ -683,7 +683,7 @@
     },
     {
       "artifact": 16659590499,
-      "assessmentSha256": "6015bdbac1aceb407e747603f2af95baddd8478c806c55b316de395a4cfc825e",
+      "assessmentSha256": "8b41c1c22d0f49ea00c59839c7bdaa494f77b4ca0e49e6dedad27c21f7ec21ea",
       "baseVersion": "0.86.1-0ubuntu1.7",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
@@ -759,7 +759,7 @@
     },
     {
       "artifact": 16662508284,
-      "assessmentSha256": "405daa3838ad922c8a592441473fbf1378eb1a7c791667f4c399d91b5256d289",
+      "assessmentSha256": "7a6e10967f25f9b740c8e468865cf3fc909b93952b48df1bede5f6782d4e98e7",
       "baseVersion": "4.5.0-6+deb12u5",
       "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
       "binaries": {
@@ -813,7 +813,7 @@
     },
     {
       "artifact": 16658478265,
-      "assessmentSha256": "77eb6f1cff1089d9e5afb7996efe21f82d97a97793a33a863e9acf1dbe4657e3",
+      "assessmentSha256": "53d629a04e084b9462b8d5b8db804ca63cbd5f0c437bb4f71b087c55ebd56005",
       "baseVersion": "4.7.0-3+deb13u3",
       "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
       "binaries": {
@@ -885,7 +885,7 @@
     },
     {
       "artifact": 16658736178,
-      "assessmentSha256": "375f20bd4f0082f8516573a782f0dd0acc803d69d5b89eab856e83e1d7d109d9",
+      "assessmentSha256": "31198312bc10275628f238331f790aa8ff90e7f37a33fe517a1b6beeb92ffdca",
       "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
       "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
       "binaries": {
