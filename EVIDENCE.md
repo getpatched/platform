@@ -1,5 +1,67 @@
 # GetPatched evidence index
 
+## Debian TIFF releases
+
+On 14 December 2026 UTC both amd64 releases went directly to public APT
+after separate protected promotions. Each published two binary packages,
+three corresponding source files and two provenance documents. We verified
+the signed indexes, immutable assets, exact installs of `libtiff-tools` and
+`libtiff6`, and matching source retrieval. [The combined client run](https://github.com/getpatched/platform/actions/runs/49378175449)
+also checked Focal TIFF and both Debian Poppler builds. The first Bookworm
+client run encountered anonymous GitHub API limits. Only failed read-only
+checks were retried. No signing or publication was repeated.
+
+The [protected deployment](https://github.com/getpatched/platform/actions/runs/49363422827)
+signed the [index](https://getpatched.dev/vex/index.json) and 12 documents
+at `f1c8329b2462a2970559b4df9dbea8194ee0b4c4`. The index and both linked TIFF
+documents verified against that revision. Appending one byte to local copies
+failed verification twice per file. Restoring each original passed again.
+Use the [verification procedure](docs/scanner-assessments.md) with the
+bundle from the same deployment.
+
+[Bookworm](https://getpatched.dev/vex/49081658157.json) covers CVE-2025-61144.
+[Trixie](https://getpatched.dev/vex/49071861821.json) also covers CVE-2026-52490.
+The fixed statements apply only to `tiffcrop` in `libtiff-tools`. Neither
+asserts a fix for the runtime library or CVE-2025-61143. We retained the
+two and four selected raw matches respectively, plus the unchanged baseline
+pairs outside the patch scope. The delegated signing policy required a
+separate exact object approval for each release. Both approvals were cleared
+after staging and both requests were retired.
+
+### TIFF on Debian Bookworm amd64
+
+[4.5.0-6+deb12u5+getpatched1](https://github.com/getpatched/packaging-tiff/releases/tag/getpatched/debian-bookworm-amd64/4.5.0-6+deb12u5+getpatched1) · [corresponding source and provenance](https://github.com/getpatched/packaging-tiff/releases/tag/getpatched-source/debian-bookworm-amd64/4.5.0-6+deb12u5+getpatched1)
+
+- [Request #51](https://github.com/getpatched/packaging-tiff/pull/51) at `b0e5d120ba1ad01cb2315065783a6d22ab1e201a` references the [package build](https://github.com/getpatched/packaging-tiff/actions/runs/49081320679/attempts/1) of `ea3b6a4d6cd41f670d9326a528bfecfccf567237`.
+- [Signing](https://github.com/getpatched/platform/actions/runs/49364707643) produced `7bba48b82cc5e11fadf31a9c2d19b1fc101fcea4`. [Preflight](https://github.com/getpatched/platform/actions/runs/49365308948) compared both binaries against signed vendor indexes. [Promotion #425](https://github.com/getpatched/platform/pull/425) passed independent review and required CI at `760645beb8b51b86c53d79320e8a14f19b88219b`. [Merge](https://github.com/getpatched/platform/commit/f56b9dbf3777103ef1deaa0b532329a26288210b) authorized this target alone.
+- [Verification](https://github.com/getpatched/platform/actions/runs/49366180991) → [staging](https://github.com/getpatched/platform/actions/runs/49367402195) → [signed snapshot](https://github.com/getpatched/platform/actions/runs/49368759844) → [automatic directory refresh](https://github.com/getpatched/platform/actions/runs/49370648311) → [clean public client](https://github.com/getpatched/platform/actions/runs/49370779694/attempts/3). Both binaries installed at the exact version and source retrieval passed. [Retirement #53](https://github.com/getpatched/packaging-tiff/pull/53) removed the processed request.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Promotion file | `13d9a7d60400e42e7d7a39db3766b2224576e1ec40f1fb5961849748cce33a15` |
+| Source archive from verification | `4d17394027001c46d990cb24603a4c678e738ae8e622acc08ff6d4e905bacea5` |
+| Verification archive | `33d5c37fc5bc6db4afe063e5c2dea748e08f92bb4c38642866b1bb481a15b2ba` |
+| Staging vendor comparison archive | `6200b56a035dc6f72f76c05a97e11dda14d2a8d3044a7329ebf20ee06187f98f` |
+| Client archive | `669af4fd34af86f8385da5643183ef41d1c226816ca5fafa8bfc9fe8eeabcf2b` |
+| Public InRelease | `120b122a8f8d40a5a305be597265cb73f65e277fc147d13ac322ed9d454a93b9` |
+
+### TIFF on Debian Trixie amd64
+
+[4.7.0-3+deb13u3+getpatched3](https://github.com/getpatched/packaging-tiff/releases/tag/getpatched/debian-trixie-amd64/4.7.0-3+deb13u3+getpatched3) · [corresponding source and provenance](https://github.com/getpatched/packaging-tiff/releases/tag/getpatched-source/debian-trixie-amd64/4.7.0-3+deb13u3+getpatched3)
+
+- [Request #52](https://github.com/getpatched/packaging-tiff/pull/52) at `18596f5650ebbf2c8902e8b9ba41c2ee4b2d48c2` references the [package build](https://github.com/getpatched/packaging-tiff/actions/runs/49069771248/attempts/1) of `40971b7eb8064d613aa3ab5ebf9658969253824f`.
+- [Signing](https://github.com/getpatched/platform/actions/runs/49372943608) produced `c80dcfa7d28e795d9d1c0a5a0cccc62c75a69711`. [Preflight](https://github.com/getpatched/platform/actions/runs/49373438398) compared both binaries against signed vendor indexes. [Promotion #426](https://github.com/getpatched/platform/pull/426) passed independent review and required CI at `cf846f54fe693c0b458ec8a861bbde4485de3210`. [Merge](https://github.com/getpatched/platform/commit/4a0f5a70389c36c8862c8d70f05e3e70251ac6fb) authorized this target alone.
+- [Verification](https://github.com/getpatched/platform/actions/runs/49374286766) → [staging](https://github.com/getpatched/platform/actions/runs/49375414594) → [signed snapshot](https://github.com/getpatched/platform/actions/runs/49376631756) → [automatic directory refresh](https://github.com/getpatched/platform/actions/runs/49378005194) → [clean public client](https://github.com/getpatched/platform/actions/runs/49378175449/attempts/1). Both binaries installed at the exact version and source retrieval passed. [Retirement #54](https://github.com/getpatched/packaging-tiff/pull/54) removed the processed request.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Promotion file | `722577d616cf74c8274e33d974cd8f07a7bec84b744c7971f60b335103f53b03` |
+| Source archive from verification | `e642506491bb67a98760bf785177d68c1c0add7371983865eb9012fe7a5ef753` |
+| Verification archive | `612ed4d86c2f8047f66b3e9ba0b895160022a77e7700e1025e2208a15e7dca8a` |
+| Staging vendor comparison archive | `b66a140a5977d63be381744d62606b972282196261538b395234a588a3844396` |
+| Client archive | `c56d1264ca2eebe5150cd4bb114cdd9f4feed4db3f0bbcc0830fcd10940c7b5a` |
+| Public InRelease | `35768970cf6681e438cb8bf4f925dd9f6da51df6890c856c18784f8741544586` |
+
 ## Three public releases · 14 December 2026 UTC
 
 All three amd64 targets used immediate public access. Each protected
