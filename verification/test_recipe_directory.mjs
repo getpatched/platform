@@ -6,26 +6,30 @@ import vm from "node:vm";
 const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), "utf8");
 
 async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
-                    status = JSON.parse(asset("verification-status.json"))) {
+                    status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} }) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
-      value: "", hidden: true, closest: element,
+      value: "", hidden: true, closest: element, querySelectorAll: () => [], contains: () => false,
       addEventListener(event, callback) { this[event] = callback; },
     });
     return elements.get(selector);
   }
-  const filters = ["all", "public", "sponsor", "recipe", "baseline", "archive"].map(filter => ({
+  const filters = ["all", "public", "sponsor", "recipe", "archive"].map(filter => ({
     ...element(filter), dataset: { filter }, classList: { toggle() {} },
     querySelector: () => element(filter + "-count"), setAttribute() {},
   }));
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
-  const fetch = async path => ({
-    ok: path !== "/recipes.json" || !!recipes,
-    json: () => path === "/recipes.json" ? recipes : path === "/verification-status.json" ? status : catalogue,
-  });
-  await vm.runInNewContext(asset("catalogue.js"), { document, fetch });
+  const files = {
+    "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
+    "/api/public-releases": releases && { releases }, "/api/community-evidence": evidence && { releases: evidence },
+  };
+  const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
+  const loaded = vm.runInNewContext(asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
+  whileLoading?.(filters);
+  await loaded;
   return {
+    document,
     select: name => filters.find(button => button.dataset.filter === name).click(),
     search(value) {
       const field = element("#package-search");
@@ -34,6 +38,9 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     },
     html: () => element("#package-rows").innerHTML,
     overview: () => element("#verification-overview").textContent,
+    count: name => element(name + "-count").textContent,
+    disabled: name => filters.find(button => button.dataset.filter === name).disabled,
+    unavailable: name => !element("#" + name + "-error").hidden,
     partial: () => !element("#recipe-error").hidden,
   };
 }
@@ -50,9 +57,11 @@ test("package search keeps verification, development, baseline and history separ
   ui.select("public");
   assert.equal(ui.html(), "");
   ui.search("");
-  ui.select("baseline");
+  ui.select("recipe");
+  ui.search("apache2");
   assert.match(ui.html(), /apache2/);
   assert.doesNotMatch(ui.html(), /Published|\.patch|\+getpatched/);
+  ui.search("");
   ui.select("archive");
   assert.match(ui.html(), /CVE-2026-12912/);
   assert.doesNotMatch(ui.html(), /Hosted verification passed/);
@@ -64,6 +73,7 @@ test("a same-version patch change cannot inherit release evidence", async () => 
   row.patches[0].sha256 = "0".repeat(64);
   row.patches[0].title = "<img onerror=alert(1)>";
   const ui = await boot(recipes);
+  ui.search("onerror");
   ui.select("recipe");
   assert.match(ui.html(), /&lt;img/);
   assert.doesNotMatch(ui.html(), /<img|Published|Hosted verification passed/);
@@ -72,6 +82,9 @@ test("a same-version patch change cannot inherit release evidence", async () => 
 test("a directory outage keeps verified downloads visible and warns about missing data", async () => {
   const ui = await boot(null);
   assert.equal(ui.partial(), true);
+  assert.ok(ui.disabled("archive"));
+  assert.equal(ui.count("archive"), "—");
+  ui.select("archive");
   assert.match(ui.html(), /Published in the public signed APT repository/);
 });
 
@@ -185,12 +198,13 @@ test("a new policy-backed commit cannot inherit earlier verification", async () 
   assert.match(ui.overview(), /11 of 13.*1 awaiting a current match/);
   assert.match(ui.html(), /Earlier policy review/);
   ui.select("recipe");
+  ui.search("Candidate");
   assert.match(ui.html(), /Candidate/);
   assert.ok(ui.html().includes("/blob/" + recipe.commit + "/"));
   assert.doesNotMatch(ui.html(), /Hosted verification passed|Security verified|Released|Published/);
 });
 
-async function releaseList(releases, recent = true) {
+async function releaseList(releases) {
   function element() {
     return {
       children: [], hidden: true,
@@ -205,7 +219,7 @@ async function releaseList(releases, recent = true) {
   }
   const nodes = { "[data-feed-status]": { hidden: false } };
   const querySelector = key => nodes[key] ??= element();
-  nodes[".release-list"] = { id: recent ? "recent" : "", querySelector };
+  nodes[".release-list"] = { id: "recent", querySelector };
   const document = { querySelector, createElement: element };
   const fetch = async path => ({
     ok: path === "/api/public-releases" && releases !== null,
@@ -236,9 +250,6 @@ test("recent builds are capped, totals cover all builds, CVEs and releases are d
   const mixed = await releaseList(builds);
   assert.match(mixed.rows[2].children[0].children[0].textContent, /6 Dec 2026 22:34 UTC/);
   assert.equal(mixed.nodes["#distros"].textContent, 3);
-  const archive = await releaseList(builds, false);
-  assert.equal(archive.rows.length, 4);
-  assert.match(archive.rows[0].children[0].children[0].textContent, /7 Dec 2026 04:05 UTC/);
   builds[2] = { ...builds[1], version: "1.1+getpatched1", cves: null };
   const history = await releaseList(builds);
   assert.match(history.rows[1].children[5].children[0]["aria-label"], /pkg-1 1\.2\+getpatched1/);
@@ -256,4 +267,125 @@ test("an unavailable inventory never displays zero public builds", async () => {
   const empty = await releaseList([]);
   assert.equal(empty.nodes["#builds"].textContent, 0);
   assert.match(empty.nodes["[data-feed-status]"].textContent, /No public builds/);
+});
+
+function build(source) {
+  const target = "ubuntu-focal-amd64";
+  const { version, cves } = JSON.parse(asset("catalogue.json")).packages.find(p => p.source === source).targets[target];
+  return { source, target, version, cves, publishedAt: "2026-12-07T04:05:00.000Z",
+    distribution: "Ubuntu", releaseVersion: "20.04", architecture: "amd64" };
+}
+
+test("one catalogue joins public releases by source, target and version without copying CVEs to old builds", async () => {
+  const current = build("libgit2");
+  const old = { ...current, version: "0.0.9+getpatched1", cves: null, publishedAt: "2026-12-01T04:05:00.000Z" };
+  const ui = await boot(undefined, undefined, undefined, [current, old]);
+  assert.equal(ui.count("public"), "2");
+  assert.equal(ui.html().match(/data-source="libgit2"/g).length, 4);
+  ui.select("public");
+  assert.match(ui.html(), /7 Dec 2026.*1 Dec 2026/s);
+  assert.doesNotMatch(ui.html(), /Jammy|22\.04|poppler/);
+  ui.search("focal");
+  assert.equal(ui.html().match(/data-source=/g).length, 2);
+  ui.search("0.0.9+getpatched1");
+  assert.match(ui.html(), /releases\/tag\/getpatched\/ubuntu-focal-amd64\/0\.0\.9%2Bgetpatched1/);
+  assert.doesNotMatch(ui.html(), /CVE-\d|Security verified/);
+  ui.search(current.cves[0]);
+  assert.equal(ui.html().match(/data-source=/g).length, 1);
+  assert.match(ui.html(), /04:05 UTC/);
+  ui.select("recipe");
+  ui.search("poppler");
+  assert.match(ui.html(), /Debian/);
+});
+
+test("only active, exact sponsor evidence qualifies and public releases take priority", async () => {
+  const early = { ...build("libxml2"), channel: "early", until: new Date(Date.now() + 60000).toISOString() };
+  const load = (releases, evidence) => boot(undefined, undefined, undefined, releases, evidence);
+  const ui = await load([], [early]);
+  ui.select("sponsor");
+  assert.match(ui.html(), /libxml2.*\/account/s);
+  assert.doesNotMatch(ui.html(), /brotli|c-ares/);
+  for (const invalid of [{ until: "2020-01-01" }, { channel: "public" }, { version: "other" }, { target: "other" }]) {
+    assert.equal((await load([], [{ ...early, ...invalid }])).count("sponsor"), "0");
+  }
+  assert.equal((await load([build("libxml2")], [early])).count("sponsor"), "0");
+});
+
+test("unavailable feeds do not fabricate availability or hide known evidence", async () => {
+  const missing = await boot(undefined, undefined, undefined, null, null);
+  assert.ok(missing.unavailable("public") && missing.unavailable("sponsor"));
+  assert.equal(missing.count("public"), "—");
+  assert.match(missing.html(), /libpng1\.6/);
+  const invalid = await boot(undefined, undefined, undefined, [null], [null]);
+  assert.ok(invalid.unavailable("public") && invalid.unavailable("sponsor"));
+  const partial = await boot(null, null, null, [build("libarchive")]);
+  assert.match(partial.html(), /libarchive.*releases\/tag/s);
+});
+
+test("legacy method, about and catalogue fragments resolve on both entry points", () => {
+  for (const [pathname, hash, expected] of [["/", "#process", "/method"], ["/releases", "#about", "/method"],
+    ["/", "#catalogue", "/releases"], ["/releases", "#evidence", null]]) {
+    let destination;
+    const location = { pathname, hash, search: "?q=1", replace(url) { destination = url; } };
+    vm.runInNewContext(asset("legacy-links.js"), { location, window: { addEventListener() {} } });
+    assert.equal(destination, expected ? expected + "?q=1" + hash : undefined);
+  }
+});
+
+test("an early filter click cannot strand the catalogue on a failed feed", async () => {
+  for (const group of ["public", "sponsor"]) {
+    const ui = await boot(undefined, undefined, undefined, null, null, filters => {
+      filters.find(button => button.dataset.filter === group).click();
+    });
+    assert.equal(ui.count(group), "—");
+    assert.match(ui.html(), /data-source="libarchive"/);
+    assert.ok(asset("releases.html").includes('disabled data-filter="' + group + '"'));
+  }
+});
+
+test("an expired early window cannot infer the next state from the previous public snapshot", async () => {
+  let now = Date.parse("2026-12-10T00:00:00Z");
+  let tick;
+  const clock = {
+    Date: class extends Date { static now() { return now; } },
+    setTimeout(callback, ms) { tick = () => { now += ms; callback(); }; },
+  };
+  const early = { ...build("libxml2"), channel: "early", until: new Date(now + 60000).toISOString() };
+  const ui = await boot(undefined, undefined, undefined, [], [early], undefined, clock);
+  assert.match(ui.html(), /Sponsor early access/);
+  const rows = ui.document.querySelector("#package-rows");
+  const button = { getAttribute: () => "details-other", setAttribute(name, value) { this[name] = value; } };
+  const link = { href: "/patches/example", focus() { this.focused = true; } };
+  const panel = { hidden: true, previousElementSibling: { querySelector: () => button }, querySelectorAll: () => [link] };
+  rows.querySelectorAll = () => [button];
+  rows.contains = () => true;
+  ui.document.activeElement = { tagName: "A", href: link.href, closest: () => ({ id: "details-other" }) };
+  ui.document.getElementById = id => id === "details-other" ? panel : null;
+  tick();
+  assert.equal(panel.hidden, false);
+  assert.equal(button["aria-expanded"], "true");
+  assert.ok(link.focused);
+  ui.search(early.version);
+  assert.equal(ui.count("sponsor"), "0");
+  assert.match(ui.html(), /Availability unconfirmed/);
+  assert.doesNotMatch(ui.html(), /In development|Publicly available|Sponsor early access/);
+});
+
+test("combined outages keep unknown counts distinct from observed development records", async () => {
+  const ui = await boot(null, undefined, null, null, null);
+  assert.ok(ui.disabled("recipe"));
+  assert.equal(ui.count("recipe"), "—");
+  const policyOnly = await boot(null);
+  assert.equal(policyOnly.disabled("recipe"), false);
+  policyOnly.select("recipe");
+  assert.match(policyOnly.html(), /brotli/);
+});
+
+test("retired build versions are visible with their source version", async () => {
+  const item = JSON.parse(asset("recipes.json")).find(row => row.state === "retired");
+  const ui = await boot();
+  ui.select("archive");
+  ui.search(item.version);
+  assert.ok(ui.html().includes("<code>" + item.version + "</code>"));
+  assert.ok(ui.html().includes("Source " + item.baseVersion));
 });

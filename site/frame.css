@@ -1,0 +1,70 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("/fonts/DMSans.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Mono";
+  src: url("/fonts/DMMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+:root { --sans: "DM Sans", sans-serif; }
+:root {
+  color-scheme: dark;
+  --paper: #07172f;
+  --ink: #f2f5fc;
+  --muted: #a9b7d0;
+  --orange: #ff6738;
+  --line-dark: #3a5275;
+  --surface-hover: #112747;
+  --dot: #759ac9;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --paper: #fffefa;
+  --ink: #102b72;
+  --muted: #526283;
+  --orange: #ba370f;
+  --line-dark: #cbd2dc;
+  --surface-hover: #fff8f3;
+  --dot: #405c8a;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, p, dl, dd { margin: 0; }
+body { color: var(--ink); background: var(--paper); font: 500 16px "DM Sans", sans-serif; }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: .22em; }
+button { cursor: pointer; color: inherit; background: var(--paper); padding: 0; border: 0; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+.skip { position: absolute; top: -100px; background: var(--paper); padding: 12px; z-index: 3; }
+.skip:focus { top: 4px; left: 6px; }
+.frame { width: min(90%, 1480px); margin-inline: auto; padding-inline: min(1.7vw, 28px); }
+header, footer, nav, .brand { display: flex; align-items: center; }
+header, footer { justify-content: space-between; min-height: clamp(52px, 6.9vh, 78px); }
+header { border-bottom: 1px solid var(--line-dark); }
+nav { gap: clamp(16px, 2.2vw, 40px); font-size: clamp(14px, 1.1vw, 18px); font-weight: 600; }
+.brand { gap: .32em; font-weight: 760; font-size: clamp(24px, 2.05vw, 35px); letter-spacing: -.05em; }
+.brand b { font-weight: inherit; }
+.brand img { width: 1em; height: 1em; }
+.brand b { color: var(--orange); }
+.brand:hover { text-decoration: none; }
+footer { border-top: 1px solid var(--line-dark); }
+footer .brand { font-size: clamp(20px, 1.65vw, 28px); }
+footer nav { font-size: clamp(13px, 1vw, 16px); }
+footer nav a:nth-child(-n+3) { color: var(--muted); }
+footer button { width: 32px; height: 36px; }
+footer svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+@media (max-width: 850px) {
+  footer { flex-wrap: wrap; padding-block: 16px; gap: 12px; }
+  footer nav { flex-wrap: wrap; }
+}
+@media (max-width: 700px) {
+  header { flex-wrap: wrap; padding-block: 14px; gap: 14px; }
+  header nav { width: 100%; justify-content: space-between; gap: 6px; font-size: 13px; }
+}
+@media (max-width: 360px) {
+  header nav a[href="https://github.com/getpatched"] { display: none; }
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en" data-default-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#07172f">
+    <meta name="description" content="How GetPatched builds, verifies and publishes security backports for selected Ubuntu and Debian packages.">
+    <title>Our method — GetPatched</title>
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/frame.css">
+    <link rel="stylesheet" href="/directory.css">
+    <script type="module" src="/theme.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="frame">
+      <a class="brand" href="/" aria-label="GetPatched home"><img src="/brand-mark.svg" width="30" height="30" alt=""><span>get<b>patched</b></span></a>
+      <nav aria-label="Main navigation">
+        <a href="/releases">All releases</a>
+        <a href="/requests">Requests</a>
+        <a href="/method" aria-current="page">Our method</a>
+        <a href="https://github.com/getpatched">GitHub ↗</a>
+      </nav>
+    </header>
+    <main id="content" class="frame">
+      <article id="process">
+        <p class="eyebrow">GETPATCHED / RELEASE PROCESS</p>
+        <h1>Our method</h1>
+        <p class="intro">We bring security fixes to selected Ubuntu and Debian packages while keeping the distribution’s original version as our starting point.</p>
+        <ol class="steps">
+          <li>
+            <h2>Start with public source</h2>
+            <div><p>We identify the affected source package, distribution and architecture. Each recipe pins the original source and records the patches needed for that target.</p>
+            <p>GetPatched recipes, patches, tests and documentation are available under the MIT license from day one. Upstream and distribution licenses continue to apply.</p>
+            <a href="https://github.com/orgs/getpatched/repositories">Browse the source repositories ↗</a></div>
+          </li>
+          <li>
+            <h2>Build and verify</h2>
+            <div><p>Build validation covers installation and compatibility. We build in a clean environment, exercise dependent software and run a temporary signed APT client smoke test.</p>
+            <p>Security verification also requires installed regressions, paired scans and signed APT checks. We compare the original and patched packages. If the original result is inconclusive, we hold the release. A matching vendor patch can corroborate the source change, but cannot establish the installed result.</p>
+            <a href="https://github.com/getpatched/platform/blob/main/docs/verification-status.md">Read the verification criteria ↗</a></div>
+          </li>
+          <li>
+            <h2>Publish signed packages</h2>
+            <div><p>A passing development run alone does not authorize distribution. After release checks and approvals, we publish to the signed APT repository for the selected channel.</p>
+            <p>Any sponsor delay starts only after sponsor publication. Sponsor-first builds become eligible for public release after 168 hours. We mark them public once the active repository and signed index agree.</p>
+            <a href="/account">Sponsor access →</a> · <a href="/early-binary-license">Early binary license →</a></div>
+          </li>
+        </ol>
+        <section id="about">
+          <h2>Scope and limitations</h2>
+          <p>We maintain specific package versions. These userspace builds run on the runner kernel and carry no kernel-specific support claim. Ubuntu Pro/ESM compatibility is not tested or supported. A verified patch addresses the listed issues only.</p>
+          <p>For verified candidates, each row links to its source, patch, regression tests and release history. Find public binaries and corresponding source in the release links for published versions. Development rows link to build inputs and CI runs.</p>
+          <details><summary>Debian Poppler scanner results</summary><p>Raw Trivy 0.70 still reports CVE-2026-107705 in 14 Poppler package records in each Debian image. The GetPatched scanner recognizes the fix only when paired with the exact installed regression evidence.</p></details>
+          <a class="action" href="/releases">View all patches &amp; releases →</a>
+        </section>
+      </article>
+    </main>
+    <footer class="frame">
+      <a class="brand" href="/" aria-label="GetPatched home"><img src="/brand-mark.svg" width="30" height="30" alt=""><span>get<b>patched</b></span></a>
+      <nav aria-label="More links">
+        <a href="/roadmap">Roadmap</a>
+        <a href="/media">Media</a>
+        <a href="/account">Sponsor access</a>
+        <a href="/requests#new">Request a patch ↗</a>
+        <a href="https://github.com/getpatched">GitHub ↗</a>
+        <button data-theme-toggle type="button" aria-label="Switch to light mode" title="Switch to light mode">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg>
+        </button>
+      </nav>
+    </footer>
+  </body>
+</html>
