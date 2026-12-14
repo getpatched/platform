@@ -1,0 +1,64 @@
+name: Sign package tag
+run-name: Package signing ${{ inputs.mode }} · ${{ inputs.target }} · ${{ inputs.commit }}
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: Verify the key or create an unpublished signed tag
+        required: true
+        default: self-test
+        options: [self-test, tag]
+      package_run:
+        description: Full protected Package CI URL ending in /attempts/N (tag only)
+        type: string
+      target:
+        description: Exact target ID (tag only)
+        type: string
+      commit:
+        description: Full tested recipe commit (tag only)
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: getpatched-package-tags
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: >-
+      github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.actor == 'marktopper' && github.triggering_actor == 'marktopper' &&
+      github.run_attempt == 1
+    environment: getpatched-package-tags
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check protected workflow and candidate without package checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE_RUN: ${{ inputs.package_run }}
+          TARGET: ${{ inputs.target }}
+          COMMIT: ${{ inputs.commit }}
+        run: python3 -B scripts/package_tag.py prepare
+      - name: Sign and verify in a disposable keyring
+        env:
+          GP_TAG_KEY: ${{ secrets.GP_TAG_KEY }}
+          GP_TAG_PASSPHRASE: ${{ secrets.GP_TAG_PASSPHRASE }}
+        run: python3 -B scripts/package_tag.py sign
+      - name: Retain only the signed public tag object
+        if: inputs.mode == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: package-tag-${{ github.run_id }}
+          path: ${{ runner.temp }}/release.tag
+          retention-days: 7
+          if-no-files-found: error
