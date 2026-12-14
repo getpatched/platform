@@ -17,6 +17,17 @@ PACKAGE_CI = "getpatched/actions/.github/workflows/package-ci.yml@"
 BASELINE_TOOLING = "20dc96a00b1464032d004d745e774549a4730728"
 TOOLING = "48d581a498b3b174ac10feb9079562f602d015db"
 PREVIOUS_TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
+DEBIAN_TOOLING = "67bb1a2e9f477b62c13b9e3fd1fc34951593c473"
+PACKAGE_CI_REVISIONS = {
+    ("curl", "debian-trixie-amd64"): "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
+    ("expat", "debian-bookworm-amd64"): DEBIAN_TOOLING,
+    ("expat", "debian-trixie-amd64"): DEBIAN_TOOLING,
+    ("libxml2", "debian-trixie-amd64"): DEBIAN_TOOLING,
+    ("python-msgpack", "debian-bookworm-amd64"): DEBIAN_TOOLING,
+    ("python-msgpack", "debian-trixie-amd64"): DEBIAN_TOOLING,
+    ("poppler", "debian-bookworm-amd64"): TOOLING,
+    ("poppler", "debian-trixie-amd64"): TOOLING,
+}
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -52,10 +63,7 @@ def resolve(policy, url, target, api=github):
         raise ValueError("Expected successful public Package CI push on the configured source branch")
     if requested_attempt and int(requested_attempt) != attempt:
         raise ValueError("Requested CI attempt is no longer current")
-    tooling = tooling_ref(source, target)
-    if not tooling:
-        tooling = (TOOLING if source == "poppler" and target in ("debian-bookworm-amd64", "debian-trixie-amd64")
-                   else PREVIOUS_TOOLING)
+    tooling = tooling_ref(source, target) or PACKAGE_CI_REVISIONS.get((source, target), PREVIOUS_TOOLING)
     if not any(w.get("path") == PACKAGE_CI + tooling and w.get("sha") == tooling
                for w in run.get("referenced_workflows") or []):
         raise ValueError("Expected reviewed shared Package CI workflow revision")

@@ -2466,8 +2466,11 @@ function stateKey(id) {
 function assertRelease(record) {
   if (!record || !["prepared", "sponsor-period", "public"].includes(record.state)) throw new Error("invalid release state");
   const approvedRepositories = new Map([
-    ["getpatched/packaging-libxml2", { sponsorDelayHours: 168, targetIds: ["ubuntu-focal-amd64"] }],
-    ["getpatched/packaging-libarchive", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64"] }],
+    ["getpatched/packaging-libxml2", { sponsorDelayHours: 0, sponsorTargets: ["ubuntu-focal-amd64"], targetIds: ["ubuntu-focal-amd64", "debian-bookworm-amd64", "debian-trixie-amd64"] }],
+    ["getpatched/packaging-libarchive", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "debian-trixie-amd64"] }],
+    ["getpatched/packaging-curl", { sponsorDelayHours: 0, targetIds: ["debian-trixie-amd64"] }],
+    ["getpatched/packaging-expat", { sponsorDelayHours: 0, targetIds: ["debian-bookworm-amd64", "debian-trixie-amd64"] }],
+    ["getpatched/packaging-python-msgpack", { sponsorDelayHours: 0, targetIds: ["debian-bookworm-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-libpng1.6", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64"] }],
     ["getpatched/packaging-libgit2", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "ubuntu-jammy-amd64"] }],
     ["getpatched/packaging-tiff", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "debian-bookworm-amd64", "debian-trixie-amd64"] }],
@@ -2485,7 +2488,7 @@ function assertRelease(record) {
   if (!configuredRepository.targetIds.includes(targetId)) throw new Error("release target is not configured for this package repository");
   if (record.public_contribution_spdx !== undefined && record.public_contribution_spdx !== "MIT") throw new Error("public GetPatched contributions must use the configured MIT license");
   if (!Number.isInteger(record.sponsor_delay_hours) || ![0, 168].includes(record.sponsor_delay_hours)) throw new Error("policy must be 0 or 168 hours");
-  const expectedDelay = configuredRepository.sponsorDelayHours;
+  const expectedDelay = configuredRepository.sponsorTargets?.includes(targetId) ? 168 : configuredRepository.sponsorDelayHours;
   if (record.sponsor_delay_hours !== expectedDelay) throw new Error("release policy does not match the configured package");
   if (expectedDelay === 0 && record.state === "sponsor-period") throw new Error("immediately public packages cannot enter a sponsor period");
   if (expectedDelay === 168 && record.early_binary_license_id !== undefined && record.early_binary_license_id !== "LicenseRef-GetPatched-Early-Binary-1.2") throw new Error("sponsor-first release has an unsupported early-binary license");

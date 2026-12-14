@@ -29,7 +29,7 @@ class PublicAvailability(unittest.TestCase):
             status = "503"
             with tempfile.TemporaryDirectory() as tmp:
                 checks = refresh.availability(policy, Path(tmp))
-            self.assertEqual({c["source"] for c in checks}, {"poppler", "tiff"})
+            self.assertEqual({c["source"] for c in checks}, {"poppler", "tiff", "expat", "libxml2", "python-msgpack"})
             self.assertTrue(all(c["listed"] is None and c["inRelease"] is None for c in checks))
             verify.assert_not_called()
             status = "200"

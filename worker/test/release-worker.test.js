@@ -4259,7 +4259,7 @@ test("community evidence requires the exact active release and never returns pri
       .filter(([id]) => config.targets[id].repository.enabled)
       .map(([id,t]) => pendingDebian && id.startsWith("debian-")
         ? {source, target:id, version:t.packageVersion, listed:null, inRelease:null}
-        : {source, target:id, version:t.packageVersion, listed: listed && (!sources || sources.includes(source)), inRelease:hash}));
+        : {source, target:id, version:t.packageVersion, listed: listed && id === target && (!sources || sources.includes(source)), inRelease:hash}));
     const checksum = createHash("sha256").update(JSON.stringify([10,1,updated,rows,checks,policy])).digest("hex");
     bucket.entries.set("website/recipe-directory-v1.json", { value: { run:10, attempt:1, updated, rows, checks, policy, checksum } });
   }

@@ -17,6 +17,33 @@ debian_version_compare = _SCAN.debian_version_compare
 
 
 class PublicCatalogueContract(unittest.TestCase):
+    def test_debian_queue_requires_exact_independent_pass_before_release(self):
+        from build_getpatched_advisory_feed import build_feed
+        from release_merge import readiness
+        policy = json.loads((ROOT / "packages.json").read_text())
+        live = build_feed(policy)
+        for source, suites in {"curl": ["trixie"], "expat": ["bookworm", "trixie"],
+                               "python-msgpack": ["bookworm", "trixie"], "libarchive": ["trixie"],
+                               "libxml2": ["bookworm", "trixie"]}.items():
+            for suite in suites:
+                target = f"debian-{suite}-amd64"
+                with self.subTest(source=source, target=target):
+                    config = package_target_policy(policy, source, target)
+                    self.assertEqual(config["releaseAccess"]["policy"], "public-after-checks")
+                    if config["candidateStatus"] != "unverified-development-candidate":
+                        self.assertTrue(any(r["source"] == source and r["target"] == target
+                                            and r["version"] == config["packageVersion"] and r["level"] == "security-verified"
+                                            for r in json.loads((ROOT / "site/verification-status.json").read_text())["targets"]))
+                        continue
+                    with self.assertRaisesRegex(ValueError, "Publication disabled"):
+                        readiness(policy, dict(package=source, target_id=target, source_commit="a" * 40))
+                    def scope(feed):
+                        return {v["id"] for v in feed["vulns"] for a in v["affected"]
+                                if a["ecosystem_specific"]["target_id"] == target
+                                and a["database_specific"]["source_package"] == source}
+                    self.assertFalse(scope(live))
+                    self.assertEqual(scope(build_feed(policy, {(source, target)})), set(config["targetCves"]))
+
     def test_policy_schema_declares_regression_only_packages(self):
         schema = json.loads((ROOT / "schemas/platform-policy.schema.json").read_text())
         policy = json.loads((ROOT / "packages.json").read_text())

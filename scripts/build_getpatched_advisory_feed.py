@@ -12,6 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ROOT / "packages.json"
 OUTPUT = ROOT / "advisories" / "getpatched-osv.json"
 SUMMARIES = {
+    "CVE-2026-113351": "expat: Preserve allocation accounting across parser resets",
+    "CVE-2026-117610": "expat: Handle empty non-final input in external entity subparsers",
+    "CVE-2026-16517": "libarchive: Avoid signed overflow in encrypted ZIP size calculations",
+    "CVE-2026-41080": "expat: Use a full 128-bit SipHash secret for XML hash-flooding protection",
+    "CVE-2026-57585": "python-msgpack: Clear Unpacker state after decode errors",
+    "CVE-2026-6653": "libxml2: Preserve parameter entity input ownership at parser EOF",
+    "CVE-2026-76781": "libxml2: Ignore XML catalog nextCatalog entries without a catalog attribute",
+    "CVE-2026-86141": "libxml2: Check regexp string duplication before using it",
+    "CVE-2026-86144": "libxml2: Propagate parser security flags through XInclude APIs",
+    "CVE-2026-94266": "curl: Strip credentials from CURLINFO_EFFECTIVE_URL",
     "CVE-2025-49794": "libxml2 XPath Schematron use-after-free in Ubuntu Focal packages",
     "CVE-2025-49796": "libxml2 Schematron name-element memory corruption in Ubuntu Focal packages",
     "CVE-2026-4111": "libarchive RAR5 decompression infinite loop in Ubuntu Focal packages",
