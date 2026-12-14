@@ -61,6 +61,18 @@ def target_notes(source, row, profiles, include):
     ci = row["ci"]
     require(ci["outcome"] in OUTCOMES)
     notes = []
+    if row.get("verificationGap"):
+        reason = {
+            "missing": "Missing Platform enrollment. Review this source and target for inclusion in packages.json.",
+            "version": "Platform version mismatch. Reconcile this revision with packages.json.",
+            "unverified": "Awaiting verification. No matching independent pass for this commit, version and patch set.",
+        }[row["verificationGap"]]
+        notes.append(reason)
+        if not row["held"]:
+            notes.append("Check signed vendor versions first. If still needed, confirm protected push evidence, "
+                         "review installed tests and follow the [verification-only procedure]"
+                         f"({HOME}/blob/main/docs/package-requests.md#request-a-verification). "
+                         "Release requires separate approval.")
     for gap in row["gaps"]:
         notes.append(GAPS[gap])
     if row.get("publicMissing"):
@@ -156,6 +168,11 @@ def render(source, package, profiles, refs):
             summary[0] = "**Vendor update detected. Determine whether to rebase or retire each affected recipe.**"
         elif any(t["ci"]["outcome"] in ("failure", "timed_out") for t in package["targets"]):
             summary[0] = "**Package CI failed. Investigate the failing stage before proposing a fix.**"
+        elif not incomplete and any(t.get("verificationGap") and not t["held"] for t in package["targets"]):
+            summary[0] = "**Platform verification needed. Review the patched targets below.**"
+    elif package.get("retiredOnly"):
+        summary = ["**No current signal.** All selected recipes for this source are retired. "
+                   "Review the retirement record before closing. Do not publish a superseded build."]
     else:
         summary = ["**No current signal.** Check the latest report before closing. "
                    "This does not prove a fix or public availability."]

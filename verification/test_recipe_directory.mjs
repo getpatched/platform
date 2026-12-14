@@ -15,14 +15,14 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     });
     return elements.get(selector);
   }
-  const filters = ["all", "released", "public", "sponsor", "recipe", "archive"].map(filter => ({
+  const filters = ["all", "released", "public", "sponsor", "verification", "publication", "blocked", "baseline", "archive"].map(filter => ({
     ...element(filter), dataset: { filter }, classList: { toggle() {} },
     querySelector: () => element(filter + "-count"), setAttribute() {},
   }));
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const files = {
     "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
-    "/api/public-releases": releases && { releases }, "/api/community-evidence": evidence && { releases: evidence },
+    "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence, sponsorComplete: true } : evidence,
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
   const loaded = vm.runInNewContext(asset("release-inventory.js") + asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
@@ -57,7 +57,7 @@ test("package search keeps verification, development, baseline and history separ
   ui.select("public");
   assert.equal(ui.html(), "");
   ui.search("");
-  ui.select("recipe");
+  ui.select("baseline");
   ui.search("apache2");
   assert.match(ui.html(), /apache2/);
   assert.doesNotMatch(ui.html(), /Published|\.patch|\+getpatched/);
@@ -74,7 +74,7 @@ test("a same-version patch change cannot inherit release evidence", async () => 
   row.patches[0].title = "<img onerror=alert(1)>";
   const ui = await boot(recipes);
   ui.search("onerror");
-  ui.select("recipe");
+  ui.select("verification");
   assert.match(ui.html(), /&lt;img/);
   assert.doesNotMatch(ui.html(), /<img|Published|Hosted verification passed/);
 });
@@ -126,6 +126,12 @@ test("legacy patchUrl rows remain available alongside separate recipes", async (
   assert.match(ui.html(), /Published in the public signed APT repository/);
   assert.match(ui.html(), /data-state="recipe"/);
   assert.equal(ui.html().match(/data-source="libarchive"/g).length, 3);
+  for (const releases of [[build("libarchive")], null]) {
+    const observed = await boot(undefined, catalogue, undefined, releases);
+    observed.search("libarchive");
+    assert.doesNotMatch(observed.html(), /Awaiting publication/);
+    assert.match(observed.html(), /Availability unconfirmed/);
+  }
 });
 
 test("dated signed index observations are distinct from earlier release reviews", async () => {
@@ -147,7 +153,7 @@ test("reviewed builds, security outcomes and release evidence stay distinct", as
   assert.match(ui.html(), /Baseline inconclusive · CVE-2025-65018.*Candidate security checks did not run/s);
   assert.doesNotMatch(ui.html(), /Security verified|Released|Published|\/releases/);
   ui.search("tiff");
-  assert.equal(ui.html().match(/In development<small>Security verified/g)?.length, 3);
+  assert.equal(ui.html().match(/Awaiting publication<small>Security verified/g)?.length, 3);
   assert.match(ui.html(), /Public release policy.*No production release/s);
   assert.doesNotMatch(ui.html(), /Released|\/releases\/tag\/|\/releases\/download\//);
   const catalogue = JSON.parse(asset("catalogue.json"));
@@ -180,13 +186,18 @@ test("stale, invalid or missing snapshots cannot promote candidates", async () =
   bad.targets.find(r => r.source === "libpng1.6").level = "security-verified";
   const missingScope = JSON.parse(asset("verification-status.json"));
   delete missingScope.targets.find(r => r.source === "libpng1.6").checkedCves;
-  for (const status of [null, bad, missingScope, { schemaVersion: 1, targets: [null] }]) {
+  const duplicate = JSON.parse(asset("verification-status.json"));
+  duplicate.targets.push(duplicate.targets.find(r => r.source === "libpng1.6"));
+  for (const status of [null, bad, missingScope, duplicate, { schemaVersion: 1, targets: [null] }]) {
     const ui = await boot(undefined, undefined, status);
     assert.equal(ui.partial(), false);
     assert.match(ui.html(), /Published in the public signed APT repository/);
     ui.search("libpng1.6");
     assert.match(ui.html(), /Candidate/);
     assert.doesNotMatch(ui.html(), /Build validated|Security verified/);
+    assert.equal(ui.count("blocked"), "—");
+    assert.equal(ui.count("verification"), "—");
+    assert.doesNotMatch(ui.html(), /Awaiting verification/);
   }
 });
 
@@ -198,7 +209,7 @@ test("a new policy-backed commit cannot inherit earlier verification", async () 
   ui.search("brotli");
   assert.match(ui.overview(), /11 of 13.*1 awaiting a current match/);
   assert.match(ui.html(), /Earlier policy review/);
-  ui.select("recipe");
+  ui.select("verification");
   ui.search("Candidate");
   assert.match(ui.html(), /Candidate/);
   assert.ok(ui.html().includes("/blob/" + recipe.commit + "/"));
@@ -224,7 +235,7 @@ async function releaseList(releases, evidence = [], clock = { Date, setTimeout()
   const document = { querySelector, createElement: element };
   const files = {
     "/api/public-releases": releases && { releases },
-    "/api/community-evidence": evidence && { releases: evidence },
+    "/api/community-evidence": evidence && { releases: evidence, sponsorComplete: true },
     "/catalogue.json": JSON.parse(asset("catalogue.json")),
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
@@ -309,9 +320,45 @@ test("one catalogue joins public releases by source, target and version without 
   ui.search(current.cves[0]);
   assert.equal(ui.html().match(/data-source=/g).length, 1);
   assert.match(ui.html(), /04:05 UTC/);
-  ui.select("recipe");
+  ui.select("publication");
   ui.search("poppler");
   assert.match(ui.html(), /Debian/);
+});
+
+test("the release queue distinguishes current verification, publication, holds, baselines and retirement", async () => {
+  const live = ["libarchive", "libxml2", "libgit2", "poppler"].map(source => build(source));
+  const ui = await boot(undefined, undefined, undefined, live);
+  assert.equal(ui.count("publication"), "8"); // Includes Jammy in this four-release fixture.
+  assert.equal(ui.count("verification"), "8");
+  assert.equal(ui.count("blocked"), "1");
+  assert.equal(ui.count("baseline"), "5");
+  assert.equal(ui.count("archive"), "5");
+  ui.select("blocked");
+  assert.match(ui.html(), /libpng1.6.*Verification blocked/s);
+  ui.select("publication");
+  assert.match(ui.html(), /tiff.*Awaiting publication/s);
+  assert.doesNotMatch(ui.html(), /libpng1.6|apache2|curl/);
+  ui.select("verification");
+  assert.match(ui.html(), /curl.*Awaiting verification/s);
+  assert.doesNotMatch(ui.html(), /imagemagick|libpng1.6|apache2|tiff/);
+  const outage = await boot(undefined, undefined, null);
+  for (const group of ["publication", "verification", "blocked"]) assert.equal(outage.count(group), "—");
+  assert.equal(outage.count("baseline"), "5");
+});
+
+test("incomplete sponsor snapshots leave channel totals and sponsor availability unknown", async () => {
+  for (const sponsorComplete of [undefined, null, "false"]) {
+    const partial = await boot(undefined, undefined, undefined, [], { releases: [], sponsorComplete });
+    assert.equal(partial.count("sponsor"), "—");
+  }
+  const ui = await boot(undefined, undefined, undefined, [build("poppler")], { releases: [], sponsorComplete: false });
+  assert.equal(ui.count("publication"), "—");
+  assert.equal(ui.count("sponsor"), "—");
+  assert.equal(ui.count("released"), "—");
+  assert.equal(ui.count("public"), "1");
+  ui.search("brotli");
+  assert.match(ui.html(), /Availability unconfirmed/);
+  assert.doesNotMatch(ui.html(), /Awaiting publication/);
 });
 
 test("the Releases filter combines both channels without counting development or history", async () => {
@@ -324,7 +371,7 @@ test("the Releases filter combines both channels without counting development or
   assert.match(ui.html(), /poppler/);
   ui.search("libxml2");
   assert.equal(ui.count("released"), "1");
-  assert.equal(ui.count("recipe"), "2");
+  assert.equal(ui.count("verification"), "2");
   const partial = await boot(undefined, undefined, undefined, [build("poppler")], null);
   assert.equal(partial.count("released"), "—");
   assert.equal(partial.count("public"), "1");
@@ -406,16 +453,15 @@ test("an expired early window cannot infer the next state from the previous publ
   assert.equal(ui.count("sponsor"), "0");
   assert.equal(ui.count("released"), "0");
   assert.match(ui.html(), /Availability unconfirmed/);
-  assert.doesNotMatch(ui.html(), /In development|Publicly available|Sponsor early access/);
+  assert.doesNotMatch(ui.html(), /Awaiting publication|Publicly available|Sponsor early access/);
 });
 
 test("combined outages keep unknown counts distinct from observed development records", async () => {
   const ui = await boot(null, undefined, null, null, null);
-  assert.ok(ui.disabled("recipe"));
-  assert.equal(ui.count("recipe"), "—");
+  assert.ok(ui.disabled("verification"));
+  assert.equal(ui.count("verification"), "—");
   const policyOnly = await boot(null);
-  assert.equal(policyOnly.disabled("recipe"), false);
-  policyOnly.select("recipe");
+  assert.equal(policyOnly.disabled("publication"), true);
   assert.match(policyOnly.html(), /brotli/);
 });
 

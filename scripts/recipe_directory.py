@@ -13,6 +13,8 @@ from package_recipe import patch_applies_to_version
 ROOT = Path(__file__).resolve().parents[1]
 # Maintained refs can outlive a superseded recipe. Preserve its history only.
 RETIRED = {("c-ares", "debian-trixie-amd64")}
+# Debian shipped both fixes by +deb13u15. A newer backport must be reviewed independently.
+RETIRED_VERSIONS = {("imagemagick", "debian-trixie-amd64", "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2")}
 
 
 def git(repo, *args):
@@ -100,9 +102,10 @@ def collect_target(source, profile, branch, commit, target, metadata, read):
         if p["kind"] != kind or sum(patch_applies_to_version(a, key, version) for a in p["appliesTo"]) != 1:
             raise ValueError(f"{source} {key}: invalid patch {name}")
         patches.append(patch_summary(p, read))
+    retired = (source, key) in RETIRED or (source, key, target["packageVersion"]) in RETIRED_VERSIONS
     return dict(source=source, branch=branch, commit=commit, target=key,
                 baseVersion=version, version=target["packageVersion"], patches=patches,
-                state="retired" if (source, key) in RETIRED else "baseline" if baseline else "recipe")
+                state="retired" if retired else "baseline" if baseline else "recipe")
 
 
 def inventory(repo, default, profiles, removed=()):
