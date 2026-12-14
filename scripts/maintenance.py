@@ -35,21 +35,30 @@ def advisory_status(row, profile, records, current):
             else:
                 uncertain.add(cve)
     else:
-        ecosystems = {profile["advisoryEcosystem"], profile["packageEcosystem"]}
-        groups = [records.get((source, ecosystem), []) for ecosystem in ecosystems]
-        if not any(groups):
+        public = records.get((source, profile["advisoryEcosystem"]), [])
+        extra = records.get((source, profile["packageEcosystem"]), []) if (
+            profile["packageEcosystem"] != profile["advisoryEcosystem"]) else []
+        if not public and not extra:
             raise ValueError("No matching Ubuntu data")
-        for group in groups:
-            for cve, date, versions, fixes in group:
+        affected_now, claimed_fixed = set(), set()
+        for group, is_public in ((public, True), (extra, False)):
+            for cve, versions, fixes in group:
                 if base in versions or current in versions:
                     leads.add(cve)
-                if not versions and cve not in selected:
+                if current in versions:
+                    affected_now.add(cve)
+                if not versions:
                     uncertain.add(cve)
-                if current and current not in versions and any(compare(current, fixed) >= 0 for fixed in fixes):
-                    covered.add(cve)
+                if current and any(compare(current, fixed) >= 0 for fixed in fixes):
+                    claimed_fixed.add(cve)
+                    if is_public:
+                        covered.add(cve)
+        uncertain.update(affected_now & claimed_fixed)
+        covered.difference_update(affected_now)
     return dict(selected=sorted(selected), vendorReview=sorted(selected & (covered - uncertain)),
-                advisories=sorted(leads - selected, reverse=True),
-                unclear=sorted(uncertain - selected - leads, reverse=True))
+                vendorChanges=sorted((leads & covered) - selected - uncertain, reverse=True),
+                advisories=sorted(leads - selected - covered - uncertain, reverse=True),
+                unclear=sorted(uncertain, reverse=True))
 
 
 def read(label, action):
@@ -143,6 +152,16 @@ def assess(row, profile, archive, records, held):
     if current and compare(current, base) != 0:
         result["ordering"] = ("older" if compare(current, base) < 0 else
                               "overtakes" if compare(current, row["version"]) >= 0 else "changed")
+    if result["gaps"] or result.get("unclear"):
+        result["status"] = "investigate"
+    elif result.get("ordering") == "overtakes":
+        result["status"] = "check vendor replacement"
+    elif result.get("ordering") or result["ci"]["outcome"] != "success":
+        result["status"] = "update review"
+    elif any(result.get(key) for key in ("advisories", "vendorReview", "vendorChanges")):
+        result["status"] = "advisory review"
+    else:
+        result["status"] = "no target signal"
     return result
 
 
@@ -181,6 +200,18 @@ def collect():
         for row in selected:
             target = row["target"]
             result = assess(row, profiles[target], archives[target], data[1] if data else None, held)
+            watch_result = packages[row["source"]]["upstream"]
+            # Debian's +really suffix identifies the upstream version after a rollback.
+            version = row["baseVersion"].split(":")[-1].split("+really")[-1]
+            line = re.match(r"[0-9]+\.[0-9]+", version)
+            if not watch_result.get("error") and (not line or line[0] not in watch_result["series"]):
+                result["gaps"].append("series")
+                result["status"] = "investigate"
+            if result["status"] == "no target signal":
+                if watch_result.get("error"):
+                    result["status"] = "investigate"
+                elif watch_result.get("changes"):
+                    result["status"] = "upstream review"
             packages[row["source"]]["targets"].append(result)
     return dict(schema=1, observed=datetime.now(timezone.utc).isoformat(), repositories=len(public),
                 active=len(active), starters=starters, retired=[r for r in rows if r["state"] == "retired"],

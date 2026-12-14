@@ -12,6 +12,12 @@ The current verification record and open acceptance gates are indexed in [`EVIDE
 
 ## Maintainer handbook
 
+Start with [daily maintenance](docs/maintenance.md) for existing packages.
+The [daily run](https://github.com/getpatched/platform/actions/workflows/package-maintenance.yml)
+tracks upstream and distribution changes, public advisory records and current
+Package CI. It updates [maintenance issues](https://github.com/getpatched/platform/issues?q=is%3Aissue+%22Maintenance%22+in%3Atitle)
+without changing packages or release decisions.
+
 Use the [community issue goal](https://github.com/getpatched/requests/blob/main/GOAL.md) and [release on merge guide](docs/release-on-merge.md). Only the final approved Platform promotion PR starts release automation. Candidate merges supply evidence.
 
 Start with the [GetPatched handbook](https://github.com/getpatched/docs) to [validate a recipe](https://github.com/getpatched/docs/blob/main/guides/setup.md), [add a package](https://github.com/getpatched/docs/blob/main/guides/packages.md), [backport a patch](https://github.com/getpatched/docs/blob/main/guides/patches.md) or [run package tests](https://github.com/getpatched/docs/blob/main/guides/testing.md). The [release guide](https://github.com/getpatched/docs/blob/main/guides/releases.md) explains how to request independent verification and which approvals a release needs.

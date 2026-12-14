@@ -21,6 +21,7 @@ END = "<!-- /getpatched-maintenance -->"
 GAPS = {
     "upstream": "The release feed could not be verified. Check the upstream project and tag format.",
     "mapping": "No enrolled upstream feed. Confirm the official source and propose a reviewed watch entry.",
+    "series": "Upstream series missing from monitoring. Confirm the maintained version and update the watch entry.",
     "inventory": "Recipe inventory unavailable. Check the public repository, branch and manifest before deciding scope.",
     "ci": "No conclusive current Package CI result. Check branch coverage and Actions availability.",
     "archive": "Signed source indexes unavailable. Check archive health and signatures before comparing versions.",
@@ -72,6 +73,9 @@ def target_notes(source, row, profiles, include):
         }[row["ordering"]])
     if row.get("vendorReview"):
         notes.append("Vendor coverage to verify against the exact public package — " + ids(row["vendorReview"]))
+    if row.get("vendorChanges"):
+        notes.append("Vendor reports fixes after the pinned baseline. Verify these in the new source — "
+                     + ids(row["vendorChanges"]))
     if row.get("advisories"):
         notes.append("Public vendor records outside the selected patch IDs — " + ids(row["advisories"]))
     if row.get("unclear"):
@@ -85,7 +89,7 @@ def target_notes(source, row, profiles, include):
     lines.extend("- " + n for n in notes)
     if row["held"]:
         lines.append("- **Verification hold.** Keep it in place. Check the reviewed hold before any retry.")
-    if row.get("ordering") or row.get("vendorReview"):
+    if row.get("ordering") or row.get("vendorReview") or row.get("vendorChanges"):
         lines.append("- Compare every patch and follow-up with the signed vendor source. "
                      "If fully covered, propose retirement. Otherwise retain needed fixes and assess a rebase.")
     if row.get("advisories") or row.get("unclear"):
@@ -130,14 +134,19 @@ def render(source, package, profiles, refs):
         summary = ["**Investigation needed. The required change is not yet established.**",
                    "Validate each signal before editing. Record a no-change decision if appropriate. "
                    "If inconclusive, state the missing fact and the exact next check."]
+        if any(t.get("ordering") == "overtakes" for t in package["targets"]):
+            summary[0] = "**Vendor update detected. Determine whether to rebase or retire each affected recipe.**"
+        elif any(t["ci"]["outcome"] in ("failure", "timed_out") for t in package["targets"]):
+            summary[0] = "**Package CI failed. Investigate the failing stage before proposing a fix.**"
     else:
         summary = ["**No current signal.** Check the latest report before closing. "
                    "This does not prove a fix or public availability."]
     text = "\n".join(summary + lines + ["", f"[Maintenance runbook]({HOME}/blob/main/docs/maintenance.md)"])
     require(len(text) < 55000)
     # Include the complete advisory set even when the visible list is shortened.
-    extra = sorted((r["target"], sorted(r.get("advisories", [])), sorted(r.get("unclear", [])))
-                   for r in package["targets"] if r.get("advisories") or r.get("unclear"))
+    fields = ("advisories", "vendorChanges", "vendorReview", "unclear")
+    extra = sorted((r["target"], [sorted(r.get(k, [])) for k in fields])
+                   for r in package["targets"] if any(r.get(k) for k in fields))
     digest = hashlib.sha256((text + json.dumps(extra)).encode()).hexdigest()
     return dict(text=text, digest=digest, active=bool(lines), incomplete=incomplete)
 
@@ -149,12 +158,13 @@ def marker(source):
 def parse(issue, source):
     body = issue["body"] or ""
     prefix, start, rest = body.partition(marker(source))
-    header, sep, after = rest.partition(" -->\n")
+    header, sep, after = rest.partition(" -->")
     managed, end, suffix = after.partition(END)
-    require(start and sep and end and body.count(START) == body.count(END) == 1
+    managed = managed.replace("\r\n", "\n")
+    require(start and sep and end and managed.startswith("\n") and body.count(START) == body.count(END) == 1
             and re.fullmatch("[a-f0-9]{64} [a-f0-9]{64}", header))
     digest, checksum = header.split()
-    require(hashlib.sha256(managed.encode()).hexdigest() == checksum)
+    require(hashlib.sha256(managed[1:].encode()).hexdigest() == checksum)
     return prefix, digest, suffix
 
 
@@ -167,7 +177,7 @@ def plan(source, result, issues, run):
     if owned:
         issue, = owned
         prefix, previous, suffix = parse(issue, source)
-        if previous == result["digest"] or issue["locked"] or (issue["state"] == "closed" and not result["active"]):
+        if previous == result["digest"] or issue["locked"]:
             return "skip", issue, {}
     elif not result["active"]:
         return "skip", None, {}
@@ -178,7 +188,7 @@ def plan(source, result, issues, run):
     require(len(body) < 65536)
     if not owned:
         return "create", None, dict(title="Maintenance · " + source, body=body)
-    if issue["state"] == "closed":
+    if issue["state"] == "closed" and result["active"]:
         return "reopen", issue, dict(body=body, state="open")
     return "update", issue, dict(body=body)
 
@@ -205,7 +215,9 @@ def publish(action, issue, payload):
                                    "PATCH" if issue else "POST", endpoint, "--input", "-"],
                                   input=json.dumps(payload).encode())
     saved = json.loads(raw)
-    require(saved["body"] == payload["body"] and saved["user"]["login"] == BOT and "pull_request" not in saved)
+    require(saved["body"].replace("\r\n", "\n") == payload["body"].replace("\r\n", "\n")
+            and saved["user"]["login"] == BOT and "pull_request" not in saved
+            and ("state" not in payload or saved["state"] == payload["state"]))
     print(action, saved["html_url"], flush=True)
     time.sleep(2)
 
@@ -227,18 +239,27 @@ def main():
     refs = json.loads((ROOT / "maintenance-upstreams.json").read_bytes())
     require(report["schema"] == 1 and report["packages"])
     issues = all_issues()
-    results = {s: render(s, p, profiles, refs) for s, p in report["packages"].items()}
-    changes = {s: plan(s, r, issues, run) for s, r in results.items()}
+    failures = []
     with summary.open("a") as out:
         print(f"## {report['repositories']} repositories · {report['active']} active targets\n", file=out)
-        print("Source | Signals | Issue action\n--- | --- | ---", file=out)
-        for source, (action, issue, payload) in changes.items():
-            status = "incomplete" if results[source]["incomplete"] else "investigate" if results[source]["active"] else "no change"
-            print(f"{source} | {status} | {action if args.apply else 'preview ' + action}", file=out)
-            if args.apply and action != "skip":
-                publish(action, issue, payload)
-    if any(r["incomplete"] for r in results.values()):
-        raise SystemExit("Incomplete evidence. See the run summary and maintenance issues.")
+        print("Source | Signals | Issue action | Report SHA-256\n--- | --- | --- | ---", file=out)
+        for source, package in report["packages"].items():
+            require(SOURCE.fullmatch(source))
+            try:
+                result = render(source, package, profiles, refs)
+                action, issue, payload = plan(source, result, issues, run)
+                if args.apply and action != "skip":
+                    publish(action, issue, payload)
+                status = "incomplete" if result["incomplete"] else "investigate" if result["active"] else "no change"
+                if result["incomplete"]:
+                    failures.append(source)
+                print(f"{source} | {status} | {action if args.apply else 'preview ' + action} | {result['digest']}", file=out)
+                print(source, status, action, result["digest"], flush=True)
+            except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+                print(f"{source} | investigation needed | check report, issue ownership and writes ({type(error).__name__})", file=out)
+                failures.append(source)
+    if failures:
+        raise SystemExit("Incomplete evidence or issue conflict. Inspect summary for " + ", ".join(failures))
 
 
 if __name__ == "__main__":

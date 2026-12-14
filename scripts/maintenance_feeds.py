@@ -1,6 +1,5 @@
 """Read advisory and version metadata. No package installation, builds or release access."""
 from collections import defaultdict
-from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -112,10 +111,9 @@ def ubuntu_records(path, names):
                 name, ecosystem = package["name"], package["ecosystem"]
                 if name not in names or not re.fullmatch(r"Ubuntu:(Pro:)?\d\d\.\d\d:LTS", ecosystem):
                     continue
-                stamp = datetime.fromisoformat(obj["published"].replace("Z", "+00:00")).astimezone(timezone.utc)
                 fixes = [event["fixed"] for group in affected.get("ranges", []) if group["type"] == "ECOSYSTEM"
                          for event in group["events"] if "fixed" in event]
-                records[name, ecosystem].append((cve, stamp.date(), set(affected.get("versions", [])), fixes))
+                records[name, ecosystem].append((cve, set(affected.get("versions", [])), fixes))
     if not records:
         raise ValueError("Empty Canonical OSV input")
     return records
