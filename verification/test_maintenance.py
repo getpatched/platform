@@ -47,6 +47,36 @@ class PublicVendorComparison(unittest.TestCase):
 
 
 class MaintenanceHandoff(unittest.TestCase):
+    def test_green_package_ci_still_assigns_missing_or_stale_platform_verification(self):
+        from unittest.mock import patch
+        from maintenance import assess
+
+        target = "debian-trixie-amd64"
+        row = dict(ROW, target=target, version="1.2.3-1+getpatched1", state="recipe",
+                   commit="b" * 40, patches=[dict(cves=[PATCH], sha256="d" * 64)])
+        archive = {"versions": {"sample": row["baseVersion"]}}
+        records = {"sample": {PATCH: {"releases": {"trixie": {"status": "open"}}}}}
+        policy = {"sample": {"targets": {target: {"packageVersion": row["version"]}}}}
+        review = dict(source="sample", target=target, version=row["version"], baseVersion=row["baseVersion"],
+                      level="security-verified", conclusion="success", commit=row["commit"], patches=["d" * 64])
+        def result(packages, reviews, recipe=row):
+            with patch("maintenance_feeds.checks", return_value={"outcome": "success", "run": 1}):
+                report = assess(recipe, DEBIAN, archive, records, set(), packages, reviews)
+            return render("sample", dict(upstream={}, targets=[report]), {target: DEBIAN}, {})
+        missing = result({}, [])
+        self.assertIn("Missing Platform enrollment", missing["text"])
+        self.assertFalse(missing["incomplete"])
+        issue = self.issue(missing)
+        self.assertEqual("skip", plan("sample", result({}, []), [issue], 2)[0])
+        for reviews in ([], [dict(review, commit="c" * 40)], [dict(review, patches=["a" * 64])]):
+            stale = result(policy, reviews)
+            self.assertIn("Awaiting verification", stale["text"])
+            self.assertEqual("update", plan("sample", stale, [issue], 3)[0])
+        self.assertFalse(result(policy, [review])["active"])
+        baseline = result({}, [], dict(row, state="baseline", patches=[]))
+        self.assertNotIn("Missing Platform enrollment", baseline["text"])
+        self.assertIn("Public vendor records", baseline["text"])
+
     def decision(self, **overrides):
         target = "debian-trixie-amd64"
         row = dict(target=target, baseVersion="1.2.3-1", version="1.2.3-1+getpatched1",
@@ -73,7 +103,7 @@ class MaintenanceHandoff(unittest.TestCase):
         row = dict(ROW, target=target, version="1.2.3-1+getpatched1", state="recipe",
                    commit="b" * 40, patches=[dict(cves=[PATCH], sha256="d" * 64)])
         with patch("maintenance_feeds.checks", return_value={"outcome": "success", "run": 1}):
-            report = assess(row, profile, {"versions": {"sample": "1.2.3-1"}}, records, {("sample", target)})
+            report = assess(row, profile, {"versions": {"sample": "1.2.3-1"}}, records, {("sample", target)}, {}, [])
         self.assertEqual("investigate", report["status"])
         result = render("sample", dict(upstream={}, targets=[report]), {target: profile}, {})
         self.assertTrue(result["active"])

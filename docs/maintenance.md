@@ -12,6 +12,13 @@ It cannot authorize a build, a verification retry, a retirement or a release.
   selected recipes and CI baselines. Exclude the template, empty starters
   and retired targets. Compare against policy, enrolled sources and the
   last directory to flag missing repositories and unexpected target loss.
+- **Platform coverage** checks every active patched recipe against the source,
+  target and candidate version in `packages.json`. A successful Package CI
+  run cannot clear a missing enrollment. The daily report also flags an
+  enrolled version until an independent pass matches the exact commit, base,
+  candidate and ordered patch hashes. See `verificationGap` in the artifact.
+  Baselines and historical recipes do not require enrollment. A baseline can
+  still have unrelated maintenance signals. A hold always takes precedence.
 - **Upstream** compares the latest matching numeric tag or release and
   each enrolled major.minor line with [reviewed references](../maintenance-upstreams.json).
   Initial references represent the latest observed versions at enrollment.
@@ -48,6 +55,27 @@ the packaged version. After triage, advance references through a reviewed
 PR. Never refresh them automatically to silence a signal.
 
 ## Triage for a maintainer or agent
+
+For missing enrollment, check whether signed vendor packages already supersede
+the candidate. If so, document the replacement and retire only the reviewed
+version. Otherwise review the source pins, exact binary scope, installed
+tests and tooling before requesting [verification only](package-requests.md#request-a-verification).
+If evidence is incomplete, name the failed or missing check and the concrete
+condition for continuing. Never infer a pass from Package CI or from a missing
+advisory. Follow [release on merge](release-on-merge.md) for each verified
+candidate separately. Neither an issue nor a catalogue label authorizes release.
+
+The [catalogue](https://getpatched.dev/releases) separates awaiting verification,
+verification blocked, awaiting publication and unmodified baselines. Only
+verified, currently unpublished candidates belong in the publication queue.
+Sponsor and public releases share a deduplicated total. During an outage a
+dash means that the total cannot be confirmed.
+
+The Trixie ImageMagick recipe at `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2`
+is historical. [The maintained recipe](https://github.com/getpatched/packaging-imagemagick/tree/getpatched/debian-trixie)
+records both vendor fixes. [Signed source checks](https://github.com/getpatched/platform/actions/runs/49226904375)
+found `8:7.1.1.43+dfsg1-1+deb13u15`. Do not publish the older build.
+The directory generator will consider a new candidate version independently.
 
 1. Confirm the current main workflow and report, exact recipe commit and
    target. Check outstanding PRs and [holds](verification-status.md#retry-decision).

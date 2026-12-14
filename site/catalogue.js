@@ -9,6 +9,7 @@ let sponsorBuilds;
 let activeFilter = "all";
 let ready = false;
 let recipesLoaded = false;
+let reviewsLoaded = false;
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -206,12 +207,23 @@ function inventory() {
   }
   for (const item of policies.values()) {
     const unknown = !publicBuilds || (item.access === "sponsor" && !sponsorBuilds) || item.publicIndex?.listed;
-    result.push({ ...item, group: unknown ? "unknown" : "recipe", label: unknown ? "Availability unconfirmed" : "In development" });
+    if (unknown) result.push({ ...item, group: "unknown", label: "Availability unconfirmed" });
+    else if (!item.review) result.push({ ...item, group: "unknown", label: "Earlier policy review" });
+    else result.push({ ...item, group: "publication", label: "Awaiting publication" });
   }
-  const labels = { baseline: "Baseline only", recipe: "In development", retired: "Retired", unselected: "Other revisions" };
+  const labels = { baseline: "Baseline only", retired: "Retired", unselected: "Other revisions" };
   for (const item of packages.filter(item => item.state)) {
-    const group = ["retired", "unselected"].includes(item.state) ? "archive" : "recipe";
-    result.push({ ...item, group, label: labels[item.state] });
+    if (item.state !== "recipe") {
+      result.push({ ...item, group: item.state === "baseline" ? "baseline" : "archive", label: labels[item.state] });
+    } else if (!reviewsLoaded) {
+      result.push({ ...item, group: "unknown", label: "Verification unavailable" });
+    } else if (item.review?.pending?.length) {
+      result.push({ ...item, group: "blocked", label: "Verification blocked" });
+    } else if (item.review?.level === "security-verified") {
+      result.push({ ...item, group: "publication", label: "Awaiting publication" });
+    } else {
+      result.push({ ...item, group: "verification", label: "Awaiting verification" });
+    }
   }
   return result;
 }
@@ -254,7 +266,6 @@ function render() {
   if (!ready) return;
   const query = search.value.trim().toLowerCase();
   const records = inventory();
-  const developmentKnown = recipesLoaded || records.some(item => item.group === "recipe");
   const matches = records.filter(item => {
     const searchable = [item.source, item.targetName, item.targetId, item.target, item.profile?.architecture, item.baseVersion, item.version, item.label,
       reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
@@ -269,7 +280,9 @@ function render() {
     const filter = button.dataset.filter;
     button.disabled = (filter === "public" && !publicBuilds) || (filter === "sponsor" && !sponsorBuilds) ||
       (filter === "released" && (!publicBuilds || !sponsorBuilds)) ||
-      (filter === "archive" && !recipesLoaded) || (filter === "recipe" && !developmentKnown);
+      (["archive", "baseline"].includes(filter) && !recipesLoaded) ||
+      (["verification", "blocked", "publication"].includes(filter) && !reviewsLoaded) ||
+      (filter === "publication" && (!publicBuilds || !sponsorBuilds));
     button.querySelector("span").textContent = button.disabled ? "—" : String(selected(filter).length);
   });
   rows.closest("table").hidden = filtered.length === 0;
@@ -350,6 +363,8 @@ async function loadCatalogue() {
     }));
     addRecipes(recipes, catalogue, snapshot);
     recipesLoaded = true;
+    reviewsLoaded = snapshot?.schemaVersion === 1 && Array.isArray(snapshot.targets) && snapshot.targets.length > 0 &&
+      snapshot.targets.every(r => r?.source && r.target);
   } catch {
     document.querySelector("#recipe-error").hidden = false;
     if (!packages.length) sponsorBuilds = undefined;

@@ -136,7 +136,25 @@ def watch(source, refs):
     return {"changes": changes, **observed}
 
 
-def assess(row, profile, archive, records, held):
+def verification_gap(row, packages, reviews):
+    if row["state"] != "recipe":
+        return None
+    target = packages.get(row["source"], {}).get("targets", {}).get(row["target"])
+    if not target:
+        return "missing"
+    if target["packageVersion"] != row["version"]:
+        return "version"
+    matches = [r for r in reviews if r["source"] == row["source"] and r["target"] == row["target"]]
+    if len(matches) == 1:
+        review = matches[0]
+        if (review["level"] == "security-verified" and review["conclusion"] == "success"
+                and all(review[k] == row[k] for k in ("commit", "baseVersion", "version"))
+                and review["patches"] == [p["sha256"] for p in row["patches"]]):
+            return None
+    return "unverified"
+
+
+def assess(row, profile, archive, records, held, packages, reviews):
     source, base = row["source"], row["baseVersion"]
     current = archive["versions"][source] if archive else None
     if current == "missing":
@@ -148,6 +166,7 @@ def assess(row, profile, archive, records, held):
     ci = read("Package CI " + source, lambda: feeds.checks(row))
     result["ci"] = ci or {"outcome": "unknown", "run": None}
     result["gaps"] = []
+    result["verificationGap"] = verification_gap(row, packages, reviews)
     if not ci or ci["outcome"] == "unknown":
         result["gaps"].append("ci")
     if not current:
@@ -166,6 +185,8 @@ def assess(row, profile, archive, records, held):
         result["status"] = "check vendor replacement"
     elif result.get("ordering") or result["ci"]["outcome"] != "success":
         result["status"] = "update review"
+    elif result["verificationGap"]:
+        result["status"] = "verification blocked" if result["held"] else "verification review"
     elif any(result.get(key) for key in ("advisories", "vendorReview", "vendorChanges")):
         result["status"] = "advisory review"
     else:
@@ -190,6 +211,7 @@ def default_checks(source, branch, active):
 
 def collect():
     policy = json.loads((ROOT / "packages.json").read_bytes())
+    reviews = json.loads((ROOT / "site/verification-status.json").read_bytes())["targets"]
     refs = json.loads((ROOT / "maintenance-upstreams.json").read_bytes())
     previous = json.loads((ROOT / "site/recipes.json").read_bytes())
     expected = set(policy["packages"]) | set(refs) | {r["source"] for r in previous}
@@ -224,7 +246,8 @@ def collect():
             digests[distro] = data[0]
         for row in selected:
             target = row["target"]
-            result = assess(row, profiles[target], archives[target], data[1] if data else None, held)
+            result = assess(row, profiles[target], archives[target], data[1] if data else None, held,
+                            policy["packages"], reviews)
             watch_result = packages[row["source"]]["upstream"]
             # Debian's +really suffix identifies the upstream version after a rollback.
             version = row["baseVersion"].split(":")[-1].split("+really")[-1]

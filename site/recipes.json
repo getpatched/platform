@@ -120,7 +120,7 @@
   {
     "source": "curl",
     "branch": "getpatched/debian-trixie",
-    "commit": "fdfd7b44ab0c4ccdd55b1c932f7971cc95a0e6b2",
+    "commit": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
     "target": "debian-trixie-amd64",
     "baseVersion": "8.14.1-2+deb13u7",
     "version": "8.14.1-2+deb13u7+getpatched1",
@@ -134,6 +134,14 @@
         "cves": [
           "CVE-2026-94266"
         ]
+      },
+      {
+        "id": "test1510-distinct-idle-times",
+        "file": "test1510-distinct-idle-times.patch",
+        "title": "Give connection-cache test 1510 distinct idle times",
+        "kind": "build-compatibility",
+        "sha256": "3eab9afd330c9c8d59ddfb1c26885076223d556c774cd4d3a96455af952a4331",
+        "cves": []
       }
     ],
     "state": "recipe"
@@ -141,7 +149,7 @@
   {
     "source": "expat",
     "branch": "getpatched/debian-bookworm",
-    "commit": "ea42bf98388c22c961c13ada78ed4721c17062c5",
+    "commit": "ab9bed8d8a5ece29795fb2dd544e2d6b07e202bf",
     "target": "debian-bookworm-amd64",
     "baseVersion": "2.5.0-1+deb12u5",
     "version": "2.5.0-1+deb12u5+getpatched2",
@@ -172,7 +180,7 @@
   {
     "source": "expat",
     "branch": "getpatched/debian-trixie",
-    "commit": "141236e9bab0a82b67532e0ca5df01efa1b30586",
+    "commit": "42afa4ebae2c0f7aecc93b5ab3708d5e8517c946",
     "target": "debian-trixie-amd64",
     "baseVersion": "2.9.0-1~deb13u1",
     "version": "2.9.0-1~deb13u1+getpatched2",
@@ -213,7 +221,7 @@
   {
     "source": "imagemagick",
     "branch": "getpatched/debian-trixie",
-    "commit": "cd7ed7f4ebc94d2a1670092a7659e791804210de",
+    "commit": "a13bf17f22d9dcf5c519a6b1b4fcf478012215fd",
     "target": "debian-trixie-amd64",
     "baseVersion": "8:7.1.1.43+dfsg1-1+deb13u13",
     "version": "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2",
@@ -239,12 +247,12 @@
         ]
       }
     ],
-    "state": "recipe"
+    "state": "retired"
   },
   {
     "source": "libarchive",
     "branch": "getpatched/debian-trixie",
-    "commit": "404320b80563c559017d0143383c948f3bede17e",
+    "commit": "dd981c23bc28e7b09b054a7261dfef3a62602c86",
     "target": "debian-trixie-amd64",
     "baseVersion": "3.7.4-4+deb13u1",
     "version": "3.7.4-4+deb13u1+getpatched1",
@@ -450,7 +458,7 @@
   {
     "source": "libxml2",
     "branch": "getpatched/debian-bookworm",
-    "commit": "b3987b419023ed5b7575e04d2b8c0c3a56bdea61",
+    "commit": "2db0612d222b4d0000be91e47575491e8fafd445",
     "target": "debian-bookworm-amd64",
     "baseVersion": "2.9.14+dfsg-1.3~deb12u6",
     "version": "2.9.14+dfsg-1.3~deb12u6+getpatched1",
@@ -471,7 +479,7 @@
   {
     "source": "libxml2",
     "branch": "getpatched/debian-trixie",
-    "commit": "1cd0614dd21a9f4e196b837056475f49b55bd5d6",
+    "commit": "e01dc1e67b3070101a3d6914dab4d35904dcb837",
     "target": "debian-trixie-amd64",
     "baseVersion": "2.12.7+dfsg+really2.9.14-2.1+deb13u3",
     "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched4",
@@ -627,7 +635,7 @@
   {
     "source": "python-msgpack",
     "branch": "getpatched/debian-bookworm",
-    "commit": "69c9f90ed376f331aada61004f29c1691fc3f7a0",
+    "commit": "f6aaaae1c8cd86bfdbe4bec4dff6dc31c50d5235",
     "target": "debian-bookworm-amd64",
     "baseVersion": "1.0.3-2",
     "version": "1.0.3-2+getpatched1",
@@ -648,7 +656,7 @@
   {
     "source": "python-msgpack",
     "branch": "getpatched/debian-trixie",
-    "commit": "d135f73b5b1fe536fd87e4025a2fb65da7b023f4",
+    "commit": "0777c39080b56ae34a09df955ae13682c5d08f7f",
     "target": "debian-trixie-amd64",
     "baseVersion": "1.0.3-3",
     "version": "1.0.3-3+getpatched1",

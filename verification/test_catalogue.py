@@ -381,7 +381,7 @@ class PublicCatalogueContract(unittest.TestCase):
         self.assertNotIn('id="process"', page)
         for link in (home, page):
             self.assertIn('href="/method"', link)
-        for group in ("all", "public", "sponsor", "recipe", "archive"):
+        for group in ("all", "released", "public", "sponsor", "publication", "verification", "blocked", "baseline", "archive"):
             self.assertEqual(page.count(f'data-filter="{group}"'), 1)
         method = (ROOT / "site/method.html").read_text()
         self.assertIn('id="process"', method)
