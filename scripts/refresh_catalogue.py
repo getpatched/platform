@@ -41,6 +41,21 @@ def listed(indexes, arch, source, target):
     return True
 
 
+def awaiting_first_snapshot(target_id, suite, dest):
+    # A probe can request an unknown state only. The Worker independently
+    # checks storage and prior observations before accepting it.
+    if target_id not in {"debian-bookworm-amd64", "debian-trixie-amd64"}:
+        return False
+    probe = dest / "probe"
+    status = apt.fetch(f"{apt.REPOSITORY}/dists/{suite}/InRelease", probe,
+                       response_headers=dest / "probe.headers")
+    if status == "200":
+        return False
+    if status == "503" and json.loads(probe.read_bytes()) == {"error": "repository snapshot is not available"}:
+        return True
+    raise ValueError(f"Unexpected InRelease response for {suite}: {status}")
+
+
 def availability(policy, directory):
     key, ring = directory / "key.asc", directory / "key.gpg"
     apt.fetch(apt.KEY_URL, key)
@@ -54,14 +69,16 @@ def availability(policy, directory):
         dest = directory / target_id
         dest.mkdir()
         suite, arch = profile["codename"], profile["architecture"]
-        release, proof = apt.verify_release_metadata(suite, ring, dest)
-        indexes, _ = apt.verify_signed_indexes(suite, arch, release, dest)
+        pending = awaiting_first_snapshot(target_id, suite, dest)
+        if not pending:
+            release, proof = apt.verify_release_metadata(suite, ring, dest)
+            indexes, _ = apt.verify_signed_indexes(suite, arch, release, dest)
         for source, package in policy["packages"].items():
             target = package["targets"].get(target_id)
             if target:
                 results.append(dict(source=source, target=target_id, version=target["packageVersion"],
-                                    listed=listed(indexes, arch, source, target),
-                                    inRelease=proof["inReleaseSha256"]))
+                                    listed=None if pending else listed(indexes, arch, source, target),
+                                    inRelease=None if pending else proof["inReleaseSha256"]))
     return results
 
 

@@ -147,8 +147,9 @@ test("reviewed builds, security outcomes and release evidence stay distinct", as
   assert.match(ui.html(), /Baseline inconclusive · CVE-2025-65018.*Candidate security checks did not run/s);
   assert.doesNotMatch(ui.html(), /Security verified|Released|Published|\/releases/);
   ui.search("tiff");
-  assert.match(ui.html(), /Development.*Security verified/s);
-  assert.doesNotMatch(ui.html(), /Released|\/releases/);
+  assert.equal(ui.html().match(/In development<small>Security verified/g)?.length, 3);
+  assert.match(ui.html(), /Public release policy.*No production release/s);
+  assert.doesNotMatch(ui.html(), /Released|\/releases\/tag\/|\/releases\/download\//);
   const catalogue = JSON.parse(asset("catalogue.json"));
   const focal = catalogue.packages.find(p => p.source === "brotli").targets["ubuntu-focal-amd64"];
   focal.publicIndex = { listed: true, checked: "2026-12-13T14:00:00Z", run: 500, attempt: 1, sha256: "f".repeat(64) };

@@ -773,6 +773,7 @@ raise SystemExit(3)
             "CVE-2025-49794", "CVE-2025-49796", "CVE-2026-4111",
             "CVE-2026-53584", "CVE-2026-53585", "CVE-2026-53586",
             "CVE-2025-52885", "CVE-2026-107705", "CVE-2026-69184", "CVE-2026-111497",
+            "CVE-2025-61144", "CVE-2026-52490",
         })
         for advisory in committed["vulns"]:
             self.assertEqual(
@@ -790,8 +791,9 @@ raise SystemExit(3)
         self.assertEqual(ecosystems[("libxml2", "ubuntu-focal-amd64")], "Ubuntu:Pro:20.04:LTS")
         self.assertEqual(ecosystems[("libarchive", "ubuntu-focal-amd64")], "Ubuntu:Pro:20.04:LTS")
         self.assertEqual(ecosystems[("libgit2", "ubuntu-focal-amd64")], "Ubuntu:20.04:LTS")
-        self.assertFalse(any(affected["ecosystem_specific"]["source_package"] in {"libpng1.6", "tiff"}
-                             for item in committed["vulns"] for affected in item["affected"]))
+        self.assertNotIn("libpng1.6", {source for source, target in ecosystems})
+        self.assertEqual({target for source, target in ecosystems if source == "tiff"},
+                         {"ubuntu-focal-amd64", "debian-bookworm-amd64", "debian-trixie-amd64"})
         self.assertTrue(all("ranges" not in affected for item in committed["vulns"] for affected in item["affected"]))
 
     def test_scanner_rejects_feed_that_disagrees_with_reviewed_package_policy(self):

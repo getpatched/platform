@@ -16,7 +16,7 @@ class VendorAptVersionsTest(unittest.TestCase):
     def test_selects_all_binary_entries_even_if_publication_is_disabled(self):
         config = json.loads((ROOT / "packages.json").read_text())
         target = "debian-bookworm-amd64"
-        self.assertFalse(config["targets"][target]["repository"]["enabled"])
+        config["targets"][target]["repository"]["enabled"] = False
         rows = audit.configured_rows(config, target)
         expected = [(source, binary, candidate["packageVersion"])
                     for source, package in config["packages"].items()

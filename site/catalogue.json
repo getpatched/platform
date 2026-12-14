@@ -704,6 +704,190 @@
           "ubuntuProEsmCompatibility": "not-tested-out-of-scope"
         }
       }
+    },
+    {
+      "source": "tiff",
+      "targets": {
+        "ubuntu-focal-amd64": {
+          "baseVersion": "4.1.0+git191117-2ubuntu0.20.04.14",
+          "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
+          "cves": [
+            "CVE-2025-61144"
+          ],
+          "vulnerabilities": [
+            {
+              "id": "CVE-2025-61144",
+              "slug": "cve-2025-61144",
+              "summary": "Out-of-bounds read in tiffcrop debug output",
+              "advisoryUrl": "https://ubuntu.com/security/CVE-2025-61144",
+              "patchSlugs": [
+                "cve-2025-61144-focal"
+              ],
+              "patched": true
+            }
+          ],
+          "patches": [
+            {
+              "id": "cve-2025-61144-focal",
+              "title": "Bound tiffcrop's debug sample dump loop",
+              "kind": "security",
+              "sha256": "f669281532d1da467e40e9a31581b26450cdeedf63dc245b54f923a57ab2bfc2",
+              "cves": [
+                "CVE-2025-61144"
+              ],
+              "slug": "cve-2025-61144-focal",
+              "fileUrl": "https://github.com/getpatched/packaging-tiff/blob/274ab555ed19a9afe95bc93c30067a1b1e02c0f1/patches/CVE-2025-61144-focal.patch",
+              "description": "Keeps debug output within the available image samples."
+            }
+          ],
+          "access": "public",
+          "delayHours": 0,
+          "sponsorEligibility": null,
+          "earlyBinaryLicenseId": null,
+          "publicContributionSpdx": "MIT",
+          "earlyUse": [
+            "private",
+            "commercial"
+          ],
+          "earlyRedistributionAllowed": false,
+          "publicLicenseScope": "getpatched-authored-contributions-only",
+          "status": "development-verified-production-release-pending",
+          "verification": "https://github.com/getpatched/platform/actions/runs/49071853680",
+          "ubuntuProEsmCompatibility": "not-tested-out-of-scope",
+          "sourceUrl": "https://github.com/getpatched/packaging-tiff/tree/274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+          "patchUrl": "https://github.com/getpatched/packaging-tiff/blob/274ab555ed19a9afe95bc93c30067a1b1e02c0f1/patches/CVE-2025-61144-focal.patch",
+          "testsUrl": "https://github.com/getpatched/packaging-tiff/tree/getpatched/focal/tests",
+          "releasesUrl": "https://github.com/getpatched/packaging-tiff/releases",
+          "releaseStatus": "No production release"
+        },
+        "debian-bookworm-amd64": {
+          "baseVersion": "4.5.0-6+deb12u5",
+          "version": "4.5.0-6+deb12u5+getpatched1",
+          "cves": [
+            "CVE-2025-61144"
+          ],
+          "vulnerabilities": [
+            {
+              "id": "CVE-2025-61144",
+              "slug": "cve-2025-61144",
+              "summary": "Out-of-bounds read in tiffcrop debug output",
+              "advisoryUrl": "https://security-tracker.debian.org/tracker/CVE-2025-61144",
+              "patchSlugs": [
+                "cve-2025-61144-debian"
+              ],
+              "patched": true
+            }
+          ],
+          "patches": [
+            {
+              "id": "cve-2025-61144-debian",
+              "title": "Bound tiffcrop's debug sample dump loop",
+              "kind": "security",
+              "sha256": "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+              "cves": [
+                "CVE-2025-61144"
+              ],
+              "slug": "cve-2025-61144-debian",
+              "fileUrl": "https://github.com/getpatched/packaging-tiff/blob/ea3b6a4d6cd41f670d9326a528bfecfccf567237/patches/CVE-2025-61144-debian.patch",
+              "description": "Keeps debug output within the available image samples."
+            }
+          ],
+          "access": "public",
+          "delayHours": 0,
+          "sponsorEligibility": null,
+          "earlyBinaryLicenseId": null,
+          "publicContributionSpdx": "MIT",
+          "earlyUse": [
+            "private",
+            "commercial"
+          ],
+          "earlyRedistributionAllowed": false,
+          "publicLicenseScope": "getpatched-authored-contributions-only",
+          "status": "development-verified-production-release-pending",
+          "verification": "https://github.com/getpatched/platform/actions/runs/49081658157",
+          "ubuntuProEsmCompatibility": "not-applicable",
+          "sourceUrl": "https://github.com/getpatched/packaging-tiff/tree/ea3b6a4d6cd41f670d9326a528bfecfccf567237",
+          "patchUrl": "https://github.com/getpatched/packaging-tiff/blob/ea3b6a4d6cd41f670d9326a528bfecfccf567237/patches/CVE-2025-61144-debian.patch",
+          "testsUrl": "https://github.com/getpatched/packaging-tiff/tree/getpatched/debian-bookworm/tests",
+          "releasesUrl": "https://github.com/getpatched/packaging-tiff/releases",
+          "releaseStatus": "No production release"
+        },
+        "debian-trixie-amd64": {
+          "baseVersion": "4.7.0-3+deb13u3",
+          "version": "4.7.0-3+deb13u3+getpatched3",
+          "cves": [
+            "CVE-2025-61144",
+            "CVE-2026-52490"
+          ],
+          "vulnerabilities": [
+            {
+              "id": "CVE-2025-61144",
+              "slug": "cve-2025-61144",
+              "summary": "Out-of-bounds read in tiffcrop debug output",
+              "advisoryUrl": "https://security-tracker.debian.org/tracker/CVE-2025-61144",
+              "patchSlugs": [
+                "cve-2025-61144-debian"
+              ],
+              "patched": true
+            },
+            {
+              "id": "CVE-2026-52490",
+              "slug": "cve-2026-52490",
+              "summary": "tiffcrop subdivision count overflow",
+              "advisoryUrl": "https://security-tracker.debian.org/tracker/CVE-2026-52490",
+              "patchSlugs": [
+                "cve-2026-52490-trixie"
+              ],
+              "patched": true
+            }
+          ],
+          "patches": [
+            {
+              "id": "cve-2025-61144-debian",
+              "title": "Bound tiffcrop's debug sample dump loop",
+              "kind": "security",
+              "sha256": "4a68096fa50e295af6b318c78e3f0c8cc6642752ff8b5365bced6b82235fbfc3",
+              "cves": [
+                "CVE-2025-61144"
+              ],
+              "slug": "cve-2025-61144-debian",
+              "fileUrl": "https://github.com/getpatched/packaging-tiff/blob/40971b7eb8064d613aa3ab5ebf9658969253824f/patches/CVE-2025-61144-debian.patch",
+              "description": "Keeps debug output within the available image samples."
+            },
+            {
+              "id": "cve-2026-52490-trixie",
+              "title": "Reject tiffcrop subdivision counts that overflow unsigned arithmetic (Trixie)",
+              "kind": "security",
+              "sha256": "92ee9a37eff6d6366627a3a2939824f10d2c539aba2964ef777b5fd061d93926",
+              "cves": [
+                "CVE-2026-52490"
+              ],
+              "slug": "cve-2026-52490-trixie",
+              "fileUrl": "https://github.com/getpatched/packaging-tiff/blob/40971b7eb8064d613aa3ab5ebf9658969253824f/patches/CVE-2026-52490-trixie.patch",
+              "description": "Checks the number of subdivisions before processing a crop."
+            }
+          ],
+          "access": "public",
+          "delayHours": 0,
+          "sponsorEligibility": null,
+          "earlyBinaryLicenseId": null,
+          "publicContributionSpdx": "MIT",
+          "earlyUse": [
+            "private",
+            "commercial"
+          ],
+          "earlyRedistributionAllowed": false,
+          "publicLicenseScope": "getpatched-authored-contributions-only",
+          "status": "development-verified-production-release-pending",
+          "verification": "https://github.com/getpatched/platform/actions/runs/49071861821",
+          "ubuntuProEsmCompatibility": "not-applicable",
+          "sourceUrl": "https://github.com/getpatched/packaging-tiff/tree/40971b7eb8064d613aa3ab5ebf9658969253824f",
+          "patchUrl": "https://github.com/getpatched/packaging-tiff/blob/40971b7eb8064d613aa3ab5ebf9658969253824f/patches/CVE-2025-61144-debian.patch",
+          "testsUrl": "https://github.com/getpatched/packaging-tiff/tree/getpatched/debian-trixie/tests",
+          "releasesUrl": "https://github.com/getpatched/packaging-tiff/releases",
+          "releaseStatus": "No production release"
+        }
+      }
     }
   ]
 }

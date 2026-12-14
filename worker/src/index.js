@@ -3493,7 +3493,7 @@ async function reconcileScheduledReleaseUnlocked(env, now) {
 
 const DIRECTORY_KEY = "website/recipe-directory-v1.json";
 
-async function directoryCompatible(env, { rows, checks, policy }, catalogue, previous = []) {
+async function directoryCompatible(env, { rows, checks, policy }, catalogue, previous) {
   const asset = async name => {
     const response = await env.ASSETS.fetch(new Request("https://getpatched.dev/" + name));
     if (!response.ok) throw new Error("Missing directory asset");
@@ -3517,13 +3517,23 @@ async function directoryCompatible(env, { rows, checks, policy }, catalogue, pre
     expected.delete(key);
   }
   if (expected.size) return false;
+  for (const [id, digest] of snapshots) {
+    if (digest !== null) continue;
+    // Unknown is only valid before the first public snapshot. Recheck on
+    // reads too, so activation cannot leave a stale empty inventory visible.
+    const { codename, architecture } = config.targets[id];
+    const target = repositoryTarget(codename, architecture);
+    if (target.targetId !== id || previous?.checks.some(c => c.target === id && c.inRelease !== null) ||
+        await readRecord(env.RELEASES, repositoryCurrentKey("public", target)) ||
+        await readRecord(env.RELEASES, snapshotHistoryKey("public", codename, architecture))) return false;
+  }
   catalogue ??= await (await asset("catalogue.json")).json();
   const key = r => r.source + "/" + r.target;
   const keys = new Set(rows.map(key));
   if (keys.size !== rows.length || rows.some(r => r.state !== "unselected" && !Object.hasOwn(catalogue.targets, r.target))) return false;
   const bundled = await (await asset("recipes.json")).json();
   const current = new Map(rows.map(r => [key(r), r]));
-  const missing = [...bundled, ...previous].filter(r => {
+  const missing = [...bundled, ...(previous?.rows ?? [])].filter(r => {
     if (!r.target) return false;
     const preferred = config.targets[r.target]?.sourceBranch;
     return !keys.has(key(r)) || (preferred && r.branch === preferred && current.get(key(r)).branch !== preferred);
@@ -3573,7 +3583,9 @@ function validDirectory({ rows, checks, policy }) {
          (row.state === "baseline") !== !row.patches.length ||
         !["recipe", "baseline", "retired", "unselected"].includes(row.state)) ||
       checks.some(check => !check || ![check.source, check.target, check.version].every(v => typeof v === "string" && v) ||
-        typeof check.listed !== "boolean" || !/^[a-f0-9]{64}$/.test(check.inRelease)));
+        (check.listed === null
+          ? check.inRelease !== null || !["debian-bookworm-amd64", "debian-trixie-amd64"].includes(check.target)
+          : typeof check.listed !== "boolean" || typeof check.inRelease !== "string" || !/^[a-f0-9]{64}$/.test(check.inRelease))));
 }
 
 async function directoryChecksum({ run, attempt, updated, rows, checks, policy }) {
@@ -3602,7 +3614,7 @@ async function refreshDirectory(request, env) {
     if (error instanceof SyntaxError) return json({ error: "unreadable directory history" }, 409);
     throw error;
   }
-  if (!await directoryCompatible(env, { rows, checks, policy }, null, last?.record.rows)) {
+  if (!await directoryCompatible(env, { rows, checks, policy }, null, last?.record)) {
     return json({ error: "directory deployment mismatch" }, 409);
   }
   if (last && (identity.run_id < last.record.run ||
@@ -3630,7 +3642,7 @@ async function applyAvailability(catalogue, env) {
   for (const pkg of catalogue.packages) {
     for (const [id, target] of Object.entries(pkg.targets)) {
       const check = checks.get(pkg.source + "/" + id);
-      if (!check || check.version !== target.version) continue;
+      if (!check || check.listed === null || check.version !== target.version) continue;
       target.publicIndex = { listed: check.listed, sha256: check.inRelease, checked: data.updated, run: data.run, attempt: data.attempt };
     }
   }
@@ -3696,7 +3708,7 @@ async function communityEvidence(env, view = "community") {
   for (const [id, profile] of Object.entries(catalogue.targets)) {
     const target = repositoryTarget(profile.codename, profile.architecture);
     if (target.targetId !== id) continue;
-    const observations = data.checks.filter(c => c.target === id);
+    const observations = data.checks.filter(c => c.target === id && c.listed !== null);
     if (!observations.length) continue;
     for (const channel of publicOnly ? ["public"] : ["public", "early"]) {
       const checks = observations.filter(c => c.listed === (channel === "public"));

@@ -4113,7 +4113,27 @@ test("only the public directory workflow updates website data and cannot sign or
       assert.equal((await post(bad)).status, 401);
     }
     assert.equal((await post({}, { rows: [], checks })).status, 400);
+    const pending = checks.map(c => c.target === "debian-bookworm-amd64" ? { ...c, listed: null, inRelease: null } : c);
+    const first = pending.find(c => c.listed === null);
+    assert.ok(first);
+    for (const bad of [pending.map(c => c === first ? { ...c, listed: false } : c),
+      pending.map(c => c.target === target ? { ...c, listed: null, inRelease: null } : c)]) {
+      assert.equal((await post({}, { rows, checks: bad })).status, 400);
+    }
+    const initial = { run_id: "40209999999" };
+    assert.equal((await post(initial, { rows, checks: pending })).status, 200);
+    const provisional = await (await get("catalogue.json")).json();
+    assert.equal(xml(provisional).publicIndex.listed, true);
+    assert.equal(provisional.packages.find(p => p.source === "tiff").targets[first.target].publicIndex, undefined);
+    for (const kind of ["current", "history"]) {
+      const pointer = "repository-" + kind + "/public/bookworm/amd64.json";
+      env.RELEASES.entries.set(pointer, { value: { id: "exists" }, etag: "active" });
+      assert.equal((await post({}, { rows, checks: pending })).status, 409);
+      assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+      env.RELEASES.entries.delete(pointer);
+    }
     assert.equal((await post()).status, 200);
+    assert.equal((await post({ run_attempt: 2 }, { rows, checks: pending })).status, 409);
     assert.equal((await post()).status, 409);
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 409);
     assert.deepEqual([...env.RELEASES.entries.keys()], ["website/recipe-directory-v1.json"]);

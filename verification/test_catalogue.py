@@ -111,8 +111,9 @@ class PublicCatalogueContract(unittest.TestCase):
               "20261203T232339Z_dists_bookworm-security_InRelease",
             checksums,
         )
-        self.assertFalse(tiff["repository"]["enabled"])
-        self.assertEqual(tiff_policy["candidateStatus"], "unverified-development-candidate")
+        for suite in ("bookworm", "trixie"):
+            self.assertTrue(platform["targets"][f"debian-{suite}-amd64"]["repository"]["enabled"])
+        self.assertEqual(tiff_policy["candidateStatus"], "development-verified-production-release-pending")
         poppler = package_archive_profile(shared, package_target_policy(platform, "poppler", target_id))
         self.assertIn("/archive/debian/20261030T000000Z/ bookworm main", apt_source_list(poppler))
         self.assertIn("/archive/debian-security/20261030T000000Z/ bookworm-security main", apt_source_list(poppler))
@@ -272,7 +273,7 @@ class PublicCatalogueContract(unittest.TestCase):
                    for target in record["targets"].values())
         }
         self.assertEqual(set(entries), expected_catalogue)
-        self.assertEqual(expected_catalogue, {"libxml2", "libarchive", "libgit2", "poppler", "c-ares", "brotli"})
+        self.assertEqual(expected_catalogue, {"libxml2", "libarchive", "libgit2", "poppler", "c-ares", "brotli", "tiff"})
         feed = json.loads((ROOT / "advisories/getpatched-osv.json").read_text())
         cares_advisory = next(item for item in feed["vulns"] if item["id"] == "CVE-2026-69184")
         cares_targets = {
@@ -340,6 +341,9 @@ class PublicCatalogueContract(unittest.TestCase):
                     ("poppler", "debian-trixie-amd64"): "41531130479",
                     ("c-ares", "ubuntu-focal-amd64"): "41492142682",
                     ("brotli", "ubuntu-focal-amd64"): "41492184315",
+                    ("tiff", "ubuntu-focal-amd64"): "49071853680",
+                    ("tiff", "debian-bookworm-amd64"): "49081658157",
+                    ("tiff", "debian-trixie-amd64"): "49071861821",
                 }[(source, target_id)]
                 self.assertEqual(entry["verification"], f"https://github.com/getpatched/platform/actions/runs/{expected_run}")
                 self.assertEqual(
