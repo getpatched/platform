@@ -123,6 +123,23 @@ class MaintenanceHandoff(unittest.TestCase):
         self.assertIsNone(gap(None, state="baseline"))
         self.assertIsNone(gap(None, verificationGap="missing"))
 
+    def test_reviewed_predecessor_remains_visible_during_recipe_turnover(self):
+        from datetime import date
+        from maintenance import other_assessments
+        target = "debian-trixie-amd64"
+        prior = dict(source="sample", target=target, version="1.2.3-1+getpatched1",
+                     commit="a" * 40, level="security-verified", baseVersion="1.2.3-1")
+        successor = dict(prior, version="1.2.3-1+getpatched2", commit="b" * 40,
+                         current="1.2.3-1", state="recipe", ci={"outcome": "success"},
+                         selected=[PATCH], gaps=[], held=False, verificationGap="missing")
+        for inventory in (None, [dict(prior, problem="assets")], [dict(prior, problem="signature")]):
+            package = dict(upstream={}, targets=[successor])
+            other_assessments({"sample": package}, [prior], inventory, date(2027, 1, 1))
+            result = render("sample", package, {target: DEBIAN}, {})
+            self.assertTrue(result["incomplete"])
+            self.assertIn(prior["version"], result["text"])
+            self.assertIn(successor["version"], result["text"])
+
     def test_preview_uses_unsigned_inputs_only_for_prs(self):
         from unittest.mock import patch
         import maintenance
@@ -219,7 +236,8 @@ class MaintenanceHandoff(unittest.TestCase):
         import maintenance
         row = dict(source="sample", target="debian-trixie-amd64", state="retired")
         with patch("maintenance.repositories", return_value={"sample": "packaging-sample main"}), \
-                patch("maintenance.inventory", return_value=([row], [], [])):
+                patch("maintenance.inventory", return_value=([row], [], [])), \
+                patch("maintenance.public_assessments", return_value=[]):
             report = maintenance.collect()
         self.assertEqual(report["active"], 0)
         recovered = render("sample", report["packages"]["sample"], {}, {})

@@ -94,7 +94,9 @@ identity alongside vendor advisories, upstream releases and CI. It flags
 reviews within 14 days of expiry. For candidates outside the public index it
 also checks the pinned archive digest, identity and expiry with seven days'
 warning. A review date never extends artifact retention. Review changes in the normal per-package
-issue. An unavailable signature, stale evidence or unknown result needs an
+issue. While a successor awaits verification, monitoring continues for each
+version in the reviewed inventory, including the previous published build.
+An unavailable signature, stale evidence or unknown result needs an
 explicit next check. Never republish to repair an evidence download. This
 job does not build packages or perform fresh scans. A pull request preview
 validates its proposed files locally before signatures exist. This unsigned

@@ -49,6 +49,25 @@ def ids(items):
     return ", ".join(ordered[:16]) + suffix
 
 
+def assessment_note(row):
+    reason = {
+        "expiry": "The assessment review deadline is near or past. Review current evidence and record a new decision.",
+        "archive-due": "The verification archive for this candidate expires within seven days. Check retention before a release.",
+        "archive-missing": "The candidate archive is missing, expired or changed. Confirm access and obtain new reviewed evidence before releasing.",
+        "review": "The reviewed scanner assessment is missing or stale. Compare exact recipe, binaries and advisory scope.",
+        "assets": "Published evidence differs from the immutable binary inventory. Check the release and signed indexes.",
+        "signature": "The published OpenVEX set or its signature could not be verified. Check deployment and bundle identity.",
+        "vendor": "Vendor evidence changed. Reassess the exact backport and its OpenVEX scope before reuse.",
+    }[row["assessmentGap"]]
+    return (f"**Scanner assessment.** {reason} [Review procedure]({HOME}/blob/main/docs/scanner-assessments.md). "
+            "Preserve raw results. Do not republish or override a hold.")
+
+
+def incomplete_assessment(row):
+    return row.get("assessmentGap") in (
+        "signature", "assets", "review", "archive-missing")
+
+
 def target_notes(source, row, profiles, include):
     key = row["target"]
     require(key in profiles and SHA.fullmatch(row["commit"]))
@@ -62,17 +81,7 @@ def target_notes(source, row, profiles, include):
     require(ci["outcome"] in OUTCOMES)
     notes = []
     if row.get("assessmentGap"):
-        reason = {
-            "expiry": "The assessment review deadline is near or past. Review current evidence and record a new decision.",
-            "archive-due": "The verification archive for this candidate expires within seven days. Check retention before a release.",
-            "archive-missing": "The candidate archive is missing, expired or changed. Confirm access and obtain new reviewed evidence before releasing.",
-            "review": "The reviewed scanner assessment is missing or stale. Compare exact recipe, binaries and advisory scope.",
-            "assets": "Published evidence differs from the immutable binary inventory. Check the release and signed indexes.",
-            "signature": "The published OpenVEX set or its signature could not be verified. Check deployment and bundle identity.",
-            "vendor": "Vendor evidence changed. Reassess the exact backport and its OpenVEX scope before reuse.",
-        }[row["assessmentGap"]]
-        notes.append(f"**Scanner assessment.** {reason} [Review procedure]({HOME}/blob/main/docs/scanner-assessments.md). "
-                     "Preserve raw results. Do not republish or override a hold.")
+        notes.append(assessment_note(row))
     if row.get("verificationGap"):
         reason = {
             "missing": "Missing Platform enrollment. Review this source and target for inclusion in packages.json.",
@@ -129,8 +138,7 @@ def target_notes(source, row, profiles, include):
     else:
         tracker = "https://ubuntu.com/security/cves?package=" + source
     lines.append(f"\n[Vendor tracker]({tracker}) · [Package CI]({repo}/actions/workflows/package-ci.yml)")
-    return lines, bool(row["gaps"] or row.get("assessmentGap") in (
-        "signature", "assets", "review", "archive-missing"))
+    return lines, bool(row["gaps"] or incomplete_assessment(row))
 
 
 def render(source, package, profiles, refs):
@@ -169,6 +177,12 @@ def render(source, package, profiles, refs):
         link = origin if origin.startswith("https://") else "https://github.com/" + origin + "/tags"
         lines.append(f"Review [upstream releases]({link}) and maintenance branches. "
                      "Check for relevant fixes before updating watch references. A feature release alone needs no rebase.")
+    for item in package.get("otherAssessments", []):
+        require(item["target"] in profiles and SHA.fullmatch(item["commit"]))
+        check_version(item["baseVersion"], item["version"])
+        lines.append(f"Reviewed build {item['target']} at `{item['version']}` "
+                     f"(`{item['commit'][:10]}`). {assessment_note(item)}")
+        incomplete |= incomplete_assessment(item)
     include = bool(lines)
     for row in sorted(package["targets"], key=lambda r: r["target"]):
         notes, gaps = target_notes(source, row, profiles, include)

@@ -230,6 +230,22 @@ def assessment_gap(row, result, items, today):
     return None
 
 
+def other_assessments(packages, reviews, items, today):
+    """Keep earlier reviewed builds visible when a branch changes or retires."""
+    for row in reviews:
+        if row["level"] != "security-verified":
+            continue
+        package = packages.setdefault(row["source"], {"targets": [], "upstream": {}})
+        if any(t["state"] == "recipe" and not t["verificationGap"]
+               and all(t[k] == row[k] for k in ("target", "version", "commit"))
+               for t in package["targets"]):
+            continue  # Already covered by the exact recipe check.
+        gap = assessment_gap(row, {"state": "recipe", "verificationGap": None}, items, today)
+        if gap:
+            record = {k: row[k] for k in ("target", "baseVersion", "version", "commit")}
+            package.setdefault("otherAssessments", []).append(dict(record, assessmentGap=gap))
+
+
 def assessment_mode():
     return "unsigned PR preview" if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else "live signatures"
 
@@ -278,7 +294,7 @@ def collect():
     active = [r for r in rows if r["state"] in ("recipe", "baseline")]
     profiles = policy["targets"]
     held = holds()
-    assessments = read("signed OpenVEX inventory", public_assessments) if active else []
+    assessments = read("signed OpenVEX inventory", public_assessments) if active or reviews else []
     packages = {s: {"targets": [], "upstream": watch(s, refs)} for s in sorted({r["source"] for r in active})}
     for source, package in packages.items():
         package["defaultCI"] = default_checks(source, public[source].split()[1], active)
@@ -327,6 +343,7 @@ def collect():
                 elif watch_result.get("changes"):
                     result["status"] = "upstream review"
             packages[row["source"]]["targets"].append(result)
+    other_assessments(packages, reviews, assessments, datetime.now(timezone.utc).date())
     return dict(schema=1, assessmentMode=assessment_mode(),
                 observed=datetime.now(timezone.utc).isoformat(), repositories=len(public),
                 active=len(active), starters=starters, retired=[r for r in rows if r["state"] == "retired"],
