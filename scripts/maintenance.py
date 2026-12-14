@@ -68,7 +68,7 @@ def advisory_status(row, profile, records, current):
 def read(label, action):
     try:
         return action()
-    except (OSError, KeyError, ValueError, TypeError, IndexError, subprocess.SubprocessError,
+    except (OSError, KeyError, ValueError, TypeError, IndexError, AttributeError, subprocess.SubprocessError,
             EOFError, feeds.tarfile.TarError) as error:
         print(f"Unavailable {label} ({type(error).__name__})", flush=True)
         return None
@@ -108,7 +108,7 @@ def inventory(public, expected):
                 print(f"Invalid inventory for {name}", flush=True)
                 missing.append(name)
                 continue
-            except (KeyError, OSError, TypeError, IndexError, subprocess.SubprocessError):
+            except (KeyError, OSError, TypeError, IndexError, AttributeError, subprocess.SubprocessError):
                 missing.append(name)
                 continue
             rows.extend(r for r in json.loads(raw) if r["target"] is not None)

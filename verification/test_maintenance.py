@@ -94,3 +94,23 @@ class MaintenanceHandoff(unittest.TestCase):
         issue["body"] = issue["body"].replace(OTHER, "removed")
         with self.assertRaises(ValueError):
             plan("sample", result, [issue], 2)
+
+
+class ReportStatus(unittest.TestCase):
+    def test_bad_metadata_marks_only_its_source_for_investigation(self):
+        import json
+        from unittest.mock import patch
+        from maintenance import inventory
+        from recipe_directory import generate
+
+        # The directory reader is the external input to the status report.
+        valid = {"source": "working", "target": "debian-trixie-amd64"}
+        records = [AttributeError("list has no attribute get"), json.dumps([valid])]
+        public = {s: f"packaging-{s} main" for s in ("broken", "working")}
+        with patch("maintenance.generate", autospec=generate, side_effect=records):
+            rows, _, missing = inventory(public, set(public))
+        self.assertEqual([valid], rows)
+        self.assertEqual(["broken"], missing)
+        result = render("broken", {"upstream": {"error": "inventory"}, "targets": []}, {}, {})
+        self.assertTrue(result["incomplete"])
+        self.assertIn("Investigation needed", result["text"])
