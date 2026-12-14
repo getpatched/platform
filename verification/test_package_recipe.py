@@ -241,6 +241,136 @@ class PackageRecipeContract(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Per-file license declarations"):
             RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
 
+    def _load_with_file_licenses(self, declarations):
+        self.manifest["licensing"]["fileLicenses"] = declarations
+        self._write_json(self.root / "package-manifest.json", self.manifest)
+        return RECIPE.load_recipe(self.root, PLATFORM_CONFIG)
+
+    def test_legacy_license_file_and_null_license_file_remain_accepted(self):
+        self._load_with_file_licenses([
+            {"path": "patches/fix.patch", "spdx": "MIT", "licenseFile": "LICENSE"},
+            {"path": "patches/build-test.patch", "spdx": "GPL-2.0-only", "licenseFile": None},
+        ])
+        self._load_with_file_licenses([])
+
+    def test_perl_dual_license_identifiers_are_supported(self):
+        for spdx in ("Artistic-1.0-Perl", "GPL-1.0-or-later"):
+            with self.subTest(spdx=spdx):
+                self._load_with_file_licenses([{"path": "patches/fix.patch", "spdx": spdx}])
+
+    def test_mixed_license_expression_with_notices_validates(self):
+        (self.root / "LICENSES/third-party-notice.txt").write_text("Embedded notice\n")
+        self._load_with_file_licenses([{
+            "path": "patches/fix.patch",
+            "spdxExpression": "(Artistic-1.0-Perl OR GPL-1.0-or-later) AND Artistic-1.0-Perl",
+            "licenseFile": "LICENSE",
+            "notices": [{"licenseFile": "LICENSES/third-party-notice.txt", "scope": "embedded helper"}],
+        }])
+        for expression in (
+            "Artistic-1.0-Perl OR GPL-1.0-or-later",
+            "MIT AND (Artistic-1.0-Perl OR (GPL-1.0-or-later AND Artistic-2.0))",
+        ):
+            with self.subTest(expression=expression):
+                self.assertTrue(RECIPE.validate_file_license_expression(expression))
+
+    def test_malformed_or_disallowed_license_expressions_fail_closed(self):
+        for expression in (
+            "", "   ", "Artistic-1.0-Perl", "(Artistic-1.0-Perl)",
+            "Artistic-1.0-Perl or GPL-1.0-or-later", "Artistic-1.0-Perl And MIT",
+            "GPL-1.0+ OR Artistic-1.0-Perl", "GPL-2.0-only WITH Classpath-exception-2.0",
+            "LicenseRef-Custom OR MIT", "NotARealLicense OR MIT", "GPL-1.0-or-later OR",
+            "AND MIT", "MIT AND AND ISC", "MIT ISC", "(MIT OR ISC", "MIT OR ISC)",
+            ")MIT OR ISC(", "() OR MIT", "MIT\tOR ISC", "MIT OR ISC; rm",
+            "(" * 9 + "MIT OR ISC" + ")" * 9, " OR ".join(["MIT"] * 40), "M" * 300,
+            None, 7, ["MIT"],
+        ):
+            with self.subTest(expression=expression):
+                with self.assertRaisesRegex(RuntimeError, "Per-file license expression"):
+                    RECIPE.validate_file_license_expression(expression)
+        for expression in (
+            "MIT AND(ISC OR MIT)", "(MIT OR ISC)AND MIT", "MIT  OR ISC", " MIT OR ISC",
+            "MIT OR ISC ", "( MIT OR ISC) AND MIT", "(MIT OR ISC ) AND MIT",
+        ):
+            with self.subTest(expression=expression):
+                with self.assertRaisesRegex(RuntimeError, "single spaces around AND/OR"):
+                    RECIPE.validate_file_license_expression(expression)
+        with self.assertRaisesRegex(RuntimeError, "single spaces around AND/OR"):
+            self._load_with_file_licenses([{"path": "patches/fix.patch", "spdxExpression": "MIT AND(ISC OR MIT)"}])
+        with self.assertRaisesRegex(RuntimeError, "unsupported operand"):
+            self._load_with_file_licenses([{"path": "patches/fix.patch", "spdxExpression": "MIT OR Artistic-1.0"}])
+
+    def test_declaration_needs_exactly_one_license_field_and_known_fields(self):
+        for declaration, message in (
+            ({"path": "patches/fix.patch"}, "exactly one of spdx or spdxExpression"),
+            ({"path": "patches/fix.patch", "spdx": "MIT", "spdxExpression": "MIT OR ISC"},
+             "exactly one of spdx or spdxExpression"),
+            ({"path": "patches/fix.patch", "spdx": "MIT", "copyright": "x"}, "unknown fields: copyright"),
+            ({"path": "", "spdx": "MIT"}, "Per-file license declarations"),
+            ({"spdx": "MIT"}, "Per-file license declarations"),
+            ("patches/fix.patch", "must be objects"),
+        ):
+            with self.subTest(declaration=declaration):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self._load_with_file_licenses([declaration])
+
+    def test_duplicate_paths_and_missing_files_are_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "unique paths"):
+            self._load_with_file_licenses([
+                {"path": "patches/fix.patch", "spdx": "MIT"},
+                {"path": "patches/fix.patch", "spdxExpression": "Artistic-1.0-Perl OR GPL-1.0-or-later"},
+            ])
+        for alias in ("./patches/fix.patch", "patches//fix.patch", "patches/./fix.patch"):
+            with self.subTest(alias=alias):
+                with self.assertRaisesRegex(RuntimeError, "unique paths"):
+                    self._load_with_file_licenses([
+                        {"path": "patches/fix.patch", "spdx": "MIT"},
+                        {"path": alias, "spdx": "GPL-1.0-or-later"},
+                    ])
+        with self.assertRaisesRegex(RuntimeError, "Recipe file is missing"):
+            self._load_with_file_licenses([{"path": "patches/fix.patch", "spdx": "MIT",
+                                            "licenseFile": "LICENSES/missing.txt"}])
+        with self.assertRaisesRegex(RuntimeError, "Recipe file is missing"):
+            self._load_with_file_licenses([{"path": "patches/fix.patch", "spdx": "MIT", "notices": [
+                {"licenseFile": "LICENSES/missing-notice.txt", "scope": "embedded helper"}]}])
+        with self.assertRaisesRegex(RuntimeError, "Unsafe recipe path"):
+            self._load_with_file_licenses([{"path": "patches/fix.patch", "spdx": "MIT", "notices": [
+                {"licenseFile": "../LICENSE", "scope": "embedded helper"}]}])
+
+    def test_malformed_notices_are_rejected(self):
+        valid = {"licenseFile": "LICENSE", "scope": "embedded helper"}
+        for notices, message in (
+            ([], "non-empty list"),
+            (valid, "non-empty list"),
+            (["LICENSE"], "exactly licenseFile and scope"),
+            ([{"licenseFile": "LICENSE"}], "exactly licenseFile and scope"),
+            ([{**valid, "spdx": "MIT"}], "exactly licenseFile and scope"),
+            ([{**valid, "scope": "  "}], "non-blank"),
+            ([{**valid, "scope": 3}], "non-blank"),
+            ([{**valid, "licenseFile": ""}], "non-empty relative strings"),
+            ([{**valid, "licenseFile": None}], "non-empty relative strings"),
+            ([valid, dict(valid)], "must not repeat"),
+            ([valid, {**valid, "licenseFile": "./LICENSE"}], "must not repeat"),
+        ):
+            with self.subTest(notices=notices):
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self._load_with_file_licenses([{"path": "patches/fix.patch", "spdx": "MIT", "notices": notices}])
+        # The same notice file may cover different scopes.
+        self._load_with_file_licenses([{"path": "patches/fix.patch", "spdx": "MIT", "notices": [
+            valid, {"licenseFile": "./LICENSE", "scope": "second embedded helper"}]}])
+
+    def test_schema_file_license_enum_matches_runtime_allowlist(self):
+        schema = json.loads((ROOT / "schemas/package-manifest.schema.json").read_text())
+        item = schema["properties"]["licensing"]["properties"]["fileLicenses"]["items"]
+        enum = item["properties"]["spdx"]["enum"]
+        self.assertEqual(len(enum), len(set(enum)))
+        self.assertEqual(set(enum), RECIPE.SUPPORTED_FILE_LICENSE_IDS)
+        self.assertEqual(set(item["properties"]), RECIPE.FILE_LICENSE_FIELDS)
+        self.assertEqual(set(item["properties"]["notices"]["items"]["properties"]), RECIPE.NOTICE_FIELDS)
+        self.assertEqual(item["properties"]["spdxExpression"]["maxLength"], RECIPE.MAX_LICENSE_EXPRESSION_CHARS)
+        # Legacy null is accepted for the declaration licenseFile, never for notices.
+        self.assertEqual(item["properties"]["licenseFile"], {"type": ["string", "null"]})
+        self.assertEqual(item["properties"]["notices"]["items"]["properties"]["licenseFile"]["type"], "string")
+
     def test_build_compatibility_patch_cannot_claim_cves(self):
         self.metadata["patches"][1]["cves"] = ["CVE-2026-4111"]
         self._write_json(self.root / "patches/metadata.json", self.metadata)

@@ -24,7 +24,108 @@ SUPPORTED_FILE_LICENSE_IDS = {
     "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "GPL-2.0-only",
     "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later", "ISC",
     "LGPL-2.1-only", "LGPL-2.1-or-later", "MIT", "MPL-2.0", "Artistic-2.0",
+    "Artistic-1.0-Perl", "GPL-1.0-or-later",
 }
+FILE_LICENSE_FIELDS = {"path", "spdx", "spdxExpression", "licenseFile", "notices"}
+NOTICE_FIELDS = {"licenseFile", "scope"}
+# Expressions are a deliberately small subset of SPDX: allowlisted identifiers,
+# uppercase AND/OR and balanced parentheses. No "+", WITH or LicenseRef.
+MAX_LICENSE_EXPRESSION_CHARS = 256
+MAX_LICENSE_EXPRESSION_TOKENS = 64
+MAX_LICENSE_EXPRESSION_DEPTH = 8
+LICENSE_EXPRESSION_TOKEN_RE = re.compile(r"\(|\)|[A-Za-z0-9.-]+")
+
+
+def validate_file_license_expression(expression):
+    """Fail closed unless expression uses only the bounded AND/OR grammar."""
+    if (not isinstance(expression, str) or not expression.strip()
+            or len(expression) > MAX_LICENSE_EXPRESSION_CHARS):
+        raise RuntimeError("Per-file license expression must be a bounded non-empty string")
+    tokens = []
+    position = 0
+    while position < len(expression):
+        if expression[position] == " ":
+            position += 1
+            continue
+        match = LICENSE_EXPRESSION_TOKEN_RE.match(expression, position)
+        if match is None:
+            raise RuntimeError("Per-file license expression contains unsupported characters")
+        tokens.append(match.group())
+        position = match.end()
+        if len(tokens) > MAX_LICENSE_EXPRESSION_TOKENS:
+            raise RuntimeError("Per-file license expression is too long")
+    # Iterative state machine: alternate operand and operator, tracking depth.
+    depth = 0
+    operators = 0
+    expect_operand = True
+    for token in tokens:
+        if expect_operand:
+            if token == "(":
+                depth += 1
+                if depth > MAX_LICENSE_EXPRESSION_DEPTH:
+                    raise RuntimeError("Per-file license expression is nested too deeply")
+            elif token in SUPPORTED_FILE_LICENSE_IDS:
+                expect_operand = False
+            else:
+                raise RuntimeError(f"Per-file license expression has an unsupported operand: {token}")
+        elif token in ("AND", "OR"):
+            operators += 1
+            expect_operand = True
+        elif token == ")":
+            depth -= 1
+            if depth < 0:
+                raise RuntimeError("Per-file license expression has unbalanced parentheses")
+        else:
+            raise RuntimeError(f"Per-file license expression has an unsupported operator: {token}")
+    if expect_operand or depth != 0:
+        raise RuntimeError("Per-file license expression is incomplete or has unbalanced parentheses")
+    if not operators:
+        raise RuntimeError("Per-file license expression must combine identifiers; use spdx for one identifier")
+    # Only the canonical spelling is accepted: one space around AND/OR and
+    # none just inside parentheses, so "MIT AND(ISC OR MIT)" is rejected.
+    canonical = " ".join(tokens).replace("( ", "(").replace(" )", ")")
+    if expression != canonical:
+        raise RuntimeError("Per-file license expression must use single spaces around AND/OR and none inside parentheses")
+    return tokens
+
+
+def validate_file_license_declaration(root, declaration):
+    if not isinstance(declaration, dict):
+        raise RuntimeError("Per-file license declarations must be objects")
+    unknown = set(declaration) - FILE_LICENSE_FIELDS
+    if unknown:
+        raise RuntimeError(f"Per-file license declarations have unknown fields: {', '.join(sorted(unknown))}")
+    licensed_path = declaration.get("path")
+    if not isinstance(licensed_path, str) or not licensed_path:
+        raise RuntimeError("Per-file license declarations need unique paths and SPDX identifiers")
+    if ("spdx" in declaration) == ("spdxExpression" in declaration):
+        raise RuntimeError("Per-file license declarations need exactly one of spdx or spdxExpression")
+    if "spdx" in declaration:
+        spdx = declaration["spdx"]
+        if not isinstance(spdx, str) or spdx not in SUPPORTED_FILE_LICENSE_IDS:
+            raise RuntimeError("Per-file license declarations need unique paths and SPDX identifiers")
+    else:
+        validate_file_license_expression(declaration["spdxExpression"])
+    # Duplicate checks use resolved paths so aliases such as ./a and a collide.
+    resolved_path = recipe_path(root, licensed_path).resolve()
+    if declaration.get("licenseFile") is not None:
+        recipe_path(root, declaration["licenseFile"])
+    if "notices" in declaration:
+        notices = declaration["notices"]
+        if not isinstance(notices, list) or not notices:
+            raise RuntimeError("Per-file license notices must be a non-empty list")
+        seen = set()
+        for notice in notices:
+            if not isinstance(notice, dict) or set(notice) != NOTICE_FIELDS:
+                raise RuntimeError("Per-file license notices need exactly licenseFile and scope")
+            scope = notice["scope"]
+            if not isinstance(scope, str) or not scope.strip():
+                raise RuntimeError("Per-file license notice scope must be a non-blank string")
+            key = (recipe_path(root, notice["licenseFile"]).resolve(), scope)
+            if key in seen:
+                raise RuntimeError("Per-file license notices must not repeat")
+            seen.add(key)
+    return resolved_path
 
 
 def sha256_bytes(data):
@@ -249,18 +350,9 @@ def load_recipe(root, platform_config, target_id=None):
         raise RuntimeError("Recipe fileLicenses must be a list")
     licensed_paths = set()
     for declaration in file_licenses:
-        if not isinstance(declaration, dict):
-            raise RuntimeError("Per-file license declarations must be objects")
-        licensed_path = declaration.get("path")
-        spdx = declaration.get("spdx")
-        if (not isinstance(licensed_path, str) or not licensed_path
-                or licensed_path in licensed_paths
-                or not isinstance(spdx, str) or spdx not in SUPPORTED_FILE_LICENSE_IDS):
+        licensed_path = validate_file_license_declaration(root, declaration)
+        if licensed_path in licensed_paths:
             raise RuntimeError("Per-file license declarations need unique paths and SPDX identifiers")
-        recipe_path(root, licensed_path)
-        license_file = declaration.get("licenseFile")
-        if license_file is not None:
-            recipe_path(root, license_file)
         licensed_paths.add(licensed_path)
     if recipe_licensing.get("earlyBinaryTermsFile") is not None:
         recipe_path(root, recipe_licensing.get("earlyBinaryTermsFile"))
