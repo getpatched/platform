@@ -29,7 +29,9 @@ cover only the listed products. Check signed APT availability separately.
 A candidate statement does not promise a release. The index records target
 matches for shipped binaries, excluding build-only packages. The raw report
 remains in the linked workflow archive for its retention period. Retain the
-document, index and matching bundle together for offline records. The website
+document, index and matching bundle together for offline records. Each distinct
+document body has its own content-derived identifier. A corrected statement
+therefore has a new identity even at the same run URL. The website
 serves the current reviewed set and refreshes the bundle on deployment.
 Expired reviews are historical evidence. The site marks them due until
 the next deployment omits them from the active set. They never qualify
@@ -89,7 +91,9 @@ for fresh signatures or releases. Keep earlier bundles for historical use.
 The existing [maintenance workflow](maintenance.md) checks signed inventory,
 deployed document bytes, public immutable binary hashes and exact recipe
 identity alongside vendor advisories, upstream releases and CI. It flags
-reviews within 14 days of expiry. Review changes in the normal per-package
+reviews within 14 days of expiry. For candidates outside the public index it
+also checks the pinned archive digest, identity and expiry with seven days'
+warning. A review date never extends artifact retention. Review changes in the normal per-package
 issue. An unavailable signature, stale evidence or unknown result needs an
 explicit next check. Never republish to repair an evidence download. This
 job does not build packages or perform fresh scans. A pull request preview

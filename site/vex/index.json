@@ -43,7 +43,7 @@
       "source": "brotli",
       "target": "ubuntu-focal-amd64",
       "version": "1.0.7-6ubuntu0.1+getpatched1",
-      "vexSha256": "ef10a8fc4f81786d405d11039e1c899b9a6c1a70e662ce95c9e15a49d62207ec"
+      "vexSha256": "40ca12e67d84ed08f61fa079c1010028957e0e1ffaa73b399c1b0a8af1fc4470"
     },
     {
       "artifact": 16657699011,
@@ -79,7 +79,7 @@
       "source": "c-ares",
       "target": "ubuntu-focal-amd64",
       "version": "1.15.0-1ubuntu0.5+getpatched1",
-      "vexSha256": "58d08972cacb4ed62baec7af6fccc2f14c2fc581a1f4ab3c32512cd47b54e89e"
+      "vexSha256": "ae8d9d0b1c41485aa4aa5f2042584dacadb65096adebf4d743d00d6c7602fe8e"
     },
     {
       "artifact": 16658438218,
@@ -116,7 +116,7 @@
       "source": "libarchive",
       "target": "ubuntu-focal-amd64",
       "version": "3.4.0-2ubuntu1.5+getpatched1",
-      "vexSha256": "03b331382c40b1f80f3c5a97635c7d6ac313e0924e95569f85946d60d3c15ae4"
+      "vexSha256": "07074200fb8d579b26bdaf6d70f8c9cfa17427259c6885a3157961c78aa4e94b"
     },
     {
       "artifact": 16657769039,
@@ -156,7 +156,7 @@
       "source": "libgit2",
       "target": "ubuntu-focal-amd64",
       "version": "0.28.4+dfsg.1-2ubuntu0.1+getpatched1",
-      "vexSha256": "836bb1bd56a4f20a0bdbbcc0be3b04a5519397b7f065e48cf6871cba32e6bed3"
+      "vexSha256": "e1807dc6f6c0d5d87b777c5b40bd2a614178bad99d52de539fca38735ff85ed6"
     },
     {
       "artifact": 16658184013,
@@ -246,7 +246,7 @@
       "source": "libgit2",
       "target": "ubuntu-jammy-amd64",
       "version": "1.1.0+dfsg.1-4.1ubuntu0.1+getpatched1",
-      "vexSha256": "76ebe5cb8a1c83bf663c27bc1be2ac6c8d115f840b8dd4295c1e8193a99ee497"
+      "vexSha256": "17e7d803102eab9e3d8ef19ca17ead7b1d83d1d68cdc2ae46dee839b6583a86b"
     },
     {
       "artifact": 16658129829,
@@ -283,7 +283,7 @@
       "source": "libxml2",
       "target": "ubuntu-focal-amd64",
       "version": "2.9.10+dfsg-5ubuntu0.20.04.10+getpatched1",
-      "vexSha256": "5d1b9858b942fd6e8dd66792b27c5c6a8446655c03fbaf2f3d2ea99a504fc0e9"
+      "vexSha256": "c0e631ccedf7f555350579682e8a9743dc04dd93c6824068b64a5de6fb0abd45"
     },
     {
       "artifact": 16673120288,
@@ -481,7 +481,7 @@
       "source": "poppler",
       "target": "debian-bookworm-amd64",
       "version": "22.12.0-2+deb12u3+getpatched1",
-      "vexSha256": "be56bfe480b93363997470b2c527dbe0d20c675a5277f0c0707dcc4d1e598d75"
+      "vexSha256": "e69a133e1ab1da0f36967112db3c2d05b2b8662f3a1ab3e06144166df7d2df5a"
     },
     {
       "artifact": 16673061964,
@@ -679,7 +679,7 @@
       "source": "poppler",
       "target": "debian-trixie-amd64",
       "version": "25.03.0-5+deb13u4+getpatched1",
-      "vexSha256": "ac7d95a32aef17335c1bbee1c73ecf26747bd8c55744d09215310a69296f761b"
+      "vexSha256": "b025063c0815caa1406a12ed715cd3c8a9f3128407e636a58908b30080379e97"
     },
     {
       "artifact": 16659590499,
@@ -755,7 +755,7 @@
       "source": "poppler",
       "target": "ubuntu-focal-amd64",
       "version": "0.86.1-0ubuntu1.7+getpatched1",
-      "vexSha256": "c7a072f472fd6b9e4f4c257bac5a23f60372d13a92df0e1fff902f1bdbfd3c5d"
+      "vexSha256": "89882eb92c17cb3c9619f747c05ec34b91a91d08588bb3944eed2351b544f398"
     },
     {
       "artifact": 16662508284,
@@ -809,7 +809,7 @@
       "source": "tiff",
       "target": "debian-bookworm-amd64",
       "version": "4.5.0-6+deb12u5+getpatched1",
-      "vexSha256": "05c57c77a4a0fb90c2476fb761d774ad38d5b06718a6f3e73bfc62f2dd719dde"
+      "vexSha256": "32cf14df3832bd879368001a21039dd44e5b252996cf25ad493c33422d808703"
     },
     {
       "artifact": 16658478265,
@@ -881,7 +881,7 @@
       "source": "tiff",
       "target": "debian-trixie-amd64",
       "version": "4.7.0-3+deb13u3+getpatched3",
-      "vexSha256": "29b6f6d54bccd186d6044fd5bd917c5a890ae1d3c71a31fd774c5a295056bc33"
+      "vexSha256": "a417c1b382619f3a96530ab4ddbea573bb641c54d99087c3a84acc4ceaa255c3"
     },
     {
       "artifact": 16658736178,
@@ -917,7 +917,7 @@
       "source": "tiff",
       "target": "ubuntu-focal-amd64",
       "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2",
-      "vexSha256": "2df2fb89b18a790e94404e5be6ce2fe0dbf1902a0e2d6a77b8fd8cae9ea4f9f0"
+      "vexSha256": "ec3519018c3cd7954ed0287eb43f5b837cd6eadb662e7c2e420b3f4925366d65"
     }
   ]
 }

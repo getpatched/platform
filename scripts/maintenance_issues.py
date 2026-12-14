@@ -64,6 +64,8 @@ def target_notes(source, row, profiles, include):
     if row.get("assessmentGap"):
         reason = {
             "expiry": "The assessment review deadline is near or past. Review current evidence and record a new decision.",
+            "archive-due": "The verification archive for this candidate expires within seven days. Check retention before a release.",
+            "archive-missing": "The candidate archive is missing, expired or changed. Confirm access and obtain new reviewed evidence before releasing.",
             "review": "The reviewed scanner assessment is missing or stale. Compare exact recipe, binaries and advisory scope.",
             "assets": "Published evidence differs from the immutable binary inventory. Check the release and signed indexes.",
             "signature": "The published OpenVEX set or its signature could not be verified. Check deployment and bundle identity.",

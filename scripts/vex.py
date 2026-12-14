@@ -37,9 +37,11 @@ def document(doc, profile):
                                status_notes=(f"{doc['basis']} Evidence {repo}/actions/runs/{run} "
                                              f"(archive SHA-256 {row['sha256']}). "
                                              f"Recipe {row['commit']}. Review by {doc['reviewBy']}.")))
-    return {"@context": "https://openvex.dev/ns/v0.2.0", "@id": f"https://getpatched.dev/vex/{run}.json",
+    body = {"@context": "https://openvex.dev/ns/v0.2.0",
             "author": "https://github.com/getpatched", "role": "Document Creator", "version": 1,
             "timestamp": doc["reviewed"] + "T00:00:00Z", "statements": statements}
+    body["@id"] = f"https://getpatched.dev/vex/{run}.json#sha256-{digest(encode(body))}"
+    return body
 
 
 def documents(today=None):
@@ -133,6 +135,7 @@ def public_index(work, fetch, github, verifier=verify):
             item["problem"] = "signature"
             continue
         matches = [r for r in public if (r["source"], r["target"], r["version"]) == (source, target, version)]
+        item["public"] = bool(matches)
         if not matches:
             continue
         try:

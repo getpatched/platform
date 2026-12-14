@@ -133,6 +133,21 @@ class MaintenanceHandoff(unittest.TestCase):
             with patch.dict("os.environ", GITHUB_EVENT_NAME=event):
                 self.assertEqual(maintenance.assessment_mode(), "live signatures")
 
+    def test_candidate_archive_alerts_stop_once_public(self):
+        from datetime import date
+        from maintenance import archive_gap
+        item = dict(run=33, artifact=22, sha256="d"*64, public=False)
+        artifact = dict(id=22, expired=False, expires_at="2027-01-21T07:00:00Z",
+                        digest="sha256:" + "d"*64, workflow_run={"id":33})
+        def check(day):
+            return archive_gap(item, date(2027, 1, day), lambda path: artifact)
+        self.assertIsNone(check(1))
+        self.assertEqual("archive-due", check(19))
+        artifact["expired"] = True
+        self.assertEqual("archive-missing", check(19))
+        item["public"] = True
+        self.assertIsNone(check(19))
+
     def test_pro_only_coverage_requires_investigation_without_reporting_a_feed_outage(self):
         from unittest.mock import patch
         from maintenance import assess

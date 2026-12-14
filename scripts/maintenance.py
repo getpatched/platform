@@ -234,13 +234,37 @@ def assessment_mode():
     return "unsigned PR preview" if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else "live signatures"
 
 
+def archive_gap(item, today, github):
+    if item["public"]:
+        return None
+    artifact = read("verification archive", lambda: github(
+        f"repos/getpatched/platform/actions/artifacts/{item['artifact']}"))
+    try:
+        if (not artifact or artifact["expired"] is not False or artifact["id"] != item["artifact"]
+                or artifact["workflow_run"]["id"] != item["run"]
+                or artifact["digest"] != "sha256:" + item["sha256"]):
+            return "archive-missing"
+        expiry = datetime.fromisoformat(artifact["expires_at"].replace("Z", "+00:00")).date()
+        if expiry <= today:
+            return "archive-missing"
+        if expiry <= today + timedelta(days=7):
+            return "archive-due"
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return "archive-missing"
+    return None
+
+
 def public_assessments():
     from vex import SITE, check_files, public_index
     if assessment_mode() == "unsigned PR preview":
         check_files(SITE)
         return json.loads((SITE / "index.json").read_bytes())["targets"]
     with tempfile.TemporaryDirectory() as work:
-        return public_index(Path(work), feeds.curl, feeds.github)
+        items = public_index(Path(work), feeds.curl, feeds.github)
+        for item in items:
+            if not item.get("problem"):
+                item["problem"] = archive_gap(item, datetime.now(timezone.utc).date(), feeds.github)
+        return items
 
 
 def collect():

@@ -10,6 +10,15 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 
 
 class AssessmentTests(unittest.TestCase):
+    def test_corrected_assessment_has_a_distinct_document_identity(self):
+        from vex import document
+        review = json.loads((ROOT / "verification/assessments/49081658157.json").read_bytes())
+        profile = dict(distribution="Debian", release="bookworm")
+        original = document(review, profile)
+        self.assertEqual(original, document(review, profile))
+        revised = document(dict(review, basis="Additional reviewed evidence"), profile)
+        self.assertNotEqual(original["@id"], revised["@id"])
+
     def test_expired_statements_are_not_reissued(self):
         from datetime import date
         from vex import documents
