@@ -13,6 +13,7 @@
     <script type="module" src="/theme.js"></script>
     <script type="module" src="/legacy-links.js"></script>
     <script type="module" src="/home.js"></script>
+    <script defer src="/release-inventory.js"></script>
     <script type="module" src="/releases.js"></script>
   </head>
   <body>
@@ -42,17 +43,19 @@
         <button id="motion" type="button" aria-label="Pause animation" hidden></button>
       </section>
       <dl class="stats frame" hidden>
-        <div><dt>Public builds</dt><dd id="builds"></dd></div>
-        <div><dt id="cve-label">Unique CVEs fixed</dt><dd id="cves"></dd></div>
-        <div><dt id="scope">Distribution releases</dt><dd id="distros"></dd></div>
+        <div><dt>Releases</dt><dd id="release-total">—</dd></div>
+        <div><dt>Sponsor releases</dt><dd id="sponsor-builds">—</dd></div>
+        <div><dt>Public releases</dt><dd id="builds">—</dd></div>
       </dl>
       <section class="release-list frame" id="recent" aria-labelledby="recent-title">
         <div class="release-heading">
-          <h2 id="recent-title">Recent releases</h2>
+          <h2 id="recent-title">Recent public releases</h2>
           <span id="release-date"></span>
           <a class="browse" href="/releases">View all patches &amp; releases →</a>
         </div>
         <p data-feed-status role="status">Loading public releases…</p>
+        <p id="coverage" hidden><span id="cves"></span> <span id="cve-label">unique CVEs fixed</span> across <span id="distros"></span> <span id="scope">distribution releases</span></p>
+        <p id="sponsor-status" role="status" hidden>Sponsor release data is temporarily unavailable.</p>
         <div data-release-table></div>
       </section>
     </main>

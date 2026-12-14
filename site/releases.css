@@ -4,6 +4,8 @@
 .release-heading h2 { font-size: clamp(26px, 2.45vw, 42px); line-height: 1.1; }
 #release-date, [data-feed-status] { color: var(--muted); font-size: clamp(14px, 1.15vw, 18px); }
 [data-feed-status] { margin-block: 25px; }
+#coverage, #sponsor-status { margin-top: 10px; color: var(--muted); font-size: 15px; }
+#cves, #distros { color: var(--ink); font-weight: 700; }
 .browse {
   align-self: center;
   margin-left: auto;

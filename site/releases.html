@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/directory.css">
     <script type="module" src="/theme.js"></script>
     <script type="module" src="/legacy-links.js"></script>
+    <script defer src="/release-inventory.js"></script>
     <script type="module" src="/catalogue.js"></script>
   </head>
   <body>
@@ -33,9 +34,10 @@
         <p class="overview"><span id="verification-overview" role="status">Checking verification records…</span> <a href="/method">How we verify patches →</a></p>
         <div class="tools">
           <div class="filters" role="group" aria-label="Filter by availability">
-            <button type="button" class="filter-button is-selected" disabled data-filter="all" aria-pressed="true">All <span>—</span></button>
-            <button type="button" class="filter-button" disabled data-filter="public" aria-pressed="false">Publicly available <span>—</span></button>
-            <button type="button" class="filter-button" disabled data-filter="sponsor" aria-pressed="false">Sponsor early access <span>—</span></button>
+            <button type="button" class="filter-button is-selected" disabled data-filter="all" aria-pressed="true">All records <span>—</span></button>
+            <button type="button" class="filter-button" disabled data-filter="released" aria-pressed="false">Releases <span>—</span></button>
+            <button type="button" class="filter-button" disabled data-filter="sponsor" aria-pressed="false">Sponsor releases <span>—</span></button>
+            <button type="button" class="filter-button" disabled data-filter="public" aria-pressed="false">Public releases <span>—</span></button>
             <button type="button" class="filter-button" disabled data-filter="recipe" aria-pressed="false">In development <span>—</span></button>
             <button type="button" class="filter-button" disabled data-filter="archive" aria-pressed="false">Historical <span>—</span></button>
           </div>
@@ -69,7 +71,7 @@
           </div>
         </div>
         <p id="result-count" role="status"></p>
-        <p class="note">Development includes unmodified baselines. Historical records cover retired targets and other patch revisions. <a href="/method#about">Scope and limitations →</a></p>
+        <p class="note">Releases include public builds and builds currently available only to sponsors. Each version counts once per package and target. Development includes unmodified baselines. Historical records cover retired targets and other patch revisions. <a href="/method#about">Scope and limitations →</a></p>
       </section>
     </main>
     <footer class="frame">
