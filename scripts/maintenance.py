@@ -17,6 +17,7 @@ def advisory_status(row, profile, records, current):
     selected = {c for patch in row["patches"] for c in patch["cves"]}
     source, base = row["source"], row["baseVersion"]
     leads, covered, uncertain = set(), set(), set()
+    public_missing = False
     if profile["distribution"] == "Debian":
         matched = False
         for cve, data in records[source].items():
@@ -44,6 +45,7 @@ def advisory_status(row, profile, records, current):
             profile["packageEcosystem"] != profile["advisoryEcosystem"]) else []
         if not public and not extra:
             raise ValueError("No matching Ubuntu data")
+        public_missing = not public
         affected_now, claimed_fixed = set(), set()
         for group, is_public in ((public, True), (extra, False)):
             for cve, versions, fixes in group:
@@ -58,8 +60,10 @@ def advisory_status(row, profile, records, current):
                     if is_public:
                         covered.add(cve)
         uncertain.update(affected_now & claimed_fixed)
+        uncertain.update(selected & (claimed_fixed - covered))
         covered.difference_update(affected_now)
-    return dict(selected=sorted(selected), vendorReview=sorted(selected & (covered - uncertain)),
+    return dict(selected=sorted(selected), publicMissing=public_missing,
+                vendorReview=sorted(selected & (covered - uncertain)),
                 vendorChanges=sorted((leads & covered) - selected - uncertain, reverse=True),
                 advisories=sorted(leads - selected - covered - uncertain, reverse=True),
                 unclear=sorted(uncertain, reverse=True))
@@ -153,6 +157,8 @@ def assess(row, profile, archive, records, held):
         result["gaps"].append("advisories")
     else:
         result.update(status)
+        if status["publicMissing"]:
+            result["gaps"].append("public")
     if current and compare(current, base) != 0:
         result["ordering"] = ("older" if compare(current, base) < 0 else
                               "overtakes" if compare(current, row["version"]) >= 0 else "changed")

@@ -38,6 +38,12 @@ class PublicVendorComparison(unittest.TestCase):
         result = advisory_status(ROW, profile, records, "1.2.3-3")
         self.assertEqual([], result["vendorReview"])
         self.assertEqual([], result["vendorChanges"])
+        self.assertIn(PATCH, result["unclear"])
+        self.assertTrue(result["publicMissing"])
+        records["sample", profile["advisoryEcosystem"]] = [(OTHER, {"1.2.3-1"}, [])]
+        result = advisory_status(ROW, profile, records, "1.2.3-3")
+        self.assertFalse(result["publicMissing"])
+        self.assertIn(PATCH, result["unclear"])
 
 
 class MaintenanceHandoff(unittest.TestCase):

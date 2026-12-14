@@ -29,6 +29,7 @@ GAPS = {
     "archive": "Signed source indexes unavailable. Check archive health and signatures before comparing versions.",
     "source": "Source absent in the signed indexes. Check source naming, pockets and retirement.",
     "advisories": "No usable advisory feed for this source and suite. Check the vendor tracker manually.",
+    "public": "Only Pro records matched. Check public Ubuntu coverage independently without waiting for private QA.",
 }
 
 
