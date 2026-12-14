@@ -1,5 +1,8 @@
 name: Reconcile package requests
 on:
+  push:
+    branches: [main]
+    paths: ["promotions/**/*.json"]
   workflow_dispatch:
     inputs:
       dispatch:
@@ -31,6 +34,7 @@ jobs:
     permissions:
       contents: read
       actions: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,5 +49,6 @@ jobs:
         run: |
           set -euo pipefail
           args=()
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then args+=(--merged-only); fi
           if [[ "$DISPATCH" == true ]]; then args+=(--dispatch); fi
           python3 -B scripts/package_requests.py "${args[@]}"

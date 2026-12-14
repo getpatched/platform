@@ -31,6 +31,8 @@ The reconciler serializes runs and checks recent dispatch history including queu
 
 ## Request a release
 
+A package-side release request waits for the [final Platform release PR](release-on-merge.md). Prepare its read-only preflight after the prerequisites below. Merge only the approved promotion file to start automatic processing. Hourly and manual reconciliation require the same merged proof.
+
 Use `operation` of `release` only with explicit release authorization. The package supplies no secrets, channel override, delay or build commands. Platform requires matching recipe and target policy, an enabled suite, an approved candidate, repository enablement, and a GitHub-verified annotated tag `getpatched/<target-id>/<version>` on the exact commit.
 
 A Platform operator must approve the specific tag object by setting `GETPATCHED_APPROVED_TAG_OBJECT` to `getpatched/packaging-<source>@<40-character-annotated-tag-object-SHA>` in the main-only `getpatched-index-build` environment. Clear approval after processing. Only one tag is approved at a time. This does not substitute for the Worker's independent signer, protection and immutable release checks.

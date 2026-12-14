@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 from platform_policy import package_target_policy, target_source_branch
 from recipe_handoff import ROOT, RUN_URL, SHA, dispatch_args, github, resolve
+from release_merge import path_for, require_promotion
 
 PLATFORM = "repos/getpatched/platform"
 MAX_AGE = timedelta(days=14)
@@ -108,7 +109,9 @@ def current_source(repo, default, source_branch, tip, commit, api):
 
 
 def process(policy, source, target, request, default, tip, now, seen, dispatch, api=github,
-            *, recheck=False):
+            *, recheck=False, prepare=False):
+    if prepare and not recheck:
+        raise ValueError("preparation is read-only")
     if recheck and dispatch:
         raise ValueError("release recheck cannot dispatch")
     config = package_target_policy(policy, source, target)
@@ -164,10 +167,14 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
         if profile["repository"]["enabled"] is not True:
             raise ValueError("target publication is disabled")
         tag = release_tag(repo, target, request, config, api)
-        if recheck:
-            return dict(candidate, tag=tag, sourceTip=source_tip)
-        if not token:
+        proof = dict(candidate, tag=tag, sourceTip=source_tip)
+        if prepare:
+            return proof
+        if not recheck and not token:
             raise ValueError("missing dedicated Platform release dispatch credential")
+        proof["promotion"] = require_promotion(policy, proof, api)
+        if recheck:
+            return proof
         env["GH_TOKEN"] = token
         args[-1] = "stage_on_success=true"
     else:
@@ -181,7 +188,7 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
         seen.add(title)
 
 
-def release_proof(policy, source, target, commit, api=github):
+def release_proof(policy, source, target, commit, api=github, *, prepare=False):
     """Revalidate the public request and exact tested inputs without a dispatch token."""
     package_target_policy(policy, source, target)
     repo = f"repos/getpatched/packaging-{source}"
@@ -199,18 +206,33 @@ def release_proof(policy, source, target, commit, api=github):
     if request["operation"] != "release" or request["commit"] != commit:
         raise ValueError("no release request for this exact revision")
     proof = process(policy, source, target, request, default, tip, datetime.now(timezone.utc), set(),
-                    False, api, recheck=True)
+                    False, api, recheck=True, prepare=prepare)
     if not proof or branch(repo, default, api) != tip or branch(
             repo, target_source_branch(policy, target), api) != proof["sourceTip"]:
         raise ValueError("expired release evidence or branch changed during verification")
     return proof
 
 
-def reconcile(policy, dispatch=False, api=github):
+def merged_path(api):
+    sha = os.environ["GITHUB_SHA"]
+    if (os.environ["GITHUB_EVENT_NAME"] != "push" or os.environ["GITHUB_REF"] != "refs/heads/main"
+            or not SHA.fullmatch(sha)):
+        raise ValueError("Expected a main push")
+    entry, = api(f"{PLATFORM}/commits/{sha}")["files"]
+    if entry["status"] != "added" or not entry["filename"].startswith("promotions/"):
+        raise ValueError("Expected a new release record")
+    return entry["filename"]
+
+
+def reconcile(policy, dispatch=False, api=github, *, merged_only=False):
+    selected = merged_path(api) if merged_only else None
+    matched = False
     now = datetime.now(timezone.utc)
     seen = history(now, api)
     failures = []
     for source in sorted(policy["packages"]):
+        if selected and not selected.startswith(f"promotions/{source}/"):
+            continue
         try:
             repo = f"repos/getpatched/packaging-{source}"
             meta = api(repo)
@@ -230,6 +252,8 @@ def reconcile(policy, dispatch=False, api=github):
             if by_name.keys() - expected:
                 failures.append((source, "unexpected files in requests directory"))
             for target in sorted(targets):
+                if selected and not selected.startswith(f"promotions/{source}/{target}/"):
+                    continue
                 file = by_name.get(target + ".json")
                 if not file:
                     continue
@@ -237,11 +261,23 @@ def reconcile(policy, dispatch=False, api=github):
                     if file["mode"] != "100644":
                         raise ValueError("expected a regular target request")
                     request = read_json(repo, tip, "requests/" + file["path"], api)
+                    if selected and request["operation"] != "release":
+                        raise ValueError("Expected an active release request")
+                    if request["operation"] == "release":
+                        path = path_for(dict(package=source, target_id=target, source_commit=request["commit"]))
+                        if selected and selected != path:
+                            raise ValueError("Release request changed after merge")
+                        if not (ROOT / path).is_file():
+                            print(source, target, "awaiting final release PR", flush=True)
+                            continue
+                        matched = True
                     process(policy, source, target, request, default, tip, now, seen, dispatch, api)
                 except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:
                     failures.append((source, target, str(error)))
         except (KeyError, TypeError, ValueError, RecursionError, subprocess.CalledProcessError) as error:
             failures.append((source, str(error)))
+    if selected and not matched:
+        failures.append((selected, "no matching package release request"))
     if failures:
         raise SystemExit("Package request errors: " + json.dumps(failures))
 
@@ -249,4 +285,6 @@ def reconcile(policy, dispatch=False, api=github):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dispatch", action="store_true")
-    reconcile(json.loads((ROOT / "packages.json").read_text()), parser.parse_args().dispatch)
+    parser.add_argument("--merged-only", action="store_true")
+    options = parser.parse_args()
+    reconcile(json.loads((ROOT / "packages.json").read_text()), options.dispatch, merged_only=options.merged_only)
