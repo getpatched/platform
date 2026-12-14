@@ -8,6 +8,23 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 
 class RecipeDirectory(unittest.TestCase):
+    def test_only_the_superseded_imagemagick_revision_is_retired(self):
+        import hashlib
+        from recipe_directory import collect_target
+        key = "debian-trixie-amd64"
+        profile = json.loads((ROOT / "packages.json").read_text())["targets"][key]
+        base = "8:7.1.1.43+dfsg1-1+deb13u13"
+        sample = dict(id="sample", kind="security", file="sample.patch", title="Example",
+                      sha256=hashlib.sha256(b"example").hexdigest(), cves=["CVE-2025-10001"],
+                      appliesTo=[dict(target=key, sourceVersion=base)])
+        for serial, expected in [(2, "retired"), (3, "recipe")]:
+            target = dict(id=key, source={"version": base}, releaseSerial=serial,
+                          packageVersion=f"{base}+getpatched{serial}", patches=["sample"],
+                          base=dict(profile, release=profile["releaseVersion"]), supportedSourceVersions=[base])
+            row = collect_target("imagemagick", profile, profile["sourceBranch"], "a" * 40, target,
+                                 {"patches": [sample]}, lambda _: b"example")
+            self.assertEqual(row["state"], expected)
+
     def test_template_and_uninitialized_copies_do_not_become_packages(self):
         import subprocess
         import tempfile

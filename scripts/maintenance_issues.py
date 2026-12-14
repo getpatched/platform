@@ -65,7 +65,9 @@ def target_notes(source, row, profiles, include):
         reason = {
             "missing": "Missing Platform enrollment. Review this source and target for inclusion in packages.json.",
             "version": "Platform version mismatch. Reconcile this revision with packages.json.",
-            "unverified": "Awaiting verification. No matching independent pass for this commit, version and patch set.",
+            "unverified": "Awaiting verification. No matching independent pass for this commit, version and patch set. "
+                          "Confirm both installed test and validator support before dispatch. "
+                          f"Check [known coverage gaps]({HOME}/blob/main/docs/debian-verification.md).",
         }[row["verificationGap"]]
         notes.append(reason)
         if not row["held"]:

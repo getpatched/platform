@@ -252,7 +252,7 @@
   {
     "source": "libarchive",
     "branch": "getpatched/debian-trixie",
-    "commit": "dd981c23bc28e7b09b054a7261dfef3a62602c86",
+    "commit": "5181555fddc9d8c8a3d309df1484e6c6b193076f",
     "target": "debian-trixie-amd64",
     "baseVersion": "3.7.4-4+deb13u1",
     "version": "3.7.4-4+deb13u1+getpatched1",
