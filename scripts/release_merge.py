@@ -15,6 +15,7 @@ from verification_hold import ROOT, require_fresh_attempt
 from verification_status import OUTPUT, validate
 
 PLATFORM = "repos/getpatched/platform"
+POLICY_FILE = ROOT / "packages.json"
 
 
 def require(condition, reason):
@@ -37,9 +38,11 @@ def readiness(policy, proof):
     rows = [r for r in snapshot["targets"] if (r["source"], r["target"], r["commit"]) == (source, target, commit)]
     require(len(rows) == 1 and rows[0]["level"] == "security-verified"
             and rows[0]["version"] == config["packageVersion"], "Missing exact independent verification")
+    raw_policy = POLICY_FILE.read_bytes()
+    require(json.loads(raw_policy) == policy, "Release policy differs from checkout")
     return dict(schemaVersion=1, proof=proof, version=config["packageVersion"], access=config["releaseAccess"],
                 verificationRun=rows[0]["run"], verificationSha256=rows[0]["sha256"],
-                policySha256=hashlib.sha256(encode(policy)).hexdigest())
+                policySha256=hashlib.sha256(raw_policy).hexdigest())
 
 
 def path_for(proof):
@@ -54,6 +57,21 @@ def check_change(changes):
         return None
     require(len(changes) == 1 and changes[0][0] == "A", "A release PR adds exactly one new promotion")
     return changes[0][1]
+
+
+def require_unpublished(doc, api):
+    """Include immutable versions published before Platform tracked promotions."""
+    proof = doc["proof"]
+    repo = "repos/getpatched/packaging-" + proof["package"]
+    suffix = proof["target_id"] + "/" + doc["version"]
+    reserved = {"getpatched/" + suffix, "getpatched-source/" + suffix}
+    for page in range(1, 101):
+        releases = api(f"{repo}/releases?per_page=100&page={page}")
+        require(isinstance(releases, list), "Missing release inventory")
+        require(not any(r["tag_name"] in reserved for r in releases), "Release version already reserved on GitHub")
+        if len(releases) < 100:
+            return
+    raise ValueError("Incomplete release inventory")
 
 
 def unique_version(doc):
@@ -204,6 +222,7 @@ def public_clients(checks, root=ROOT):
         if listed is True:
             proof = doc["proof"]
             clients.append(dict(source=proof["package"], target=proof["target_id"], commit=proof["source_commit"],
+                                policy=doc["policySha256"],
                                 promotion=doc["access"]["policy"] == "sponsor-first"))
     return sorted(clients, key=lambda c: (c["source"], c["target"]))
 
@@ -266,6 +285,7 @@ def prepare(policy):
     proof = release_proof(policy, source, target, commit, prepare=True)
     doc = prepare_record(policy, proof, base, int(os.environ["GITHUB_RUN_ID"]),
                          int(os.environ["GITHUB_RUN_ATTEMPT"]), history(datetime.now(timezone.utc), github))
+    require_unpublished(doc, github)
     verification_run(doc, github)
     vendor_check(policy, proof, Path(os.environ["RUNNER_TEMP"]) / "vendor",
                  runpy.run_path(str(ROOT / "scripts/check-vendor-apt-versions.py")))
@@ -297,6 +317,7 @@ def check_pr(policy):
     file = ROOT / path
     require(file.is_file() and not file.is_symlink() and file.stat().st_size <= 16384, "Invalid release file")
     doc = check_receipt(policy, file.read_bytes(), path, github, base=base)
+    require_unpublished(doc, github)
     verification_run(doc, github)
     proof = doc["proof"]
     target, source = proof["target_id"], proof["package"]

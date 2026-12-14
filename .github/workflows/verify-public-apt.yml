@@ -38,6 +38,9 @@ on:
       promotion_commit:
         description: Require immutable provenance for this promoted recipe commit
         type: string
+      promotion_policy:
+        description: Expected build policy SHA-256 for the promoted recipe
+        type: string
       source:
         description: Publicly available source package to install and retrieve
         type: string
@@ -103,6 +106,7 @@ jobs:
           TARGET_ID: ${{ inputs.target_id }}
           VERIFY_PROMOTION: ${{ inputs.verify_promotion }}
           PROMOTION_COMMIT: ${{ inputs.promotion_commit }}
+          PROMOTION_POLICY: ${{ inputs.promotion_policy }}
           VERIFY_RELEASE_ASSETS: ${{ inputs.verify_release_assets }}
           REQUIRE_PROVENANCE: ${{ inputs.require_provenance }}
           LIVE_VENDOR_SOURCES: ${{ inputs.live_vendor_sources || inputs.live_ubuntu_sources }}
@@ -110,7 +114,7 @@ jobs:
         run: |
           args=(--source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt")
           if [[ -n "$PROMOTION_COMMIT" ]]; then
-            args+=(--promotion-commit "$PROMOTION_COMMIT")
+            args+=(--promotion-commit "$PROMOTION_COMMIT" --promotion-policy "$PROMOTION_POLICY")
           fi
           if [[ "$VERIFY_PROMOTION" == true ]]; then
             args+=(--verify-promotion)

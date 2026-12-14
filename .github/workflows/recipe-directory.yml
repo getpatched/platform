@@ -76,6 +76,7 @@ jobs:
       target_id: ${{ matrix.target }}
       verify_promotion: ${{ matrix.promotion }}
       promotion_commit: ${{ matrix.commit }}
+      promotion_policy: ${{ matrix.policy }}
       verify_release_assets: true
       require_provenance: true
       live_vendor_sources: true

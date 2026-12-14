@@ -560,6 +560,7 @@ def main():
     parser.add_argument("--source", required=True, help="configured source package to verify")
     parser.add_argument("--target-id", required=True)
     parser.add_argument("--promotion-commit", help="bind a promoted release to the approved recipe")
+    parser.add_argument("--promotion-policy", help="raw SHA-256 of the approved packages.json")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
     parser.add_argument("--verify-release-assets", action="store_true", help="match signed APT packages against the public immutable GitHub releases")
@@ -593,6 +594,12 @@ def main():
         (args.output / "verification-failure.json").write_text(json.dumps(failure, indent=2) + "\n")
         state_path.write_text(json.dumps(failure, indent=2) + "\n")
         raise
+
+
+def check_promoted_provenance(proof, commit, policy):
+    if (not re.fullmatch(r"[a-f0-9]{64}", policy or "") or proof["sourceCommit"] != commit
+            or proof["platformPolicySha256"] != policy):
+        raise ValueError("Immutable release differs from promoted recipe or policy")
 
 
 def verify_live_source(args):
@@ -729,8 +736,8 @@ def verify_live_source(args):
             immutable_releases = verify_public_release_assets(args.source, args.target_id, version,
                                                               artifact_records, source_assets, temp,
                                                               require_provenance=args.require_provenance)
-            if commit and immutable_releases["source"]["provenance"]["sourceCommit"] != commit:
-                raise ValueError("Immutable release differs from the promoted commit")
+            if commit:
+                check_promoted_provenance(immutable_releases["source"]["provenance"], commit, args.promotion_policy)
 
         source_lines = []
         if not args.live_vendor_sources:

@@ -27,7 +27,9 @@ Finish unrelated targets. No release PR for that revision.
 2. Check the intended channel, version ordering, immutable releases, tag
    protection, approved signer, Worker enrollment, environment access and
    [dispatch credential](package-requests.md#check-dispatch-access-after-rotation).
-   Check for prior registrations and immutable releases. Never reissue a version.
+   Check for prior registrations and immutable releases. Preflight and PR
+   validation also reject an existing public binary or source release for
+   this version. Never reissue a version.
    Obtain release-specific authorization. Follow the [tag and request procedure](package-requests.md#request-a-release).
    The operator approves one exact signed tag object. Keep that approval
    in place through staging. A release request now waits for its Platform PR.
@@ -92,7 +94,8 @@ git diff --cached
   refreshes website data from signed observations. On its four-hour schedule
   or a manual refresh it also runs clean live-vendor clients for promoted versions
   listed in both public indexes. Inspect the install, source retrieval,
-  immutable assets and provenance artifacts. A failed client check needs
+  immutable assets and provenance artifacts. The recipe commit and raw
+  `packages.json` SHA-256 must match the promotion. A failed client check needs
   investigation and does not roll back a release. Record run URLs, hashes and
   observed channel in a reviewed evidence update. Refresh the [request mapping](https://github.com/getpatched/requests#triage)
   against the actual release run. A green merge alone proves no availability.

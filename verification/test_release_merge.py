@@ -219,7 +219,8 @@ class ReleaseMerge(unittest.TestCase):
             path.write_bytes(encode(doc))
             self.assertEqual(public_clients([dict(check, listed=False), dict(check, version="other")], root), [])
             self.assertEqual(public_clients([check], root), [dict(source=check["source"], target=check["target"],
-                                                                promotion=False, commit=self.row["commit"])])
+                                                                promotion=False, commit=self.row["commit"],
+                                                                policy=doc["policySha256"])])
             import refresh_catalogue
             row = next(r for r in self.rows if r["source"] == "libxml2")
             proof = dict(self.proof, package="libxml2", target_id=row["target"], source_commit=row["commit"])
@@ -342,3 +343,24 @@ class ReleaseMerge(unittest.TestCase):
         self.assertTrue(availability_status(sponsor, late, now, None)[0])
         self.assertFalse(availability_status(sponsor, late, now, now+timedelta(days=6))[0])
         self.assertTrue(availability_status(sponsor, late, now, now-timedelta(hours=5))[0])
+
+    def test_existing_source_or_binary_release_blocks_a_new_promotion(self):
+        from release_merge import require_unpublished, readiness
+        doc = readiness(self.policy, self.proof)
+        require_unpublished(doc, lambda _: [])
+        for prefix in ("getpatched", "getpatched-source"):
+            tag = f"{prefix}/{self.row['target']}/{doc['version']}"
+            with self.assertRaisesRegex(ValueError, "reserved"):
+                require_unpublished(doc, lambda _: [{"tag_name": tag}])
+
+    def test_published_provenance_matches_raw_policy_and_recipe(self):
+        import hashlib
+        from release_merge import readiness
+        from refresh_catalogue import apt
+        digest = hashlib.sha256((ROOT / "packages.json").read_bytes()).hexdigest()
+        self.assertEqual(readiness(self.policy, self.proof)["policySha256"], digest)
+        proof = dict(sourceCommit=self.row["commit"], platformPolicySha256=digest)
+        apt.check_promoted_provenance(proof, self.row["commit"], digest)
+        for field in proof:
+            with self.assertRaises(ValueError):
+                apt.check_promoted_provenance(dict(proof, **{field:"bad"}), self.row["commit"], digest)
