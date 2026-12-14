@@ -138,3 +138,14 @@ class ReportStatus(unittest.TestCase):
         self.assertIn("/actions/runs/81", result["text"])
         default_ci["schedule"] = dict(run=None, outcome="unobserved")
         self.assertFalse(render("sample", package, {}, {})["active"])
+
+    def test_new_run_link_alone_does_not_reopen_the_assignment(self):
+        def report(number, outcome):
+            default = dict(commit="a" * 40, schedule=dict(run=number, outcome=outcome))
+            return render("sample", dict(upstream={}, targets=[], defaultCI=default), {}, {})
+
+        first = report(81, "failure")
+        repeated = report(82, "failure")
+        self.assertIn("/actions/runs/82", repeated["text"])
+        self.assertEqual(first["digest"], repeated["digest"])
+        self.assertNotEqual(first["digest"], report(83, "timed_out")["digest"])

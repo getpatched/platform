@@ -16,6 +16,8 @@ REPO = "getpatched/platform"
 API = f"repos/{REPO}"
 HOME = "https://github.com/" + REPO
 BOT = "github-actions[bot]"
+OUTCOMES = {"success", "failure", "timed_out", "cancelled", "unknown", "skipped",
+            "action_required", "neutral", "stale", "startup_failure"}
 START = "<!-- getpatched-maintenance:v1 "
 END = "<!-- /getpatched-maintenance -->"
 GAPS = {
@@ -57,8 +59,7 @@ def target_notes(source, row, profiles, include):
     repo = "https://github.com/getpatched/packaging-" + source
     link = f"[recipe {row['commit'][:10]}]({repo}/tree/{row['commit']})"
     ci = row["ci"]
-    require(ci["outcome"] in ("success", "failure", "timed_out", "cancelled", "unknown", "skipped",
-                              "action_required", "neutral", "stale", "startup_failure"))
+    require(ci["outcome"] in OUTCOMES)
     notes = []
     for gap in row["gaps"]:
         notes.append(GAPS[gap])
@@ -121,7 +122,8 @@ def render(source, package, profiles, refs):
         elif ci["outcome"] != "success" and not (event == "schedule" and ci["outcome"] == "unobserved"):
             require(type(ci["run"]) is int and ci["run"] > 0 and SHA.fullmatch(default["commit"]))
             url = f"https://github.com/getpatched/packaging-{source}/actions/runs/{ci['run']}"
-            lines.append(f"Default branch [{label} run]({url}) at {default['commit'][:10]} did not pass. "
+            require(ci["outcome"] in OUTCOMES)
+            lines.append(f"Default branch [{label} run]({url}) at {default['commit']} ended with {ci['outcome']}. "
                          "Inspect failed jobs to identify affected targets.")
     for target in package.get("missing", []):
         require(target in profiles)
@@ -160,7 +162,9 @@ def render(source, package, profiles, refs):
     fields = ("advisories", "vendorChanges", "vendorReview", "unclear")
     extra = sorted((r["target"], [sorted(r.get(k, [])) for k in fields])
                    for r in package["targets"] if any(r.get(k) for k in fields))
-    digest = hashlib.sha256((text + json.dumps(extra)).encode()).hexdigest()
+    # A new CI run for the same commit and outcome does not change the decision.
+    stable = re.sub(r"/actions/runs/[0-9]+\)", "/actions/runs/)", text)
+    digest = hashlib.sha256((stable + json.dumps(extra)).encode()).hexdigest()
     return dict(text=text, digest=digest, active=bool(lines), incomplete=incomplete)
 
 
