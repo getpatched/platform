@@ -1,0 +1,33 @@
+{
+  "access": {
+    "earlyBinaryLicenseId": null,
+    "earlyRedistributionAllowed": false,
+    "earlyUse": [
+      "private",
+      "commercial"
+    ],
+    "policy": "public-after-checks",
+    "publicContributionSpdx": "MIT",
+    "publicLicenseScope": "getpatched-authored-contributions-only",
+    "sponsorDelayHours": 0,
+    "sponsorEligibility": null
+  },
+  "attempt": 1,
+  "base": "f4cdb37d6bee8a0b203371e83097d24a8621d7ad",
+  "policySha256": "5c7db5cec6cab480b3b0f2f7b71430fdbca1c85cb3215b7249c46bd9e3c18c53",
+  "proof": {
+    "artifact_digest": "sha256:48eb96f66f2681b51a474cdac2d538b168816e110b40cea25573481dc6de7652",
+    "attempt": 1,
+    "package": "tiff",
+    "run_url": "https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/attempts/1",
+    "sourceTip": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+    "source_commit": "274ab555ed19a9afe95bc93c30067a1b1e02c0f1",
+    "tag": "fabd72099f2a44b712643a23c1f9d4ed06f16ec3",
+    "target_id": "ubuntu-focal-amd64"
+  },
+  "run": 49301019114,
+  "schemaVersion": 1,
+  "verificationRun": 49071853680,
+  "verificationSha256": "ca22dbf9d5855514bedafecc75cafd5a41a9dd2184586646ed928b126fe1e845",
+  "version": "4.1.0+git191117-2ubuntu0.20.04.14+getpatched2"
+}
