@@ -78,6 +78,8 @@ class Requests(unittest.TestCase):
     def test_rejects_untrusted_inputs_and_expired_runs(self, dispatch):
         self.created -= timedelta(days=15)
         self.process()
+        with patch.dict(self.request, operation="release"), self.assertRaisesRegex(ValueError, "expired"):
+            self.process()
         self.created = NOW
         for changes in [dict(run=self.request["run"].replace("libgit2", "libxml2")), dict(operation="publish"),
                         dict(commit=TIP), dict(version="other"), dict(extra=True)]:

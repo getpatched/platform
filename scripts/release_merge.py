@@ -143,15 +143,17 @@ def verification_run(doc, api):
 def public_clients(checks, root=ROOT):
     """Only public binary and source listings qualify, including after a sponsor window."""
     listed = {(c["source"], c["target"], c["version"]) for c in checks if c["listed"] is True}
-    clients = set()
+    clients = {}
     for path in (root / "promotions").glob("*/*/*.json"):
         doc = json.loads(path.read_bytes())
         proof = doc["proof"]
         require(path == root / path_for(proof), "Mismatched promotion record")
         key = proof["package"], proof["target_id"]
         if (*key, doc["version"]) in listed:
-            clients.add(key)
-    return [dict(source=s, target=t) for s, t in sorted(clients)]
+            require(key not in clients, "Ambiguous promotions for the same public version")
+            clients[key] = dict(source=key[0], target=key[1], commit=proof["source_commit"],
+                                promotion=doc["access"]["policy"] == "sponsor-first")
+    return [clients[key] for key in sorted(clients)]
 
 
 def vendor_check(policy, proof, output, audit):

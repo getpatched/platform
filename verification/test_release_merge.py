@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -24,11 +26,13 @@ class ReleaseMerge(unittest.TestCase):
         self.assertEqual(result["verificationRun"], self.row["run"])
         self.assertEqual(result["access"]["policy"], "public-after-checks")
         self.assertEqual(result["access"]["sponsorDelayHours"], 0)
-        for source in ("libpng1.6", "tiff", "brotli"):
-            row = next(r for r in self.rows if r["source"] == source)
+        config = self.policy["packages"][self.row["source"]]["targets"][self.row["target"]]
+        with patch.dict(config, candidateStatus="development-verified-sponsor-flow-pending"):
             with self.assertRaises(ValueError):
-                readiness(self.policy, dict(self.proof, package=source, target_id=row["target"],
-                                            source_commit=row["commit"]))
+                readiness(self.policy, self.proof)
+        with patch("release_merge.require_fresh_attempt", side_effect=ValueError("hold")):
+            with self.assertRaisesRegex(ValueError, "hold"):
+                readiness(self.policy, self.proof)
         with self.assertRaises(ValueError):
             readiness(self.policy, dict(self.proof, source_commit="d"*40))
         self.policy["targets"][self.row["target"]]["repository"]["enabled"] = False
@@ -117,7 +121,8 @@ class ReleaseMerge(unittest.TestCase):
         title = f"Verify libgit2 on {self.row['target']} at {self.row['commit']}"
         with self.assertRaisesRegex(ValueError, "already"):
             prepare_record(self.policy, self.proof, "c"*40, 100, 1, {title})
-        doc = prepare_record(self.policy, self.proof, "c"*40, 100, 1, set())
+        with TemporaryDirectory() as tmp, patch("release_merge.ROOT", Path(tmp)):
+            doc = prepare_record(self.policy, self.proof, "c"*40, 100, 1, set())
         self.assertEqual(doc["proof"]["tag"], self.proof["tag"])
         self.assertEqual(doc["access"], public["access"])
 
@@ -198,4 +203,76 @@ class ReleaseMerge(unittest.TestCase):
             path.parent.mkdir(parents=True)
             path.write_bytes(encode(doc))
             self.assertEqual(public_clients([dict(check, listed=False), dict(check, version="other")], root), [])
-            self.assertEqual(public_clients([check], root), [dict(source=check["source"], target=check["target"])])
+            self.assertEqual(public_clients([check], root), [dict(source=check["source"], target=check["target"],
+                                                                promotion=False, commit=self.row["commit"])])
+            import refresh_catalogue
+            row = next(r for r in self.rows if r["source"] == "libxml2")
+            proof = dict(self.proof, package="libxml2", target_id=row["target"], source_commit=row["commit"])
+            doc = readiness(self.policy, proof)
+            path = root / path_for(proof)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(encode(doc))
+            early = dict(source="libxml2", target=row["target"], version=doc["version"], listed=True)
+            clients = public_clients([check, early], root)
+            self.assertEqual([x["promotion"] for x in clients], [False, True])
+            for client in clients:
+                refresh_catalogue.apt.live_target_policy(self.policy, client["source"], client["target"],
+                                                         promotion=client["promotion"])
+
+    def test_sponsor_receipt_is_bound_to_healthy_early_listing_and_exact_commit(self):
+        from sponsor_receipt import capture, validate_window
+        from datetime import datetime, timezone
+        from release_merge import readiness
+        row = next(r for r in self.rows if r["source"] == "libxml2")
+        proof = dict(self.proof, package="libxml2", target_id=row["target"], source_commit=row["commit"])
+        doc = readiness(self.policy, proof)
+        now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        record = dict(id="test-release", repository="getpatched/packaging-libxml2", state="sponsor-period",
+                      source_commit=row["commit"], tag=f"getpatched/{row['target']}/{doc['version']}",
+                      public_after="2026-12-14T07:11:05.031Z",
+                      required_assets=[dict(name="example.deb", sha256="d"*64)],
+                      source_assets=[dict(name="example.dsc", sha256="e"*64)])
+        active = dict(healthy=True, id="focal-20261209T010101-r123-early", release_ids=[record["id"]])
+        inventory = dict(releases=[record], active_snapshot=active)
+        observation = dict(channel="early", commit=row["commit"], source="libxml2", version=doc["version"],
+                           target=row["target"], until=record["public_after"])
+        receipt = capture(doc, inventory, [observation], now)
+        self.assertEqual(receipt["privateBinaryExpectedHashes"], {"example.deb": "d"*64})
+        validate_window(doc, receipt)
+        for field in ("version", "commit", "target", "until", "channel"):
+            self.assertIsNone(capture(doc, inventory, [dict(observation, **{field:"different"})], now))
+        with patch.dict(active, healthy=False):
+            self.assertIsNone(capture(doc, inventory, [observation], now))
+        with self.assertRaises(ValueError):
+            validate_window(doc, dict(receipt, publicAfter="2026-12-13T07:11:05.031Z"))
+        with self.assertRaises(ValueError):
+            validate_window(doc, dict(receipt, commit="1"*40))
+        import hashlib
+        import io
+        import zipfile
+        import sponsor_receipt
+        from refresh_catalogue import apt
+        evidence, deadline = apt.promotion_window("libxml2", row["target"], doc["version"],
+                                                  datetime(2026, 12, 15, tzinfo=timezone.utc), receipt)
+        with self.assertRaisesRegex(ValueError, "window is open"):
+            apt.promotion_window("libxml2", row["target"], doc["version"], now, receipt)
+        archive = io.BytesIO()
+        with zipfile.ZipFile(archive, "w") as bundle:
+            bundle.writestr("window.json", json.dumps(evidence))
+        raw = archive.getvalue()
+        head = "4"*40
+        repo = {"full_name":"getpatched/platform"}
+        run = dict(path=".github/workflows/repository-snapshot.yml", head_branch="main", event="schedule",
+                   head_sha=head, repository=repo, head_repository=repo, conclusion="success", status="completed")
+        artifact = dict(name="sponsor-window-" + receipt["promotion"], expired=False, id=22,
+                        workflow_run=dict(id=77, head_branch="main", head_sha=head),
+                        size_in_bytes=len(raw), digest="sha256:" + hashlib.sha256(raw).hexdigest())
+        def api(path):
+            return run if path.endswith("/runs/77") else dict(artifacts=[artifact])
+        with TemporaryDirectory() as tmp, patch("sponsor_receipt.ROOT", Path(tmp)), \
+                patch("sponsor_receipt.subprocess.check_output", return_value=raw):
+            self.assertEqual(sponsor_receipt.read_window(doc, api), receipt)
+            for record, changes in [(run, dict(path="other")), (run, dict(event="pull_request")),
+                                    (artifact, dict(expired=True)), (artifact, dict(digest="sha256:"+"f"*64))]:
+                with patch.dict(record, changes), self.assertRaises(ValueError):
+                    sponsor_receipt.read_window(doc, api)

@@ -393,11 +393,14 @@ def live_target_policy(config, source, target_id, *, promotion=False):
             "architecture": profile["architecture"]}
 
 
-def promotion_window(source, target_id, version, now):
-    if (source, target_id) != ("libxml2", "ubuntu-focal-amd64"):
-        raise ValueError("no recorded sponsor window for this source and target")
-    evidence_path = Path(__file__).resolve().parents[1] / "evidence/production-apt-libxml2-sponsor-window-20261207.json"
-    evidence = json.loads(evidence_path.read_text())
+def promotion_window(source, target_id, version, now, evidence=None):
+    if evidence is None:
+        if (source, target_id) != ("libxml2", "ubuntu-focal-amd64"):
+            raise ValueError("no recorded sponsor window for this source and target")
+        evidence_path = Path(__file__).resolve().parents[1] / "evidence/production-apt-libxml2-sponsor-window-20261207.json"
+        evidence = json.loads(evidence_path.read_text())
+    elif (evidence["source"], evidence["target"]) != (source, target_id):
+        raise ValueError("Wrong sponsor receipt")
     def timestamp(value):
         parsed = datetime.fromisoformat(value)
         if parsed.utcoffset() != timedelta(0):
@@ -556,6 +559,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, help="configured source package to verify")
     parser.add_argument("--target-id", required=True)
+    parser.add_argument("--promotion-commit", help="bind a promoted release to the approved recipe")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--verify-promotion", action="store_true", help="check the recorded libxml2 sponsor window and release")
     parser.add_argument("--verify-release-assets", action="store_true", help="match signed APT packages against the public immutable GitHub releases")
@@ -599,9 +603,17 @@ def verify_live_source(args):
     suite, architecture = selected["suite"], selected["architecture"]
     access = target["releaseAccess"]
     promotion = None
+    commit = getattr(args, "promotion_commit", None)
+    if commit and (not github_commit_id(commit) or not args.require_provenance):
+        raise ValueError("Promoted releases require immutable commit provenance")
     if args.verify_promotion:
-        promotion = promotion_window(args.source, args.target_id, target["packageVersion"],
-                                     datetime.now(timezone.utc))
+        window = ()
+        if commit:
+            receipt = json.loads((args.output.parent / "window.json").read_bytes())
+            if receipt["commit"] != commit:
+                raise ValueError("Sponsor window belongs to another commit")
+            window = (receipt,)
+        promotion = promotion_window(args.source, args.target_id, target["packageVersion"], datetime.now(timezone.utc), *window)
 
     with tempfile.TemporaryDirectory(prefix="getpatched-live-apt-") as temporary:
         temp = Path(temporary)
@@ -705,12 +717,20 @@ def verify_live_source(args):
             args.source, version, expected_binaries,
         )
         if promotion:
-            verify_promoted_apt_artifacts(evidence, artifact_records, source_assets)
+            indexed = evidence
+            # The immutable release includes provenance sidecars outside the APT pool.
+            if commit and args.require_provenance:
+                indexed = dict(evidence, verifiedSourceHashes={
+                    k: v for k, v in evidence["verifiedSourceHashes"].items() if k not in SOURCE_PROVENANCE_ASSETS
+                })
+            verify_promoted_apt_artifacts(indexed, artifact_records, source_assets)
         immutable_releases = None
         if args.verify_release_assets or args.require_provenance:
             immutable_releases = verify_public_release_assets(args.source, args.target_id, version,
                                                               artifact_records, source_assets, temp,
                                                               require_provenance=args.require_provenance)
+            if commit and immutable_releases["source"]["provenance"]["sourceCommit"] != commit:
+                raise ValueError("Immutable release differs from the promoted commit")
 
         source_lines = []
         if not args.live_vendor_sources:

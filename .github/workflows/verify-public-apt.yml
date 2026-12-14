@@ -35,6 +35,9 @@ on:
         default: false
   workflow_call:
     inputs:
+      promotion_commit:
+        description: Require immutable provenance for this promoted recipe commit
+        type: string
       source:
         description: Publicly available source package to install and retrieve
         type: string
@@ -69,6 +72,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   verify-public-client:
@@ -84,17 +88,30 @@ jobs:
       - name: Check clean-client shell syntax
         run: bash -n scripts/verify-live-public-apt-client.sh
 
+      - name: Resolve the protected early observation for this exact promotion
+        if: inputs.verify_promotion && inputs.promotion_commit != ''
+        env:
+          SOURCE: ${{ inputs.source }}
+          TARGET_ID: ${{ inputs.target_id }}
+          PROMOTION_COMMIT: ${{ inputs.promotion_commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/sponsor_receipt.py materialize
+
       - name: Verify live signatures, indexes, and immutable artifacts
         env:
           SOURCE: ${{ inputs.source }}
           TARGET_ID: ${{ inputs.target_id }}
           VERIFY_PROMOTION: ${{ inputs.verify_promotion }}
+          PROMOTION_COMMIT: ${{ inputs.promotion_commit }}
           VERIFY_RELEASE_ASSETS: ${{ inputs.verify_release_assets }}
           REQUIRE_PROVENANCE: ${{ inputs.require_provenance }}
           LIVE_VENDOR_SOURCES: ${{ inputs.live_vendor_sources || inputs.live_ubuntu_sources }}
         shell: bash
         run: |
           args=(--source "$SOURCE" --target-id "$TARGET_ID" --output "$RUNNER_TEMP/live-apt")
+          if [[ -n "$PROMOTION_COMMIT" ]]; then
+            args+=(--promotion-commit "$PROMOTION_COMMIT")
+          fi
           if [[ "$VERIFY_PROMOTION" == true ]]; then
             args+=(--verify-promotion)
           fi

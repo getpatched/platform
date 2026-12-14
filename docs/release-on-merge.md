@@ -57,7 +57,10 @@ git diff --cached
 5. Commit only that new file. Open a PR targeting Platform main. Include the
    issue, source and verification runs, review evidence, access policy, tag
    object, preflight and file digest. Require fresh independent review of the
-   exact diff, all applicable CI and current operator approval. The required
+   exact diff, all applicable CI and current operator approval. Independent
+   review is a human merge checkpoint. The maintainer must inspect the review
+   and confirm its head SHA before merging. GitHub does not enforce the review
+   count and automation cannot attest to an external review. The required
    `catalogue` check validates the protected preflight, file, base, current
    package request, tag reference, source tip and CI. It has no release
    credentials. A changed base needs a new preflight and review. Never edit
@@ -90,6 +93,26 @@ git diff --cached
   investigation and does not roll back a release. Record run URLs, hashes and
   observed channel in a reviewed evidence update. Refresh the [request mapping](https://github.com/getpatched/requests#triage)
   against the actual release run. A green merge alone proves no availability.
+
+## Preserve the sponsor observation
+
+During an early window, scheduled snapshot runs periodically match the
+authenticated healthy inventory to the Worker’s public early observation.
+The Worker confirms both timestamps and the 168-hour interval before exposing
+the deadline. The retained start is calculated from that deadline. Check
+`sponsor-window-<promotion-file-sha256>` for `window.json`. It includes
+the observed time, version, commit, deadline and asset hashes only. No
+private binaries are uploaded. An absent observation never counts as proof.
+
+Keep the exact file, artifact digest and successful snapshot run URL in the
+reviewed release evidence before the artifact expires (90 days or the repository
+limit). Store the unchanged JSON at
+`evidence/sponsor-windows/<promotion-file-sha256>.json` in a separate reviewed PR.
+The public client accepts that record or a digest-checked artifact from the
+protected scheduled workflow. It compares immutable release publication time,
+all recorded asset hashes, signed public indexes and provenance for the exact
+recipe. Missing evidence blocks confirmation. Never reconstruct a lost
+observation from the later public release.
 
 ## Stop, retry or withdraw
 

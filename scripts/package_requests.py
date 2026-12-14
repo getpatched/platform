@@ -135,6 +135,8 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
     run_path = f"{repo}/actions/runs/{match[2]}"
     created = datetime.fromisoformat(api(run_path)["created_at"].replace("Z", "+00:00"))
     if now - created > MAX_AGE:
+        if release:
+            raise ValueError("Undispatched release request expired. Review fresh package CI.")
         print(source, target, "expired request", request_id, flush=True)
         return
     if now < created:
