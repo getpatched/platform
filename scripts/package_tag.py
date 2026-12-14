@@ -17,7 +17,7 @@ FINGERPRINT = "F40E5C96320634B8FF3706916002CD85CB816FFE"
 TAGGER = "GetPatched Package Release <mark@ulties.com>"
 
 
-def prepare(url, target, commit, api=github):
+def prepare(url, target, commit, api=github, *, existing=False):
     match = RUN_URL.fullmatch(url)
     require(match and match[3] and SHA.fullmatch(commit), "Use exact Package CI attempt and commit")
     source, number, _ = match.groups()
@@ -44,9 +44,10 @@ def prepare(url, target, commit, api=github):
     require(re.fullmatch(r"getpatched/[a-z0-9-]+/[A-Za-z0-9.+_-]+", name)
             and subprocess.run(["git", "check-ref-format", "refs/tags/"+name]).returncode == 0,
             "Unsafe tag name")
-    refs = api(f"{repo}/git/matching-refs/tags/{quote(name, safe='/')}")
-    require(isinstance(refs, list) and all(ref["ref"] != "refs/tags/" + name for ref in refs),
-            "Tag already exists or could not be checked")
+    if not existing:
+        refs = api(f"{repo}/git/matching-refs/tags/{quote(name, safe='/')}")
+        require(isinstance(refs, list) and all(ref["ref"] != "refs/tags/" + name for ref in refs),
+                "Tag already exists or could not be checked")
     return {"repository": repo[6:], "commit": commit, "tag": name}
 
 

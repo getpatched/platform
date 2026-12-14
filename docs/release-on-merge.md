@@ -31,7 +31,8 @@ Finish unrelated targets. No release PR for that revision.
    validation also reject an existing public binary or source release for
    this version. Never reissue a version.
    Obtain release-specific authorization. Follow the [tag and request procedure](package-requests.md#request-a-release).
-   The operator approves one exact signed tag object. Keep that approval
+   The [delegated release agent](package-tag-signing.md#delegated-release-policy)
+   records one exact verified tag without further maintainer confirmation. Keep that approval
    in place through staging. A release request now waits for its Platform PR.
 3. From an up-to-date clean Platform checkout, set `SOURCE`, `TARGET` and
    `COMMIT` to the reviewed source name, target ID and full tested recipe SHA.
@@ -59,10 +60,15 @@ git diff --cached
 5. Commit only that new file. Open a PR targeting Platform main. Include the
    issue, source and verification runs, review evidence, access policy, tag
    object, preflight and file digest. Require fresh independent review of the
-   exact diff, all applicable CI and current operator approval. Independent
-   review is a human merge checkpoint. The maintainer must inspect the review
-   and confirm its head SHA before merging. GitHub does not enforce the review
-   count and automation cannot attest to an external review. The required
+   exact diff, all applicable CI and current release authorization. Tag
+   approval alone never authorizes a promotion merge. For preparation-only
+   tasks the maintainer must review and confirm the exact head before merge.
+   When the maintainer explicitly instructs the agent to carry out publication
+   for that target, the agent may perform the release merge within that scope
+   without a second personal confirmation. It must inspect the independent
+   review, resolve findings and confirm the exact reviewed head SHA.
+   GitHub does not enforce the independent review count. Record the review
+   outcome and exact SHA in the release log. The required
    `catalogue` check validates the protected preflight, file, base, current
    package request, tag reference, source tip and CI. It has no release
    credentials. A changed base needs a new preflight and review. Never edit
