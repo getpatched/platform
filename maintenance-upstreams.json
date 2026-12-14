@@ -1,0 +1,145 @@
+{
+  "apache2": {
+    "latest": "2.4.72",
+    "origin": "apache/httpd",
+    "pattern": "(2\\.\\d*[02468]\\.\\d+)",
+    "series": {
+      "2.4": "2.4.72"
+    }
+  },
+  "bind9": {
+    "latest": "9.20.31",
+    "origin": "isc-projects/bind9",
+    "pattern": "v(9\\.\\d*[02468]\\.\\d+)",
+    "series": {
+      "9.20": "9.20.31"
+    }
+  },
+  "brotli": {
+    "latest": "1.2.1",
+    "origin": "google/brotli",
+    "pattern": "v?(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "1.0": "1.0.10"
+    }
+  },
+  "c-ares": {
+    "latest": "1.34.9",
+    "origin": "c-ares/c-ares",
+    "pattern": "(?:cares-|v)?(\\d+[._]\\d+[._]\\d+)",
+    "series": {
+      "1.15": "1.15.0"
+    }
+  },
+  "curl": {
+    "latest": "8.24.0",
+    "origin": "curl/curl",
+    "pattern": "curl-(\\d+_\\d+_\\d+)",
+    "series": {
+      "8.14": "8.14.1"
+    }
+  },
+  "expat": {
+    "latest": "2.11.0",
+    "origin": "libexpat/libexpat",
+    "pattern": "R_(\\d+_\\d+_\\d+)",
+    "series": {
+      "2.5": "2.5.0",
+      "2.9": "2.9.0"
+    }
+  },
+  "ffmpeg": {
+    "latest": "9.1",
+    "origin": "FFmpeg/FFmpeg",
+    "pattern": "n(\\d+\\.\\d+(?:\\.\\d+)?)",
+    "series": {
+      "7.1": "7.1.6"
+    }
+  },
+  "imagemagick": {
+    "latest": "7.1.2.38",
+    "origin": "ImageMagick/ImageMagick",
+    "pattern": "(\\d+\\.\\d+\\.\\d+-\\d+)",
+    "series": {
+      "7.1": "7.1.2.38"
+    }
+  },
+  "libarchive": {
+    "latest": "3.8.11",
+    "origin": "libarchive/libarchive",
+    "pattern": "v(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "3.4": "3.4.3",
+      "3.7": "3.7.9"
+    }
+  },
+  "libgit2": {
+    "latest": "1.9.7",
+    "origin": "libgit2/libgit2",
+    "pattern": "v(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "0.28": "0.28.5",
+      "1.1": "1.1.1"
+    }
+  },
+  "libpng1.6": {
+    "latest": "1.6.59",
+    "origin": "pnggroup/libpng",
+    "pattern": "v(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "1.6": "1.6.59"
+    }
+  },
+  "libxml2": {
+    "latest": "2.15.4",
+    "origin": "GNOME/libxml2",
+    "pattern": "v(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "2.9": "2.9.14"
+    }
+  },
+  "openssh": {
+    "latest": "10.6.2",
+    "origin": "openssh/openssh-portable",
+    "pattern": "V_(\\d+_\\d+_P\\d+)",
+    "series": {
+      "10.0": "10.0.2"
+    }
+  },
+  "packagekit": {
+    "latest": "1.4.1",
+    "origin": "PackageKit/PackageKit",
+    "pattern": "v?(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "1.3": "1.3.6"
+    }
+  },
+  "poppler": {
+    "latest": "26.12.0",
+    "origin": "https://poppler.freedesktop.org/releases.html",
+    "pattern": "poppler-(\\d+\\.\\d+\\.\\d+)\\.tar\\.xz",
+    "series": {
+      "0.86": "0.86.1",
+      "22.12": "22.12.0",
+      "25.03": "25.03.0"
+    }
+  },
+  "python-msgpack": {
+    "latest": "1.2.4",
+    "origin": "msgpack/msgpack-python",
+    "pattern": "v?(\\d+\\.\\d+\\.\\d+)",
+    "series": {
+      "1.0": "1.0.8"
+    }
+  },
+  "tiff": {
+    "latest": "4.7.2",
+    "origin": "https://download.osgeo.org/libtiff/",
+    "pattern": "tiff-(\\d+\\.\\d+\\.\\d+)\\.tar\\.gz",
+    "series": {
+      "4.1": "4.1.0",
+      "4.5": "4.5.1",
+      "4.7": "4.7.2"
+    }
+  }
+}
