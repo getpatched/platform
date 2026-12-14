@@ -4234,10 +4234,10 @@ test("community evidence requires the exact active release and never returns pri
   assert.equal((await get("api/public-releases")).status, 503);
   assert.equal((await get("api/community-evidence")).status, 503);
   const updated = new Date().toISOString();
-  function directory(listed, hash = "a".repeat(64), onlyXml = false) {
+  function directory(listed, hash = "a".repeat(64), sources = null) {
     const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
       .filter(([id]) => config.targets[id].repository.enabled)
-      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed: listed && (!onlyXml || source === "libxml2"), inRelease:hash})));
+      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed: listed && (!sources || sources.includes(source)), inRelease:hash})));
     const checksum = createHash("sha256").update(JSON.stringify([10,1,updated,rows,checks,policy])).digest("hex");
     bucket.entries.set("website/recipe-directory-v1.json", { value: { run:10, attempt:1, updated, rows, checks, policy, checksum } });
   }
@@ -4284,13 +4284,32 @@ test("community evidence requires the exact active release and never returns pri
   assert.deepEqual(await proof(), [{ ...expected, channel:"public" }]);
   // A listed build with no matching active release cannot silently lower the totals.
   assert.equal((await get("api/public-releases")).status, 503);
-  directory(true, manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256, true);
+  const indexHash = manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256;
+  directory(true, indexHash, ["libxml2"]);
   const publishedAt = new Date(start - 1000).toISOString();
   bucket.entries.get("release-state/pilot.json").value = { ...published, public_published_at: publishedAt };
   assert.deepEqual(await (await get("api/public-releases")).json(), { releases: [{
     source: "libxml2", target, version, publishedAt, distribution: "Ubuntu", releaseVersion: "20.04",
     architecture: "amd64", cves: config.packages.libxml2.targets[target].targetCves,
   }] });
+  // The snapshot is oldest first. Both builds share the same directory refresh time.
+  const archive = config.packages.libarchive.targets[target];
+  const assets = archive.binaryPackages.map(name => ({
+    ...record.required_assets[0], name: name + "_" + archive.packageVersion + "_amd64.deb",
+  }));
+  const snapshot = bucket.entries.get("repository-snapshots/public/" + pointer + ".json").value;
+  snapshot.release_ids = ["pilot", "archive"];
+  bucket.entries.set("release-state/archive.json", { value: {
+    ...published, id: "archive", repository: "getpatched/packaging-libarchive", sponsor_delay_hours: 0,
+    tag: "getpatched/" + target + "/" + archive.packageVersion, public_published_at: new Date(start).toISOString(),
+    source_release_tag: "getpatched-source/" + target + "/" + archive.packageVersion,
+    required_assets: assets, verified_assets: assets, public_release_id: 457,
+  } });
+  directory(true, indexHash, ["libxml2", "libarchive"]);
+  const feed = await (await get("api/public-releases")).json();
+  assert.deepEqual(feed.releases.map(build => build.source), ["libarchive", "libxml2"]);
+  snapshot.release_ids = ["pilot"];
+  directory(true, indexHash, ["libxml2"]);
   bucket.entries.get("release-state/pilot.json").value = published;
   assert.equal((await get("api/public-releases")).status, 503);
   directory(true, manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256);
