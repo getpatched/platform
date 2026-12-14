@@ -239,8 +239,10 @@ test("recent builds are capped, totals cover all builds, CVEs and releases are d
   const archive = await releaseList(builds, false);
   assert.equal(archive.rows.length, 4);
   assert.match(archive.rows[0].children[0].children[0].textContent, /7 Dec 2026 04:05 UTC/);
-  builds[2].cves = null;
+  builds[2] = { ...builds[1], version: "1.1+getpatched1", cves: null };
   const history = await releaseList(builds);
+  assert.match(history.rows[1].children[5].children[0]["aria-label"], /pkg-1 1\.2\+getpatched1/);
+  assert.match(history.rows[2].children[5].children[0]["aria-label"], /pkg-1 1\.1\+getpatched1/);
   assert.equal(history.nodes["#cves"].textContent, 2);
   assert.equal(history.nodes["#cve-label"].textContent, "CVEs in current builds");
   assert.equal(history.rows[2].children[4].textContent, "See release");

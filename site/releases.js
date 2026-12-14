@@ -59,7 +59,7 @@ function renderTable(builds) {
     link.href = "https://github.com/getpatched/packaging-" + encodeURIComponent(source) +
       "/releases/tag/getpatched/" + encodeURIComponent(target) + "/" + encodeURIComponent(version);
     link.textContent = "Details ↗";
-    link.setAttribute("aria-label", "Release details for " + source + " on " + distro + " " + architecture);
+    link.setAttribute("aria-label", "Details for " + source + " " + version + " on " + distro + " " + architecture);
     row.insertCell().append(link);
   }
   list.querySelector("[data-release-table]").replaceChildren(table);
