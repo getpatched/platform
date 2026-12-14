@@ -22,7 +22,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const files = {
     "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
-    "/api/public-releases": releases && { releases }, "/api/community-evidence": evidence && { releases: evidence },
+    "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence } : evidence,
   };
   const fetch = async path => ({ ok: !!files[path], json: async () => files[path] });
   const loaded = vm.runInNewContext(asset("release-inventory.js") + asset("catalogue.js"), { document, fetch, AbortSignal, ...clock });
@@ -344,6 +344,17 @@ test("the release queue distinguishes current verification, publication, holds, 
   const outage = await boot(undefined, undefined, null);
   for (const group of ["publication", "verification", "blocked"]) assert.equal(outage.count(group), "—");
   assert.equal(outage.count("baseline"), "5");
+});
+
+test("incomplete sponsor snapshots leave channel totals and sponsor availability unknown", async () => {
+  const ui = await boot(undefined, undefined, undefined, [build("poppler")], { releases: [], sponsorComplete: false });
+  assert.equal(ui.count("publication"), "—");
+  assert.equal(ui.count("sponsor"), "—");
+  assert.equal(ui.count("released"), "—");
+  assert.equal(ui.count("public"), "1");
+  ui.search("brotli");
+  assert.match(ui.html(), /Availability unconfirmed/);
+  assert.doesNotMatch(ui.html(), /Awaiting publication/);
 });
 
 test("the Releases filter combines both channels without counting development or history", async () => {

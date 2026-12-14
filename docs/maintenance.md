@@ -96,6 +96,13 @@ The directory generator will consider a new candidate version independently.
 
 ## Operations and failure recovery
 
+After deploying a reviewed retirement, dispatch **Refresh public recipe directory**
+on main immediately. Confirm the new run ID in the `x-getpatched-directory-run`
+header on `/recipes.json`, check the exact version under Historical and verify
+the public and sponsor counts before treating the rollout as complete. A stored
+directory can still contain the prior state until refresh succeeds. A pending
+or unhealthy sponsor snapshot leaves sponsor and combined totals unavailable.
+
 Use a fresh dispatch for a read-only preview. Add `-f apply=true` only
 when intentionally reconciling issues on current main.
 

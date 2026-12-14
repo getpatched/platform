@@ -4267,11 +4267,18 @@ test("community evidence requires the exact active release and never returns pri
   assert.deepEqual(await proof(), []);
   const id = installHealthyEarlySnapshot(bucket);
   assert.deepEqual(await proof(), []);
+  const complete = async () => (await (await get("api/community-evidence")).json()).sponsorComplete;
+  assert.equal(await complete(), false);
+  const earlyPointer = bucket.entries.get("repository-current/early.json").value;
+  earlyPointer.inventory_pending = true;
+  assert.equal(await complete(), false);
+  delete earlyPointer.inventory_pending;
   bucket.assets.set("staging/private", { size: 23, checksums: {sha256:new Uint8Array(32).fill(0xbb).buffer} });
   assert.deepEqual(await proof(), []);
   bucket.assets.get("staging/private").checksums.sha256 = new Uint8Array(32).fill(0xaa).buffer;
   const result = await proof();
   assert.equal(result.length, 1);
+  assert.equal(await complete(), true);
   const expected = { source:"libxml2", version, target, commit, run:123, checked:updated, binaries:["libxml2","libxml2-utils"],
     policySha256:policy, platformCommit:"f".repeat(40),
     advisoryPackages: Object.fromEntries(config.packages.libxml2.targets[target].targetCves.map(cve =>
