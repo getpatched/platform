@@ -1,5 +1,32 @@
 # GetPatched implementation status
 
+## Release inventory · 14 December 2026 UTC
+
+The [catalogue](https://getpatched.dev/releases) showed **5 releases, 0 sponsor
+releases and 5 public releases** after the [signed directory refresh](https://github.com/getpatched/platform/actions/runs/49274243402).
+Focal has libarchive, libgit2, libxml2 and Poppler. Jammy has libgit2.
+[The libxml2 promotion check](https://github.com/getpatched/platform/actions/runs/49271041262)
+verified its transition to public access. A release counts once per source,
+target and version. Sponsor releases count during exclusive access, then
+move to public when the public evidence is confirmed.
+
+The 22 development records include five unmodified baselines, nine other
+recipes, seven verified candidates and one build-only target. Four additional
+records are historical. The 12 of 13 verification result below still applies.
+
+| Verified candidates awaiting publication | Remaining work |
+| --- | --- |
+| Poppler on Bookworm and Trixie | Both suites are enabled. Publish each first snapshot through [release on merge](docs/release-on-merge.md), then verify the signed indexes and client. |
+| TIFF on Focal, Bookworm and Trixie | The verified versions are in policy. Before Debian publication, reconcile the [historical scanner discrepancy](https://github.com/getpatched/packaging-tiff/blob/bf123f5f6345150bb83396f1455bc4bd4dae3718/README.md#L43) for the exact candidates or record explicit operator acceptance. |
+| Brotli and c-ares on Focal | Confirm Worker access and verify an authenticated sponsor installation. Public promotion alone cannot establish sponsor access. Preserve the 168-hour minimum. |
+
+[Policy rollout](https://github.com/getpatched/platform/pull/411) enabled
+Debian requests without issuing a package. Neither suite had its first public
+snapshot at this checkpoint. Follow the [first-snapshot procedure](docs/operations-runbook.md#first-public-snapshot-on-debian-amd64).
+All seven still require signed tags, individual approvals and separate
+promotion PRs. Keep Focal libpng on its [existing hold](docs/verification-status.md).
+These observations supersede earlier publication and enablement counts.
+
 ## Package verification update · 13 December 2026 UTC
 
 The [independent verification standard](docs/independent-verification.md) now records two distinct installed executions on the same pair of images for each of the 12 passing targets. Replaying all 13 saved archives confirmed the existing count. Ubuntu Pro and vendor-private QA are unnecessary. Focal libpng still lacks the required installed evidence.
