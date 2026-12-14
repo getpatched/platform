@@ -116,6 +116,12 @@ observation from the later public release.
 
 ## Stop, retry or withdraw
 
+The scheduled and manual directory checks report pending releases separately.
+Investigate an alert after two four-hour cycles from merge without the intended
+public listing or a confirmed early window, or one cycle after a recorded sponsor
+deadline without public indexes. These are monitoring thresholds only. They
+neither change the sponsor clock nor authorize retries or publication.
+
 Package CI must be at most 14 days old and all required artifacts unexpired.
 If evidence expires before merge, refresh through the normal reviewed path.
 Queued, failed and cancelled dispatches count in the history. Check Actions,

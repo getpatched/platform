@@ -140,20 +140,68 @@ def verification_run(doc, api):
             "Missing exact verification artifact")
 
 
-def public_clients(checks, root=ROOT):
-    """Only public binary and source listings qualify, including after a sponsor window."""
-    listed = {(c["source"], c["target"], c["version"]) for c in checks if c["listed"] is True}
-    clients = {}
+def current_promotions(checks, root):
+    observed = {(c["source"], c["target"], c["version"]): c["listed"] for c in checks}
+    seen = set()
     for path in (root / "promotions").glob("*/*/*.json"):
         doc = json.loads(path.read_bytes())
         proof = doc["proof"]
         require(path == root / path_for(proof), "Mismatched promotion record")
         key = proof["package"], proof["target_id"]
-        if (*key, doc["version"]) in listed:
-            require(key not in clients, "Ambiguous promotions for the same public version")
-            clients[key] = dict(source=key[0], target=key[1], commit=proof["source_commit"],
-                                promotion=doc["access"]["policy"] == "sponsor-first")
-    return [clients[key] for key in sorted(clients)]
+        if (*key, doc["version"]) in observed:
+            require(key not in seen, "Ambiguous promotions for the same public version")
+            seen.add(key)
+            yield doc, observed[(*key, doc["version"])]
+
+
+def public_clients(checks, root=ROOT):
+    """Only public binary and source listings qualify, including after a sponsor window."""
+    clients = []
+    for doc, listed in current_promotions(checks, root):
+        if listed is True:
+            proof = doc["proof"]
+            clients.append(dict(source=proof["package"], target=proof["target_id"], commit=proof["source_commit"],
+                                promotion=doc["access"]["policy"] == "sponsor-first"))
+    return sorted(clients, key=lambda c: (c["source"], c["target"]))
+
+
+def pending_promotions(checks, root=ROOT):
+    return sorted(path_for(doc["proof"]) for doc, listed in current_promotions(checks, root) if listed is not True)
+
+
+def availability_status(doc, merged, now, deadline):
+    """Alert thresholds only. Neither deadline grants release eligibility."""
+    from datetime import timedelta
+    if doc["access"]["policy"] == "sponsor-first":
+        if deadline:
+            return now >= deadline + timedelta(hours=4), f"Public listing pending. Recorded deadline {deadline}"
+        return now >= merged + timedelta(hours=8), "No healthy early observation or public listing"
+    return now >= merged + timedelta(hours=8), "Public listing pending"
+
+
+def monitor():
+    from datetime import datetime, timezone
+    from sponsor_receipt import read_window, timestamp, MissingWindow
+    failures = []
+    now = datetime.now(timezone.utc)
+    for path in json.loads(os.environ["PENDING"]):
+        require(re.fullmatch(r"promotions/[a-z0-9][a-z0-9.+-]+/[a-z0-9-]+/[a-f0-9]{40}\.json", path),
+                "Unexpected pending path")
+        doc = json.loads((ROOT / path).read_bytes())
+        require(path_for(doc["proof"]) == path, "Unexpected promotion")
+        entry, = github(f"{PLATFORM}/commits?sha=main&path={quote(path, safe='')}&per_page=2")
+        merged = timestamp(entry["commit"]["committer"]["date"])
+        deadline = None
+        if doc["access"]["policy"] == "sponsor-first":
+            try:
+                deadline = timestamp(read_window(doc)["publicAfter"])
+            except MissingWindow:
+                pass
+        overdue, message = availability_status(doc, merged, now, deadline)
+        print(f"::{'error' if overdue else 'notice'}::{path} merged {merged}. {message}")
+        if overdue:
+            failures.append(path)
+    require(not failures, f"Inspect release, staging and snapshot runs for {failures}")
 
 
 def vendor_check(policy, proof, output, audit):
@@ -232,7 +280,10 @@ def check_pr(policy):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=("prepare", "check-pr"))
+    cli.add_argument("action", choices=("prepare", "check-pr", "monitor"))
     args = cli.parse_args()
     policy = json.loads((ROOT / "packages.json").read_text())
-    (prepare if args.action == "prepare" else check_pr)(policy)
+    if args.action == "monitor":
+        monitor()
+    else:
+        (prepare if args.action == "prepare" else check_pr)(policy)

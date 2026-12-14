@@ -16,6 +16,10 @@ from release_merge import PLATFORM, ROOT, encode, github, path_for, require
 snapshot = load("build-apt-snapshot")
 
 
+class MissingWindow(ValueError):
+    """No early observation available for this promotion."""
+
+
 def timestamp(value):
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     require(parsed.utcoffset() == timedelta(0), "Expected UTC sponsor time")
@@ -114,7 +118,7 @@ def read_window(doc, api=github):
             receipt, = archive.infolist()
             require(receipt.filename == "window.json" and receipt.file_size <= 131072, "Invalid sponsor receipt")
             return validate_window(doc, json.loads(archive.read(receipt)))
-    raise ValueError(f"No reviewed or protected sponsor receipt for {key}")
+    raise MissingWindow(f"No reviewed or protected sponsor receipt for {key}")
 
 
 def materialize():

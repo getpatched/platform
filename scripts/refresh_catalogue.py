@@ -107,6 +107,7 @@ if __name__ == "__main__":
             raise SystemExit("Directory update was not confirmed")
         print(result)
         if "GITHUB_OUTPUT" in os.environ:
-            from release_merge import public_clients
+            from release_merge import public_clients, pending_promotions
             with open(os.environ["GITHUB_OUTPUT"], "a") as out:
                 print("clients=" + json.dumps(public_clients(checks)), file=out)
+                print("pending=" + json.dumps(pending_promotions(checks)), file=out)

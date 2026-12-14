@@ -276,3 +276,25 @@ class ReleaseMerge(unittest.TestCase):
                                     (artifact, dict(expired=True)), (artifact, dict(digest="sha256:"+"f"*64))]:
                 with patch.dict(record, changes), self.assertRaises(ValueError):
                     sponsor_receipt.read_window(doc, api)
+
+    def test_unlisted_releases_report_waiting_and_stalled_publication(self):
+        from datetime import datetime, timedelta, timezone
+        from release_merge import availability_status, pending_promotions, encode, path_for, readiness
+        now = datetime(2026, 12, 12, tzinfo=timezone.utc)
+        late = now - timedelta(hours=9)
+        doc = readiness(self.policy, self.proof)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / path_for(self.proof)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(encode(doc))
+            check = dict(source=self.row["source"], target=self.row["target"], version=doc["version"], listed=False)
+            self.assertEqual(pending_promotions([check], root), [path_for(self.proof)])
+            self.assertEqual(pending_promotions([dict(check, listed=True)], root), [])
+            self.assertEqual(pending_promotions([dict(check, version="next")], root), [])
+        self.assertFalse(availability_status(doc, now, now, None)[0])
+        self.assertTrue(availability_status(doc, late, now, None)[0])
+        sponsor = dict(doc, access=dict(policy="sponsor-first", sponsorDelayHours=168))
+        self.assertTrue(availability_status(sponsor, late, now, None)[0])
+        self.assertFalse(availability_status(sponsor, late, now, now+timedelta(days=6))[0])
+        self.assertTrue(availability_status(sponsor, late, now, now-timedelta(hours=5))[0])
