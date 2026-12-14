@@ -56,6 +56,14 @@ def check_change(changes):
     return changes[0][1]
 
 
+def unique_version(doc):
+    proposed = ROOT / path_for(doc["proof"])
+    for existing in proposed.parent.glob("*.json"):
+        if existing != proposed:
+            require(json.loads(existing.read_bytes())["version"] != doc["version"],
+                    "Another promotion already reserved this version")
+
+
 def check_receipt(policy, raw, path, api, *, base=None, proof=None):
     require(len(raw) <= 16384, "Oversized release record")
     doc = json.loads(raw)
@@ -67,6 +75,7 @@ def check_receipt(policy, raw, path, api, *, base=None, proof=None):
         require(encode(proof) == encode(doc["proof"]), "Current release proof changed")
     expected = dict(readiness(policy, doc["proof"]), run=number, attempt=attempt, base=revision)
     require(path == path_for(doc["proof"]) and encode(expected) == raw, "Release record differs from review")
+    unique_version(doc)
     endpoint = f"{PLATFORM}/actions/runs/{number}"
     run = api(endpoint)
     require(run["id"] == number and run["run_attempt"] == attempt and run["head_sha"] == revision
@@ -112,6 +121,7 @@ def require_promotion(policy, proof, api):
 
 def prepare_record(policy, proof, base, run, attempt, seen):
     record = readiness(policy, proof)
+    unique_version(record)
     title = "Verify {package} on {target_id} at {source_commit}".format(**proof)
     require(title not in seen and not (ROOT / path_for(proof)).exists(),
             "Release already prepared or dispatched. Inspect the original run.")
@@ -140,6 +150,37 @@ def verification_run(doc, api):
             "Missing exact verification artifact")
 
 
+def outcome_path(path, root):
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    return root / "evidence/release-outcomes" / (digest + ".json")
+
+
+def has_reviewed_outcome(path, root):
+    """A retained operator decision retires monitoring only for superseded policy."""
+    outcome = outcome_path(path, root)
+    if not outcome.is_file():
+        return False
+    data = json.loads(outcome.read_bytes())
+    kind = {"published": "actions/runs", "withdrawn": "pull"}.get(data["decision"])
+    require(not outcome.is_symlink() and data["promotionSha256"] == outcome.stem and kind
+            and re.fullmatch(r"https://github\.com/getpatched/platform/" + kind + "/[1-9][0-9]*", data["evidence"])
+            and isinstance(data["reason"], str) and data["reason"].strip(), "Invalid release outcome")
+    return True
+
+
+def check_policy_transition(policy, base):
+    for path in (ROOT / "promotions").glob("*/*/*.json"):
+        doc = json.loads(path.read_bytes())
+        source, target = doc["proof"]["package"], doc["proof"]["target_id"]
+        config = policy["packages"].get(source, {}).get("targets", {}).get(target, {})
+        enabled = policy["targets"].get(target, {}).get("repository", {}).get("enabled")
+        if enabled is not True or config.get("packageVersion") != doc["version"]:
+            require(has_reviewed_outcome(path, ROOT), "Resolve the previous promotion before replacing policy")
+            outcome = outcome_path(path, ROOT)
+            original = subprocess.check_output(["git", "show", f"{base}:{outcome.relative_to(ROOT)}"], cwd=ROOT)
+            require(original == outcome.read_bytes(), "Review release outcomes before changing policy")
+
+
 def current_promotions(checks, root):
     observed = {(c["source"], c["target"], c["version"]): c["listed"] for c in checks}
     seen = set()
@@ -152,6 +193,8 @@ def current_promotions(checks, root):
             require(key not in seen, "Ambiguous promotions for the same public version")
             seen.add(key)
             yield doc, observed[(*key, doc["version"])]
+        elif not has_reviewed_outcome(path, root):
+            yield doc, False
 
 
 def public_clients(checks, root=ROOT):
@@ -244,7 +287,10 @@ def check_pr(policy):
     require(SHA.fullmatch(base), "Missing PR base")
     changes = subprocess.check_output(["git", "diff", "--no-renames", "--name-status", "-z", base, "HEAD"],
                                       cwd=ROOT).decode().split("\0")[:-1]
-    path = check_change(list(zip(changes[::2], changes[1::2], strict=True)))
+    files = list(zip(changes[::2], changes[1::2], strict=True))
+    path = check_change(files)
+    if any(name == "packages.json" for _, name in files):
+        check_policy_transition(policy, base)
     if path is None:
         return
     require(os.environ["BASE_REF"] == "main", "Promotions require a main PR")

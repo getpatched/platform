@@ -44,6 +44,8 @@ class Requests(unittest.TestCase):
         self.addCleanup(environment.stop)
 
     def api(self, path):
+        if "/workflows/" in path:
+            return dict(total_count=0, workflow_runs=[])
         if "/branches/" in path:
             name = path.split("/branches/")[1].replace("%2F", "/")
             return dict(name=name, protected=self.protected, commit=dict(sha=TIP if name == "main" else SHA))
@@ -88,6 +90,23 @@ class Requests(unittest.TestCase):
         self.protected = False
         with self.assertRaises(ValueError):
             self.process()
+        dispatch.assert_not_called()
+
+    @patch("subprocess.run")
+    def test_aged_dispatch_is_never_retried_or_accepted_as_fresh(self, dispatch):
+        self.created -= timedelta(days=30)
+        self.request.update(operation="release")
+        title = f"Verify {SOURCE} on {TARGET} at {SHA}"
+        def api(path):
+            if "/workflows/" in path:
+                self.assertIn(self.created.date().isoformat(), path)
+                self.assertIn("..", path)
+                return dict(total_count=1, workflow_runs=[dict(id=111, display_title=title)])
+            return self.api(path)
+        args = (self.policy, SOURCE, TARGET, self.request, "main", TIP, NOW, set())
+        requests.process(*args, True, api)
+        with self.assertRaisesRegex(ValueError, "expired"):
+            requests.process(*args, False, api, recheck=True)
         dispatch.assert_not_called()
 
     @patch("subprocess.run")

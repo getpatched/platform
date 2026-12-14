@@ -151,6 +151,21 @@ class ReleaseMerge(unittest.TestCase):
                 verification_run(doc, api)
             obj[key] = old
 
+    def test_release_version_cannot_be_promoted_again_from_another_commit(self):
+        from release_merge import encode, path_for, prepare_record, unique_version
+        with TemporaryDirectory() as tmp, patch("release_merge.ROOT", Path(tmp)):
+            doc = prepare_record(self.policy, self.proof, "c"*40, 100, 1, set())
+            other = dict(self.proof, source_commit="d"*40)
+            path = Path(tmp) / path_for(other)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(encode(dict(doc, proof=other)))
+            unique_version(dict(doc, proof=other))
+            unique_version(dict(doc, version=doc["version"]+"2"))
+            with self.assertRaisesRegex(ValueError, "version"):
+                unique_version(doc)
+            with self.assertRaisesRegex(ValueError, "version"):
+                prepare_record(self.policy, self.proof, "c"*40, 101, 1, set())
+
     def test_preflight_covers_all_and_only_selected_vendor_binaries(self):
         from release_merge import vendor_check
         from unittest.mock import patch
@@ -291,7 +306,36 @@ class ReleaseMerge(unittest.TestCase):
             check = dict(source=self.row["source"], target=self.row["target"], version=doc["version"], listed=False)
             self.assertEqual(pending_promotions([check], root), [path_for(self.proof)])
             self.assertEqual(pending_promotions([dict(check, listed=True)], root), [])
-            self.assertEqual(pending_promotions([dict(check, version="next")], root), [])
+            newer = [dict(check, version="next", listed=True)]
+            self.assertEqual(pending_promotions(newer, root), [path_for(self.proof)])
+            self.assertEqual(pending_promotions([], root), [path_for(self.proof)])
+            import hashlib
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            outcome = root / "evidence/release-outcomes" / (digest + ".json")
+            outcome.parent.mkdir(parents=True)
+            decision = dict(promotionSha256=digest, decision="withdrawn", reason="Withdrawn by operator",
+                            evidence="https://github.com/getpatched/platform/pull/42")
+            outcome.write_bytes(encode(dict(decision, promotionSha256="a"*64)))
+            with self.assertRaises(ValueError):
+                pending_promotions(newer, root)
+            outcome.write_bytes(encode(decision))
+            self.assertEqual(pending_promotions(newer, root), [])
+            self.assertEqual(pending_promotions([check], root), [path_for(self.proof)])
+            from release_merge import check_policy_transition
+            config = self.policy["packages"][check["source"]]["targets"][check["target"]]
+            with patch("release_merge.ROOT", root), patch("release_merge.subprocess.check_output") as original:
+                check_policy_transition(self.policy, "a"*40)
+                original.assert_not_called()
+                with patch.dict(config, packageVersion="next"):
+                    original.return_value = b"different"
+                    with self.assertRaises(ValueError):
+                        check_policy_transition(self.policy, "a"*40)
+                    original.return_value = outcome.read_bytes()
+                    check_policy_transition(self.policy, "a"*40)
+                    self.assertIn("a"*40 + ":evidence/release-outcomes/" + digest + ".json", original.call_args.args[0])
+            outcome.write_bytes(encode(dict(decision, decision="published", reason="Signed APT verified",
+                                           evidence="https://github.com/getpatched/platform/actions/runs/99")))
+            self.assertEqual(pending_promotions(newer, root), [])
         self.assertFalse(availability_status(doc, now, now, None)[0])
         self.assertTrue(availability_status(doc, late, now, None)[0])
         sponsor = dict(doc, access=dict(policy="sponsor-first", sponsorDelayHours=168))

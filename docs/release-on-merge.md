@@ -79,7 +79,10 @@ git diff --cached
   independently rebuilds, checks identical hashes and installed tests, repeats the
   signed vendor comparison and compares the current proof including the promotion
   digest before registration. A manual staging request requires the same record.
-  Clear the single tag approval after processing.
+  Clear the single tag approval after processing. After confirming staging has
+  completed, retire the package request through a reviewed package PR. Keep
+  the Platform promotion permanently. It reserves that source, target and
+  version even if a later commit changes the recipe.
 - Follow the [snapshot and release procedure](operations-runbook.md).
   The public route publishes eligible immutable assets and signed APT indexes.
   Sponsor-first releases keep the same bytes private for at least 168 hours
@@ -121,6 +124,23 @@ Investigate an alert after two four-hour cycles from merge without the intended
 public listing or a confirmed early window, or one cycle after a recorded sponsor
 deadline without public indexes. These are monitoring thresholds only. They
 neither change the sponsor clock nor authorize retries or publication.
+
+Before removing, disabling or replacing a promoted version, review its final
+outcome in a separate evidence PR. Add
+`evidence/release-outcomes/<promotion-file-sha256>.json` with these fields.
+
+| Field | Required record |
+| --- | --- |
+| `promotionSha256` | SHA-256 of the unchanged promotion JSON |
+| `decision` | `published` after a successful signed public client check, or `withdrawn` after confirmed operator withdrawal |
+| `evidence` | Full Platform Actions run URL for publication, or merged Platform PR URL documenting withdrawal |
+| `reason` | Exact observed result and rationale, including any unresolved issue |
+
+Reviewers must inspect the linked evidence and confirm the exact identity.
+CI checks the fields and requires the same file on the base before a policy
+transition. The record only retires superseded monitoring. It cannot grant
+release eligibility, cancel an active job or remove a published version.
+An unresolved version stays visible to monitoring even if its policy disappears.
 
 Package CI must be at most 14 days old and all required artifacts unexpired.
 If evidence expires before merge, refresh through the normal reviewed path.

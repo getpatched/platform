@@ -47,10 +47,13 @@ def read_json(repo, commit, path, api):
     return record
 
 
-def history(now, api):
+def history(now, api, *, original=None):
     # Cover the full acceptance window, including a day of clock skew.
     since = (now - MAX_AGE - timedelta(days=1)).date().isoformat()
-    query = f"branch=main&event=workflow_dispatch&created=%3E%3D{since}&per_page=100"
+    window = "%3E%3D" + since
+    if original is not None:
+        window = f"{original.date()}..{(original + MAX_AGE + timedelta(days=1)).date()}"
+    query = f"branch=main&event=workflow_dispatch&created={window}&per_page=100"
     seen = set()
     ids = set()
     total = None
@@ -136,6 +139,9 @@ def process(policy, source, target, request, default, tip, now, seen, dispatch, 
     created = datetime.fromisoformat(api(run_path)["created_at"].replace("Z", "+00:00"))
     if now - created > MAX_AGE:
         if release:
+            if not recheck and title in history(now, api, original=created):
+                print(source, target, "previously dispatched. Retire the package request.", flush=True)
+                return
             raise ValueError("Undispatched release request expired. Review fresh package CI.")
         print(source, target, "expired request", request_id, flush=True)
         return
