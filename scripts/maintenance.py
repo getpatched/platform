@@ -18,12 +18,14 @@ def advisory_status(row, profile, records, current):
     source, base = row["source"], row["baseVersion"]
     leads, covered, uncertain = set(), set(), set()
     if profile["distribution"] == "Debian":
+        matched = False
         for cve, data in records[source].items():
             if not feeds.CVE.fullmatch(cve):
                 continue
             release = data.get("releases", {}).get(profile["codename"])
             if not release:
                 continue
+            matched = True
             fixed = release.get("fixed_version")
             if release["status"] == "resolved" and fixed:
                 if current and (fixed == "0" or compare(current, fixed) >= 0):
@@ -34,6 +36,8 @@ def advisory_status(row, profile, records, current):
                 leads.add(cve)
             else:
                 uncertain.add(cve)
+        if not matched:
+            raise ValueError("No matching Debian data")
     else:
         public = records.get((source, profile["advisoryEcosystem"]), [])
         extra = records.get((source, profile["packageEcosystem"]), []) if (
