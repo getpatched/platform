@@ -31,9 +31,12 @@ It cannot authorize a build, a verification retry, a retirement or a release.
   It cannot establish a public fix. No subscription or private QA is required.
   Missing records do not establish safety. This check cannot prove the
   applicability or completeness of a backport.
-- **Package CI** uses the latest completed push or schedule in the most
-  recent 100 runs for the exact branch and commit. Check the run ID in
-  the report. Previous successes on other revisions do not establish health.
+- **Package CI** checks the latest completed push for each recipe head
+  and the default branch. The default branch's scheduled drift matrix is
+  checked separately at its current commit. Inspect the affected jobs
+  before assigning a failure to any target. Each query covers the latest
+  100 matching runs. A schedule may be absent or have yet to run on a new
+  commit. That is recorded as unobserved and never counts as a build pass.
 
 When adding a source or a new upstream series, include the reviewed origin,
 a pattern capturing one stable version, `latest` and the applicable `series`

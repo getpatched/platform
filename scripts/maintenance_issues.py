@@ -110,6 +110,19 @@ def render(source, package, profiles, refs):
     if "error" in upstream:
         lines.append(GAPS[upstream["error"]])
         incomplete = True
+    default = package.get("defaultCI", {})
+    for event, label in (("schedule", "scheduled drift"), ("push", "push build")):
+        if event not in default:
+            continue
+        ci = default[event]
+        if ci["outcome"] == "unknown":
+            lines.append(f"Default branch {label} evidence unavailable. Check workflow access and coverage.")
+            incomplete = True
+        elif ci["outcome"] != "success" and not (event == "schedule" and ci["outcome"] == "unobserved"):
+            require(type(ci["run"]) is int and ci["run"] > 0 and SHA.fullmatch(default["commit"]))
+            url = f"https://github.com/getpatched/packaging-{source}/actions/runs/{ci['run']}"
+            lines.append(f"Default branch [{label} run]({url}) at {default['commit'][:10]} did not pass. "
+                         "Inspect failed jobs to identify affected targets.")
     for target in package.get("missing", []):
         require(target in profiles)
         lines.append(f"Missing target {target}. Verify maintained branch selection and any reviewed retirement.")

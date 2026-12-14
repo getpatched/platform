@@ -169,6 +169,21 @@ def assess(row, profile, archive, records, held):
     return result
 
 
+def default_checks(source, branch, active):
+    """Drift matrices run on the default branch, even for recipes on other branches."""
+    commit = next((r["commit"] for r in active if r["source"] == source and r["branch"] == branch), None)
+    events = ["schedule"]
+    if not commit:
+        commit = read("default branch " + source, lambda: feeds.default_head(source, branch))
+        events.append("push")
+    row = dict(source=source, branch=branch, commit=commit)
+    result = dict(branch=branch, commit=commit)
+    for event in events:
+        run = read(event + " " + source, lambda: feeds.checks(row, event)) if commit else None
+        result[event] = run or {"outcome": "unknown", "run": None}
+    return result
+
+
 def collect():
     policy = json.loads((ROOT / "packages.json").read_bytes())
     refs = json.loads((ROOT / "maintenance-upstreams.json").read_bytes())
@@ -180,6 +195,8 @@ def collect():
     profiles = policy["targets"]
     held = holds()
     packages = {s: {"targets": [], "upstream": watch(s, refs)} for s in sorted({r["source"] for r in active})}
+    for source, package in packages.items():
+        package["defaultCI"] = default_checks(source, public[source].split()[1], active)
     for source in missing:
         packages[source] = {"targets": [], "upstream": {"error": "inventory"}}
     present = {(r["source"], r["target"]) for r in rows}

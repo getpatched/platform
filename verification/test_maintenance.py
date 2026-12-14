@@ -114,3 +114,27 @@ class ReportStatus(unittest.TestCase):
         result = render("broken", {"upstream": {"error": "inventory"}, "targets": []}, {}, {})
         self.assertTrue(result["incomplete"])
         self.assertIn("Investigation needed", result["text"])
+
+
+    def test_scheduled_drift_success_does_not_clear_a_failed_package_build(self):
+        from unittest.mock import patch
+        from maintenance_feeds import checks
+        row = dict(source="sample", branch="main", commit="a" * 40)
+        common = dict(head_branch="main", head_sha=row["commit"], status="completed",
+                      head_repository={"full_name": "getpatched/packaging-sample"})
+        runs = [dict(common, id=22, event="schedule", conclusion="success"),
+                dict(common, id=21, event="push", conclusion="failure")]
+        with patch("maintenance_feeds.github", return_value={"workflow_runs": runs}):
+            self.assertEqual({"run": 21, "outcome": "failure"}, checks(row))
+            self.assertEqual({"run": 22, "outcome": "success"}, checks(row, "schedule"))
+
+    def test_default_branch_drift_failure_is_a_source_signal(self):
+        default_ci = dict(commit="a" * 40, schedule=dict(run=81, outcome="failure"),
+                          push=dict(run=80, outcome="success"))
+        package = {"upstream": {}, "targets": [], "defaultCI": default_ci}
+        result = render("sample", package, {}, {})
+        self.assertTrue(result["active"])
+        self.assertIn("scheduled drift", result["text"])
+        self.assertIn("/actions/runs/81", result["text"])
+        default_ci["schedule"] = dict(run=None, outcome="unobserved")
+        self.assertFalse(render("sample", package, {}, {})["active"])

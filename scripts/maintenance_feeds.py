@@ -7,7 +7,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from recipe_directory import ROOT, check_source_version
 from recipe_handoff import github
@@ -77,18 +77,25 @@ def archive(profile, names):
     return {"indexes": indexes, "versions": versions}
 
 
-def checks(row):
-    """Use only the latest relevant push or scheduled result for this recipe SHA."""
+def checks(row, event="push"):
+    """A scheduled drift run and a push build are independent observations."""
     repo = "getpatched/packaging-" + row["source"]
-    query = urlencode(dict(branch=row["branch"], head_sha=row["commit"], per_page=100))
+    query = urlencode(dict(branch=row["branch"], head_sha=row["commit"], event=event, per_page=100))
     path = f"repos/{repo}/actions/workflows/package-ci.yml/runs?{query}"
     for run in github(path)["workflow_runs"]:
-        if (run["event"] not in ("push", "schedule") or run["head_sha"] != row["commit"]
+        if (run["event"] != event or run["head_sha"] != row["commit"]
                 or run["head_branch"] != row["branch"] or run["head_repository"]["full_name"] != repo):
             continue
         if run["status"] == "completed":
             return {"run": int(run["id"]), "outcome": run["conclusion"]}
-    return {"run": None, "outcome": "unknown"}
+    return {"run": None, "outcome": "unobserved" if event == "schedule" else "unknown"}
+
+
+def default_head(source, branch):
+    sha = github(f"repos/getpatched/packaging-{source}/commits/{quote(branch, safe='')}")["sha"]
+    if not SHA.fullmatch(sha):
+        raise ValueError("Invalid default branch revision")
+    return sha
 
 
 def ubuntu_records(path, names):
