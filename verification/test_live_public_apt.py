@@ -148,11 +148,12 @@ class LivePublicAptMetadata(unittest.TestCase):
         for suite in ("bookworm", "trixie"):
             target_id = f"debian-{suite}-amd64"
             with self.subTest(target=target_id):
+                for source in ("poppler", "tiff"):
+                    target = LIVE_APT.live_target_policy(policy, source, target_id)
+                    self.assertEqual((target["suite"], target["architecture"]), (suite, "amd64"))
+                policy["targets"][target_id]["repository"]["enabled"] = False
                 with self.assertRaisesRegex(ValueError, "immediate public"):
                     LIVE_APT.live_target_policy(policy, "poppler", target_id)
-                policy["targets"][target_id]["repository"]["enabled"] = True
-                target = LIVE_APT.live_target_policy(policy, "poppler", target_id)
-                self.assertEqual((target["suite"], target["architecture"]), (suite, "amd64"))
 
     def test_live_vendor_cli_keeps_the_ubuntu_alias(self):
         for flag in ("--live-vendor-sources", "--live-ubuntu-sources"):

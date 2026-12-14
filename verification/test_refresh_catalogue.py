@@ -2,13 +2,43 @@ import json
 from pathlib import Path
 import sys
 import unittest
+import tempfile
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from refresh_catalogue import listed, validate
+import refresh_catalogue as refresh
 
 
 class PublicAvailability(unittest.TestCase):
+    def test_only_never_initialized_debian_can_request_pending_checks(self):
+        policy = json.loads((ROOT / "packages.json").read_text())
+        target = "debian-bookworm-amd64"
+        policy["targets"] = {target: policy["targets"][target]}
+        policy["targets"][target]["repository"]["enabled"] = True
+        body = {"error": "repository snapshot is not available"}
+
+        def fetch(url, dest, **kwargs):
+            dest.write_text(json.dumps(body))
+            return status
+
+        with patch.object(refresh.apt, "fetch", fetch), patch.object(refresh.apt, "run"), \
+                patch.object(refresh.apt, "archive_key_fingerprint"), \
+                patch.object(refresh.apt, "verify_release_metadata", side_effect=ValueError("signature")) as verify:
+            status = "503"
+            with tempfile.TemporaryDirectory() as tmp:
+                checks = refresh.availability(policy, Path(tmp))
+            self.assertEqual({c["source"] for c in checks}, {"poppler", "tiff"})
+            self.assertTrue(all(c["listed"] is None and c["inRelease"] is None for c in checks))
+            verify.assert_not_called()
+            status = "200"
+            with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "signature"):
+                refresh.availability(policy, Path(tmp))
+            for status, body in [("404", body), ("503", {"error": "outage"})]:
+                with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "InRelease"):
+                    refresh.availability(policy, Path(tmp))
+
     def test_exact_indexes_or_fail_closed(self):
         target = dict(packageVersion="1+getpatched1", binaryPackages=["one", "two"])
         binary = "main/binary-amd64/Packages.xz"

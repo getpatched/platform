@@ -4113,7 +4113,27 @@ test("only the public directory workflow updates website data and cannot sign or
       assert.equal((await post(bad)).status, 401);
     }
     assert.equal((await post({}, { rows: [], checks })).status, 400);
+    const pending = checks.map(c => c.target === "debian-bookworm-amd64" ? { ...c, listed: null, inRelease: null } : c);
+    const first = pending.find(c => c.listed === null);
+    assert.ok(first);
+    for (const bad of [pending.map(c => c === first ? { ...c, listed: false } : c),
+      pending.map(c => c.target === target ? { ...c, listed: null, inRelease: null } : c)]) {
+      assert.equal((await post({}, { rows, checks: bad })).status, 400);
+    }
+    const initial = { run_id: "40209999999" };
+    assert.equal((await post(initial, { rows, checks: pending })).status, 200);
+    const provisional = await (await get("catalogue.json")).json();
+    assert.equal(xml(provisional).publicIndex.listed, true);
+    assert.equal(provisional.packages.find(p => p.source === "tiff").targets[first.target].publicIndex, undefined);
+    for (const kind of ["current", "history"]) {
+      const pointer = "repository-" + kind + "/public/bookworm/amd64.json";
+      env.RELEASES.entries.set(pointer, { value: { id: "exists" }, etag: "active" });
+      assert.equal((await post({}, { rows, checks: pending })).status, 409);
+      assert.equal((await get("recipes.json")).headers.get("x-getpatched-directory-run"), null);
+      env.RELEASES.entries.delete(pointer);
+    }
     assert.equal((await post()).status, 200);
+    assert.equal((await post({ run_attempt: 2 }, { rows, checks: pending })).status, 409);
     assert.equal((await post()).status, 409);
     assert.equal((await post({ run_attempt: 2 }, { rows: rows.slice(1), checks })).status, 409);
     assert.deepEqual([...env.RELEASES.entries.keys()], ["website/recipe-directory-v1.json"]);
@@ -4234,10 +4254,12 @@ test("community evidence requires the exact active release and never returns pri
   assert.equal((await get("api/public-releases")).status, 503);
   assert.equal((await get("api/community-evidence")).status, 503);
   const updated = new Date().toISOString();
-  function directory(listed, hash = "a".repeat(64), sources = null) {
+  function directory(listed, hash = "a".repeat(64), sources = null, pendingDebian = false) {
     const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
       .filter(([id]) => config.targets[id].repository.enabled)
-      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed: listed && (!sources || sources.includes(source)), inRelease:hash})));
+      .map(([id,t]) => pendingDebian && id.startsWith("debian-")
+        ? {source, target:id, version:t.packageVersion, listed:null, inRelease:null}
+        : {source, target:id, version:t.packageVersion, listed: listed && (!sources || sources.includes(source)), inRelease:hash}));
     const checksum = createHash("sha256").update(JSON.stringify([10,1,updated,rows,checks,policy])).digest("hex");
     bucket.entries.set("website/recipe-directory-v1.json", { value: { run:10, attempt:1, updated, rows, checks, policy, checksum } });
   }
@@ -4291,10 +4313,13 @@ test("community evidence requires the exact active release and never returns pri
   directory(true, indexHash, ["libxml2"]);
   const publishedAt = new Date(start - 1000).toISOString();
   bucket.entries.get("release-state/pilot.json").value = { ...published, public_published_at: publishedAt };
-  assert.deepEqual(await (await get("api/public-releases")).json(), { releases: [{
+  const expectedPublic = { releases: [{
     source: "libxml2", target, version, publishedAt, distribution: "Ubuntu", releaseVersion: "20.04",
     architecture: "amd64", cves: config.packages.libxml2.targets[target].targetCves,
-  }] });
+  }] };
+  assert.deepEqual(await (await get("api/public-releases")).json(), expectedPublic);
+  directory(true, indexHash, ["libxml2"], true);
+  assert.deepEqual(await (await get("api/public-releases")).json(), expectedPublic);
   // The snapshot is oldest first. Both builds share the same directory refresh time.
   const archive = config.packages.libarchive.targets[target];
   const assets = archive.binaryPackages.map(name => ({

@@ -4,7 +4,28 @@ First run `python3 -B scripts/verification_status.py --check` and read the [inde
 
 Before retrying a package verification, [check the hold register and retry criteria](verification-status.md#retry-decision). A held revision stops before the expensive build. Do not rerun an older workflow to bypass the decision.
 
-## Current state — 11 December 2026
+## First public snapshot on Debian amd64
+
+Bookworm and Trixie accept reviewed public release requests for Poppler and
+TIFF. Focal TIFF also has a verified candidate. Enabling a suite does not
+publish packages. Use [release on merge](release-on-merge.md) separately for
+each target. Keep the existing sponsor checks for Brotli and c-ares.
+
+After deploying a policy change, run the **Refresh public recipe directory**
+workflow on main. Before a Debian suite has its first public snapshot, only
+the gateway's specific missing-snapshot response can request an unknown
+observation (both `listed` and `inRelease` are null). The Worker rejects it
+when a current pointer, snapshot history or previous signed observation
+exists. Never substitute an empty index or interpret this as a signed result.
+Ubuntu always requires signed indexes.
+
+After activation, confirm the automatic refresh succeeded. Check the signed
+binary and source listings and run the live public APT client with vendor
+sources for each new target. If refresh fails, inspect the protected snapshot
+inventory, the deployed policy and the gateway response before retrying.
+Do not delete history, replace tag approvals or disable signature checks.
+
+## Historical state — 11 December 2026
 
 The production public Focal amd64 APT channel is live. A read-only check at approximately 07:40 UTC confirmed `repo.getpatched.dev/dists/focal/InRelease` has a valid signature from fingerprint `B991ED931616E1DDA7CFA9CBA319D07C93A4EDCD`, matching the independently pinned site value. The signed `Packages.xz` and `Sources.xz` hashes and sizes matched their downloaded bytes. The signed index contains three source releases (libarchive, libgit2, Poppler); the public Focal `libgit2-28` package URL returned HTTP 200. Anonymous access to `early.getpatched.dev/dists/focal/InRelease` returned HTTP 401. Earlier clean Ubuntu Focal client evidence installed and retrieved source for production Poppler; this 07:40 integrity check did not repeat installation. Sponsor-authenticated installation and post-168-hour promotion remain unverified. See [EVIDENCE.md](../EVIDENCE.md) and the [domain plan](getpatched-dns-cutover-plan.md).
 
