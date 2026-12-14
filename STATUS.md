@@ -1,5 +1,29 @@
 # GetPatched implementation status
 
+## Public releases after delegated signing · 14 December 2026 UTC
+
+The [live catalogue](https://getpatched.dev/releases) and [directory refresh](https://github.com/getpatched/platform/actions/runs/49342025505)
+showed **8 releases, 0 sponsor-only and 8 public** across 31 records.
+The other 23 records comprised 4 awaiting publication, 8 awaiting verification,
+1 blocked verification, 5 unmodified baselines and 5 historical records.
+The earlier checkpoints below describe the queue before these releases.
+
+[Release evidence](EVIDENCE.md#three-public-releases--14-december-2026-utc)
+covers Focal TIFF and the first Bookworm and Trixie Poppler snapshots.
+All three passed signed-index checks, installation and source retrieval.
+The operator authorized this sequence and approved the TIFF tag. The
+[delegated policy](docs/package-tag-signing.md#delegated-release-policy)
+handled both Poppler tags without further personal prompts. Independent
+review and CI still apply to every promotion. All three approvals were
+cleared after staging.
+
+| Remaining targets | Decision |
+| --- | --- |
+| TIFF on Debian Bookworm and Trixie | Hold both pending resolution of the [scanner discrepancy](https://github.com/getpatched/packaging-tiff/blob/bf123f5f6345150bb83396f1455bc4bd4dae3718/README.md#L43) for the exact candidates. The signer blocks both suites. |
+| Brotli and c-ares on Focal | Recheck [Worker access to immutable-release settings](docs/operations-runbook.md#current-verified-state) before registration. Confirm authenticated sponsor installation and preserve the 168-hour minimum before public promotion. |
+| [Eight Debian targets](docs/debian-verification.md) | Require target-specific installed verification and independent validation. Package CI alone is insufficient. |
+| Focal libpng | Follow the [existing hold](docs/verification-status.md#retry-decision). Reopen only on material new evidence. Ubuntu Pro access is outside the release criteria. |
+
 ## Debian verification queue · 14 December 2026 UTC
 
 [Directory refresh 49282107291](https://github.com/getpatched/platform/actions/runs/49282107291)

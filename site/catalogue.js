@@ -232,6 +232,62 @@ function inventory() {
   return result;
 }
 
+let installPackages = [];
+function installPanel(build) {
+  if (!build || build.architecture !== "amd64") return "";
+  const options = installPackages.filter(([suite, name, version, path, sha]) =>
+    build.target === "ubuntu-" + suite + "-amd64" && version === build.version &&
+    /^[a-z0-9][a-z0-9.+-]+$/.test(name) && /^[a-z0-9][a-z0-9.+-]+$/.test(build.source) &&
+    /^[0-9][a-zA-Z0-9.+~-]*$/.test(version) && /^[a-f0-9]{64}$/.test(sha) &&
+    path === `pool/main/${build.source[0]}/${build.source}/${name}_${version}_amd64.deb`);
+  if (!options.length) return "";
+  options.sort((a,b) => Number(b[1] === "libarchive13") - Number(a[1] === "libarchive13"));
+  return `<details class="installer"><summary>Install</summary>
+    <label>Binary <select data-binary>${options.map(p => `<option value="${installPackages.indexOf(p)}">${p[1]}</option>`).join("")}</select></label>
+    <label>Method <select data-method><option>Docker</option><option>Shell</option><option>APT</option></select></label>
+    <pre tabindex="0"></pre><button type="button" data-copy>Copy</button>
+    <p></p><small>Check version-locked dependencies. For example, libarchive-tools requires matching libarchive13. Use signed APT for coupled packages. Restore the original image to roll back.</small>
+    <a href="https://github.com/getpatched/examples/pull/1">Two-line example ↗</a>
+    <a href="https://github.com/getpatched/platform/blob/main/docs/public-apt.md">APT setup ↗</a></details>`;
+}
+
+function instructions([, name, version, path, sha], method) {
+  const url = "https://repo.getpatched.dev/" + path;
+  const file = "/tmp/" + path.split("/").pop();
+  if (method === "APT") return [`apt-get update && apt-get install --only-upgrade ${name}:amd64=${version}`,
+    "Run as root after configuring signed GetPatched APT. Only upgrades an installed package."];
+  if (method === "Shell") return [`(set -eu; d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT; cd "$d"
+curl -fsSL --proto '=https' '${url}' -o package.deb && echo '${sha}  package.deb' | sha256sum -c - &&
+apt-get update && apt-get install ./package.deb)`, "Run together as root with curl and sha256sum."];
+  return [`ADD --checksum=sha256:${sha} ${url} ${file}
+RUN apt-get update && apt-get install -y ${file}`, "Requires BuildKit. In an existing install list, replace the package name with the local path instead of adding another RUN."];
+}
+
+function updateInstall(panel) {
+  const entry = installPackages[panel.querySelector("[data-binary]").value];
+  const [code, hint] = instructions(entry, panel.querySelector("[data-method]").value);
+  panel.querySelector("pre").textContent = code;
+  panel.querySelector("p").textContent = hint;
+  panel.querySelector("[data-copy]").textContent = "Copy";
+}
+rows.addEventListener("toggle", e => {
+  if (e.target.matches(".installer") && e.target.open) updateInstall(e.target);
+}, true);
+rows.addEventListener("change", e => {
+  const panel = e.target.closest(".installer");
+  if (panel) updateInstall(panel);
+});
+rows.addEventListener("click", async e => {
+  if (!e.target.matches("[data-copy]")) return;
+  const code = e.target.closest(".installer").querySelector("pre");
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    e.target.textContent = "Copied";
+  } catch {
+    e.target.textContent = "Select text to copy";
+  }
+});
+
 function renderRow(item) {
   const { source, version, profile, label, build, group, state } = item;
   const key = encodeURIComponent(JSON.stringify([source, item.targetId ?? item.target, version, state]));
@@ -242,7 +298,7 @@ function renderRow(item) {
     "/releases/tag/getpatched/" + encodeURIComponent(build.target) + "/" + encodeURIComponent(version) : "";
   const caption = build ? timestamp(build.publishedAt) : item.until ? "Eligible " + timestamp(item.until)
     : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
-  const evidence = item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item);
+  const evidence = installPanel(build) + (item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item));
   const title = [source, displayedVersion, distro, profile?.architecture, label].filter(Boolean).join(" ");
   return `<tr id="record-${key}" data-source="${escapeHtml(source)}"${state ? ` data-state="${escapeHtml(state)}"` : ""}>
     <th scope="row">${escapeHtml(source)}<code>${escapeHtml(displayedVersion || "No selected target")}</code></th>
@@ -349,10 +405,11 @@ function refreshAvailability() {
 
 async function loadCatalogue() {
   const { optional, publicRecords, sponsorRecords, onExpiry } = releaseInventory;
-  const [catalogue, recipes, snapshot, published, evidence] = await Promise.all([
+  const [catalogue, recipes, snapshot, published, evidence, pins] = await Promise.all([
     optional("/catalogue.json"), optional("/recipes.json"), optional("/verification-status.json"),
-    optional("/api/public-releases"), optional("/api/community-evidence"),
+    optional("/api/public-releases"), optional("/api/community-evidence"), optional("/install-packages.json"),
   ]);
+  installPackages = Array.isArray(pins) ? pins.filter(p => Array.isArray(p) && p.length === 5 && p.every(v => typeof v === "string")) : [];
   publicBuilds = publicRecords(published);
   sponsorBuilds = sponsorRecords(evidence, catalogue, publicBuilds);
   document.querySelector("#public-error").hidden = !!publicBuilds;

@@ -1,5 +1,79 @@
 # GetPatched evidence index
 
+## Three public releases · 14 December 2026 UTC
+
+All three amd64 targets used immediate public access. Each protected
+staging rebuild matched the candidate, registered the binaries and published
+three source files and two provenance documents. The client jobs verified
+the immutable assets, signed indexes and provenance with live vendor
+sources. The [combined run](https://github.com/getpatched/platform/actions/runs/49342025505)
+checked the three targets together. The entries below identify the successful
+client job's own attempt even where another target needed a retry.
+
+The operator approved Focal TIFF. [Delegated approval](docs/package-tag-signing.md#delegated-release-policy)
+handled each Poppler signing deployment and exact tag record. Every
+promotion received independent review with no actionable findings.
+The release agent verified the tag, head, base and required CI before each
+merge and cleared the exact approval after staging. No sponsor window
+applied. Previous release observations below remain historical.
+
+Before proceeding to Debian, a separate clean client using the pinned Focal
+image installed both TIFF packages from public APT at default priority.
+It converted a two-pixel PPM to TIFF, recompressed it with LZW and decoded
+the result. Pixel comparison passed with only compression and strip
+metadata differences.
+
+### TIFF on Ubuntu Focal amd64
+
+[4.1.0+git191117-2ubuntu0.20.04.14+getpatched2](https://github.com/getpatched/packaging-tiff/releases/tag/getpatched/ubuntu-focal-amd64/4.1.0+git191117-2ubuntu0.20.04.14+getpatched2) · [corresponding source and provenance](https://github.com/getpatched/packaging-tiff/releases/tag/getpatched-source/ubuntu-focal-amd64/4.1.0+git191117-2ubuntu0.20.04.14+getpatched2)
+
+- [Request #49](https://github.com/getpatched/packaging-tiff/pull/49) at `8e2c47e4ca811999553fb3ebb9082850520a4808` references the [package build](https://github.com/getpatched/packaging-tiff/actions/runs/49069989797/attempts/1) of `274ab555ed19a9afe95bc93c30067a1b1e02c0f1`.
+- [Signing](https://github.com/getpatched/platform/actions/runs/49298459990) produced `fabd72099f2a44b712643a23c1f9d4ed06f16ec3`. [Preflight](https://github.com/getpatched/platform/actions/runs/49302844034) checked 2 vendor comparisons. [Promotion #418](https://github.com/getpatched/platform/pull/418) passed independent review and required CI at `6d30135dbbc894f160c8d3d49e03e4e6362b7719`. [Merge](https://github.com/getpatched/platform/commit/95bfc13c813323c3cd2f39f37e924b97a79c7faf) authorized this target alone.
+- [Verification](https://github.com/getpatched/platform/actions/runs/49303898703) → [staging](https://github.com/getpatched/platform/actions/runs/49305762239) → [signed snapshot](https://github.com/getpatched/platform/actions/runs/49307762782) → [automatic directory refresh](https://github.com/getpatched/platform/actions/runs/49309477737) → [clean public client](https://github.com/getpatched/platform/actions/runs/49309563553/attempts/2). All 2 binaries installed at the exact version and source retrieval passed. [Retirement #50](https://github.com/getpatched/packaging-tiff/pull/50) removed the processed request.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Promotion file | `aaeec7820b52a3284e68e1f77c3596551ffd4fa8aec97a1613744ffdb264618e` |
+| Source archive from verification | `374fc0504581ed3a47cbce169b2912251d125765e324fe6c243406c4bcb12751` |
+| Verification archive | `d971d9f2800f0fccb2f8d7180673bcd0801a76bdaefa1272296844f25be5b3ff` |
+| Staging vendor comparison archive | `734852213dcfd36d87b7a5e9a8fc649c3e9b6850d711f6ee28a57cdee33811af` |
+| Client archive | `da2199783f0e173966496e20465e6d268a27bb2a6dbeff37494e331c610f9d5a` |
+| Public InRelease | `2084fc4e1ad3c298085f0f1575d481e3c9c56982d461dc593c948cb59ce1cd12` |
+
+### Poppler on Debian Bookworm amd64
+
+[22.12.0-2+deb12u3+getpatched1](https://github.com/getpatched/packaging-poppler/releases/tag/getpatched/debian-bookworm-amd64/22.12.0-2+deb12u3+getpatched1) · [corresponding source and provenance](https://github.com/getpatched/packaging-poppler/releases/tag/getpatched-source/debian-bookworm-amd64/22.12.0-2+deb12u3+getpatched1)
+
+- [Request #42](https://github.com/getpatched/packaging-poppler/pull/42) at `ee9e1c81c0417f1469975a2fbe3386176a13e4cc` references the [package build](https://github.com/getpatched/packaging-poppler/actions/runs/49102806770/attempts/1) of `c1f5b0d11c1a4f0081c3e81ffbf09dcb9b4c4956`.
+- [Signing](https://github.com/getpatched/platform/actions/runs/49310786295) produced `a609372520636fadfc53e043c37bfc0543e1c1f6`. [Preflight](https://github.com/getpatched/platform/actions/runs/49311292844) checked 14 vendor comparisons. [Promotion #419](https://github.com/getpatched/platform/pull/419) passed independent review and required CI at `4c2af6601c60769c8727ee8e0c0283a44cf36f51`. [Merge](https://github.com/getpatched/platform/commit/88b5bc4224fc95cfd64e5af387348dfbbd08c128) authorized this target alone.
+- [Verification](https://github.com/getpatched/platform/actions/runs/49312294676) → [staging](https://github.com/getpatched/platform/actions/runs/49315670350) → [signed snapshot](https://github.com/getpatched/platform/actions/runs/49320622973) → [automatic directory refresh](https://github.com/getpatched/platform/actions/runs/49322444981) → [clean public client](https://github.com/getpatched/platform/actions/runs/49322593713/attempts/1). All 14 binaries installed at the exact version and source retrieval passed. [Retirement #44](https://github.com/getpatched/packaging-poppler/pull/44) removed the processed request.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Promotion file | `b182e8a6df71c714161b55333d687b5bd5313fe2b3395c6f8af317ef5d378fe5` |
+| Source archive from verification | `dfd9981663a19eb0a1777f8ff2bac18136fd0d61fb4dab950ee03c45a3fadab9` |
+| Verification archive | `7e2b9171c98a4d9df992432c55068bb9fcea17f123bf7807a0f41488f1e6df9d` |
+| Staging vendor comparison archive | `729bfbe991185162061ec0ada607f4ad0f5757919fd97c151bb1d4818a5cb07d` |
+| Client archive | `eda77401482189562549f22110f955ef6eb8d3f0b2538dca7bcb4b075fe3b2ad` |
+| Public InRelease | `867ef1ffbe08c30f9feaf4d153414212d185ede4d9cb7a48b7b400bad31f904c` |
+
+### Poppler on Debian Trixie amd64
+
+[25.03.0-5+deb13u4+getpatched1](https://github.com/getpatched/packaging-poppler/releases/tag/getpatched/debian-trixie-amd64/25.03.0-5+deb13u4+getpatched1) · [corresponding source and provenance](https://github.com/getpatched/packaging-poppler/releases/tag/getpatched-source/debian-trixie-amd64/25.03.0-5+deb13u4+getpatched1)
+
+- [Request #43](https://github.com/getpatched/packaging-poppler/pull/43) at `08e33a6b4753344a00985627aecada3c9afeba6f` references the [package build](https://github.com/getpatched/packaging-poppler/actions/runs/49102785164/attempts/1) of `d8f758d90cc4359c961eb1d515b09991d80f64ec`.
+- [Signing](https://github.com/getpatched/platform/actions/runs/49327567290) produced `1075f3fcec8f4798cb9c2fb9c911401302283cd6`. [Preflight](https://github.com/getpatched/platform/actions/runs/49328043475) checked 14 vendor comparisons. [Promotion #421](https://github.com/getpatched/platform/pull/421) passed independent review and required CI at `28c6382d35296bd5707ad52aae73f7793fda3242`. [Merge](https://github.com/getpatched/platform/commit/f0c3e4ee1fdc374728902bae8a739593036461f2) authorized this target alone.
+- [Verification](https://github.com/getpatched/platform/actions/runs/49328901978) → [staging](https://github.com/getpatched/platform/actions/runs/49334809641) → [signed snapshot](https://github.com/getpatched/platform/actions/runs/49340279887) → [automatic directory refresh](https://github.com/getpatched/platform/actions/runs/49341977154) → [clean public client](https://github.com/getpatched/platform/actions/runs/49342025505/attempts/1). All 14 binaries installed at the exact version and source retrieval passed. [Retirement #45](https://github.com/getpatched/packaging-poppler/pull/45) removed the processed request.
+
+| Evidence | SHA-256 |
+| --- | --- |
+| Promotion file | `0428af012d9a0fd9e653e2fd8aff79f4915ac9dc9c269e231c7accbf1f171e30` |
+| Source archive from verification | `cc84f8b9c91551e8290b79dbdfadb2c338339dae36352bea58915328a059a826` |
+| Verification archive | `fec058507a41772872c738a5567c4c554d663f83d36f05aa7c736e3b12b400a4` |
+| Staging vendor comparison archive | `a598be661b8708399ff1879a47458a8ec9d9c533f76003260633253e3daeddb3` |
+| Client archive | `0a0755023a076779cf4fcd00cb68b22aad685d2c9b2b66f2a91ec2e405e35bc3` |
+| Public InRelease | `b122630bf2c51650a3ffd9ca9a46f2393034fe9698e56a566117addec4770529` |
+
 ## Package verification update · 13 December 2026 UTC
 
 The [independent execution records](evidence/independent-verification.json) retain the reviewed Platform revisions, runner and policy hashes, paired image IDs and report digests. The [standard](docs/independent-verification.md) explains the trust boundary and read-only replay. Focal libpng records an inconclusive original and no candidate security or scanner confirmation. No security workflow was rerun for this audit.
