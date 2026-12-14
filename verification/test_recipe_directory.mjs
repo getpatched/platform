@@ -38,6 +38,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
     html: () => element("#package-rows").innerHTML,
     overview: () => element("#verification-overview").textContent,
     count: name => element(name + "-count").textContent,
+    disabled: name => filters.find(button => button.dataset.filter === name).disabled,
     unavailable: name => !element("#" + name + "-error").hidden,
     partial: () => !element("#recipe-error").hidden,
   };
@@ -80,6 +81,9 @@ test("a same-version patch change cannot inherit release evidence", async () => 
 test("a directory outage keeps verified downloads visible and warns about missing data", async () => {
   const ui = await boot(null);
   assert.equal(ui.partial(), true);
+  assert.ok(ui.disabled("archive"));
+  assert.equal(ui.count("archive"), "—");
+  ui.select("archive");
   assert.match(ui.html(), /Published in the public signed APT repository/);
 });
 

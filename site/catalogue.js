@@ -8,6 +8,7 @@ let publicBuilds;
 let sponsorBuilds;
 let activeFilter = "all";
 let ready = false;
+let recipesLoaded = false;
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -262,7 +263,8 @@ function render() {
   rows.innerHTML = filtered.map(renderRow).join("");
   document.querySelectorAll(".filter-button").forEach(button => {
     const filter = button.dataset.filter;
-    button.disabled = (filter === "public" && !publicBuilds) || (filter === "sponsor" && !sponsorBuilds);
+    button.disabled = (filter === "public" && !publicBuilds) || (filter === "sponsor" && !sponsorBuilds) ||
+      (filter === "archive" && !recipesLoaded) || (filter === "recipe" && !packages.length);
     button.querySelector("span").textContent = button.disabled ? "—" : String(selected(filter).length);
   });
   rows.closest("table").hidden = filtered.length === 0;
@@ -330,6 +332,7 @@ async function loadCatalogue() {
       return { ...item, ...targetPolicy, review: undefined, targetId, targetName: target.displayName, profile: target };
     }));
     addRecipes(recipes, catalogue, snapshot);
+    recipesLoaded = true;
   } catch {
     document.querySelector("#recipe-error").hidden = false;
     if (!packages.length) sponsorBuilds = undefined;
