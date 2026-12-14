@@ -9,7 +9,10 @@ function showStats(builds) {
   const distributions = new Set(builds.map(build => build.distribution));
   const versions = new Set(builds.map(build => build.distribution + "/" + build.releaseVersion));
   document.querySelector("#builds").textContent = builds.length;
-  document.querySelector("#cves").textContent = new Set(builds.flatMap(build => build.cves)).size;
+  document.querySelector("#cves").textContent = new Set(builds.flatMap(build => build.cves ?? [])).size;
+  if (builds.some(build => build.cves === null)) {
+    document.querySelector("#cve-label").textContent = "CVEs in current builds";
+  }
   document.querySelector("#distros").textContent = versions.size;
   if (distributions.size === 1) document.querySelector("#scope").textContent = builds[0].distribution + " releases";
   document.querySelector(".stats").hidden = false;
@@ -42,7 +45,7 @@ function renderTable(builds) {
     const name = document.createElement("th");
     name.scope = "row";
     name.textContent = source;
-    if (!recent) {
+    if (!recent || cves === null) {
       const code = document.createElement("code");
       code.textContent = version;
       name.append(code);
@@ -51,7 +54,7 @@ function renderTable(builds) {
     const distro = distribution + " " + releaseVersion;
     row.insertCell().textContent = distro;
     row.insertCell().textContent = architecture;
-    row.insertCell().textContent = cves.length + (cves.length === 1 ? " CVE" : " CVEs");
+    row.insertCell().textContent = cves === null ? "See release" : cves.length + (cves.length === 1 ? " CVE" : " CVEs");
     const link = document.createElement("a");
     link.href = "https://github.com/getpatched/packaging-" + encodeURIComponent(source) +
       "/releases/tag/getpatched/" + encodeURIComponent(target) + "/" + encodeURIComponent(version);

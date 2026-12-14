@@ -239,6 +239,12 @@ test("recent builds are capped, totals cover all builds, CVEs and releases are d
   const archive = await releaseList(builds, false);
   assert.equal(archive.rows.length, 4);
   assert.match(archive.rows[0].children[0].children[0].textContent, /7 Dec 2026 04:05 UTC/);
+  builds[2].cves = null;
+  const history = await releaseList(builds);
+  assert.equal(history.nodes["#cves"].textContent, 2);
+  assert.equal(history.nodes["#cve-label"].textContent, "CVEs in current builds");
+  assert.equal(history.rows[2].children[4].textContent, "See release");
+  assert.equal(history.rows[2].children[1].children[0].textContent, builds[2].version);
 });
 
 test("an unavailable inventory never displays zero public builds", async () => {

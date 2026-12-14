@@ -3720,7 +3720,6 @@ async function communityEvidence(env, view = "community") {
         if (inventory) throw Error("Directory refresh pending");
         continue;
       }
-      if (!checks.length) continue;
       if (channel === "early" && !(await activeSnapshotHealth(env, channel, snapshot.id, target.suite, target.architecture))?.healthy) continue;
       const matches = [];
       for (const releaseId of snapshot.release_ids) {
@@ -3730,8 +3729,24 @@ async function communityEvidence(env, view = "community") {
             record.target_id !== id || !/^[0-9a-f]{40}$/.test(record.source_commit) ||
             !Number.isSafeInteger(record.verification?.run_id) || record.verification.run_id <= 0) continue;
         if (!await communityAssetsReady(env, record, channel, now)) continue;
+        const policySha256 = communityPolicyDigest(record);
+        if (!policySha256 || !/^[a-f0-9]{40}$/.test(record.verification.head_sha)) continue;
         const check = checks.find(c => record.repository === "getpatched/packaging-" + c.source &&
           record.tag === "getpatched/" + id + "/" + c.version);
+        // Signed snapshots can retain multiple versions. Only the exact policy
+        // version has current advisory evidence. Never transfer it to another tag.
+        if (inventory && !check) {
+          const source = packageName(record.repository);
+          const prefix = "getpatched/" + id + "/";
+          const version = record.tag.slice(prefix.length);
+          if (!record.tag.startsWith(prefix) || !directoryVersion(version) ||
+              observations.some(c => c.source === source && c.version === version) ||
+              !record.required_assets.some(asset => asset.name.endsWith("_" + version + "_" + target.architecture + ".deb") ||
+                asset.name.endsWith("_" + version + "_all.deb"))) continue;
+          matches.push({ source, target: id, version, checked: data.updated,
+            publishedAt: record.public_published_at, advisoryPackages: null });
+          continue;
+        }
         if (!check) continue;
         const candidate = catalogue.packages.find(pkg => pkg.source === check.source)?.targets[id];
         const configured = policy.packages[check.source]?.targets[id];
@@ -3743,8 +3758,6 @@ async function communityEvidence(env, view = "community") {
         const cves = publicOnly ? configured.targetCves : candidate.cves.filter(cve => configured.targetCves.includes(cve));
         const advisoryPackages = Object.fromEntries(cves.map(cve => [cve, configured.advisoryPackagesByCve
           ? configured.advisoryPackagesByCve[cve] : configured.advisoryPackages ?? configured.binaryPackages]));
-        const policySha256 = communityPolicyDigest(record);
-        if (!policySha256 || !/^[a-f0-9]{40}$/.test(record.verification.head_sha)) continue;
         const proof = { source: check.source, target: id, version: check.version, advisoryPackages, binaries: configured.binaryPackages,
           policySha256, platformCommit: record.verification.head_sha,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
@@ -3759,12 +3772,15 @@ async function communityEvidence(env, view = "community") {
         }
         matches.push(proof);
       }
-      if ((await readRecord(env.RELEASES, key))?.etag === pointer.etag) releases.push(...matches);
+      const unchanged = (await readRecord(env.RELEASES, key))?.etag === pointer.etag;
+      if (inventory && (!unchanged || matches.length !== snapshot.release_ids.length)) throw Error("Incomplete snapshot");
+      if (unchanged) releases.push(...matches);
     }
   }
   if (publicOnly) {
-    const verified = new Set(releases.map(r => r.source + "/" + r.target));
-    const missing = data.checks.filter(c => c.listed && !verified.has(c.source + "/" + c.target))
+    const identity = r => r.source + "/" + r.target + "/" + r.version;
+    const verified = new Set(releases.map(identity));
+    const missing = data.checks.filter(c => c.listed && !verified.has(identity(c)))
       .map(c => ({ ...c, cves: policy.packages[c.source].targets[c.target].targetCves }));
     return { catalogue, releases, missing };
   }
@@ -3778,21 +3794,22 @@ async function publicReleases(env) {
   if (!catalogue || missing.length) throw Error("Incomplete public inventory");
   const seen = new Set();
   const builds = releases.map(({ source, target, version, advisoryPackages, publishedAt, checked }) => {
-    const key = source + "/" + target;
+    const key = source + "/" + target + "/" + version;
     const published = parseUtc(publishedAt);
     if (seen.has(key) || published > parseUtc(checked) || published.getTime() > Date.now()) {
       throw Error("Ambiguous public inventory");
     }
     seen.add(key);
     const { distribution, releaseVersion, architecture } = catalogue.targets[target];
+    const build = { source, target, version, publishedAt: published.toISOString(), distribution, releaseVersion, architecture };
+    if (advisoryPackages === null) return { ...build, cves: null };
     const entry = catalogue.packages.find(pkg => pkg.source === source).targets[target];
     const cves = Object.keys(advisoryPackages);
     if (!cves.length || cves.length !== entry.cves.length || cves.some(id => !entry.cves.includes(id) ||
         !entry.vulnerabilities.some(v => v.id === id && v.patched === true))) {
       throw Error("Unconfirmed patch scope");
     }
-    return { source, target, version, publishedAt: published.toISOString(), distribution, releaseVersion,
-      architecture, cves };
+    return { ...build, cves };
   });
   return json({ releases: builds.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)) });
 }

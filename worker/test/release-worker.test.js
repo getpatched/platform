@@ -4311,6 +4311,22 @@ test("community evidence requires the exact active release and never returns pri
   directory(true, indexHash, ["libxml2", "libarchive"]);
   const feed = await (await get("api/public-releases")).json();
   assert.deepEqual(feed.releases.map(build => build.source), ["libarchive", "libxml2"]);
+  // The multiversion index keeps older revisions even after the policy advances.
+  const previous = "3.4.0-2ubuntu1.4+getpatched1";
+  const previousAssets = assets.map(asset => ({ ...asset, name: asset.name.replace(archive.packageVersion, previous) }));
+  bucket.entries.set("release-state/previous.json", { value: {
+    ...bucket.entries.get("release-state/archive.json").value, id: "previous", public_release_id: 458,
+    tag: "getpatched/" + target + "/" + previous, source_release_tag: "getpatched-source/" + target + "/" + previous,
+    required_assets: previousAssets, verified_assets: previousAssets, public_published_at: new Date(start - 2000).toISOString(),
+  } });
+  snapshot.release_ids.push("previous");
+  const revisions = (await (await get("api/public-releases")).json()).releases;
+  assert.deepEqual(revisions.map(build => build.version), [archive.packageVersion, version, previous]);
+  assert.equal(revisions[2].cves, null);
+  snapshot.release_ids = ["previous"];
+  assert.equal((await get("api/public-releases")).status, 503);
+  directory(false, indexHash);
+  assert.deepEqual((await (await get("api/public-releases")).json()).releases, [revisions[2]]);
   snapshot.release_ids = ["pilot"];
   directory(true, indexHash, ["libxml2"]);
   bucket.entries.get("release-state/pilot.json").value = published;
