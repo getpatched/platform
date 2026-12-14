@@ -4285,6 +4285,9 @@ test("community evidence requires the exact active release and never returns pri
   // A listed build with no matching active release cannot silently lower the totals.
   assert.equal((await get("api/public-releases")).status, 503);
   const indexHash = manifest.files.find(f=>f.path.endsWith("/InRelease")).sha256;
+  // The target's first public snapshot is active before the next directory refresh.
+  directory(false, "b".repeat(64));
+  assert.equal((await get("api/public-releases")).status, 503);
   directory(true, indexHash, ["libxml2"]);
   const publishedAt = new Date(start - 1000).toISOString();
   bucket.entries.get("release-state/pilot.json").value = { ...published, public_published_at: publishedAt };

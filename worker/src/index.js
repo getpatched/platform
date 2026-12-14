@@ -3684,7 +3684,9 @@ async function communityAssetsReady(env, record, channel, now) {
 
 // Expose only the public verification identity for an exact, active catalogue version.
 // Community issues never reach this handler. No credentials or private asset paths leave it.
-async function communityEvidence(env, publicOnly = false) {
+async function communityEvidence(env, view = "community") {
+  const publicOnly = view !== "community";
+  const inventory = view === "releases";
   const catalogue = await (await env.ASSETS.fetch(new Request("https://getpatched.dev/catalogue.json"))).json();
   const data = await directoryData(env, catalogue);
   if (!data) return json({ error: "directory unavailable" }, 503);
@@ -3694,17 +3696,31 @@ async function communityEvidence(env, publicOnly = false) {
   for (const [id, profile] of Object.entries(catalogue.targets)) {
     const target = repositoryTarget(profile.codename, profile.architecture);
     if (target.targetId !== id) continue;
+    const observations = data.checks.filter(c => c.target === id);
+    if (!observations.length) continue;
     for (const channel of publicOnly ? ["public"] : ["public", "early"]) {
-      const checks = data.checks.filter(c => c.target === id && c.listed === (channel === "public"));
-      if (!checks.length) continue;
+      const checks = observations.filter(c => c.listed === (channel === "public"));
+      // An all-negative observation can predate the first public build on this target.
+      if (!checks.length && !inventory) continue;
       const key = repositoryCurrentKey(channel, target);
       const pointer = await readRecord(env.RELEASES, key);
-      if (!pointer?.etag || pointer.record.inventory_pending) continue;
+      if (!pointer && !checks.length) continue;
+      if (!pointer?.etag || pointer.record.inventory_pending) {
+        if (inventory) throw Error("Public inventory is changing");
+        continue;
+      }
       const snapshot = (await readRecord(env.RELEASES, snapshotKey(channel, pointer.record.id)))?.record;
       if (!snapshot || snapshot.id !== pointer.record.id || snapshot.channel !== channel ||
-          (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) continue;
+          (snapshot.suite || "focal") !== target.suite || (snapshot.architecture || "amd64") !== target.architecture) {
+        if (inventory) throw Error("Public snapshot unavailable");
+        continue;
+      }
       const inRelease = snapshot.files.find(f => f.path === "dists/" + target.suite + "/InRelease");
-      if (channel === "public" && inRelease?.sha256 !== checks[0].inRelease) continue;
+      if (channel === "public" && inRelease?.sha256 !== observations[0].inRelease) {
+        if (inventory) throw Error("Directory refresh pending");
+        continue;
+      }
+      if (!checks.length) continue;
       if (channel === "early" && !(await activeSnapshotHealth(env, channel, snapshot.id, target.suite, target.architecture))?.healthy) continue;
       const matches = [];
       for (const releaseId of snapshot.release_ids) {
@@ -3732,7 +3748,7 @@ async function communityEvidence(env, publicOnly = false) {
         const proof = { source: check.source, target: id, version: check.version, advisoryPackages, binaries: configured.binaryPackages,
           policySha256, platformCommit: record.verification.head_sha,
           channel, commit: record.source_commit, run: record.verification.run_id, checked: data.updated };
-        if (publicOnly) proof.publishedAt = record.public_published_at;
+        if (inventory) proof.publishedAt = record.public_published_at;
         if (channel === "early") {
           if (!record.sponsor_publication_complete || record.sponsor_clock_pending ||
               record.sponsor_delay_hours !== 168 || !record.sponsor_published_at || !record.public_after) continue;
@@ -3758,7 +3774,7 @@ async function communityEvidence(env, publicOnly = false) {
 // Use the same signed-index and active-snapshot join as the public media pages.
 // Only expose public display fields. A directory refresh is not a publication.
 async function publicReleases(env) {
-  const { catalogue, releases, missing } = await communityEvidence(env, true);
+  const { catalogue, releases, missing } = await communityEvidence(env, "releases");
   if (!catalogue || missing.length) throw Error("Incomplete public inventory");
   const seen = new Set();
   const builds = releases.map(({ source, target, version, advisoryPackages, publishedAt, checked }) => {
@@ -3782,7 +3798,7 @@ async function publicReleases(env) {
 }
 
 async function currentMedia(env, rejected) {
-  const { catalogue, releases, missing } = await communityEvidence(env, true);
+  const { catalogue, releases, missing } = await communityEvidence(env, "media");
   if (!catalogue) throw Error("No verified public inventory");
   return plan(catalogue, releases, rejected, missing);
 }
