@@ -1,5 +1,10 @@
 # Platform verification work
 
+For a daily maintenance issue, start with [the maintenance runbook](docs/maintenance.md).
+Confirm each signal independently. Record open questions explicitly. Keep
+maintenance findings separate from community form decisions, verification
+evidence and publication authority. Never edit the bot-managed report block.
+
 Start with `python3 -B scripts/verification_status.py --check` and the [independent verification standard](docs/independent-verification.md). A successful consistency check can still report a hold. Do not spend time waiting for vendor-private QA or searching for Ubuntu Pro access.
 
 Before repeating a failed verification, read [the retry decision](docs/verification-status.md#retry-decision) and check `verification/holds.json`. Run `python3 -B scripts/verification_hold.py SOURCE TARGET COMMIT` before dispatch. Stop on a held revision. Reopen through independent review only when applicable evidence or infrastructure has materially changed.

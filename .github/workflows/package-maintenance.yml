@@ -1,0 +1,87 @@
+name: Daily package maintenance
+on:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Create or refresh Platform maintenance issues
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - ".github/workflows/package-maintenance.yml"
+      - "scripts/maintenance*"
+      - "maintenance-upstreams.json"
+      - "verification/test_maintenance*"
+
+permissions: {}
+concurrency:
+  group: daily-package-maintenance-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.repository == 'getpatched/platform' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Read public recipes, indexes, upstream versions, advisories and CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -Bu scripts/maintenance.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: maintenance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: maintenance.json
+          retention-days: 30
+          if-no-files-found: error
+
+  preview:
+    needs: collect
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.apply)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Plan changes without writing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "maintenance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --dir "$RUNNER_TEMP/report"
+          cd "$RUNNER_TEMP/report"
+          python3 -B "$GITHUB_WORKSPACE/scripts/maintenance_issues.py"
+
+  reconcile:
+    needs: collect
+    if: >-
+      github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Reconcile bot-owned Platform issues only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name "maintenance-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --dir "$RUNNER_TEMP/report"
+          cd "$RUNNER_TEMP/report"
+          python3 -B "$GITHUB_WORKSPACE/scripts/maintenance_issues.py" --apply
