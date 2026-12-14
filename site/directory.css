@@ -105,3 +105,11 @@ summary { cursor: pointer; margin-bottom: 12px; }
   .filters [data-filter="archive"] { grid-column: 1 / -1; }
   .filter-button { justify-self: start; text-align: left; }
 }
+
+.installer { grid-column: 1 / -1; min-width: 0; padding: 16px; border: 1px solid var(--line-dark); border-radius: 8px; }
+.installer summary { cursor: pointer; }
+.installer label, .installer a { display: inline-block; margin: 12px 16px 0 0; }
+.installer select { font: inherit; max-width: 100%; color: inherit; background: var(--surface, Canvas); }
+.installer pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border-left: 3px solid var(--orange); text-align: left; }
+.installer button { color: var(--orange); cursor: pointer; }
+.installer small { display: block; }
