@@ -4254,10 +4254,12 @@ test("community evidence requires the exact active release and never returns pri
   assert.equal((await get("api/public-releases")).status, 503);
   assert.equal((await get("api/community-evidence")).status, 503);
   const updated = new Date().toISOString();
-  function directory(listed, hash = "a".repeat(64), sources = null) {
+  function directory(listed, hash = "a".repeat(64), sources = null, pendingDebian = false) {
     const checks = Object.entries(config.packages).flatMap(([source, pkg]) => Object.entries(pkg.targets)
       .filter(([id]) => config.targets[id].repository.enabled)
-      .map(([id,t]) => ({source, target:id, version:t.packageVersion, listed: listed && (!sources || sources.includes(source)), inRelease:hash})));
+      .map(([id,t]) => pendingDebian && id.startsWith("debian-")
+        ? {source, target:id, version:t.packageVersion, listed:null, inRelease:null}
+        : {source, target:id, version:t.packageVersion, listed: listed && (!sources || sources.includes(source)), inRelease:hash}));
     const checksum = createHash("sha256").update(JSON.stringify([10,1,updated,rows,checks,policy])).digest("hex");
     bucket.entries.set("website/recipe-directory-v1.json", { value: { run:10, attempt:1, updated, rows, checks, policy, checksum } });
   }
@@ -4311,10 +4313,13 @@ test("community evidence requires the exact active release and never returns pri
   directory(true, indexHash, ["libxml2"]);
   const publishedAt = new Date(start - 1000).toISOString();
   bucket.entries.get("release-state/pilot.json").value = { ...published, public_published_at: publishedAt };
-  assert.deepEqual(await (await get("api/public-releases")).json(), { releases: [{
+  const expectedPublic = { releases: [{
     source: "libxml2", target, version, publishedAt, distribution: "Ubuntu", releaseVersion: "20.04",
     architecture: "amd64", cves: config.packages.libxml2.targets[target].targetCves,
-  }] });
+  }] };
+  assert.deepEqual(await (await get("api/public-releases")).json(), expectedPublic);
+  directory(true, indexHash, ["libxml2"], true);
+  assert.deepEqual(await (await get("api/public-releases")).json(), expectedPublic);
   // The snapshot is oldest first. Both builds share the same directory refresh time.
   const archive = config.packages.libarchive.targets[target];
   const assets = archive.binaryPackages.map(name => ({
