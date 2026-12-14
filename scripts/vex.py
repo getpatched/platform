@@ -1,5 +1,6 @@
 """Generate and validate the reviewed OpenVEX set. Signing only runs on protected main."""
 import argparse
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import subprocess
@@ -41,7 +42,7 @@ def document(doc, profile):
             "timestamp": doc["reviewed"] + "T00:00:00Z", "statements": statements}
 
 
-def documents():
+def documents(today=None):
     policy = json.loads((ROOT / "packages.json").read_bytes())
     snapshot = json.loads(OUTPUT.read_bytes())
     validate(snapshot, policy=policy)
@@ -50,6 +51,8 @@ def documents():
         if row["level"] != "security-verified":
             continue
         doc = review(row, policy)
+        if today and not date.fromisoformat(doc["reviewed"]) <= today < date.fromisoformat(doc["reviewBy"]):
+            continue
         obs = doc["observation"]
         content = encode(document(doc, reviewed_target(row, policy)))
         files[str(row["run"]) + ".json"] = content
@@ -78,15 +81,34 @@ def verify(path, bundle, revision=None):
     subprocess.run(cmd, check=True, timeout=90, stdout=subprocess.DEVNULL)
 
 
+def check_index(index, expected):
+    # A previous deployment can still include a now-expired historical row.
+    # Every active row must match. Never accept extra, changed or duplicate rows.
+    data = json.loads(index.read_bytes())
+    require(isinstance(data, dict) and isinstance(data.get("targets"), list),
+            "Invalid deployed OpenVEX inventory")
+    items = data["targets"]
+    approved = json.loads(documents()["index.json"])["targets"]
+    active = json.loads(expected["index.json"])["targets"]
+    require(data["schemaVersion"] == 1 and len({i["run"] for i in items}) == len(items)
+            and all(i in items for i in active) and all(i in approved for i in items),
+            "Different deployed OpenVEX evidence")
+    return items
+
+
 def check_deployed(run, fetch):
     with tempfile.TemporaryDirectory() as work:
-        expected = documents()
+        expected = documents(datetime.now(timezone.utc).date())
+        require(f"{run}.json" in expected, "No current deployed assessment")
         bundle = Path(work) / "bundle.json"
         fetch("https://getpatched.dev/vex/bundle.json", bundle, 4000000)
         for name in ("index.json", f"{run}.json"):
             path = Path(work) / name
             fetch("https://getpatched.dev/vex/" + name, path, 4000000)
-            require(path.read_bytes() == expected[name], "Different deployed OpenVEX evidence")
+            if name == "index.json":
+                check_index(path, expected)
+            else:
+                require(path.read_bytes() == expected[name], "Different deployed OpenVEX evidence")
             verify(path, bundle)
 
 
@@ -97,10 +119,9 @@ def public_index(work, fetch, github, verifier=verify):
         fetch(f"{origin}/vex/{name}", work / name, 4000000)
     index = work / "index.json"
     verifier(index, work / "bundle.json")
-    require(index.read_bytes() == documents()["index.json"], "Signed inventory differs from policy")
+    items = check_index(index, documents(datetime.now(timezone.utc).date()))
     fetch(origin + "/api/public-releases", work / "public", 4000000)
     public = json.loads((work / "public").read_bytes())["releases"]
-    items = json.loads(index.read_bytes())["targets"]
     for item in items:
         name = f"{item['run']}.json"
         source, target, version = (item[k] for k in ("source", "target", "version"))
@@ -132,6 +153,7 @@ def public_index(work, fetch, github, verifier=verify):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--write", action="store_true")
+    cli.add_argument("--stage-current", action="store_true", help="Only in a disposable deployment checkout")
     cli.add_argument("--bundle", type=Path)
     cli.add_argument("--revision")
     args = cli.parse_args()
@@ -140,6 +162,12 @@ if __name__ == "__main__":
         for name, data in documents().items():
             (SITE / name).write_bytes(data)
     check_files(SITE)
+    if args.stage_current:
+        current = documents(datetime.now(timezone.utc).date())
+        for path in SITE.glob("*.json"):
+            if path.name not in current:
+                path.unlink()
+        (SITE / "index.json").write_bytes(current["index.json"])
     if args.bundle:
         for path in sorted(SITE.glob("*.json")):
             verify(path, args.bundle, args.revision)

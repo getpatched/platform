@@ -31,6 +31,9 @@ matches for shipped binaries, excluding build-only packages. The raw report
 remains in the linked workflow archive for its retention period. Retain the
 document, index and matching bundle together for offline records. The website
 serves the current reviewed set and refreshes the bundle on deployment.
+Expired reviews are historical evidence. The site marks them due until
+the next deployment omits them from the active set. They never qualify
+for fresh signatures or releases. Keep earlier bundles for historical use.
 
 ## Create or renew a review
 
@@ -73,11 +76,12 @@ serves the current reviewed set and refreshes the bundle on deployment.
    [release preflight](release-on-merge.md). A separate job signs the
    documents with GitHub OIDC. It has no package signing or deployment key.
    The deploy job verifies every subject against the exact protected revision.
-   Preflight replays the pinned evidence and verifies the live document
-   and inventory. The promotion binds the assessment digest. The final
-   release build compares the complete before and after finding-pair inventory
-   digests for shipped packages, selected raw pairs, scanner and database, package set
-   and hashes again before staging. Other security, vendor and sponsor gates
+   Tag preparation, preflight and promotion check the live signatures.
+   Preflight replays the pinned evidence. The promotion binds the assessment
+   digest. Both the release build and staging rebuild compare the before
+   and after Trivy pair inventories for shipped packages, vendor OSV record
+   IDs, package-aware findings, scanner and database, package set and hashes.
+   Other security, vendor and sponsor gates
    remain in force. No global exclusion or Trivy ignore list is used.
 
 ## Daily follow-up
@@ -88,7 +92,10 @@ identity alongside vendor advisories, upstream releases and CI. It flags
 reviews within 14 days of expiry. Review changes in the normal per-package
 issue. An unavailable signature, stale evidence or unknown result needs an
 explicit next check. Never republish to repair an evidence download. This
-job does not build packages or perform fresh scans. A database or report
+job does not build packages or perform fresh scans. A pull request preview
+validates its proposed files locally before signatures exist. This unsigned
+preview cannot write issues. Scheduled and manual runs check the live
+signature of every document. A database or report
 change is compared when new verification results are reviewed or staged.
 
 ## Initial reconciliation on 14 December 2026

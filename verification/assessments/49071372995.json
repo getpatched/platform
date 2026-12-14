@@ -1,8 +1,12 @@
 {
   "basis": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained.",
   "decision": "reconciled",
-  "evidenceSha256": "f9ef6069cc769633bc5237aba2731426a3e27add7e5766233be955eee7901d68",
+  "evidenceSha256": "aa862048bd1590dd077379263e3ab2d237dfc14dba6cabbb182dd721866316d3",
   "observation": {
+    "advisorySha256": {
+      "after": "ae7a8f10c959b9b44e629d50a46e9b3af49e7fd8c6b696cf00107e2965bdfc24",
+      "before": "499a2eff9bb196152ea8335fbdb3c4600a6d2bdc6be1bbf2571f0a0d34ab3632"
+    },
     "after": [
       [
         "libgit2-1.1",

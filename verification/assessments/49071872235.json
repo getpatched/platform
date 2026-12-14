@@ -1,8 +1,12 @@
 {
   "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
   "decision": "clear",
-  "evidenceSha256": "b4439f1983354261cb86b2186c1abb40e05ab81feb3fe7f249504aaf02b0c34a",
+  "evidenceSha256": "7b500cced224dccb19f05a307a658c6cd4834a804a4ed7c60adf8399a11cea45",
   "observation": {
+    "advisorySha256": {
+      "after": "ada292269e3300f6c256d825f94f12ef7a5339538fd64d13186e7a8452d865dd",
+      "before": "25f5746860676e8a4785f6d08ff47a205947a7b8483703fd0668c75ffd8e14eb"
+    },
     "after": [],
     "before": [],
     "binaries": {

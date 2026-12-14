@@ -107,7 +107,7 @@ class WorkerRouteConfig(unittest.TestCase):
         self.assertNotIn("id-token: write", deployment)
         self.assertIn("github.ref_protected", signing)
         self.assertIn("subject-path: site/vex/*.json", signing)
-        self.assertIn("scripts/vex.py --bundle", deployment)
+        self.assertIn("scripts/vex.py --stage-current --bundle", deployment)
         self.assertIn("cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3", workflow)
         self.assertIn('wranglerVersion: "4.151.3"', workflow)
         self.assertIn("secrets.CLOUDFLARE_API_TOKEN", workflow)

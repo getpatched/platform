@@ -35,6 +35,15 @@ def pairs(report, packages, version):
     return result
 
 
+def additional_evidence(source, installed):
+    phases = ("before", "after")
+    vendor = {p: sorted(set(source[p]["allRecordIds"])) for p in phases}
+    require(not set(vendor["after"]) - set(vendor["before"]), "New vendor records require review")
+    require(not installed["after"] - installed["before"], "New package findings require review")
+    return {p: digest(encode(dict(vendor=vendor[p], selected=source[p]["targetRecords"],
+                                  installed=sorted(installed[p])))) for p in phases}
+
+
 def observe(read, row, config):
     """Use the same comparison on the pinned archive and the release build."""
     source = row["source"]
@@ -55,15 +64,19 @@ def observe(read, row, config):
         binaries[name] = dict(architecture=arch, sha256=item["sha256"])
     require(set(binaries) == set(config["binaryPackages"]), "Different binary set")
     reports = []
+    installed = {}
     for phase, version in (("before", row["baseVersion"]), ("after", row["version"])):
         raw = read(f"{source}-trivy-{phase}.json")
         require(digest(raw) == audit["trivy"][phase]["sha256"], "Trivy evidence changed")
         reports.append(pairs(json.loads(raw), set(binaries), version))
+        scan = json.loads(read(f"{source}-getpatched-scan-{phase}.json"))
+        installed[phase] = {(item["package"], item["id"]) for item in scan["findings"]}
     before, after = reports
     require(not after - before, "New runtime findings require review")
     def selected(items):
         return sorted([name, cve] for name, cve in items if cve in row["checkedCves"])
     return dict(review=row, binaries=binaries, database=audit["scanner"]["databaseSha256"],
+                advisorySha256=additional_evidence(audit["canonicalOsv"], installed),
                 databaseReference=audit["scanner"]["databaseReference"],
                 inventorySha256=dict(before=digest(encode(sorted(before))), after=digest(encode(sorted(after)))),
                 scanner=audit["scanner"]["image"], before=selected(before), after=selected(after),
@@ -95,7 +108,8 @@ def review(row, policy, *, today=None, directory=REVIEWS):
             and set(obs["binaries"]) == set(config["binaryPackages"])
             and doc["evidenceSha256"] == digest(encode(obs))
             and set(map(tuple, obs["after"])) <= set(map(tuple, obs["before"]))
-            and all(is_digest(obs["inventorySha256"][phase]) for phase in ("before", "after"))
+            and all(is_digest(obs[field][phase]) for field in ("inventorySha256", "advisorySha256")
+                    for phase in ("before", "after"))
             and obs["scanner"] == policy["scanner"]["image"]
             and obs["databaseReference"] == policy["scanner"]["databaseReference"]
             and obs["database"] == policy["scanner"]["databaseSha256"]

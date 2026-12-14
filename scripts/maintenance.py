@@ -1,6 +1,7 @@
 """Collect an evidence-only maintenance report for every public packaging repository."""
 from datetime import date, datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -229,8 +230,15 @@ def assessment_gap(row, result, items, today):
     return None
 
 
+def assessment_mode():
+    return "unsigned PR preview" if os.environ.get("GITHUB_EVENT_NAME") == "pull_request" else "live signatures"
+
+
 def public_assessments():
-    from vex import public_index
+    from vex import SITE, check_files, public_index
+    if assessment_mode() == "unsigned PR preview":
+        check_files(SITE)
+        return json.loads((SITE / "index.json").read_bytes())["targets"]
     with tempfile.TemporaryDirectory() as work:
         return public_index(Path(work), feeds.curl, feeds.github)
 
@@ -295,7 +303,8 @@ def collect():
                 elif watch_result.get("changes"):
                     result["status"] = "upstream review"
             packages[row["source"]]["targets"].append(result)
-    return dict(schema=1, observed=datetime.now(timezone.utc).isoformat(), repositories=len(public),
+    return dict(schema=1, assessmentMode=assessment_mode(),
+                observed=datetime.now(timezone.utc).isoformat(), repositories=len(public),
                 active=len(active), starters=starters, retired=[r for r in rows if r["state"] == "retired"],
                 indexes=indexes, feeds=digests, packages=packages)
 

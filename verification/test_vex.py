@@ -10,6 +10,26 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 
 
 class AssessmentTests(unittest.TestCase):
+    def test_expired_statements_are_not_reissued(self):
+        from datetime import date
+        from vex import documents
+        files = documents(today=date(2099, 1, 1))
+        self.assertEqual(list(files), ["index.json"])
+        self.assertEqual(json.loads(files["index.json"])["targets"], [])
+
+    def test_source_and_package_evidence_drift_blocks_release(self):
+        from assessment import additional_evidence
+        source = {p: dict(allRecordIds=["old"], targetRecords={}) for p in ("before", "after")}
+        installed = {"before": {("lib", "reviewed")}, "after": set()}
+        additional_evidence(source, installed)
+        source["after"]["allRecordIds"].append("new")
+        with self.assertRaises(ValueError):
+            additional_evidence(source, installed)
+        source["after"]["allRecordIds"].pop()
+        installed["after"].add(("lib", "new"))
+        with self.assertRaises(ValueError):
+            additional_evidence(source, installed)
+
     def test_scanner_policy_and_full_pair_inventory_must_still_match(self):
         from assessment import review, check_observation
         policy = json.loads((ROOT / "packages.json").read_bytes())

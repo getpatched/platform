@@ -1,8 +1,12 @@
 {
   "basis": "Both runtime packages retain the Debian source advisory labels with no vendor fixed version. The reviewed backport and both installed comparisons cover tiffcrop in libtiff-tools. The matching libtiff6 runtime does not ship that program. No library fix is claimed.",
   "decision": "reconciled",
-  "evidenceSha256": "cdd50fcbc17312cb1d018e93331fe02ffa9a09a75797ebfc9ebe577eb55ede99",
+  "evidenceSha256": "8730120af95fe9145599c80ba3f8276b4fe36c41c656b8c17a38f0c191c516d9",
   "observation": {
+    "advisorySha256": {
+      "after": "65131425bb2cb6a08a9dda270d7053f19f038eebba72b401a8f71d1a8f88661c",
+      "before": "1f3b08c0a66f1b7979ea584cddc848b3d5c39e44f090803328bde4aa1d65b592"
+    },
     "after": [
       [
         "libtiff-tools",

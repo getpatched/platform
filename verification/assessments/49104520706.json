@@ -1,8 +1,12 @@
 {
   "basis": "The same source advisory spans all 14 binaries before and after the backport. The installed comparisons and package-aware evidence cover the core library in the advisory scope. No separate fix is claimed for its companion packages.",
   "decision": "reconciled",
-  "evidenceSha256": "6617af2c9d1e1407017249ae78d36f613c328fdba5d472e7cc88aed7fcf1b340",
+  "evidenceSha256": "79adb30df1fa87dfbb0ae9a6df32a65288856e8e40046798ccb1493904098275",
   "observation": {
+    "advisorySha256": {
+      "after": "b131e8dc28fcae915fa4f685852371290109809f7954e2d1d92ea5e86891b385",
+      "before": "1b1b784e5242312f1fa97c6dd68735fa04db2f97ab3829b99a178cbdca9da999"
+    },
     "after": [
       [
         "gir1.2-poppler-0.18",

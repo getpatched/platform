@@ -68,7 +68,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: python3 -B scripts/vex.py
+      - run: python3 -B scripts/vex.py --stage-current
       - name: Sign exact OpenVEX files and inventory with GitHub OIDC
         id: sign
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
@@ -107,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -B scripts/vex.py --bundle "$RUNNER_TEMP/vex/vex.sigstore.json" --revision "$GITHUB_SHA"
+          python3 -B scripts/vex.py --stage-current --bundle "$RUNNER_TEMP/vex/vex.sigstore.json" --revision "$GITHUB_SHA"
           install -m 0644 "$RUNNER_TEMP/vex/vex.sigstore.json" site/vex/bundle.json
       - name: Include the verified package policy in Worker assets
         run: install -m 0644 packages.json site/packages.json

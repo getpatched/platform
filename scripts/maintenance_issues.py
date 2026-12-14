@@ -283,6 +283,8 @@ def main():
                 and os.environ["GITHUB_EVENT_NAME"] in ("schedule", "workflow_dispatch")
                 and github(API + "/commits/main")["sha"] == os.environ["GITHUB_SHA"])
     report = json.loads(Path("maintenance.json").read_bytes())
+    if args.apply:
+        require(report.get("assessmentMode") == "live signatures")
     summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
     profiles = json.loads((ROOT / "packages.json").read_bytes())["targets"]
     refs = json.loads((ROOT / "maintenance-upstreams.json").read_bytes())

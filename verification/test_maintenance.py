@@ -123,6 +123,16 @@ class MaintenanceHandoff(unittest.TestCase):
         self.assertIsNone(gap(None, state="baseline"))
         self.assertIsNone(gap(None, verificationGap="missing"))
 
+    def test_preview_uses_unsigned_inputs_only_for_prs(self):
+        from unittest.mock import patch
+        import maintenance
+        with patch.dict("os.environ", GITHUB_EVENT_NAME="pull_request"):
+            self.assertTrue(maintenance.public_assessments())
+            self.assertEqual(maintenance.assessment_mode(), "unsigned PR preview")
+        for event in ("schedule", "workflow_dispatch"):
+            with patch.dict("os.environ", GITHUB_EVENT_NAME=event):
+                self.assertEqual(maintenance.assessment_mode(), "live signatures")
+
     def test_pro_only_coverage_requires_investigation_without_reporting_a_feed_outage(self):
         from unittest.mock import patch
         from maintenance import assess

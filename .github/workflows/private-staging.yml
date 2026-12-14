@@ -130,6 +130,7 @@ jobs:
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           python3 scripts/build-package.py --source packaging --target "$(cat "$RUNNER_TEMP/candidate/target-id")" --output build/recheck
+          python3 -B scripts/assessment.py build --output build/recheck
           cmp "$RUNNER_TEMP/candidate/installed-hooks.json" build/recheck/installed-hooks.json
           python3 scripts/compare-release-candidates.py \
             "$RUNNER_TEMP/candidate/release-candidates.json" \
