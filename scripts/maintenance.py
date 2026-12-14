@@ -232,6 +232,10 @@ def assessment_gap(row, result, items, today):
 
 def other_assessments(packages, reviews, items, today):
     """Keep earlier reviewed builds visible when a branch changes or retires."""
+    for item in items or []:
+        if item.get("problem") == "coverage":
+            package = packages.setdefault(item["source"], {"targets": [], "upstream": {}})
+            package.setdefault("uncovered", []).append((item["target"], item["version"]))
     for row in reviews:
         if row["level"] != "security-verified":
             continue
@@ -294,7 +298,7 @@ def collect():
     active = [r for r in rows if r["state"] in ("recipe", "baseline")]
     profiles = policy["targets"]
     held = holds()
-    assessments = read("signed OpenVEX inventory", public_assessments) if active or reviews else []
+    assessments = read("signed OpenVEX inventory", public_assessments)
     packages = {s: {"targets": [], "upstream": watch(s, refs)} for s in sorted({r["source"] for r in active})}
     for source, package in packages.items():
         package["defaultCI"] = default_checks(source, public[source].split()[1], active)

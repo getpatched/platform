@@ -140,6 +140,18 @@ class MaintenanceHandoff(unittest.TestCase):
             self.assertIn(prior["version"], result["text"])
             self.assertIn(successor["version"], result["text"])
 
+    def test_published_version_outside_current_pins_has_its_own_warning(self):
+        from datetime import date
+        from maintenance import other_assessments
+        target = "debian-trixie-amd64"
+        item = dict(source="sample", target=target, version="1.2.3-1+getpatched1", problem="coverage")
+        packages = {"sample": dict(upstream={}, targets=[])}
+        other_assessments(packages, [], [item], date(2027, 1, 1))
+        result = render("sample", packages["sample"], {target: DEBIAN}, {})
+        self.assertTrue(result["incomplete"])
+        self.assertIn(item["version"], result["text"])
+        self.assertIn("published version", result["text"])
+
     def test_preview_uses_unsigned_inputs_only_for_prs(self):
         from unittest.mock import patch
         import maintenance

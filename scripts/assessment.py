@@ -78,7 +78,10 @@ def observe(read, row, config):
     require(not after - before, "New runtime findings require review")
     def selected(items):
         return sorted([name, cve] for name, cve in items if cve in row["checkedCves"])
+    def others(items):
+        return sorted([name, cve] for name, cve in items if cve not in row["checkedCves"])
     return dict(review=row, binaries=binaries, database=audit["scanner"]["databaseSha256"],
+                outsideScope=dict(before=others(before), after=others(after)),
                 advisorySha256=additional_evidence(audit["canonicalOsv"], installed),
                 databaseReference=audit["scanner"]["databaseReference"],
                 inventorySha256=dict(before=digest(encode(sorted(before))), after=digest(encode(sorted(after)))),
@@ -117,6 +120,16 @@ def review(row, policy, *, today=None, directory=REVIEWS):
             and obs["databaseReference"] == policy["scanner"]["databaseReference"]
             and obs["database"] == policy["scanner"]["databaseSha256"]
             and is_digest(obs["database"]), "Stale or incomplete assessment")
+    other = obs["outsideScope"]
+    for phase in ("before", "after"):
+        full = sorted(obs[phase] + other[phase])
+        require(all(name in obs["binaries"] and cve in row["checkedCves"] for name, cve in obs[phase])
+                and all(name in obs["binaries"] and cve not in row["checkedCves"] for name, cve in other[phase])
+                and len(set(map(tuple, full))) == len(full)
+                and digest(encode(full)) == obs["inventorySha256"][phase], "Incomplete inventory classification")
+    require(doc.get("unchangedOutsideScope") == other["after"]
+            and set(map(tuple, other["after"])) <= set(map(tuple, other["before"])),
+            "Unclassified findings outside the selected fixes")
     expected = "reconciled" if obs["after"] else "clear"
     require(doc["decision"] == expected and doc["basis"].strip(), "Unresolved scanner evidence")
     start, end = (date.fromisoformat(doc[k]) for k in ("reviewed", "reviewBy"))
@@ -158,7 +171,7 @@ def main():
             path = args.output / f"{row['run']}.json"
             with path.open("xb") as f:
                 f.write(encode(dict(observation=observed, evidenceSha256=digest(encode(observed)),
-                                    decision="pending", basis="", reviewed=None, reviewBy=None)))
+                                    unchangedOutsideScope=[], decision="pending", basis="", reviewed=None, reviewBy=None)))
         else:
             doc = review(row, policy, today=datetime.now(timezone.utc).date())
             check_observation(doc, observed)

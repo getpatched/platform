@@ -356,6 +356,8 @@ test("one catalogue joins public releases by source, target and version without 
   ui.search("0.0.9+getpatched1");
   assert.match(ui.html(), /releases\/tag\/getpatched\/ubuntu-focal-amd64\/0\.0\.9%2Bgetpatched1/);
   assert.doesNotMatch(ui.html(), /CVE-\d|Security verified/);
+  assert.match(ui.html(), /Scanner review unavailable for this build/);
+  assert.doesNotMatch(ui.html(), /OpenVEX/);
   ui.search(current.cves[0]);
   assert.equal(ui.html().match(/data-source=/g).length, 1);
   assert.match(ui.html(), /04:05 UTC/);

@@ -1,7 +1,7 @@
 {
   "basis": "No raw Trivy matches for the reviewed CVEs on shipped binaries. The fixed statements rely on both installed comparisons and package-aware evidence.",
   "decision": "clear",
-  "evidenceSha256": "9907cdf103d521db781be6fbc1d33d4cf35d2073299501e71821a132b29cbaee",
+  "evidenceSha256": "75978f02f0a6fd1045574dfb025ff201c8fff93fd645cd7455f82e355bc3d941",
   "observation": {
     "advisorySha256": {
       "after": "cf3a801ad8d537ec5c35e258612dcc17cdc7a54cdc5ecabdea6d61f999878805",
@@ -65,6 +65,10 @@
       "after": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
       "before": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
     },
+    "outsideScope": {
+      "after": [],
+      "before": []
+    },
     "review": {
       "artifact": 16659590499,
       "baseVersion": "0.86.1-0ubuntu1.7",
@@ -101,5 +105,6 @@
     }
   },
   "reviewBy": "2027-03-14",
-  "reviewed": "2026-12-14"
+  "reviewed": "2026-12-14",
+  "unchangedOutsideScope": []
 }

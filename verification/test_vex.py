@@ -60,9 +60,21 @@ class AssessmentTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as work:
                 return [i["problem"] for i in public_index(Path(work), fetch, api, verifier=lambda *_: None)
                         if i.get("problem")]
-        self.assertEqual(audit(), [])
+        self.assertEqual(audit(), ["coverage"])
         release["version"] = "4.5.0-6+deb12u5+getpatched1"
         self.assertEqual(audit(), ["assets"])
+
+    def test_unclassified_residuals_cannot_rely_on_a_digest_alone(self):
+        from assessment import review, encode
+        import tempfile
+        policy = json.loads((ROOT / "packages.json").read_bytes())
+        name = "49081658157.json"
+        doc = json.loads((ROOT / "verification/assessments" / name).read_bytes())
+        with tempfile.TemporaryDirectory() as work:
+            doc["unchangedOutsideScope"] = []
+            (Path(work) / name).write_bytes(encode(doc))
+            with self.assertRaises(ValueError):
+                review(doc["observation"]["review"], policy, directory=Path(work))
 
     def test_scanner_policy_and_full_pair_inventory_must_still_match(self):
         from assessment import review, check_observation

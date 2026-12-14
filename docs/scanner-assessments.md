@@ -58,6 +58,11 @@ for fresh signatures or releases. Keep earlier bundles for historical use.
    A new runtime finding, unexplained discrepancy, changed scope or missing
    package needs investigation. Keep the decision pending and the release
    blocked. Never expand a fixed statement to make a warning disappear.
+   Review both `outsideScope` lists. Record each unchanged residual pair
+   outside the selected advisories in `unchangedOutsideScope` only after
+   confirming its exact baseline match. This records a pre-existing finding
+   outside this patch's scope. It makes no claim that the finding is fixed
+   or inapplicable. New pairs block the build even outside the patch scope.
 4. Only after reconciliation, set the exact record's decision to
    `reconciled` for explained residual matches or `clear` for none. Write
    the evidence and limitations in `basis`. Set `reviewed` and `reviewBy`
@@ -96,6 +101,10 @@ also checks the pinned archive digest, identity and expiry with seven days'
 warning. A review date never extends artifact retention. Review changes in the normal per-package
 issue. While a successor awaits verification, monitoring continues for each
 version in the reviewed inventory, including the previous published build.
+After a pin changes, the daily job also checks each public release against
+the signed index. A public version without coverage appears on the website
+with review unavailable and triggers an incomplete maintenance report.
+Use archived evidence for that exact version to investigate.
 An unavailable signature, stale evidence or unknown result needs an
 explicit next check. Never republish to repair an evidence download. This
 job does not build packages or perform fresh scans. A pull request preview

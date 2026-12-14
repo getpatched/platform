@@ -1,7 +1,7 @@
 {
   "basis": "The same three advisory IDs remain on each Jammy binary. Both installed comparisons and the package-aware result cover these exact backports. Raw distribution labels are retained.",
   "decision": "reconciled",
-  "evidenceSha256": "aa862048bd1590dd077379263e3ab2d237dfc14dba6cabbb182dd721866316d3",
+  "evidenceSha256": "0a79806de1e1e1bbc0a2450ad9a3320b746ea15100362f204dc6e7c5c0c2037f",
   "observation": {
     "advisorySha256": {
       "after": "ae7a8f10c959b9b44e629d50a46e9b3af49e7fd8c6b696cf00107e2965bdfc24",
@@ -75,6 +75,28 @@
       "after": "1ad85a5e7e5d2bcd8758eccdec5065b1d11ae7678dbed7963193d44188a5c263",
       "before": "1ad85a5e7e5d2bcd8758eccdec5065b1d11ae7678dbed7963193d44188a5c263"
     },
+    "outsideScope": {
+      "after": [
+        [
+          "libgit2-1.1",
+          "CVE-2026-5917"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-5917"
+        ]
+      ],
+      "before": [
+        [
+          "libgit2-1.1",
+          "CVE-2026-5917"
+        ],
+        [
+          "libgit2-dev",
+          "CVE-2026-5917"
+        ]
+      ]
+    },
     "review": {
       "artifact": 16658184013,
       "baseVersion": "1.1.0+dfsg.1-4.1ubuntu0.1",
@@ -114,5 +136,15 @@
     }
   },
   "reviewBy": "2027-03-14",
-  "reviewed": "2026-12-14"
+  "reviewed": "2026-12-14",
+  "unchangedOutsideScope": [
+    [
+      "libgit2-1.1",
+      "CVE-2026-5917"
+    ],
+    [
+      "libgit2-dev",
+      "CVE-2026-5917"
+    ]
+  ]
 }

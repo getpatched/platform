@@ -75,8 +75,9 @@ function publishedReview(item, snapshot) {
 
 function scannerReview(item) {
   const review = ["public", "sponsor"].includes(item.group) ? item.publishedReview : item.review;
-  if (review?.level !== "security-verified") return "";
   const missing = '<div class="scanner-review">Scanner review unavailable for this build.</div>';
+  if (review?.level !== "security-verified")
+    return ["public", "sponsor"].includes(item.group) ? missing : "";
   const matches = assessments.filter(a => a?.run === review.run);
   const a = matches[0];
   if (matches.length !== 1 || !validReview(a) || a.level !== review.level ||

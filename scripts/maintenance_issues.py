@@ -177,6 +177,13 @@ def render(source, package, profiles, refs):
         link = origin if origin.startswith("https://") else "https://github.com/" + origin + "/tags"
         lines.append(f"Review [upstream releases]({link}) and maintenance branches. "
                      "Check for relevant fixes before updating watch references. A feature release alone needs no rebase.")
+    for target, version in sorted(package.get("uncovered", [])):
+        require(target in profiles)
+        check_source_version(version)
+        lines.append(f"No signed scanner assessment for published version `{version}` on {target}. "
+                     f"Check [archived evidence]({HOME}/blob/main/docs/scanner-assessments.md) "
+                     "for these exact binaries. Never reuse a successor's review or republish.")
+        incomplete = True
     for item in package.get("otherAssessments", []):
         require(item["target"] in profiles and SHA.fullmatch(item["commit"]))
         check_version(item["baseVersion"], item["version"])

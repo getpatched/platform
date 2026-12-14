@@ -150,6 +150,13 @@ def public_index(work, fetch, github, verifier=verify):
                     "Published release and assessment differ")
         except (KeyError, OSError, TypeError, ValueError, subprocess.SubprocessError):
             item["problem"] = "assets"
+    covered = {(i["source"], i["target"], i["version"]) for i in items}
+    for release in public:
+        key = (release["source"], release["target"], release["version"])
+        if key not in covered:
+            items.append(dict(source=key[0], target=key[1], version=key[2],
+                              commit=None, public=True, problem="coverage"))
+            covered.add(key)
     return items
 
 
