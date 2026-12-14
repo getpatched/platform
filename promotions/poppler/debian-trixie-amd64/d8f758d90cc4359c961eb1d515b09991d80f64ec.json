@@ -1,0 +1,33 @@
+{
+  "access": {
+    "earlyBinaryLicenseId": null,
+    "earlyRedistributionAllowed": false,
+    "earlyUse": [
+      "private",
+      "commercial"
+    ],
+    "policy": "public-after-checks",
+    "publicContributionSpdx": "MIT",
+    "publicLicenseScope": "getpatched-authored-contributions-only",
+    "sponsorDelayHours": 0,
+    "sponsorEligibility": null
+  },
+  "attempt": 1,
+  "base": "88b5bc4224fc95cfd64e5af387348dfbbd08c128",
+  "policySha256": "5c7db5cec6cab480b3b0f2f7b71430fdbca1c85cb3215b7249c46bd9e3c18c53",
+  "proof": {
+    "artifact_digest": "sha256:fdf0111713e62fd76ab0e928e4d52488c310813cdfa7cadbfc50c56cb8b78b51",
+    "attempt": 1,
+    "package": "poppler",
+    "run_url": "https://github.com/getpatched/packaging-poppler/actions/runs/49102785164/attempts/1",
+    "sourceTip": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+    "source_commit": "d8f758d90cc4359c961eb1d515b09991d80f64ec",
+    "tag": "1075f3fcec8f4798cb9c2fb9c911401302283cd6",
+    "target_id": "debian-trixie-amd64"
+  },
+  "run": 49328043475,
+  "schemaVersion": 1,
+  "verificationRun": 49104513972,
+  "verificationSha256": "452fb1a8752c6f37ec70470f7f22cadcd01dc03303c9ca489e70ca24e0f15ec2",
+  "version": "25.03.0-5+deb13u4+getpatched1"
+}
