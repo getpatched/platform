@@ -129,7 +129,8 @@ def target_notes(source, row, profiles, include):
     else:
         tracker = "https://ubuntu.com/security/cves?package=" + source
     lines.append(f"\n[Vendor tracker]({tracker}) · [Package CI]({repo}/actions/workflows/package-ci.yml)")
-    return lines, bool(row["gaps"] or row.get("assessmentGap") in ("signature", "assets", "review"))
+    return lines, bool(row["gaps"] or row.get("assessmentGap") in (
+        "signature", "assets", "review", "archive-missing"))
 
 
 def render(source, package, profiles, refs):

@@ -143,6 +143,13 @@ class MaintenanceHandoff(unittest.TestCase):
             return archive_gap(item, date(2027, 1, day), lambda path: artifact)
         self.assertIsNone(check(1))
         self.assertEqual("archive-due", check(19))
+        self.assertFalse(self.decision(assessmentGap=check(19))["incomplete"])
+        def unavailable(path):
+            raise OSError("GitHub unavailable")
+        problem = archive_gap(item, date(2027, 1, 1), unavailable)
+        failure = self.decision(assessmentGap=problem)
+        self.assertTrue(failure["incomplete"])
+        self.assertIn("Confirm access", failure["text"])
         artifact["expired"] = True
         self.assertEqual("archive-missing", check(19))
         item["public"] = True
