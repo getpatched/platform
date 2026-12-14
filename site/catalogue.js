@@ -248,7 +248,7 @@ function render() {
   if (!ready) return;
   const query = search.value.trim().toLowerCase();
   const matches = inventory().filter(item => {
-    const searchable = [item.source, item.targetName, item.profile?.architecture, item.baseVersion, item.version, item.label,
+    const searchable = [item.source, item.targetName, item.targetId, item.target, item.profile?.architecture, item.baseVersion, item.version, item.label,
       reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
       ...(item.patches || []).flatMap(patch => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return searchable.includes(query);

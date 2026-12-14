@@ -280,6 +280,8 @@ test("one catalogue joins public releases by source, target and version without 
   ui.select("public");
   assert.match(ui.html(), /7 Dec 2026.*1 Dec 2026/s);
   assert.doesNotMatch(ui.html(), /Jammy|22\.04|poppler/);
+  ui.search("focal");
+  assert.equal(ui.html().match(/data-source=/g).length, 2);
   ui.search("0.0.9+getpatched1");
   assert.match(ui.html(), /releases\/tag\/getpatched\/ubuntu-focal-amd64\/0\.0\.9%2Bgetpatched1/);
   assert.doesNotMatch(ui.html(), /CVE-\d|Security verified/);
