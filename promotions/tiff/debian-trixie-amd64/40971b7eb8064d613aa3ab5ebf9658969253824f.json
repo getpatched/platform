@@ -1,0 +1,34 @@
+{
+  "access": {
+    "earlyBinaryLicenseId": null,
+    "earlyRedistributionAllowed": false,
+    "earlyUse": [
+      "private",
+      "commercial"
+    ],
+    "policy": "public-after-checks",
+    "publicContributionSpdx": "MIT",
+    "publicLicenseScope": "getpatched-authored-contributions-only",
+    "sponsorDelayHours": 0,
+    "sponsorEligibility": null
+  },
+  "assessmentSha256": "bbeba2399fa5260553b493db94f18e60cd54ad3be3183285df9e8bcec6c60b05",
+  "attempt": 1,
+  "base": "f56b9dbf3777103ef1deaa0b532329a26288210b",
+  "policySha256": "5c7db5cec6cab480b3b0f2f7b71430fdbca1c85cb3215b7249c46bd9e3c18c53",
+  "proof": {
+    "artifact_digest": "sha256:a08260288d340f609456216475c53594f97cf248b842fa2c4aba3439aeaab674",
+    "attempt": 1,
+    "package": "tiff",
+    "run_url": "https://github.com/getpatched/packaging-tiff/actions/runs/49069771248/attempts/1",
+    "sourceTip": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+    "source_commit": "40971b7eb8064d613aa3ab5ebf9658969253824f",
+    "tag": "c80dcfa7d28e795d9d1c0a5a0cccc62c75a69711",
+    "target_id": "debian-trixie-amd64"
+  },
+  "run": 49373438398,
+  "schemaVersion": 1,
+  "verificationRun": 49071861821,
+  "verificationSha256": "069e68c385c9981f7df0cc44627aef3fa5903fe4ce56951e5705bddee2dd4a03",
+  "version": "4.7.0-3+deb13u3+getpatched3"
+}
