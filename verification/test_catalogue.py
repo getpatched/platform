@@ -366,7 +366,11 @@ class PublicCatalogueContract(unittest.TestCase):
                 else:
                     self.assertEqual(entry["releaseStatus"], "No production release")
 
-        page = (ROOT / "site/index.html").read_text()
+        home = (ROOT / "site/index.html").read_text()
+        self.assertIn('href="/releases"', home)
+        self.assertIn('id="recent"', home)
+        self.assertIn('aria-label="Pause animation"', home)
+        page = (ROOT / "site/releases.html").read_text()
         self.assertIn('id="verification-overview"', page)
         self.assertIn("Security verification also requires installed regressions, paired scans and signed APT checks", page)
         self.assertIn("release links for published versions", page)

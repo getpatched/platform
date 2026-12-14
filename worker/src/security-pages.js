@@ -219,7 +219,7 @@ function recordShell({ title, description, canonical, body, preview }) {
     <a class="skip-link" href="#record">Skip to record</a>
     <header class="site-header">
       <a class="wordmark" href="/" aria-label="GetPatched home"><img class="brand-mark" src="/brand-mark.svg" alt=""><span class="wordmark-copy"><span class="wordmark-get">get</span><span class="wordmark-patched">patched</span></span></a>
-      <nav aria-label="Main navigation"><a href="/#catalogue">Packages</a><a href="/#process">Our method</a><a href="/#evidence">Evidence</a></nav>
+      <nav aria-label="Main navigation"><a href="/releases#catalogue">Packages</a><a href="/releases#process">Our method</a><a href="/releases#evidence">Evidence</a></nav>
       <a class="account-link" href="/account">Sponsor access</a>
       <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.4A8.8 8.8 0 0 1 8.6 3.8 8.8 8.8 0 1 0 20.2 15.4Z"/></svg><span>Dark mode</span></button>
       <a class="github-link" href="https://github.com/getpatched" aria-label="GetPatched on GitHub">GitHub <span aria-hidden="true">↗</span></a>
@@ -386,7 +386,7 @@ function notFoundPage(method) {
     title: "Record not found",
     description: "No GetPatched vulnerability or patch record was found for this address.",
     canonical: "https://getpatched.dev/",
-    body: '<p class="record-eyebrow">GETPATCHED RECORDS</p><h1>Record not found</h1><p class="record-summary">There is no vulnerability or patch record at this address.</p><p><a href="/#catalogue">Return to the package catalogue</a></p>',
+    body: '<p class="record-eyebrow">GETPATCHED RECORDS</p><h1>Record not found</h1><p class="record-summary">There is no vulnerability or patch record at this address.</p><p><a href="/releases#catalogue">Return to the package catalogue</a></p>',
   });
   return htmlResponse(body, 404, method, "no-store");
 }

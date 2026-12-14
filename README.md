@@ -73,7 +73,11 @@ names, versions, architectures and SHA-256 values in both builds.
 
 ## Public catalogue preview
 
-`site/` contains the public package catalogue UI and its policy-backed data. Preview it locally with `python3 -m http.server 8765 --directory site`, then open `http://127.0.0.1:8765/`. The catalogue lists verification evidence and production availability per target. The `Platform quality` workflow checks versions, CVEs, targets and access delays against `packages.json`.
+`site/` contains the homepage and the searchable [patch and release catalogue](https://getpatched.dev/releases). Preview the static files with `python3 -m http.server 8765 --bind 127.0.0.1 --directory site`, then open `http://127.0.0.1:8765/` and `http://127.0.0.1:8765/releases.html`. The static server lacks the Worker's extensionless routes and release feed, so it displays the unavailable state and the bundled catalogue.
+
+The Worker serves `/api/public-releases` from the same public evidence as the media pages. It matches active public snapshots to signed index observations and orders builds by recorded public publication time in UTC. The homepage shows three recent builds and counts each distinct source, target and version in the active snapshots. Only versions matching current policy contribute to the distinct CVE count. Other revisions link to their own release details and carry `cves: null`. If inventory is incomplete, the page withholds totals. The catalogue still shows separate verification evidence, policy and observed availability. These views do not authorize releases.
+
+The terminal and self-hosted DM Sans and DM Mono fonts come from [GetPatched art](https://github.com/getpatched/art/tree/694f23ea84553e87f0595c2e1003a2ace84d17a7/assets). The terminal is encoded as WebP with `cwebp -q 92 -m 6 -metadata none terminal.png -o site/terminal.webp`. Font licenses accompany the files.
 
 The public catalogue and source links are available at [getpatched.dev](https://getpatched.dev). The production workflow deploys automatically after verified pushes to `main`. See the operations runbook for deployment and package-release requirements.
 

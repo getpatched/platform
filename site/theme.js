@@ -46,6 +46,6 @@ setTheme(root.dataset.theme);
 
 systemPreference.addEventListener("change", (event) => {
   if (savedPreference() !== "light" && savedPreference() !== "dark") {
-    setTheme(event.matches ? "dark" : "light");
+    setTheme(root.dataset.defaultTheme || (event.matches ? "dark" : "light"));
   }
 });

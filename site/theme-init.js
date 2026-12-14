@@ -10,9 +10,8 @@
 
   const theme = preference === "light" || preference === "dark"
     ? preference
-    : window.matchMedia("(prefers-color-scheme: dark)").matches
-      ? "dark"
-      : "light";
+    : document.documentElement.dataset.defaultTheme ||
+      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 
   document.documentElement.dataset.theme = theme;
   const themeColor = document.querySelector('meta[name="theme-color"]');
