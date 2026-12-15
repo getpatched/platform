@@ -71,6 +71,12 @@ security regression or authorize staging. After a successful Platform build,
 the workflow requires the same source commit, target, policy and exact binary
 names, versions, architectures and SHA-256 values in both builds.
 
+## Static website generation
+
+The public Worker deployment builds the homepage, package directory, package pages, CVE and patch HTML, robots.txt and sitemap.xml with `node scripts/static-site.mjs` in a disposable checkout. The command replaces the homepage template in that checkout. Never commit generated output. Use `node scripts/static-site.mjs --check-live` for a read-only comparison. GitHub Actions checks hourly at minute 17 UTC and runs the protected deployment only for a changed snapshot. A failed data fetch stops deployment, leaving the previous site online. Check the deployment workflow if the snapshot lags. GitHub schedules can be delayed.
+
+The homepage counts and three newest builds are a snapshot. Check /releases for live availability. Themed media, JSON and badges still use the Worker. Recipe-only entries carry no release or verification claim. The recipe directory refresh runs separately. These jobs do not authorize package publication.
+
 ## Public catalogue preview
 
 `site/` contains the homepage, the searchable [patch and release catalogue](https://getpatched.dev/releases) and [Our method](https://getpatched.dev/method). Preview the static files with `python3 -m http.server 8765 --bind 127.0.0.1 --directory site`, then open `http://127.0.0.1:8765/`, `http://127.0.0.1:8765/releases.html` and `http://127.0.0.1:8765/method.html`. The static server lacks the Worker's extensionless routes and release feed, so it displays the unavailable state and the bundled catalogue.

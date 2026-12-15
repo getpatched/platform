@@ -44,3 +44,6 @@ const releaseInventory = (() => {
   }
   return { optional, publicRecords, sponsorRecords, onExpiry };
 })();
+
+// The static builder imports the same channel and identity rules through Node.
+if (typeof module !== "undefined") module.exports = releaseInventory;

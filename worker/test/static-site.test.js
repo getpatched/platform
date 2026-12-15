@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import gateway from "../src/index.js";
+import { readFile } from "node:fs/promises";
+import { generate } from "../../scripts/static-site.mjs";
+
+const asset = name => readFile(new URL("../../site/" + name, import.meta.url), "utf8");
+const catalogue = JSON.parse(await asset("catalogue.json"));
+const recipes = JSON.parse(await asset("recipes.json"));
+const home = await asset("index.html");
+const evidence = { sponsorComplete: true, releases: [] };
+const releases = ["one", "two", "three", "four"].map(source => ({
+  source, target: "ubuntu-focal-amd64", distribution: "Ubuntu", releaseVersion: "20.04",
+  architecture: "amd64", version: "1.2+getpatched1", cves: ["CVE-2025-1234"], publishedAt: "2026-12-07T04:05:00Z",
+}));
+
+test("the initial response has counts, three builds and an indexable record graph", async () => {
+  const pages = await generate(home, catalogue, recipes, { releases }, evidence);
+  assert.match(pages.get("/"), /id="builds">4</);
+  assert.equal(pages.get("/").match(/<time /g).length, 3);
+  assert.doesNotMatch(pages.get("/"), /Loading public releases/);
+  for (const recipe of recipes) {
+    assert.ok(pages.has("/package/" + recipe.source));
+    for (const patch of recipe.patches) {
+      for (const id of patch.cves) assert.ok(pages.has("/vulnerabilities/" + id.toLowerCase()));
+    }
+  }
+  for (const [path, html] of pages) {
+    assert.ok(html.includes('rel="canonical" href="https://getpatched.dev' + path + '"'), path);
+    for (const [, href] of html.matchAll(/href="(\/(?:package|vulnerabilities|patches)\/[^"]+)"/g)) {
+      if (!href.endsWith(".json")) assert.ok(pages.has(href), href);
+    }
+  }
+});
+
+test("incomplete feeds stop static publication", async () => {
+  await assert.rejects(generate(home, catalogue, recipes, null, evidence));
+  await assert.rejects(generate(home, catalogue, recipes, { releases }, {}));
+});
+
+test("canonical static CVEs retain verified media and evidence through the Worker", async () => {
+  const target = "ubuntu-focal-amd64";
+  const source = "libxml2";
+  const { version, cves } = catalogue.packages.find(p => p.source === source).targets[target];
+  const path = "/vulnerabilities/" + cves[0].toLowerCase();
+  const build = { ...releases[0], source, version, cves };
+  const media = { candidates: [{ key: "a".repeat(64), path, record: {}, themes: ["light"],
+    builds: [{ source, target, version, run: 12345 }], patches: [] }] };
+  const pages = await generate(home, catalogue, recipes, { releases: [build] }, evidence, media);
+  const response = await gateway.fetch(new Request("https://getpatched.dev" + path), {
+    ASSETS: { fetch: req => new Response(pages.get(new URL(req.url).pathname), { headers: { "content-type": "text/html" } }) },
+  });
+  const html = await response.text();
+  assert.match(html, /og:image/);
+  assert.match(html, /actions\/runs\/12345/);
+  assert.match(html, /Published in the public signed APT repository/);
+});

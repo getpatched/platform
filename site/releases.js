@@ -93,4 +93,16 @@ async function loadReleases() {
   onExpiry(sponsors, updateCounts);
 }
 
-loadReleases();
+const snapshot = list.dataset?.snapshot;
+if (snapshot) {
+  const deadlines = JSON.parse(snapshot).map(until => ({ until }));
+  function refreshCounts() {
+    const active = deadlines.filter(record => Date.parse(record.until) > Date.now()).length;
+    document.querySelector("#sponsor-builds").textContent = active;
+    document.querySelector("#release-total").textContent = Number(document.querySelector("#builds").textContent) + active;
+  }
+  refreshCounts();
+  releaseInventory.onExpiry(deadlines, refreshCounts);
+} else {
+  loadReleases();
+}

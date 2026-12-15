@@ -74,7 +74,7 @@ function targetDetails(targetId, target, display, source) {
   };
 }
 
-function collectRecords(catalogue) {
+export function collectRecords(catalogue) {
   const vulnerabilities = new Map();
   const patches = new Map();
   for (const item of catalogue.packages || []) {
@@ -185,7 +185,7 @@ function externalLink(url, label) {
   return `<a href="${escapeHtml(url)}" rel="noopener noreferrer">${escapeHtml(label)} <span aria-hidden="true">↗</span></a>`;
 }
 
-function recordShell({ title, description, canonical, body, preview }) {
+export function recordShell({ title, description, canonical, body, preview }) {
   const safeTitle = escapeHtml(title);
   const safeDescription = escapeHtml(description);
   return `<!doctype html>
