@@ -170,6 +170,19 @@ export function requireDirectory(response) {
   return response.json();
 }
 
+export async function candidateRecipes(get, policy, bundled) {
+  try {
+    const current = await get("/packages.json");
+    if (JSON.stringify(current) === JSON.stringify(policy)) {
+      const live = await get("/recipes.json");
+      if (Array.isArray(live) && live.length) return live;
+    }
+  } catch {
+    // Bootstrap or repair when the prior deployment cannot provide a directory.
+  }
+  return bundled;
+}
+
 async function build() {
   const read = path => readFile("site/" + path, "utf8");
   const get = async path => {
@@ -180,7 +193,9 @@ async function build() {
   const candidate = process.argv.includes("--candidate");
   const template = await read("index.html");
   const catalogue = JSON.parse(await read("catalogue.json"));
-  const recipes = candidate ? JSON.parse(await read("recipes.json")) : await get("/recipes.json");
+  const recipes = candidate
+    ? await candidateRecipes(get, JSON.parse(await readFile("packages.json", "utf8")), JSON.parse(await read("recipes.json")))
+    : await get("/recipes.json");
   const pages = await snapshot(template, catalogue, recipes, get, candidate);
   const hash = createHash("sha256").update(JSON.stringify([...pages])).digest("hex");
   if (process.argv.includes("--check-live")) {

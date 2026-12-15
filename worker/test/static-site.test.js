@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import gateway from "../src/index.js";
 import { readFile } from "node:fs/promises";
-import { generate, snapshot, requireDirectory } from "../../scripts/static-site.mjs";
+import { generate, snapshot, requireDirectory, candidateRecipes } from "../../scripts/static-site.mjs";
 
 const asset = name => readFile(new URL("../../site/" + name, import.meta.url), "utf8");
 const catalogue = JSON.parse(await asset("catalogue.json"));
@@ -93,4 +93,14 @@ test("an HTTP 200 bundled fallback cannot replace a live recipe inventory on sch
   assert.deepEqual(await requireDirectory(Response.json(recipes, {
     headers: { "x-getpatched-directory-run": "123" },
   })), recipes);
+});
+
+test("candidate builds retain newer recipes only from compatible public policy", async () => {
+  const policy = { revision: 1 };
+  const newer = [...recipes, { ...recipes[0], source: "new-source" }];
+  const get = async path => path === "/packages.json" ? policy : newer;
+  const selected = await candidateRecipes(get, policy, recipes);
+  assert.ok((await generate(home, catalogue, selected, { releases }, evidence)).has("/package/new-source"));
+  assert.equal(await candidateRecipes(get, { revision: 2 }, recipes), recipes);
+  assert.equal(await candidateRecipes(async () => { throw Error(); }, policy, recipes), recipes);
 });
