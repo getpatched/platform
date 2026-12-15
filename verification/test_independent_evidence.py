@@ -80,6 +80,50 @@ class IndependentEvidence(unittest.TestCase):
             pair["patched"]["checks"] = [dict(cve="CVE-2025-12345", passed=True), dict(passed=True)]
         confirm_pair(self.row, self.policy, self.images, self.pair, self.rerun)
 
+    def test_curl_scans_require_both_installed_binaries_even_with_matching_digests(self):
+        from independent_evidence import confirm_scans, digest
+        names = ["curl", "libcurl4t64"]
+        row = dict(source="curl", target="debian-trixie-amd64", baseVersion="1", version="2")
+        cve = "CVE-2026-94266"
+        target = dict(architecture="amd64", release="trixie", advisoryPackages=names,
+                      targetCves=[cve], advisoryPackagesByCve={cve: names})
+        feed, hashes = b"feed", dict(baseline="a"*64, patched="b"*64)
+
+        def verify(change=None, separator="\n"):
+            links = dict(feedSha256=digest(feed), verificationFeedSha256=digest(feed))
+            scans, inventories = {}, {}
+            for step, phase, version in (("before", "baseline", "1"), ("after", "patched", "2")):
+                data = [f"Package: {name}\nArchitecture: amd64\nVersion: {version}\nStatus: install ok installed\n"
+                        for name in names]
+                if change and change[0] == step:
+                    data[change[1]] = change[2](data[change[1]])
+                inventories[step] = separator.join(data).encode()
+                ids = [cve] if step == "before" else []
+                report = dict(scanner="getpatched-dpkg-osv/1", release="trixie", architecture="amd64",
+                              advisoryFeedMode="candidate-verification-only", advisoryFeedSha256=digest(feed),
+                              statusFileSha256=digest(inventories[step]), scannedPackageVersions=dict.fromkeys(names, version),
+                              findings=[dict(id=i, package=n, version=version) for i in ids for n in names],
+                              findingsById=ids, imageId=self.images[phase], regressionImageIds=self.images,
+                              regressionReportSha256=hashes, packagePolicySha256="f"*64, targetId=row["target"],
+                              regressionVerifiedCandidate=[dict(source="curl", targetId=row["target"])])
+                scans[step] = json.dumps(report).encode()
+                links[step] = dict(imageId=self.images[phase], targetFindingIds=ids,
+                                   statusSha256=digest(inventories[step]), reportSha256=digest(scans[step]))
+            confirm_scans(row, "f"*64, target, self.images, hashes, links, scans, feed, inventories)
+
+        verify()
+        verify(separator="\n\n")
+        for step in ("before", "after"):
+            for index in range(2):
+                for mutate in (lambda s: "", lambda s: s + "\n" + s,
+                               lambda s: s + "\n\n" + s,
+                               lambda s: s.replace("amd64", "arm64"),
+                               lambda s: s.replace("installed", "unpacked"),
+                               lambda s: s.replace("Version: ", "Version: 9"),
+                               lambda s: s + "Version: 9\n"):
+                    with self.subTest(step=step, package=names[index]), self.assertRaises(ValueError):
+                        verify((step, index, mutate))
+
     def test_scanner_reports_must_bind_the_observed_images_hashes_and_findings(self):
         from independent_evidence import confirm_scans
         import hashlib
