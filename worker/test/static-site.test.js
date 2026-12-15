@@ -132,10 +132,12 @@ test("themed links to recipe-only patches and CVEs return static HTML", async ()
 });
 
 test("a media outage leaves public releases in candidate HTML", async () => {
-  const pages = await snapshot(home, catalogue, recipes, async path => {
+  const get = async path => {
     if (path.includes("media")) throw Error("media unavailable");
     return path.includes("community") ? evidence : { releases };
-  }, false);
+  };
+  await assert.rejects(snapshot(home, catalogue, recipes, get, false), /Media unavailable/);
+  const pages = await snapshot(home, catalogue, recipes, get, false, false);
   assert.match(pages.get("/"), /<time /);
   assert.ok(pages.has("/package/one"));
 });
