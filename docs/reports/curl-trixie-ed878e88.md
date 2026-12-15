@@ -23,13 +23,23 @@ This recipe commit does not yet list a `CVE-2026-94266-*` test, so the
 fallback applies. A later commit that names exactly one such id is read from
 `patches/metadata.json`.
 
-Dispatch of verification-only [package-verification.yml](../../.github/workflows/package-verification.yml)
-on the Platform branch was refused with HTTP 403, `Resource not accessible
-by integration`. The workflow accepts `package=curl`,
-`target_id=debian-trixie-amd64`, this commit, and `stage_on_success=false`.
-It does not require the packaging-curl pull request to merge, because the
-check runs from Platform `verification/regression.py`. No hosted run exists
-yet. curl and debian-trixie-amd64 were already enrolled. This review still
+A verification-only run was started by hand:
+[run 49553349471, attempt 1](https://github.com/getpatched/platform/actions/runs/49553349471).
+`stage_on_success` was false. It does not require the packaging-curl pull
+request to merge. The `package (curl)` job failed in `prepare_assets` before
+any installed regression:
+
+`ValueError: Test assets must use an approved HTTPS origin`
+
+Recipe `ci/debian-trixie-amd64/test-assets.json` points at `deb.debian.org`
+orig tarballs. The workflow still checks out getpatched/actions at
+`48d581a498b3b174ac10feb9079562f602d015db`, whose asset checker allows only
+`download.gnome.org` and `gitlab.freedesktop.org`. Actions `main` later
+accepts those Debian pool URLs, in
+[6163154b16a5467df5c128d57c448e8cb101d7f7](https://github.com/getpatched/actions/commit/6163154b16a5467df5c128d57c448e8cb101d7f7).
+Platform `main` uses the older pin, so this failure is not specific to the
+new curl classifier. The installed baseline and candidate comparison did not
+run. curl and debian-trixie-amd64 were already enrolled. This review still
 does not confirm the fix or authorize publication.
 
 | Reviewed input | Identity |
@@ -85,11 +95,11 @@ GitHub may require sign-in for downloads and archives can expire.
 ## What would change the decision
 
 No qualifying Platform verification run was recorded for this revision.
-The installed classifier is now in Platform, and the verification-only
-workflow can run this commit without waiting for another packaging merge.
-The dispatch attempt from this change did not start a run. Require reviewed
-primary and scanner results for the same installed baseline and candidate
-images, with distinct execution IDs and matching binary identities. Apply [report replay](../independent-verification.md), reconcile
+[Run 49553349471](https://github.com/getpatched/platform/actions/runs/49553349471)
+stopped while loading Debian test assets and never compared the installed
+images. Require reviewed primary and scanner results for the same installed
+baseline and candidate images, with distinct execution IDs and matching
+binary identities. Apply [report replay](../independent-verification.md), reconcile
 the [scanner findings](../scanner-assessments.md) and obtain independent
 acceptance before changing status. Reassess if the revision, versions,
 ordered patches or advisory scope change.
