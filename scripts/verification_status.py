@@ -5,7 +5,8 @@ from pathlib import Path
 import re
 import zipfile
 
-from independent_evidence import RECORDS, check_verdicts, collect, digest, require, scope_hash, validate_record
+from independent_evidence import (RECORDS, check_verdicts, collect, digest, installed_baseline,
+                                  require, scope_hash, validate_record)
 from platform_policy import package_target_policy, target_profile
 from vendor_reference import check as vendor_check
 from verification_hold import ROOT, holds
@@ -55,7 +56,7 @@ def build_level(report, previous):
 
 
 def verify_success(read, row, cves):
-    for phase, version in (("baseline", row["baseVersion"]), ("patched", row["version"])):
+    for phase, version in (("baseline", installed_baseline(row)), ("patched", row["version"])):
         check_verdicts([read(phase + "-regression" + suffix) for suffix in ("", "-verified-by-scanner")],
                        phase, version, cves)
     gate = read("release-eligibility")
