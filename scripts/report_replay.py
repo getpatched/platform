@@ -46,6 +46,11 @@ def identify(number, run, artifacts, recipes):
                 sha256=art["digest"][7:]), candidates[0]
 
 
+def previous_pins(base):
+    require(re.fullmatch("[a-f0-9]{40}", base), "Invalid comparison commit")
+    return json.loads(subprocess.check_output(["git", "show", base + ":verification/reviews.json"], cwd=ROOT))
+
+
 def changed(old, new):
     return [p["run"] for p in new if p["conclusion"] == "success" and p not in old]
 
@@ -92,13 +97,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--run", type=int)
-    mode.add_argument("--changed", action="store_true")
+    mode.add_argument("--changed", metavar="BASE_SHA")
     parser.add_argument("--attempt", type=int)
     args = parser.parse_args()
     if args.attempt is not None and args.run is None:
         parser.error("--attempt requires --run")
-    if args.changed:
-        previous = json.loads(subprocess.check_output(["git", "show", "HEAD^:verification/reviews.json"], cwd=ROOT))
+    if args.changed is not None:
+        previous = previous_pins(args.changed)
         for run_id in changed(previous, json.loads(PINS.read_bytes())):
             replay(run_id, reviewed=True)
     else:

@@ -1,12 +1,15 @@
 """Nonpublishing replay contract, using inert metadata only."""
 import sys
+import json
+import tempfile
+import zipfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from report_replay import identify, changed, compare, replay
+from report_replay import identify, changed, compare, replay, previous_pins
 
 
 class Replay(unittest.TestCase):
@@ -69,3 +72,41 @@ class Replay(unittest.TestCase):
         for targets, followups in [({"A"}, {"C"}), ({"A","B"}, set()), ({"A","B"}, {"D"})]:
             with self.assertRaises(ValueError):
                 compare(row, self.recipe, targets, followups)
+
+    def test_push_uses_before_revision_even_for_multiple_commits(self):
+        with patch("report_replay.subprocess.check_output", return_value=b"[]") as git:
+            self.assertEqual(previous_pins("a"*40), [])
+            self.assertEqual(git.call_args.args[0], ["git", "show", "a"*40+":verification/reviews.json"])
+            with self.assertRaises(ValueError):
+                previous_pins("HEAD^")
+
+    def test_reviewed_replay_matches_retained_records(self):
+        import report_replay as module
+        pin, recipe = identify(45, self.run, [self.art], [self.recipe])
+        row = dict(recipe, level="security-verified", patches=["b"*64,"c"*64], checkedCves=["A","B"])
+        record = dict(runnerSha256="a"*64, policySha256="b"*64, scopeSha256="c"*64)
+        def download(cmd, stdout, check):
+            with zipfile.ZipFile(stdout, "w") as archive:
+                archive.writestr("fixture.json", "{}")
+        def api(path):
+            if path.endswith("/45"):
+                return self.run
+            return dict(total_count=1, artifacts=[self.art])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"site").mkdir()
+            (root/"site/recipes.json").write_text(json.dumps([recipe]))
+            (root/"pins").write_text(json.dumps([dict(pin, **record)]))
+            (root/"output").write_text(json.dumps(dict(targets=[row])))
+            (root/"records").write_text(json.dumps(dict(targets=[record])))
+            with patch.multiple(module, ROOT=root, PINS=root/"pins", OUTPUT=root/"output", RECORDS=root/"records",
+                                github=api, reviewed_target=lambda p: dict(targetCves=["A","B"])), \
+                 patch("report_replay.subprocess.run", side_effect=download), \
+                 patch("report_replay.extract", return_value=(row,record)) as extract, \
+                 patch("report_replay.validate_record") as validate:
+                replay(45, reviewed=True)
+                extract.assert_called_once()
+                validate.assert_called_once()
+                (root/"records").write_text(json.dumps(dict(targets=[])))
+                with self.assertRaisesRegex(ValueError, "Review differs"):
+                    replay(45, reviewed=True)
