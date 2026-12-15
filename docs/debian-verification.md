@@ -1,5 +1,19 @@
 # Debian candidate verification
 
+## Platform catalogue CI
+
+Run `python3 scripts/patch_coverage.py` from the platform root to reproduce
+the catalogue job summary. It checks every active target against policy
+and reviewed evidence. Adding or reordering patches invalidates an old
+review. Include build patches in the ordered hashes and follow-up
+assessments in the advisory list.
+
+For unresolved work, record the exact revision, version, hashes, advisory
+list and missing evidence in `verification/pending.json`. Remove that entry
+when importing the reviewed result. Existing holds stay separate. A green
+catalogue check means the inventory is consistent. It grants no publication
+authority and does not run the installed comparisons in package PRs.
+
 ## Pre-merge evidence checklist
 
 For patch changes, keep the PR in draft while evidence is missing. Require

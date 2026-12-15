@@ -13,6 +13,63 @@ COMMIT = "9efc2651550b9bd1cc266596a37b762d2a1f5f06"
 TARGET = "ubuntu-focal-amd64"
 
 
+class PatchCoverage(unittest.TestCase):
+    def test_pending_reason_is_bound_to_exact_revision_and_scope(self):
+        from patch_coverage import reconcile
+        import json
+        from copy import deepcopy
+        recipes = json.loads((ROOT / "site/recipes.json").read_text())
+        pending = json.loads((ROOT / "verification/pending.json").read_text())
+        result = reconcile(recipes, pending)
+        self.assertEqual(len(pending), sum(r[-1] == "pending" for r in result))
+        if not pending:
+            return
+        for field in ("commit", "patches", "advisories", "reason"):
+            altered = deepcopy(pending)
+            altered[0][field] = ""
+            with self.assertRaises(ValueError):
+                reconcile(recipes, altered)
+        with self.assertRaises(ValueError):
+            reconcile(recipes, [])
+
+    def test_patch_growth_cannot_inherit_a_review(self):
+        from patch_coverage import coverage
+        recipe = dict(source="sample", target=TARGET, state="recipe", commit=COMMIT,
+                      version="2", baseVersion="1", patches=[
+                          dict(kind="security", sha256="a"*64, cves=["A", "B"]),
+                          dict(kind="build-compatibility", sha256="b"*64, cves=[])])
+        target = dict(candidateStatus="development-verified-production-release-pending",
+                      baselineVersion="1", packageVersion="2", targetCves=["A", "B"])
+        policy = {"sample": {"targets": {TARGET: target}}}
+        review = dict(recipe, level="security-verified", conclusion="success",
+                      checkedCves=["A", "B"], patches=["a"*64, "b"*64])
+        def result():
+            return coverage([recipe], policy, [review], set())
+        self.assertEqual(result()[0][-1], "verified")
+        target["followUpAssessments"] = {"D": {}}
+        with self.assertRaises(ValueError):
+            result()
+        review["checkedCves"].append("D")
+        self.assertEqual(result()[0][-1], "verified")
+        review["checkedCves"].pop()
+        del target["followUpAssessments"]
+        for field, value in (("commit", "f"*40), ("patches", review["patches"][::-1]),
+                             ("checkedCves", ["A"]), ("checkedCves", ["A","B","C"])):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                coverage([recipe], policy, [dict(review, **{field:value})], set())
+        recipe["patches"].append(dict(kind="security", sha256="c"*64, cves=["C"]))
+        with self.assertRaises(ValueError):
+            result()
+        target["targetCves"].append("C")
+        with self.assertRaises(ValueError):
+            result()
+        with self.assertRaises(ValueError):
+            coverage([], policy, [], set())
+        target["candidateStatus"] = "unverified-development-candidate"
+        self.assertEqual(coverage([recipe], policy, [], set())[0][-1], "pending")
+        self.assertEqual(coverage([recipe], policy, [], {("sample", TARGET, COMMIT)})[0][-1], "held")
+
+
 class RetryPolicy(unittest.TestCase):
     def test_exact_held_recipe_cannot_dispatch_or_consume_a_build_runner(self):
         candidate = dict(package="libpng1.6", target_id=TARGET, source_commit=COMMIT)

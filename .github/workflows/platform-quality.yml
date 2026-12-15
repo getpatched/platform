@@ -111,6 +111,8 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B scripts/release_merge.py check-pr
+      - name: Check cumulative patch coverage against independent evidence
+        run: python3 -B scripts/patch_coverage.py
       - name: Require exact VEX files and replay changed assessment evidence
         env:
           GH_TOKEN: ${{ github.token }}
