@@ -99,22 +99,25 @@ export async function generate(template, catalogue, recipes, feed, evidence, med
         related.get(cve(id)).items.add("<li>" + link(tag(release), source + " release " + release.version) + "</li>");
       }
     }
+    function digestPath(patch) {
+      if (!/^[a-f0-9]{64}$/.test(patch.sha256)) throw Error("Invalid patch digest");
+      return "/patches/" + Buffer.from(source).toString("hex") + "-" + patch.sha256;
+    }
     const policy = catalogue.packages.find(r => r.source === source);
     for (const entry of Object.values(policy?.targets || {})) {
       for (const v of entry.vulnerabilities || []) reference(cve(v.id), v.id, entry.version);
       for (const p of entry.patches || []) {
-        if (records.patches.get(p.slug)) reference("/patches/" + p.slug, p.title, entry.version);
+        const path = records.patches.get(p.slug) ? "/patches/" + p.slug : digestPath(p);
+        reference(path, p.title, entry.version + " · " + p.sha256);
       }
     }
     const targets = rows.map(r => {
       const target = catalogue.targets[r.target]?.displayName || r.target || "Other revisions";
       const description = [target, r.state, r.state === "baseline" ? r.baseVersion : r.version].filter(Boolean).join(" · ");
       for (const patch of r.patches) {
-        const path = "/patches/" + source.replace(/[^a-z0-9]+/g, "-") + "-" + patch.sha256;
-        if (!/^[a-f0-9]{64}$/.test(patch.sha256)) throw Error("Invalid patch digest");
         const known = Object.values(policy?.targets || {}).flatMap(t => t.patches || [])
           .find(p => p.sha256 === patch.sha256 && records.patches.get(p.slug));
-        const patchPath = known ? "/patches/" + known.slug : path;
+        const patchPath = known ? "/patches/" + known.slug : digestPath(patch);
         reference(patchPath, patch.title, description + " · " + patch.sha256);
         for (const id of patch.cves) {
           if (!/^CVE-\d{4}-\d+$/.test(id)) throw Error("Invalid CVE");

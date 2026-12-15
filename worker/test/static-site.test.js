@@ -65,5 +65,10 @@ test("ambiguous catalogue slugs do not stop the site build or alias different pa
   copy.packages.push({ ...copy.packages[0], source: "other-package" });
   const pages = await generate(home, copy, recipes, { releases }, evidence);
   assert.ok(!pages.has("/patches/" + patch.slug));
+  for (const source of [copy.packages[0].source, "other-package"]) {
+    const path = "/patches/" + Buffer.from(source).toString("hex") + "-" + patch.sha256;
+    assert.ok(pages.get("/package/" + source).includes(path));
+    assert.ok(pages.get(path).includes(patch.sha256));
+  }
   assert.ok(!pages.get("/package/other-package").includes('href="/patches/' + patch.slug + '"'));
 });
