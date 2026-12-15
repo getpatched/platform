@@ -148,12 +148,16 @@ export async function generate(template, catalogue, recipes, feed, evidence, med
   return pages;
 }
 
-export async function snapshot(template, catalogue, recipes, get, candidate) {
+export async function snapshot(template, catalogue, recipes, get, repair) {
   try {
-    const feeds = await Promise.all([get("/api/public-releases"), get("/api/community-evidence"), get("/api/media?render=1")]);
-    return await generate(template, catalogue, recipes, ...feeds);
+    const [feed, evidence, media] = await Promise.all([
+      get("/api/public-releases"), get("/api/community-evidence"),
+      get("/api/media?render=1").catch(() => undefined),
+    ]);
+    if (!media && !repair && process.argv.includes("--check-live")) throw Error("Media unavailable");
+    return await generate(template, catalogue, recipes, feed, evidence, media);
   } catch (error) {
-    if (!candidate) throw error;
+    if (!repair) throw error;
     // The deployed policy may be between revisions. Keep repairs deployable
     // without presenting empty inventories as observed zero counts.
     console.warn("::warning::Using bundled recipes and live homepage fallback", error.message);
@@ -190,13 +194,14 @@ async function build() {
     if (!response.ok) throw Error(path + " unavailable");
     return path === "/recipes.json" ? requireDirectory(response) : response.json();
   };
-  const candidate = process.argv.includes("--candidate");
+  const repair = process.argv.includes("--repair");
+  const candidate = repair || process.argv.includes("--candidate");
   const template = await read("index.html");
   const catalogue = JSON.parse(await read("catalogue.json"));
   const recipes = candidate
     ? await candidateRecipes(get, JSON.parse(await readFile("packages.json", "utf8")), JSON.parse(await read("recipes.json")))
     : await get("/recipes.json");
-  const pages = await snapshot(template, catalogue, recipes, get, candidate);
+  const pages = await snapshot(template, catalogue, recipes, get, repair);
   const hash = createHash("sha256").update(JSON.stringify([...pages])).digest("hex");
   if (process.argv.includes("--check-live")) {
     const response = await fetch(origin + "/site-digest.txt");

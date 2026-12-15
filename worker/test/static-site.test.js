@@ -85,7 +85,7 @@ test("a policy transition blocks hourly replacement but permits the candidate re
   assert.equal(pages.get("/"), home);
   assert.ok(pages.has("/package/" + recipes[0].source));
   const workflow = await readFile(new URL("../../.github/workflows/worker-deploy.yml", import.meta.url), "utf8");
-  assert.match(workflow, /if .*GITHUB_EVENT_NAME.*schedule.*then\s+node scripts\/static-site.mjs\s+else\s+node scripts\/static-site.mjs --candidate/);
+  assert.match(workflow, /if .*GITHUB_EVENT_NAME.*schedule.*then\s+node scripts\/static-site.mjs\s+elif .*workflow_dispatch.*REPAIR.*then\s+node scripts\/static-site.mjs --repair\s+else\s+node scripts\/static-site.mjs --candidate/);
 });
 
 test("an HTTP 200 bundled fallback cannot replace a live recipe inventory on schedule", async () => {
@@ -129,4 +129,13 @@ test("themed links to recipe-only patches and CVEs return static HTML", async ()
     });
     assert.equal(await response.text(), path);
   }
+});
+
+test("a media outage leaves public releases in candidate HTML", async () => {
+  const pages = await snapshot(home, catalogue, recipes, async path => {
+    if (path.includes("media")) throw Error("media unavailable");
+    return path.includes("community") ? evidence : { releases };
+  }, false);
+  assert.match(pages.get("/"), /<time /);
+  assert.ok(pages.has("/package/one"));
 });

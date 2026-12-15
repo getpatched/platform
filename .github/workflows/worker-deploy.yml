@@ -18,6 +18,10 @@ on:
       - "packages.json"
   workflow_dispatch:
     inputs:
+      allow_live_fallback:
+        description: Permit the live homepage loader for an emergency inventory repair
+        type: boolean
+        default: false
       confirm_production:
         description: Confirm deployment of the current main branch to the getpatched.dev Worker
         type: boolean
@@ -120,9 +124,13 @@ jobs:
           python3 -B scripts/vex.py --stage-current --bundle "$RUNNER_TEMP/vex/vex.sigstore.json" --revision "$GITHUB_SHA"
           install -m 0644 "$RUNNER_TEMP/vex/vex.sigstore.json" site/vex/bundle.json
       - name: Pre-render the public website
+        env:
+          REPAIR: ${{ inputs.allow_live_fallback }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = schedule ]; then
             node scripts/static-site.mjs
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$REPAIR" = true ]; then
+            node scripts/static-site.mjs --repair
           else
             node scripts/static-site.mjs --candidate
           fi
