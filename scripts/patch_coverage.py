@@ -101,7 +101,8 @@ def check_target(recipes, pending, policy, reviews, locked):
             expected = sorted(set(config["targetCves"]) | set(config.get("followUpAssessments", {})))
             require(gap and gap["commit"] == recipe["commit"] and gap["version"] == recipe["version"]
                     and gap["patches"] == [p["sha256"] for p in recipe["patches"]]
-                    and gap["advisories"] == expected and gap["reason"].strip(),
+                    and gap["advisories"] == expected
+                    and isinstance(gap["reason"], str) and gap["reason"].strip(),
                     f"{label}: missing exact evidence or reviewed pending reason")
             reason = gap["reason"]
         elif status == "held":

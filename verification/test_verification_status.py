@@ -20,11 +20,13 @@ class PatchCoverage(unittest.TestCase):
         recipes = json.loads((ROOT / "site/recipes.json").read_text())
         pending = json.loads((ROOT / "verification/pending.json").read_text())
         changed = [r for r in recipes if r["state"] == "recipe"][:2]
+        for item in pending[:2]:
+            item["reason"] = None
         for r in changed:
             r["commit"] = ""
         report = inventory(recipes, pending)
         self.assertEqual({row[0] for row in report if row[-1] == "drift"},
-                         {r["source"] + "/" + r["target"] for r in changed})
+                         {r["source"] + "/" + r["target"] for r in changed + pending[:2]})
 
     def test_partial_review_pins_held_patches(self):
         from patch_coverage import coverage
