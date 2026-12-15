@@ -58,11 +58,35 @@ def coverage(recipes, packages, reviews, locked):
 
 
 def reconcile(recipes, pending):
+    rows = inventory(recipes, pending)
+    require(all(row[-1] != "drift" for row in rows), "Recipe verification drift")
+    return rows
+
+
+def inventory(recipes, pending):
     policy = json.loads((ROOT / "packages.json").read_bytes())
     snapshot = json.loads(OUTPUT.read_bytes())
     validate(snapshot, policy=policy)
     locked = holds()
-    rows = coverage(recipes, policy["packages"], snapshot["targets"], locked)
+    keys = {(s, t) for s, p in policy["packages"].items() for t in p["targets"]}
+    keys.update((r["source"], r["target"]) for r in recipes if r["state"] == "recipe")
+    keys.update((r["source"], r["target"]) for r in pending)
+    def select(items):
+        return [r for r in items if (r["source"], r["target"]) == (source, target)]
+    report = []
+    for source, target in sorted(keys):
+        try:
+            config = policy["packages"][source]["targets"][target]
+            subset = {"packages": {source: {"targets": {target: config}}}}
+            report.extend(check_target(select(recipes), select(pending), subset,
+                                       select(snapshot["targets"]), locked))
+        except (ValueError, KeyError, TypeError) as error:
+            report.append((f"{source}/{target}", "-", "-", str(error), "drift"))
+    return report
+
+
+def check_target(recipes, pending, policy, reviews, locked):
+    rows = coverage(recipes, policy["packages"], reviews, locked)
     active = {r["source"] + "/" + r["target"]: r for r in recipes if r["state"] == "recipe"}
     gaps = {r["source"] + "/" + r["target"]: r for r in pending}
     require(len(gaps) == len(pending), "Duplicate pending entry")
@@ -88,7 +112,7 @@ def reconcile(recipes, pending):
 
 
 if __name__ == "__main__":
-    rows = reconcile(json.loads((ROOT / "site/recipes.json").read_bytes()),
+    rows = inventory(json.loads((ROOT / "site/recipes.json").read_bytes()),
                      json.loads((ROOT / "verification/pending.json").read_bytes()))
     lines = ["## Installed verification coverage", "",
              "Pending and held builds do not qualify for publication.", "",
@@ -99,3 +123,5 @@ if __name__ == "__main__":
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as out:
             print("\n".join(lines), file=out)
+    if any(row[-1] == "drift" for row in rows):
+        raise SystemExit(1)

@@ -14,6 +14,18 @@ TARGET = "ubuntu-focal-amd64"
 
 
 class PatchCoverage(unittest.TestCase):
+    def test_multiple_drift_rows(self):
+        from patch_coverage import inventory
+        import json
+        recipes = json.loads((ROOT / "site/recipes.json").read_text())
+        pending = json.loads((ROOT / "verification/pending.json").read_text())
+        changed = [r for r in recipes if r["state"] == "recipe"][:2]
+        for r in changed:
+            r["commit"] = ""
+        report = inventory(recipes, pending)
+        self.assertEqual({row[0] for row in report if row[-1] == "drift"},
+                         {r["source"] + "/" + r["target"] for r in changed})
+
     def test_partial_review_pins_held_patches(self):
         from patch_coverage import coverage
         recipe = dict(source="sample", target=TARGET, state="recipe", commit=COMMIT,
