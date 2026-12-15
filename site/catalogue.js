@@ -222,6 +222,24 @@ function timestamp(utc) {
   return dateFormat.format(date) + " " + date.toISOString().slice(11, 16) + " UTC";
 }
 
+// Public desk reviews only. Never feed these into verification or release decisions.
+const bestEffortReports = [{
+  source: "curl", target: "debian-trixie-amd64", commit: "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+  baseVersion: "8.14.1-2+deb13u7", version: "8.14.1-2+deb13u7+getpatched1",
+  patches: [
+    ["bfd729d32ec7b96f5a9d29fac39d0c8f8361c42c95cb96ada8924a65ed127083", "security", ["CVE-2026-94266"]],
+    ["3eab9afd330c9c8d59ddfb1c26885076223d556c774cd4d3a96455af952a4331", "build-compatibility", []],
+  ],
+  file: "curl-trixie-ed878e88.md",
+}];
+
+function bestEffortReport(item) {
+  const match = bestEffortReports.find(report =>
+    ["source", "target", "commit", "baseVersion", "version"].every(k => report[k] === item[k]) &&
+    JSON.stringify(report.patches) === JSON.stringify(item.patches.map(p => [p.sha256, p.kind, p.cves])));
+  return match && "https://github.com/getpatched/platform/blob/main/docs/reports/" + match.file;
+}
+
 // Join publications only to policy records. A recipe with the same version
 // can have different patches and must retain its own evidence.
 function inventory() {
@@ -267,7 +285,7 @@ function inventory() {
     } else if (item.review?.level === "security-verified") {
       result.push({ ...item, group: "unknown", label: "Availability unconfirmed" });
     } else {
-      result.push({ ...item, group: "verification", label: "Awaiting verification" });
+      result.push({ ...item, group: "verification", label: "Awaiting verification", reportLink: bestEffortReport(item) });
     }
   }
   return result;
@@ -339,12 +357,14 @@ function renderRow(item) {
     "/releases/tag/getpatched/" + encodeURIComponent(build.target) + "/" + encodeURIComponent(version) : "";
   const caption = build ? timestamp(build.publishedAt) : item.until ? "Eligible " + timestamp(item.until)
     : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
+  const report = group === "verification" && item.reportLink;
   const evidence = installPanel(build) + (item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item))
     + scannerReview(item)
     + (group === "verification" ? `<div class="scanner-review">
         <div><strong>Independent installed checks pending</strong>
           <small>Package CI alone cannot confirm the fix for this build.</small></div>
-        <div>Each selected advisory needs reviewed results for both the original and patched packages.</div>
+        <div>${report ? '<a href="' + report + '">Read the best effort security report ↗</a><small>The installed fix remains unconfirmed.</small>' :
+          "Each selected advisory needs reviewed results for both the original and patched packages."}</div>
         <div><a href="https://github.com/getpatched/platform/blob/main/docs/independent-verification.md">Verification requirements ↗</a></div>
       </div>` : "");
   const title = [source, displayedVersion, distro, profile?.architecture, label].filter(Boolean).join(" ");
@@ -353,7 +373,9 @@ function renderRow(item) {
     <td class="distro">${escapeHtml(distro)}<small>${escapeHtml(profile?.codename || "")}</small></td>
     <td class="arch">${escapeHtml(profile?.architecture || "—")}</td>
     <td class="cves">${cves}</td>
-    <td class="availability ${group}">${escapeHtml(label)}<small>${escapeHtml(caption)}</small></td>
+    <td class="availability ${group}">${escapeHtml(label)}${report ?
+      '<small><a class="best-effort" href="' + report + '">Best effort review ↗</a></small>' :
+      '<small>' + escapeHtml(caption) + '</small>'}</td>
     <td class="actions">
       ${release ? `<a href="${release}" aria-label="Release for ${escapeHtml(title)}">Release ↗</a>` : ""}
       ${item.until ? '<a href="/account">Access →</a>' : ""}
@@ -376,7 +398,7 @@ function render() {
   const records = inventory();
   const matches = records.filter(item => {
     const searchable = [item.source, item.targetName, item.targetId, item.target, item.profile?.architecture, item.baseVersion, item.version, item.label,
-      reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
+      item.group === "verification" && item.reportLink ? "best effort review" : "", reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
       ...(item.patches || []).flatMap(patch => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return searchable.includes(query);
   });

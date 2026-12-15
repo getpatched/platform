@@ -518,3 +518,31 @@ test("retired build versions are visible with their source version", async () =>
   assert.ok(ui.html().includes("<code>" + item.version + "</code>"));
   assert.ok(ui.html().includes("Source " + item.baseVersion));
 });
+
+test("best effort reports are searchable, revision-specific and never release evidence", async () => {
+  const recipe = {source: "curl", state: "recipe", target: "debian-trixie-amd64",
+    commit: "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+    baseVersion: "8.14.1-2+deb13u7", version: "8.14.1-2+deb13u7+getpatched1",
+    patches: [
+      {kind: "security", file: "a.patch", title: "Backport", cves: ["CVE-2026-94266"],
+        sha256: "bfd729d32ec7b96f5a9d29fac39d0c8f8361c42c95cb96ada8924a65ed127083"},
+      {kind: "build-compatibility", file: "b.patch", title: "Timing", cves: [],
+        sha256: "3eab9afd330c9c8d59ddfb1c26885076223d556c774cd4d3a96455af952a4331"}
+    ]};
+  const snapshot = JSON.parse(asset("verification-status.json"));
+  snapshot.targets = snapshot.targets.filter(r => r.source !== "curl");
+  const ui = await boot([recipe], undefined, snapshot);
+  ui.search("best effort");
+  assert.match(ui.html(), /Awaiting verification/);
+  assert.match(ui.html(), /Best effort/);
+  assert.match(ui.html(), /Independent installed checks pending/);
+  assert.match(ui.html(), /curl-trixie-ed878e88\.md/);
+  assert.doesNotMatch(ui.html(), /Awaiting publication|class="installer"/);
+  for (const change of [{commit: "a".repeat(40)}, {version: "3"}, {baseVersion: "2"},
+                        {patches: [...recipe.patches].reverse()},
+                        {patches: [{...recipe.patches[0], cves: ["CVE-2026-12345"]}, recipe.patches[1]]}]) {
+    const changed = await boot([{...recipe, ...change}], undefined, snapshot);
+    assert.doesNotMatch(changed.html(), /Best effort|curl-trixie-ed878e88/);
+  }
+  assert.doesNotMatch((await boot([recipe], undefined, null)).html(), /Best effort/);
+});

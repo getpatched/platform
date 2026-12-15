@@ -43,6 +43,7 @@ small, code, .policy-detail { display: block; color: var(--muted); font-size: 13
 .verified-check { margin-right: .3em; }
 .availability { font-weight: 700; font-size: 15px; }
 .availability small { font-weight: 500; }
+.best-effort { display: inline-block; font-size: 12px; line-height: 1.5; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; }
 .public::before, .sponsor::before { content: "✓"; color: var(--orange); margin-right: .4em; }
 .actions button, .actions a { display: block; font-size: 15px; margin-left: auto; font-weight: 700; padding-block: 4px; background: transparent; }
 .actions button::after { content: " +"; color: var(--orange); }
