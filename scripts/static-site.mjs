@@ -67,7 +67,8 @@ export async function generate(template, catalogue, recipes, feed, evidence, med
   }
   const assets = { ASSETS: { fetch: () => Response.json(catalogue) } };
   for (const [kind, items] of [["vulnerabilities", records.vulnerabilities], ["patches", records.patches]]) {
-    for (const slug of items.keys()) {
+    for (const [slug, entry] of items) {
+      if (!entry) continue;
       const path = "/" + kind + "/" + slug;
       const response = await handleSecurityPage(new Request(origin + path), assets, preview);
       if (!response.ok) throw Error(path);
@@ -91,11 +92,18 @@ export async function generate(template, catalogue, recipes, feed, evidence, med
       if (!related.has(path)) related.set(path, { label, items: new Set() });
       related.get(path).items.add(`<li>${link(pkg(source), source)} · ${esc(detail)}</li>`);
     }
+    for (const release of releases) {
+      for (const id of release.cves ?? []) {
+        if (!/^CVE-\d{4}-\d+$/.test(id)) throw Error("Invalid release CVE");
+        reference(cve(id), id, release.target + " · " + release.version);
+        related.get(cve(id)).items.add("<li>" + link(tag(release), source + " release " + release.version) + "</li>");
+      }
+    }
     const policy = catalogue.packages.find(r => r.source === source);
     for (const entry of Object.values(policy?.targets || {})) {
       for (const v of entry.vulnerabilities || []) reference(cve(v.id), v.id, entry.version);
       for (const p of entry.patches || []) {
-        if (records.patches.has(p.slug)) reference("/patches/" + p.slug, p.title, entry.version);
+        if (records.patches.get(p.slug)) reference("/patches/" + p.slug, p.title, entry.version);
       }
     }
     const targets = rows.map(r => {
@@ -105,7 +113,7 @@ export async function generate(template, catalogue, recipes, feed, evidence, med
         const path = "/patches/" + source.replace(/[^a-z0-9]+/g, "-") + "-" + patch.sha256;
         if (!/^[a-f0-9]{64}$/.test(patch.sha256)) throw Error("Invalid patch digest");
         const known = Object.values(policy?.targets || {}).flatMap(t => t.patches || [])
-          .find(p => p.sha256 === patch.sha256 && records.patches.has(p.slug));
+          .find(p => p.sha256 === patch.sha256 && records.patches.get(p.slug));
         const patchPath = known ? "/patches/" + known.slug : path;
         reference(patchPath, patch.title, description + " · " + patch.sha256);
         for (const id of patch.cves) {

@@ -19,6 +19,8 @@ test("the initial response has counts, three builds and an indexable record grap
   assert.match(pages.get("/"), /id="builds">4</);
   assert.equal(pages.get("/").match(/<time /g).length, 3);
   assert.doesNotMatch(pages.get("/"), /Loading public releases/);
+  assert.match(pages.get("/package/one"), /CVE-2025-1234/);
+  assert.match(pages.get("/vulnerabilities/cve-2025-1234"), /packaging-one\/releases\/tag/);
   for (const recipe of recipes) {
     assert.ok(pages.has("/package/" + recipe.source));
     for (const patch of recipe.patches) {
@@ -54,4 +56,14 @@ test("canonical static CVEs retain verified media and evidence through the Worke
   assert.match(html, /og:image/);
   assert.match(html, /actions\/runs\/12345/);
   assert.match(html, /Published in the public signed APT repository/);
+});
+
+test("ambiguous catalogue slugs do not stop the site build or alias different patches", async () => {
+  const copy = structuredClone(catalogue);
+  const target = Object.values(copy.packages[0].targets)[0];
+  const patch = target.patches[0];
+  copy.packages.push({ ...copy.packages[0], source: "other-package" });
+  const pages = await generate(home, copy, recipes, { releases }, evidence);
+  assert.ok(!pages.has("/patches/" + patch.slug));
+  assert.ok(!pages.get("/package/other-package").includes('href="/patches/' + patch.slug + '"'));
 });
