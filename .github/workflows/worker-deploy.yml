@@ -120,7 +120,12 @@ jobs:
           python3 -B scripts/vex.py --stage-current --bundle "$RUNNER_TEMP/vex/vex.sigstore.json" --revision "$GITHUB_SHA"
           install -m 0644 "$RUNNER_TEMP/vex/vex.sigstore.json" site/vex/bundle.json
       - name: Pre-render the public website
-        run: node scripts/static-site.mjs
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            node scripts/static-site.mjs
+          else
+            node scripts/static-site.mjs --candidate
+          fi
       - name: Include the verified package policy in Worker assets
         run: install -m 0644 packages.json site/packages.json
       - name: Deploy production Worker and static site

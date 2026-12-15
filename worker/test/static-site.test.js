@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import gateway from "../src/index.js";
 import { readFile } from "node:fs/promises";
-import { generate } from "../../scripts/static-site.mjs";
+import { generate, snapshot } from "../../scripts/static-site.mjs";
 
 const asset = name => readFile(new URL("../../site/" + name, import.meta.url), "utf8");
 const catalogue = JSON.parse(await asset("catalogue.json"));
@@ -71,4 +71,14 @@ test("ambiguous catalogue slugs do not stop the site build or alias different pa
     assert.ok(pages.get(path).includes(patch.sha256));
   }
   assert.ok(!pages.get("/package/other-package").includes('href="/patches/' + patch.slug + '"'));
+});
+
+test("a policy transition blocks hourly replacement but permits the candidate repair path", async () => {
+  const unavailable = async () => { throw Error("directory unavailable"); };
+  await assert.rejects(snapshot(home, catalogue, recipes, unavailable, false));
+  const pages = await snapshot(home, catalogue, recipes, unavailable, true);
+  assert.equal(pages.get("/"), home);
+  assert.ok(pages.has("/package/" + recipes[0].source));
+  const workflow = await readFile(new URL("../../.github/workflows/worker-deploy.yml", import.meta.url), "utf8");
+  assert.match(workflow, /if .*GITHUB_EVENT_NAME.*schedule.*then\s+node scripts\/static-site.mjs\s+else\s+node scripts\/static-site.mjs --candidate/);
 });
