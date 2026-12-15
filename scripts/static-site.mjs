@@ -137,7 +137,10 @@ export async function generate(template, catalogue, recipes, feed, evidence, med
     directory.push("<li>" + link(pkg(source), source) + "</li>");
   }
   for (const [path, { label, items }] of related) {
-    if (!pages.has(path)) record(path, label, "GetPatched recipe references for " + label + ". Inclusion does not establish a verified fix or public release.",
+    if (pages.has(path)) {
+      const references = "<h2>Package and recipe references</h2><ul>" + [...items].join("") + "</ul>";
+      pages.set(path, pages.get(path).replace("</main>", () => references + "</main>"));
+    } else record(path, label, "GetPatched recipe references for " + label + ". Inclusion does not establish a verified fix or public release.",
       "<ul>" + [...items].join("") + "</ul>");
   }
   record("/directory", "Package directory", "Browse GetPatched source packages, releases, patches and CVEs.", "<ul>" + directory.join("") + "</ul>");
@@ -160,12 +163,19 @@ export async function snapshot(template, catalogue, recipes, get, candidate) {
   }
 }
 
+export function requireDirectory(response) {
+  if (!/^[1-9]\d*$/.test(response.headers.get("x-getpatched-directory-run"))) {
+    throw Error("Live recipe directory unavailable");
+  }
+  return response.json();
+}
+
 async function build() {
   const read = path => readFile("site/" + path, "utf8");
   const get = async path => {
     const response = await fetch(origin + path, { signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw Error(path + " unavailable");
-    return response.json();
+    return path === "/recipes.json" ? requireDirectory(response) : response.json();
   };
   const candidate = process.argv.includes("--candidate");
   const template = await read("index.html");

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import gateway from "../src/index.js";
 import { readFile } from "node:fs/promises";
-import { generate, snapshot } from "../../scripts/static-site.mjs";
+import { generate, snapshot, requireDirectory } from "../../scripts/static-site.mjs";
 
 const asset = name => readFile(new URL("../../site/" + name, import.meta.url), "utf8");
 const catalogue = JSON.parse(await asset("catalogue.json"));
@@ -48,11 +48,16 @@ test("canonical static CVEs retain verified media and evidence through the Worke
   const build = { ...releases[0], source, version, cves };
   const media = { candidates: [{ key: "a".repeat(64), path, record: {}, themes: ["light"],
     builds: [{ source, target, version, run: 12345 }], patches: [] }] };
-  const pages = await generate(home, catalogue, recipes, { releases: [build] }, evidence, media);
+  const changed = structuredClone(recipes);
+  const recipe = changed.find(r => r.source === source && r.target === target);
+  recipe.patches[0].sha256 = "b".repeat(64);
+  const pages = await generate(home, catalogue, changed, { releases: [build] }, evidence, media);
   const response = await gateway.fetch(new Request("https://getpatched.dev" + path), {
     ASSETS: { fetch: req => new Response(pages.get(new URL(req.url).pathname), { headers: { "content-type": "text/html" } }) },
   });
   const html = await response.text();
+  assert.ok(html.includes("b".repeat(64)));
+  assert.match(html, /packaging-libxml2\/releases\/tag/);
   assert.match(html, /og:image/);
   assert.match(html, /actions\/runs\/12345/);
   assert.match(html, /Published in the public signed APT repository/);
@@ -81,4 +86,11 @@ test("a policy transition blocks hourly replacement but permits the candidate re
   assert.ok(pages.has("/package/" + recipes[0].source));
   const workflow = await readFile(new URL("../../.github/workflows/worker-deploy.yml", import.meta.url), "utf8");
   assert.match(workflow, /if .*GITHUB_EVENT_NAME.*schedule.*then\s+node scripts\/static-site.mjs\s+else\s+node scripts\/static-site.mjs --candidate/);
+});
+
+test("an HTTP 200 bundled fallback cannot replace a live recipe inventory on schedule", async () => {
+  assert.throws(() => requireDirectory(Response.json(recipes)), /unavailable/);
+  assert.deepEqual(await requireDirectory(Response.json(recipes, {
+    headers: { "x-getpatched-directory-run": "123" },
+  })), recipes);
 });
