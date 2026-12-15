@@ -7,6 +7,42 @@ existing security, staging and publication requirement.
 
 ## Start here
 
+### Replay a completed verification
+
+Use the current Platform checkout with authenticated GitHub CLI read access.
+Replace RUN_ID with the numeric ID of a successful **verification-only**
+Platform run. Use the Platform ID even when Package CI has its own run ID.
+
+```bash
+python3 -B scripts/report_replay.py --run RUN_ID
+```
+
+[Replay installed verification evidence](../.github/workflows/report-replay.yml)
+runs automatically after successful verification-only runs on Platform main.
+The same workflow accepts a manual run ID or a Platform workflow call
+with the string input `run_id`. It only needs contents and Actions read
+access. All enrolled sources use this workflow. No package code runs.
+
+The check matches the exact workflow, attempt, source, target, recipe
+revision, ordered patches, versions, policy advisories and follow-ups.
+It checks the GitHub digest and replays the archived primary and scanner
+reports for both installed images. It rejects held revisions, missing or
+duplicate reports, ambiguous identities and changed inputs. Retain the
+run link, attempt, artifact ID, SHA-256 and exact recipe revision for review.
+Platform quality also replays new or changed successful pins against the
+reviewed snapshot and confirmation records.
+
+A passing replay confirms consistency with the checked-in catalogue.
+Separately compare the live protected recipe tip and inspect runner
+applicability. Replay cannot create missing results, approve a package PR,
+change status, stage or publish. If no qualifying run exists, identify
+the missing evidence. If an archive expired or the catalogue differs,
+resolve that discrepancy under the [retry policy](verification-status.md#retry-decision)
+before attempting a fresh verification. Never substitute a Package CI
+archive. Keep independent review and scanner assessment mandatory.
+
+### Check the current inventory
+
 From the Platform root, run `python3 -B scripts/verification_status.py --check`.
 This reads the [review pins](../verification/reviews.json), [confirmation records](../evidence/independent-verification.json),
 [catalogue](../site/verification-status.json), policy and [holds](../verification/holds.json).
