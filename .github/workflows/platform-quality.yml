@@ -103,7 +103,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       - name: Require an exact verified preflight for each release PR
         if: github.event_name == 'pull_request'
         env:
@@ -113,6 +113,11 @@ jobs:
         run: python3 -B scripts/release_merge.py check-pr
       - name: Check cumulative patch coverage against independent evidence
         run: python3 -B scripts/patch_coverage.py
+      - name: Replay new or changed successful verification pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: python3 -B scripts/report_replay.py --changed "$BEFORE_SHA"
       - name: Require exact VEX files and replay changed assessment evidence
         env:
           GH_TOKEN: ${{ github.token }}

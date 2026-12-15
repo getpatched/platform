@@ -1,5 +1,6 @@
 """Check retained Platform evidence offline. Never dispatch or authorize release."""
 import hashlib
+from email.parser import Parser
 import json
 from pathlib import Path
 import re
@@ -98,6 +99,26 @@ def confirm_pair(row, policy, images, primary, scanner):
             "Original and candidate checked different CVE cases")
 
 
+def check_curl_inventory(raw, target, version):
+    """Reconcile the archived dpkg records independently of the scan summary."""
+    require(len(raw) <= 16 * 1024 * 1024, "Oversized curl inventory")
+    expected = set(target["advisoryPackages"])
+    require({"curl", "libcurl4t64"} <= expected, "Incomplete curl advisory scope")
+    seen = set()
+    for stanza in re.split(r"\n(?:[ \t]*\n)+", raw.decode().replace("\r\n", "\n").strip()):
+        record = Parser().parsestr(stanza, headersonly=True)
+        names = record.get_all("Package", [])
+        if not expected.intersection(names):
+            continue
+        require(not record.defects and len(names) == 1 and names[0] not in seen
+                and record.get_all("Architecture") == [target["architecture"]]
+                and record.get_all("Status") == ["install ok installed"]
+                and record.get_all("Version") == [version],
+                "Ambiguous or mismatched curl binary inventory")
+        seen.add(names[0])
+    require(seen == expected, "Missing installed curl binary")
+
+
 def confirm_scans(row, policy_hash, target, images, hashes, links, scans, feed, statuses):
     """The final scanner pass retains both installed reports for the same image pair."""
     targets = set(target["targetCves"])
@@ -110,6 +131,8 @@ def confirm_scans(row, policy_hash, target, images, hashes, links, scans, feed, 
                 and digest(statuses[step]) == scan["statusFileSha256"] == link["statusSha256"],
                 "Scanner inputs differ from the archived feed or package inventory")
         version = row["baseVersion"] if step == "before" else row["version"]
+        if (row["source"], row["target"]) == ("curl", "debian-trixie-amd64"):
+            check_curl_inventory(statuses[step], target, version)
         versions = scan.get("scannedPackageVersions")
         findings = scan.get("findings")
         require(scan.get("scanner") == "getpatched-dpkg-osv/1"

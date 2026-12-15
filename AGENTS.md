@@ -1,5 +1,9 @@
 # Platform verification work
 
+For every completed verification-only run, follow [report replay](docs/independent-verification.md#replay-a-completed-verification).
+Match the run, attempt and artifact to the exact candidate before accepting
+evidence. A replay result never supplies missing installed outcomes.
+
 Before merging a package patch, follow the [pre-merge evidence checklist](docs/debian-verification.md#pre-merge-evidence-checklist).
 Keep missing coverage explicit. Protected push evidence alone cannot approve a PR tree.
 

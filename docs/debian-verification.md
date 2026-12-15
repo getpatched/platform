@@ -74,6 +74,12 @@ Match the executed evidence step using [the handoff resolver](../scripts/recipe_
 
 ## What must change before verification
 
+For Trixie curl, offline replay also checks the archived dpkg inventories
+for one installed amd64 record per advisory binary, including curl and
+libcurl4t64, at each expected version. Preserve both raw inventories.
+This checks installed identity only. The two independent installed
+advisory results and their review remain mandatory.
+
 The current [installed runner](../verification/regression.py) and
 [evidence validator](../scripts/getpatched-scan.py) have no matching
 Debian paths for these eight targets. The libxml2 and libarchive paths
