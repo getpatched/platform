@@ -3957,11 +3957,13 @@ export default {
         } catch { return respond(json({ error: "catalogue_unavailable" }, 503)); }
       }
     }
+    const recordPath = normalizedMediaPath(url.pathname);
     // Themed media previews, badges and JSON still use the live handler.
     if (url.hostname === "getpatched.dev" && env.ASSETS && ["GET", "HEAD"].includes(request.method) &&
-        !url.searchParams.has("theme") && /^\/(patches|vulnerabilities)\/[a-z0-9-]+$/.test(url.pathname)) {
+        !url.searchParams.has("theme") && /^\/(patches|vulnerabilities)\/[a-z0-9-]+$/.test(recordPath)) {
       try {
-        const page = await env.ASSETS.fetch(request);
+        const asset = recordPath === url.pathname ? request : new Request(new URL(recordPath, url), request);
+        const page = await env.ASSETS.fetch(asset);
         if (page.ok && page.headers.get("content-type")?.includes("text/html")) return page;
       } catch {
         // Fall through to the catalogue renderer when static assets are unavailable.

@@ -104,3 +104,10 @@ test("candidate builds retain newer recipes only from compatible public policy",
   assert.equal(await candidateRecipes(get, { revision: 2 }, recipes), recipes);
   assert.equal(await candidateRecipes(async () => { throw Error(); }, policy, recipes), recipes);
 });
+
+test("uppercase CVE requests resolve the canonical static asset for recipe-only pages", async () => {
+  const response = await gateway.fetch(new Request("https://getpatched.dev/vulnerabilities/CVE-2026-1234"), {
+    ASSETS: { fetch: req => new Response(new URL(req.url).pathname, { headers: { "content-type": "text/html" } }) },
+  });
+  assert.equal(await response.text(), "/vulnerabilities/cve-2026-1234");
+});
