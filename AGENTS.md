@@ -1,5 +1,8 @@
 # Platform verification work
 
+Before merging a package patch, follow the [pre-merge evidence checklist](docs/debian-verification.md#pre-merge-evidence-checklist).
+Keep missing coverage explicit. Protected push evidence alone cannot approve a PR tree.
+
 For every package, follow [scanner reconciliation](docs/scanner-assessments.md).
 Check assessmentGap, exact release hashes, scope per CVE and review deadline.
 Preserve all raw findings. Never infer a fix from a version suffix, issue or VEX
