@@ -570,6 +570,184 @@ def parse_callback_url(stdout):
     return urls[0] if len(urls) == 1 else None
 
 
+CURL_NETRC_EFFECTIVE_URL_TEST_ID = "CVE-2026-94266-netrc-redirect-effective-url"
+CURL_FIXTURE_LOGIN = "fixture-user"
+CURL_FIXTURE_PASSWORD = "fixture-pass"
+
+
+def curl_recipe_test_id(recipe):
+    """Use the recipe's CVE-2026-94266 test id when it names exactly one."""
+    fallback = CURL_NETRC_EFFECTIVE_URL_TEST_ID
+    try:
+        metadata = json.loads((Path(recipe) / "patches" / "metadata.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return fallback
+    patches = metadata.get("patches")
+    if not isinstance(patches, list):
+        return fallback
+    found = []
+    for patch in patches:
+        if not isinstance(patch, dict):
+            continue
+        cves = patch.get("cves")
+        tests = patch.get("tests")
+        if not isinstance(cves, list) or "CVE-2026-94266" not in cves or not isinstance(tests, list):
+            continue
+        for test in tests:
+            test_id = test.get("id") if isinstance(test, dict) else None
+            if isinstance(test_id, str) and test_id.startswith("CVE-2026-94266-"):
+                found.append(test_id)
+    if len(found) == 1:
+        return found[0]
+    return fallback
+
+
+def curl_record_exposes_fixture(check):
+    parts = [
+        check.get("stdout", ""),
+        check.get("stderr", ""),
+        check.get("effectiveUrlWithoutCredentials", ""),
+    ]
+    command = check.get("command")
+    if isinstance(command, list):
+        parts.extend(str(item) for item in command)
+    recorded = "\n".join(part for part in parts if isinstance(part, str))
+    secret = CURL_FIXTURE_LOGIN + ":" + CURL_FIXTURE_PASSWORD
+    return CURL_FIXTURE_PASSWORD in recorded or secret in recorded
+
+
+def curl_command_is_loopback(check):
+    command = check.get("command")
+    port = check.get("loopbackPort")
+    if (not isinstance(command, list) or len(command) < 8
+            or not all(isinstance(argument, str) for argument in command)
+            or not isinstance(port, int) or port <= 0):
+        return False
+    if Path(command[0]).name != "curl" or "--netrc-file" not in command or "-L" not in command:
+        return False
+    if "%{url_effective}" not in command:
+        return False
+    parsed = urlsplit(command[-1])
+    return (
+        parsed.scheme == "http" and parsed.hostname == "127.0.0.1" and parsed.port == port
+        and parsed.username is None and parsed.password is None and parsed.path == "/start"
+    )
+
+
+def curl_netrc_redirect_succeeded(check, phase):
+    """Baseline records the advisory outcome; the candidate must omit credentials."""
+    if phase not in ("baseline", "patched"):
+        return False
+    test_id = check.get("testId")
+    safe_url = check.get("effectiveUrlWithoutCredentials")
+    port = check.get("loopbackPort")
+    outcome = check.get("observedEffectiveUrlOutcome")
+    structural = (
+        not check.get("timedOut", False) and check.get("returncode") == 0
+        and check.get("cve") == "CVE-2026-94266"
+        and isinstance(test_id, str) and test_id.startswith("CVE-2026-94266-")
+        and check.get("loopbackOnly") is True
+        and check.get("relativeRedirectFollowed") is True
+        and check.get("netrcUsedOnLoopback") is True
+        and check.get("requestPaths") == ["/start", "/final"]
+        and isinstance(port, int)
+        and isinstance(safe_url, str) and safe_url == f"http://127.0.0.1:{port}/final"
+        and curl_command_is_loopback(check)
+        and not curl_record_exposes_fixture(check)
+    )
+    if not structural:
+        return False
+    if phase == "baseline":
+        return outcome == "credentials-present" and check.get("effectiveUrlContainsCredentials") is True
+    return outcome == "credentials-absent" and check.get("effectiveUrlContainsCredentials") is False
+
+
+def run_curl_netrc_redirect(temp):
+    """Loopback transfer. The recorded result keeps the outcome, not credential text."""
+    login = CURL_FIXTURE_LOGIN
+    password = CURL_FIXTURE_PASSWORD
+    expected_authorization = "Basic " + base64.b64encode(f"{login}:{password}".encode()).decode("ascii")
+    state = {"paths": [], "netrc_used": True}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            raw_path = self.path.split("?", 1)[0]
+            if login in raw_path or password in raw_path or "@" in raw_path:
+                state["paths"].append("redacted")
+            else:
+                state["paths"].append(raw_path)
+            if self.headers.get("Authorization") != expected_authorization:
+                state["netrc_used"] = False
+            if raw_path == "/start":
+                self.send_response(301)
+                self.send_header("Location", "/final")
+            else:
+                self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, _format, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    port = server.server_address[1]
+    try:
+        thread.start()
+        netrc = temp / "netrc"
+        netrc.write_text(f"machine 127.0.0.1 login {login} password {password}\n")
+        netrc.chmod(0o600)
+        body = temp / "body"
+        url = f"http://127.0.0.1:{port}/start"
+        environment = {
+            key: value for key, value in os.environ.items()
+            if key.lower() not in {"http_proxy", "https_proxy", "all_proxy", "no_proxy"}
+        }
+        environment["HOME"] = str(temp)
+        environment["NO_PROXY"] = "*"
+        environment["no_proxy"] = "*"
+        check = execute([
+            "curl", "--disable", "--silent", "--show-error", "--noproxy", "*",
+            "--netrc-optional", "--netrc-file", str(netrc),
+            "-L", "-o", str(body), "-w", "%{url_effective}", url,
+        ], timeout=20, env=environment)
+        observed = check.get("stdout", "").strip()
+        parsed = urlsplit(observed)
+        fixture_present = (
+            f"{login}:{password}@" in observed
+            or (parsed.username == login and parsed.password == password)
+        )
+        any_userinfo = fixture_present or parsed.username is not None or parsed.password is not None
+        safe_url = ""
+        if (parsed.scheme == "http" and parsed.hostname == "127.0.0.1" and parsed.port == port
+                and parsed.path == "/final"):
+            safe_url = f"http://127.0.0.1:{port}/final"
+        if safe_url and fixture_present:
+            outcome = "credentials-present"
+        elif safe_url and not any_userinfo:
+            outcome = "credentials-absent"
+        else:
+            outcome = "unobserved"
+        check["stdout"] = ""
+        stderr = check.get("stderr", "")
+        check["stderr"] = "" if not isinstance(stderr, str) else stderr.replace(
+            f"{login}:{password}", "").replace(password, "")
+        check["loopbackOnly"] = server.server_address[0] == "127.0.0.1"
+        check["loopbackPort"] = port
+        check["requestPaths"] = list(state["paths"])
+        check["relativeRedirectFollowed"] = state["paths"] == ["/start", "/final"]
+        check["netrcUsedOnLoopback"] = state["netrc_used"] and state["paths"] == ["/start", "/final"]
+        check["effectiveUrlWithoutCredentials"] = safe_url
+        check["effectiveUrlContainsCredentials"] = fixture_present or any_userinfo
+        check["observedEffectiveUrlOutcome"] = outcome
+        return check
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
 def libgit2_redirect_reproduced(check, phase):
     if check.get("timedOut") or check.get("returncode") != 0:
         return False
@@ -1141,6 +1319,17 @@ def main():
             )
             redirect_result["passed"] = libgit2_redirect_reproduced(redirect_result, args.phase)
             checks.append(redirect_result)
+        elif package == "curl":
+            if isinstance(policy.get("targetCves"), list) and "CVE-2026-94266" in policy["targetCves"]:
+                check = run_curl_netrc_redirect(temp)
+                check["cve"] = "CVE-2026-94266"
+                check["testId"] = curl_recipe_test_id(args.recipe)
+                check["passed"] = curl_netrc_redirect_succeeded(check, args.phase)
+                checks.append(check)
+                if args.phase == "patched":
+                    consumer = execute(["curl", "--version"])
+                    consumer["passed"] = consumer_version_succeeded(consumer, "curl ")
+                    checks.append(consumer)
         else:
             raise RuntimeError("Unsupported source package")
     report = {

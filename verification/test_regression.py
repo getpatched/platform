@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import signal
 import sys
+import tempfile
 import unittest
 
 from regression import (LIBPNG_CVE_2025_65018_FIXTURE, libpng_followup_read_is_clean, libpng_output_buffer_result, libpng_overwrite_reproduced, libpng_stride_read_reproduced, memcheck_has_no_errors,
@@ -12,6 +13,8 @@ from regression import (LIBPNG_CVE_2025_65018_FIXTURE, libpng_followup_read_is_c
                         tiff_baseline_reproduced, tiff_null_output_baseline_reproduced,
                         tiff_null_output_patched_succeeded, parse_callback_url,
                         libgit2_redirect_reproduced, tiff_cve_required, execute,
+                        CURL_FIXTURE_PASSWORD, CURL_NETRC_EFFECTIVE_URL_TEST_ID,
+                        curl_netrc_redirect_succeeded, curl_recipe_test_id, run_curl_netrc_redirect,
                         tiff_subdivision_check_succeeded, tiff_pixarlog_check_succeeded,
                         tiff_bigtiff_check_succeeded)
 
@@ -743,6 +746,108 @@ class Libgit2RedirectEvidence(unittest.TestCase):
         check["redirectedHostAuthorizationHeaderPresent"] = False
         check["timedOut"] = True
         self.assertFalse(libgit2_redirect_reproduced(check, "patched"))
+
+
+def curl_loopback_check(**overrides):
+    port = 23456
+    check = {
+        "returncode": 0,
+        "timedOut": False,
+        "stdout": "",
+        "stderr": "",
+        "cve": "CVE-2026-94266",
+        "testId": CURL_NETRC_EFFECTIVE_URL_TEST_ID,
+        "loopbackOnly": True,
+        "loopbackPort": port,
+        "relativeRedirectFollowed": True,
+        "netrcUsedOnLoopback": True,
+        "requestPaths": ["/start", "/final"],
+        "effectiveUrlWithoutCredentials": f"http://127.0.0.1:{port}/final",
+        "effectiveUrlContainsCredentials": False,
+        "observedEffectiveUrlOutcome": "credentials-absent",
+        "command": [
+            "curl", "--disable", "--silent", "--show-error", "--noproxy", "*",
+            "--netrc-optional", "--netrc-file", "/tmp/netrc",
+            "-L", "-o", "/tmp/body", "-w", "%{url_effective}",
+            f"http://127.0.0.1:{port}/start",
+        ],
+    }
+    check.update(overrides)
+    return check
+
+
+class CurlNetrcEffectiveUrl(unittest.TestCase):
+    def test_recipe_test_id_follows_a_single_cve_entry_or_the_fallback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            recipe = Path(directory)
+            metadata = recipe / "patches"
+            metadata.mkdir()
+            (metadata / "metadata.json").write_text(json.dumps({"patches": [{
+                "cves": ["CVE-2026-94266"],
+                "tests": [
+                    {"id": "installed-file-transfer"},
+                    {"id": "CVE-2026-94266-from-recipe"},
+                ],
+            }]}))
+            self.assertEqual(curl_recipe_test_id(recipe), "CVE-2026-94266-from-recipe")
+            (metadata / "metadata.json").write_text(json.dumps({"patches": [{
+                "cves": ["CVE-2026-94266"],
+                "tests": [{"id": "installed-file-transfer"}],
+            }]}))
+            self.assertEqual(curl_recipe_test_id(recipe), CURL_NETRC_EFFECTIVE_URL_TEST_ID)
+            (metadata / "metadata.json").write_text("{")
+            self.assertEqual(curl_recipe_test_id(recipe), CURL_NETRC_EFFECTIVE_URL_TEST_ID)
+        self.assertEqual(curl_recipe_test_id(Path("/missing/recipe")), CURL_NETRC_EFFECTIVE_URL_TEST_ID)
+
+    def test_candidate_requires_loopback_redirect_without_credentials(self):
+        self.assertTrue(curl_netrc_redirect_succeeded(curl_loopback_check(), "patched"))
+        leaked = curl_loopback_check(
+            effectiveUrlContainsCredentials=True,
+            observedEffectiveUrlOutcome="credentials-present",
+        )
+        self.assertFalse(curl_netrc_redirect_succeeded(leaked, "patched"))
+
+    def test_baseline_records_observed_credentials_and_rejects_a_clean_url(self):
+        observed = curl_loopback_check(
+            effectiveUrlContainsCredentials=True,
+            observedEffectiveUrlOutcome="credentials-present",
+        )
+        self.assertTrue(curl_netrc_redirect_succeeded(observed, "baseline"))
+        self.assertFalse(curl_netrc_redirect_succeeded(curl_loopback_check(), "baseline"))
+
+    def test_recorded_fixture_secret_or_unrelated_target_is_not_evidence(self):
+        exposed = curl_loopback_check(stdout="http://example.test/" + CURL_FIXTURE_PASSWORD)
+        self.assertFalse(curl_netrc_redirect_succeeded(exposed, "patched"))
+        remote = curl_loopback_check()
+        remote["command"] = [*remote["command"][:-1], "http://example.test/start"]
+        self.assertFalse(curl_netrc_redirect_succeeded(remote, "patched"))
+        self.assertFalse(curl_netrc_redirect_succeeded(curl_loopback_check(testId="installed-file-transfer"), "patched"))
+        self.assertFalse(curl_netrc_redirect_succeeded(curl_loopback_check(timedOut=True), "baseline"))
+        self.assertFalse(curl_netrc_redirect_succeeded(curl_loopback_check(requestPaths=["/start"]), "patched"))
+
+    def test_loopback_run_records_an_outcome_without_retaining_the_fixture_secret(self):
+        with tempfile.TemporaryDirectory() as directory:
+            check = run_curl_netrc_redirect(Path(directory))
+        recorded = json.dumps(check)
+        self.assertNotIn(CURL_FIXTURE_PASSWORD, recorded)
+        self.assertNotIn(CURL_FIXTURE_PASSWORD, " ".join(check["command"]))
+        self.assertEqual(check["requestPaths"], ["/start", "/final"])
+        self.assertTrue(check["loopbackOnly"])
+        self.assertTrue(check["relativeRedirectFollowed"])
+        self.assertTrue(check["netrcUsedOnLoopback"])
+        self.assertEqual(check["returncode"], 0)
+        self.assertIn(check["observedEffectiveUrlOutcome"], ("credentials-present", "credentials-absent"))
+        check["cve"] = "CVE-2026-94266"
+        check["testId"] = CURL_NETRC_EFFECTIVE_URL_TEST_ID
+        outcome = check["observedEffectiveUrlOutcome"]
+        self.assertEqual(
+            curl_netrc_redirect_succeeded(check, "baseline"),
+            outcome == "credentials-present",
+        )
+        self.assertEqual(
+            curl_netrc_redirect_succeeded(check, "patched"),
+            outcome == "credentials-absent",
+        )
 
 
 if __name__ == "__main__":
