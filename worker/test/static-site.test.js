@@ -120,3 +120,13 @@ test("conditional static record requests preserve the asset validator", async ()
   assert.equal(response.status, 304);
   assert.equal(response.headers.get("etag"), '"abc"');
 });
+
+test("themed links to recipe-only patches and CVEs return static HTML", async () => {
+  for (const path of ["/patches/" + "a".repeat(64), "/vulnerabilities/cve-2026-1234"]) {
+    const response = await gateway.fetch(new Request("https://getpatched.dev" + path + "?theme=dark"), {
+      ASSETS: { fetch: req => new URL(req.url).pathname === "/catalogue.json" ? Response.json(catalogue)
+        : new Response(path, { headers: { "content-type": "text/html" } }) },
+    });
+    assert.equal(await response.text(), path);
+  }
+});

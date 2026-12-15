@@ -3958,9 +3958,17 @@ export default {
       }
     }
     const recordPath = normalizedMediaPath(url.pathname);
-    // Themed media previews, badges and JSON still use the live handler.
+    // Prefer live themed previews, with a static fallback for recipe-only HTML.
+    const themed = url.searchParams.has("theme");
+    const renderRecord = () => handleSecurityPage(request, env, async path => {
+      if (url.hostname !== "getpatched.dev") return null;
+      const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
+      return previewFor(env, path, theme);
+    });
+    const preview = themed ? await renderRecord() : null;
+    if (preview && preview.status !== 404) return preview;
     if (url.hostname === "getpatched.dev" && env.ASSETS && ["GET", "HEAD"].includes(request.method) &&
-        !url.searchParams.has("theme") && /^\/(patches|vulnerabilities)\/[a-z0-9-]+$/.test(recordPath)) {
+        /^\/(patches|vulnerabilities)\/[a-z0-9-]+$/.test(recordPath)) {
       try {
         const asset = recordPath === url.pathname ? request : new Request(new URL(recordPath, url), request);
         const page = await env.ASSETS.fetch(asset);
@@ -3970,11 +3978,7 @@ export default {
         // Fall through to the catalogue renderer when static assets are unavailable.
       }
     }
-    const securityPage = await handleSecurityPage(request, env, async path => {
-      if (url.hostname !== "getpatched.dev") return null;
-      const theme = url.searchParams.get("theme") === "dark" ? "dark" : "light";
-      return previewFor(env, path, theme);
-    });
+    const securityPage = preview || await renderRecord();
     if (securityPage) return securityPage;
     if (request.method === "GET" && url.pathname === "/api/me") {
       try { return await accountStatus(request, env); }
