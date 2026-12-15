@@ -111,3 +111,12 @@ test("uppercase CVE requests resolve the canonical static asset for recipe-only 
   });
   assert.equal(await response.text(), "/vulnerabilities/cve-2026-1234");
 });
+
+test("conditional static record requests preserve the asset validator", async () => {
+  const request = new Request("https://getpatched.dev/vulnerabilities/cve-2026-1234", { headers: { "if-none-match": '"abc"' } });
+  const response = await gateway.fetch(request, {
+    ASSETS: { fetch: req => new Response(null, { status: 304, headers: { etag: req.headers.get("if-none-match") } }) },
+  });
+  assert.equal(response.status, 304);
+  assert.equal(response.headers.get("etag"), '"abc"');
+});

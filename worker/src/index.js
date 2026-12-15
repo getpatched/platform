@@ -3964,6 +3964,7 @@ export default {
       try {
         const asset = recordPath === url.pathname ? request : new Request(new URL(recordPath, url), request);
         const page = await env.ASSETS.fetch(asset);
+        if (page.status === 304) return page;
         if (page.ok && page.headers.get("content-type")?.includes("text/html")) return page;
       } catch {
         // Fall through to the catalogue renderer when static assets are unavailable.
