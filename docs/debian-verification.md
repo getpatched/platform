@@ -13,6 +13,9 @@ list and missing evidence in `verification/pending.json`. Remove that entry
 when importing the reviewed result. Existing holds stay separate. A green
 catalogue check means the inventory is consistent. It grants no publication
 authority and does not run the installed comparisons in package PRs.
+The directory refresh also checks freshly collected recipes every four
+hours. Drift produces a workflow warning so unrelated directory updates
+can continue. Reconcile that revision in platform CI before claiming it.
 
 ## Pre-merge evidence checklist
 
