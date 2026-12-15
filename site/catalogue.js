@@ -340,7 +340,13 @@ function renderRow(item) {
   const caption = build ? timestamp(build.publishedAt) : item.until ? "Eligible " + timestamp(item.until)
     : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
   const evidence = installPanel(build) + (item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item))
-    + scannerReview(item);
+    + scannerReview(item)
+    + (group === "verification" ? `<div class="scanner-review">
+        <div><strong>Independent installed checks pending</strong>
+          <small>Package CI alone cannot confirm the fix for this build.</small></div>
+        <div>Each selected advisory needs reviewed results for both the original and patched packages.</div>
+        <div><a href="https://github.com/getpatched/platform/blob/main/docs/independent-verification.md">Verification requirements ↗</a></div>
+      </div>` : "");
   const title = [source, displayedVersion, distro, profile?.architecture, label].filter(Boolean).join(" ");
   return `<tr id="record-${key}" data-source="${escapeHtml(source)}"${state ? ` data-state="${escapeHtml(state)}"` : ""}>
     <th scope="row">${escapeHtml(source)}<code>${escapeHtml(displayedVersion || "No selected target")}</code></th>

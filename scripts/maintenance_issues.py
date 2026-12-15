@@ -91,6 +91,9 @@ def target_notes(source, row, profiles, include):
                           f"Check [known coverage gaps]({HOME}/blob/main/docs/debian-verification.md).",
         }[row["verificationGap"]]
         notes.append(reason)
+        notes.append("For new patch PRs, require reviewed installed results before merging. "
+                     "Check that the primary and independent execution cover both package versions "
+                     "and every selected advisory. Record missing evidence and keep incomplete PRs in draft.")
         if not row["held"]:
             notes.append("Check signed vendor versions first. If still needed, confirm protected push evidence, "
                          "review installed tests and follow the [verification-only procedure]"

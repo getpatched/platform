@@ -381,6 +381,10 @@ test("the release queue distinguishes current verification, publication, holds, 
   assert.doesNotMatch(ui.html(), /libpng1.6|apache2|curl/);
   ui.select("verification");
   assert.match(ui.html(), /curl.*Awaiting verification/s);
+  assert.equal(ui.html().split("Independent installed checks pending").length - 1, 8);
+  ui.select("publication");
+  assert.doesNotMatch(ui.html(), /Independent installed checks pending/);
+  ui.select("verification");
   assert.doesNotMatch(ui.html(), /imagemagick|libpng1.6|apache2|tiff/);
   const outage = await boot(undefined, undefined, null);
   for (const group of ["publication", "verification", "blocked"]) assert.equal(outage.count(group), "—");

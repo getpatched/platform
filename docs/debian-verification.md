@@ -1,5 +1,22 @@
 # Debian candidate verification
 
+## Pre-merge evidence checklist
+
+For patch changes, keep the PR in draft while evidence is missing. Require
+the exact proposed source tree, target, binary versions and hashes, ordered
+patch hashes, and both installed comparisons for every selected advisory.
+Check the [independent standard](independent-verification.md) and
+[assessment procedure](scanner-assessments.md). Recheck after changes to
+the candidate or its base. Keep release and signing authority separate.
+
+This is a manual review requirement. The existing handoff accepts protected
+pushes only. It cannot certify a proposed merge. Before requiring an automated
+check across repositories, establish an independent verification path for PR
+trees that has no publication permissions. Confirm it accepts a complete
+candidate and rejects missing, stale or mismatched reports. Keep baseline
+recipes, documentation and processed request cleanup possible. Never use a
+status written by the package PR itself as independent approval.
+
 ## Scope on 14 December 2026
 
 The nine patched targets outside the release policy were reviewed against

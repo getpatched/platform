@@ -66,6 +66,8 @@ class MaintenanceHandoff(unittest.TestCase):
             return render("sample", dict(upstream={}, targets=[report]), {target: DEBIAN}, {})
         missing = result({}, [])
         self.assertIn("Missing Platform enrollment", missing["text"])
+        self.assertIn("before merging", missing["text"])
+        self.assertIn("before merging", result(policy, [], dict(row, version="1.2.3-1+getpatched9"))["text"])
         self.assertFalse(missing["incomplete"])
         issue = self.issue(missing)
         self.assertEqual("skip", plan("sample", result({}, []), [issue], 2)[0])
@@ -73,6 +75,8 @@ class MaintenanceHandoff(unittest.TestCase):
                         [dict(review, checkedCves=[OTHER])], [dict(review, pending=[PATCH])]):
             stale = result(policy, reviews)
             self.assertIn("Awaiting verification", stale["text"])
+            self.assertIn("before merging", stale["text"])
+            self.assertIn("independent execution", stale["text"])
             self.assertIn("docs/debian-verification.md", stale["text"])
             self.assertEqual("update", plan("sample", stale, [issue], 3)[0])
         self.assertFalse(result(policy, [review])["active"])
