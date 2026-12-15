@@ -20,6 +20,7 @@ def coverage(recipes, packages, reviews, locked):
             continue
         key = source, target = row["source"], row["target"]
         label = f"{source}/{target}"
+        require(re.fullmatch("[a-f0-9]{40}", row["commit"]), f"{label}: invalid revision")
         require(key in remaining, f"{label}: duplicate or unenrolled recipe")
         remaining.remove(key)
         config = packages[source]["targets"][target]

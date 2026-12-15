@@ -40,6 +40,14 @@ class PatchCoverage(unittest.TestCase):
         self.assertEqual(len(pending), sum(r[-1] == "pending" for r in result))
         if not pending:
             return
+        malformed = deepcopy(pending)
+        candidate = deepcopy(recipes)
+        for row in candidate:
+            if row.get("commit") == malformed[0]["commit"]:
+                row["commit"] = ""
+        malformed[0]["commit"] = ""
+        with self.assertRaises(ValueError):
+            reconcile(candidate, malformed)
         for field in ("commit", "patches", "advisories", "reason"):
             altered = deepcopy(pending)
             altered[0][field] = ""
