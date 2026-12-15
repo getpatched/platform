@@ -1,5 +1,21 @@
 # Debian candidate verification
 
+## Best effort reports and the website queue
+
+The website groups exact-revision [best effort reports](reports/) under
+Awaiting publication with a visible release hold and separate counts.
+These reports describe available evidence. The targets remain pending
+in security policy, maintenance and Package CI until independent review
+accepts complete installed results. No report can create a download,
+authorize a release, dismiss a scanner finding or override a hold.
+
+For each report record the protected commit, versions, ordered patch
+hashes, matched advisories, build and test archive digests, scanner
+observations and remaining work. Add the precise identity and report
+filename to [the display index](../site/best-effort.json). A new revision,
+changed patch list or missing index removes the queue classification.
+Review live status after deployment. Retain historical reports as evidence.
+
 ## Platform catalogue CI
 
 Run `python3 scripts/patch_coverage.py` from the platform root to reproduce

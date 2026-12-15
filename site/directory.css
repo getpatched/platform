@@ -41,6 +41,7 @@ tbody th { font-size: 18px; }
 small, code, .policy-detail { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; }
 .cves span { display: inline-block; max-width: 100%; margin-right: .4em; }
 .verified-check { margin-right: .3em; }
+#publication-summary { margin: 16px 0; padding: 8px 14px; border-left: 3px solid var(--orange); font-size: 14px; line-height: 1.55; }
 .availability { font-weight: 700; font-size: 15px; }
 .availability small { font-weight: 500; }
 .best-effort { display: inline-block; font-size: 12px; line-height: 1.5; padding: 1px 6px; border: 1px solid currentColor; border-radius: 4px; }

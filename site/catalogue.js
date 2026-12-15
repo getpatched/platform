@@ -223,21 +223,17 @@ function timestamp(utc) {
 }
 
 // Public desk reviews only. Never feed these into verification or release decisions.
-const bestEffortReports = [{
-  source: "curl", target: "debian-trixie-amd64", commit: "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
-  baseVersion: "8.14.1-2+deb13u7", version: "8.14.1-2+deb13u7+getpatched1",
-  patches: [
-    ["bfd729d32ec7b96f5a9d29fac39d0c8f8361c42c95cb96ada8924a65ed127083", "security", ["CVE-2026-94266"]],
-    ["3eab9afd330c9c8d59ddfb1c26885076223d556c774cd4d3a96455af952a4331", "build-compatibility", []],
-  ],
-  file: "curl-trixie-ed878e88.md",
-}];
+let bestEffortReports = [];
 
 function bestEffortReport(item) {
-  const match = bestEffortReports.find(report =>
-    ["source", "target", "commit", "baseVersion", "version"].every(k => report[k] === item[k]) &&
-    JSON.stringify(report.patches) === JSON.stringify(item.patches.map(p => [p.sha256, p.kind, p.cves])));
-  return match && "https://github.com/getpatched/platform/blob/main/docs/reports/" + match.file;
+  const matches = bestEffortReports.filter(report => report &&
+    ["source", "target", "commit", "baseVersion", "version"].every(k => report[k] === item[k]));
+  if (matches.length !== 1) return;
+  const report = matches[0];
+  const file = item.source + "-" + item.target.split("-")[1] + "-" + item.commit.slice(0, 8) + ".md";
+  if (report.file !== file || !/^[a-z0-9.+-]+\.md$/.test(file) ||
+      JSON.stringify(report.patches) !== JSON.stringify(item.patches.map(p => [p.sha256, p.kind, p.cves]))) return;
+  return "https://github.com/getpatched/platform/blob/main/docs/reports/" + file;
 }
 
 // Join publications only to policy records. A recipe with the same version
@@ -285,7 +281,10 @@ function inventory() {
     } else if (item.review?.level === "security-verified") {
       result.push({ ...item, group: "unknown", label: "Availability unconfirmed" });
     } else {
-      result.push({ ...item, group: "verification", label: "Awaiting verification", reportLink: bestEffortReport(item) });
+      const reportLink = bestEffortReport(item);
+      const queued = !!(reportLink && publicBuilds && sponsorBuilds);
+      result.push({ ...item, reportLink, group: queued ? "publication" : "verification",
+        label: queued ? "Awaiting publication" : "Awaiting verification" });
     }
   }
   return result;
@@ -357,10 +356,10 @@ function renderRow(item) {
     "/releases/tag/getpatched/" + encodeURIComponent(build.target) + "/" + encodeURIComponent(version) : "";
   const caption = build ? timestamp(build.publishedAt) : item.until ? "Eligible " + timestamp(item.until)
     : reviewLabel(item) || (group === "archive" ? "For reference only" : "");
-  const report = group === "verification" && item.reportLink;
+  const report = state === "recipe" && ["verification", "publication"].includes(group) && item.reportLink;
   const evidence = installPanel(build) + (item.releaseOnly ? "" : state ? recipeEvidence(item) : packageEvidence(item))
     + scannerReview(item)
-    + (group === "verification" ? `<div class="scanner-review">
+    + (group === "verification" || report ? `<div class="scanner-review">
         <div><strong>Independent installed checks pending</strong>
           <small>Package CI alone cannot confirm the fix for this build.</small></div>
         <div>${report ? '<a href="' + report + '">Read the best effort security report ↗</a><small>The installed fix remains unconfirmed.</small>' :
@@ -374,7 +373,7 @@ function renderRow(item) {
     <td class="arch">${escapeHtml(profile?.architecture || "—")}</td>
     <td class="cves">${cves}</td>
     <td class="availability ${group}">${escapeHtml(label)}${report ?
-      '<small><a class="best-effort" href="' + report + '">Best effort review ↗</a></small>' :
+      '<small>Release on hold · Unverified</small><small><a class="best-effort" href="' + report + '">Best effort review ↗</a></small>' :
       '<small>' + escapeHtml(caption) + '</small>'}</td>
     <td class="actions">
       ${release ? `<a href="${release}" aria-label="Release for ${escapeHtml(title)}">Release ↗</a>` : ""}
@@ -398,12 +397,18 @@ function render() {
   const records = inventory();
   const matches = records.filter(item => {
     const searchable = [item.source, item.targetName, item.targetId, item.target, item.profile?.architecture, item.baseVersion, item.version, item.label,
-      item.group === "verification" && item.reportLink ? "best effort review" : "", reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
+      item.state === "recipe" && item.reportLink ? "best effort review release on hold unverified" : "", reviewLabel(item), levels[item.review?.level], ...(item.review?.pending || []), ...item.cves,
       ...(item.patches || []).flatMap(patch => [patch.title, patch.id, item.state === "unselected" ? patchScope(patch) : ""])].join(" ").toLowerCase();
     return searchable.includes(query);
   });
   const selected = filter => matches.filter(item => filter === "all" || item.group === filter ||
     (filter === "released" && ["public", "sponsor"].includes(item.group)));
+  const queued = selected("publication");
+  const held = queued.filter(item => item.state === "recipe").length;
+  const summary = document.querySelector("#publication-summary");
+  summary.hidden = !held || !reviewsLoaded || !publicBuilds || !sponsorBuilds;
+  summary.textContent = summary.hidden ? "" :
+    `Awaiting publication · ${queued.length - held} security verified · ${held} best effort on hold. Best effort builds still need independent security verification.`;
   const filtered = selected(activeFilter);
   rows.innerHTML = filtered.map(renderRow).join("");
   document.querySelectorAll(".filter-button").forEach(button => {
@@ -475,11 +480,12 @@ function refreshAvailability() {
 
 async function loadCatalogue() {
   const { optional, publicRecords, sponsorRecords, onExpiry } = releaseInventory;
-  const [catalogue, recipes, snapshot, published, evidence, pins, vex] = await Promise.all([
+  const [catalogue, recipes, snapshot, published, evidence, pins, vex, reports] = await Promise.all([
     optional("/catalogue.json"), optional("/recipes.json"), optional("/verification-status.json"),
     optional("/api/public-releases"), optional("/api/community-evidence"), optional("/install-packages.json"),
-    optional("/vex/index.json"),
+    optional("/vex/index.json"), optional("/best-effort.json"),
   ]);
+  bestEffortReports = Array.isArray(reports) ? reports : [];
   assessments = vex?.schemaVersion === 1 && Array.isArray(vex.targets) ? vex.targets : [];
   installPackages = Array.isArray(pins) ? pins.filter(p => Array.isArray(p) && p.length === 5 && p.every(v => typeof v === "string")) : [];
   publicBuilds = publicRecords(published);
