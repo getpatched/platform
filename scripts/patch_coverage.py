@@ -39,6 +39,8 @@ def coverage(recipes, packages, reviews, locked):
                 and row["version"] == config["packageVersion"], f"{label}: policy drift")
         scope.update(config.get("followUpAssessments", {}))
         review = checked.get(key)
+        if review and review["commit"] == row["commit"]:
+            require(review["patches"] == hashes, f"{label}: stale reviewed patch list")
         held = (*key, row["commit"]) in locked
         status = "held" if held else "pending"
         if review and review["level"] == "security-verified":

@@ -14,6 +14,22 @@ TARGET = "ubuntu-focal-amd64"
 
 
 class PatchCoverage(unittest.TestCase):
+    def test_partial_review_pins_held_patches(self):
+        from patch_coverage import coverage
+        recipe = dict(source="sample", target=TARGET, state="recipe", commit=COMMIT,
+                      version="2", baseVersion="1", patches=[
+                          dict(kind="security", sha256="a"*64, cves=["A"])])
+        target = dict(candidateStatus="development", baselineVersion="1",
+                      packageVersion="2", targetCves=["A"])
+        policy = {"sample": {"targets": {TARGET: target}}}
+        review = dict(recipe, level="partial", patches=["a"*64])
+        def result():
+            return coverage([recipe], policy, [review], {("sample", TARGET, COMMIT)})
+        self.assertEqual(result()[0][-1], "held")
+        review["patches"] = ["b"*64]
+        with self.assertRaises(ValueError):
+            result()
+
     def test_pending_reason_is_bound_to_exact_revision_and_scope(self):
         from patch_coverage import reconcile
         import json
