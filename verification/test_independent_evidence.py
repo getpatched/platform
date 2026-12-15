@@ -23,6 +23,34 @@ class IndependentEvidence(unittest.TestCase):
             for phase, version in (("baseline", "1"), ("patched", "2"))}
         self.rerun = {phase: dict(r, verificationId="2"*32) for phase, r in self.pair.items()}
 
+    def test_msgpack_reports_bind_the_binary_and_python_module_in_both_runs(self):
+        from independent_evidence import confirm_pair
+        for suite, base, binary in (("bookworm", "1.0.3-2", "1.0.3-2+b1"),
+                                    ("trixie", "1.0.3-3", "1.0.3-3+b4")):
+            row = dict(self.row, source="python-msgpack", target=f"debian-{suite}-amd64",
+                       baseVersion=base, version=base+"+getpatched1", checkedCves=["CVE-2026-57585"])
+            policy = dict(distribution="Debian", release=suite, architecture="amd64")
+            pair = deepcopy(self.pair)
+            for phase, version in (("baseline", binary), ("patched", row["version"])):
+                check = dict(cve="CVE-2026-57585", testId="python-msgpack-unpacker-error-reuse",
+                             passed=True, timedOut=False, installedPackage="python3-msgpack",
+                             installedPackageVersion=version,
+                             stdout="module_path=/usr/lib/python3/dist-packages/msgpack/__init__.py\n"
+                                    "debian_package=python3-msgpack\nmodule_owner=python3-msgpack\n"
+                                    f"debian_package_version={version}\n")
+                pair[phase].update(policy, source=row["source"], targetId=row["target"],
+                                   installedVersion=version, expectedVersion=version, checks=[check])
+            other = {k: dict(v, verificationId="2"*32) for k,v in pair.items()}
+            confirm_pair(row, policy, self.images, pair, other)
+            for phase in pair:
+                for bad in (dict(installedPackageVersion=base), dict(installedPackage="other"),
+                            dict(stdout=""), dict(timedOut=True),
+                            dict(stdout=pair[phase]["checks"][0]["stdout"]+"module_owner=other\n")):
+                    changed = deepcopy(other)
+                    changed[phase]["checks"][0].update(bad)
+                    with self.assertRaises(ValueError):
+                        confirm_pair(row, policy, self.images, pair, changed)
+
     def test_two_distinct_executions_must_each_cover_the_same_image_pair(self):
         from independent_evidence import confirm_pair
         def confirm(rerun):

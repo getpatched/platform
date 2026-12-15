@@ -33,6 +33,33 @@ def check_verdicts(reports, phase, version, cves):
                 "Incomplete installed security evidence")
 
 
+# Exact Debian binary rebuilds in Package CI artifacts 16658146145 and 16657419925.
+# Keep source identities unchanged. A new baseline requires a fresh reviewed pin.
+def installed_baseline(row):
+    if row.get("source") != "python-msgpack":
+        return row["baseVersion"]
+    versions = {("debian-bookworm-amd64", "1.0.3-2"): "1.0.3-2+b1",
+                ("debian-trixie-amd64", "1.0.3-3"): "1.0.3-3+b4"}
+    key = row["target"], row["baseVersion"]
+    require(key in versions, "Unreviewed msgpack binary baseline")
+    return versions[key]
+
+
+def check_msgpack_identity(check, version):
+    """Validate retained package identity only. The runner owns behavioral verdicts."""
+    output = check.get("stdout")
+    require(check.get("testId") == "python-msgpack-unpacker-error-reuse"
+            and check.get("cve") == "CVE-2026-57585" and check.get("timedOut") is False
+            and check.get("installedPackage") == "python3-msgpack"
+            and check.get("installedPackageVersion") == version and isinstance(output, str),
+            "Invalid msgpack installed identity")
+    for key, value in (("module_path", "/usr/lib/python3/dist-packages/msgpack/__init__.py"),
+                       ("module_owner", "python3-msgpack"), ("debian_package", "python3-msgpack"),
+                       ("debian_package_version", version)):
+        require([line for line in output.splitlines() if line.startswith(key+"=")] == [key+"="+value],
+                "Missing or conflicting msgpack module identity")
+
+
 def confirm_pair(row, policy, images, primary, scanner):
     """Two independent invocations, each covering the same two immutable images."""
     require(images["baseline"] != images["patched"] and all(
@@ -44,7 +71,7 @@ def confirm_pair(row, policy, images, primary, scanner):
         invocation = pair["baseline"]["verificationId"]
         require(re.fullmatch("[0-9a-f]{32}", invocation) and pair["patched"]["verificationId"] == invocation,
                 "Baseline and candidate belong to different executions")
-    for phase, version in (("baseline", row["baseVersion"]), ("patched", row["version"])):
+    for phase, version in (("baseline", installed_baseline(row)), ("patched", row["version"])):
         reports = [primary[phase], scanner[phase]]
         check_verdicts(reports, phase, version, set(row["checkedCves"]))
         for report in reports:
@@ -55,6 +82,10 @@ def confirm_pair(row, policy, images, primary, scanner):
                     "Mismatched installed execution identity")
             require(sum("cve" in c for c in report["checks"]) == len(row["checkedCves"]),
                     "Ambiguous CVE results")
+            if row["source"] == "python-msgpack":
+                for check in report["checks"]:
+                    if "cve" in check:
+                        check_msgpack_identity(check, version)
         def cases(report):
             return [(c.get("cve"), c.get("testId")) for c in report["checks"]]
         require(cases(primary[phase]) == cases(scanner[phase]), "Scanner checked different cases")
@@ -131,7 +162,7 @@ def collect(row, archive, source, policy, target, pin):
             and all(policy[k] == target[k] for k in ("distribution", "release", "architecture",
                                                      "targetCves", "binaryPackages", "advisoryPackages",
                                                      "advisoryPackagesByCve"))
-            and original["installedVersion"] == original["expectedVersion"] == row["baseVersion"]
+            and original["installedVersion"] == original["expectedVersion"] == installed_baseline(row)
             and original["phase"] == "baseline" and original["runner"] == "getpatched-platform-regression/1"
             and all(original[k] == policy[k] for k in ("architecture", "distribution", "release")),
             "Unmatched baseline or policy")
