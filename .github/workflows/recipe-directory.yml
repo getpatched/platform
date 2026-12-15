@@ -39,6 +39,10 @@ jobs:
         run: |
           unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
           python3 -B scripts/recipe_directory.py
+      - name: Report live recipe verification drift
+        run: |
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          python3 -B scripts/patch_coverage.py || echo "::warning::Live recipe coverage needs review. See the reconciliation log."
       - name: Check signed binary and source indexes and update only the website directory
         id: publish
         run: python3 -B scripts/refresh_catalogue.py --publish-directory

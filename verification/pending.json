@@ -1,0 +1,117 @@
+[
+  {
+    "source": "curl",
+    "target": "debian-trixie-amd64",
+    "commit": "ed878e88f61c9242cf6e159dd7fdf69c72791b0b",
+    "version": "8.14.1-2+deb13u7+getpatched1",
+    "patches": [
+      "bfd729d32ec7b96f5a9d29fac39d0c8f8361c42c95cb96ada8924a65ed127083",
+      "3eab9afd330c9c8d59ddfb1c26885076223d556c774cd4d3a96455af952a4331"
+    ],
+    "advisories": [
+      "CVE-2026-94266"
+    ],
+    "reason": "No independent installed report for this revision. The declared file-copy smoke test only covers compatibility."
+  },
+  {
+    "source": "expat",
+    "target": "debian-bookworm-amd64",
+    "commit": "ab9bed8d8a5ece29795fb2dd544e2d6b07e202bf",
+    "version": "2.5.0-1+deb12u5+getpatched2",
+    "patches": [
+      "365988ba0fb36bf8fde4792a4288e0f5bc466411b50b888de960bb6aa3a6a5a9",
+      "e783729ff8f8e0dc145ed4565c0738b9e04507fd5b7f3bb2ddf3a5b294dc0276"
+    ],
+    "advisories": [
+      "CVE-2026-117610",
+      "CVE-2026-41080"
+    ],
+    "reason": "Both selected advisories need independent installed results. The historical branch does not validate both on current main."
+  },
+  {
+    "source": "expat",
+    "target": "debian-trixie-amd64",
+    "commit": "42afa4ebae2c0f7aecc93b5ab3708d5e8517c946",
+    "version": "2.9.0-1~deb13u1+getpatched2",
+    "patches": [
+      "365988ba0fb36bf8fde4792a4288e0f5bc466411b50b888de960bb6aa3a6a5a9",
+      "5f96db31ebc26cb6543a44ec661bfd5f3174f7758d27353e3dcfdf3adb22bc45"
+    ],
+    "advisories": [
+      "CVE-2026-113351",
+      "CVE-2026-117610"
+    ],
+    "reason": "Both selected advisories need independent installed results. The historical branch does not validate both on current main."
+  },
+  {
+    "source": "libarchive",
+    "target": "debian-trixie-amd64",
+    "commit": "5181555fddc9d8c8a3d309df1484e6c6b193076f",
+    "version": "3.7.4-4+deb13u1+getpatched1",
+    "patches": [
+      "77711b224330d6491831497136f627dcf3871de72f93e2e7e550d57553fbfc5c"
+    ],
+    "advisories": [
+      "CVE-2026-16517"
+    ],
+    "reason": "Missing paired installed reports and the exact source provenance comparison required by this target."
+  },
+  {
+    "source": "libxml2",
+    "target": "debian-bookworm-amd64",
+    "commit": "2db0612d222b4d0000be91e47575491e8fafd445",
+    "version": "2.9.14+dfsg-1.3~deb12u6+getpatched1",
+    "patches": [
+      "cb8ace38d864e912a69307c33f1f931042bf1df83cd0c2d3c526c1a9348a5021"
+    ],
+    "advisories": [
+      "CVE-2026-6653"
+    ],
+    "reason": "No independent Debian reports covering this patch list. Existing Ubuntu checks cover different advisories."
+  },
+  {
+    "source": "libxml2",
+    "target": "debian-trixie-amd64",
+    "commit": "e01dc1e67b3070101a3d6914dab4d35904dcb837",
+    "version": "2.12.7+dfsg+really2.9.14-2.1+deb13u3+getpatched4",
+    "patches": [
+      "cb8ace38d864e912a69307c33f1f931042bf1df83cd0c2d3c526c1a9348a5021",
+      "0d15fe9c3bec8a16bc9b04b336d2c370b71c187ae1edc35ddf804c39f4b80ca9",
+      "6d766e92f757c1217d34ba60ee981f3ade595a9e4c25afa555c8b63172c3385d",
+      "000df16e82e7d4eb232cdbb2811ed5b8fa091b8815f142069d7df6cba5d9d4c2"
+    ],
+    "advisories": [
+      "CVE-2026-6653",
+      "CVE-2026-76781",
+      "CVE-2026-86141",
+      "CVE-2026-86144"
+    ],
+    "reason": "No independent Debian reports covering this patch list. Existing Ubuntu checks cover different advisories."
+  },
+  {
+    "source": "python-msgpack",
+    "target": "debian-bookworm-amd64",
+    "commit": "f6aaaae1c8cd86bfdbe4bec4dff6dc31c50d5235",
+    "version": "1.0.3-2+getpatched1",
+    "patches": [
+      "d575faba0e535ec865e4186f1232ae76f9e0c26df2865a843ef5dc75959f5ae5"
+    ],
+    "advisories": [
+      "CVE-2026-57585"
+    ],
+    "reason": "Module identity validation is available. Both installed executions and advisory comparison are missing."
+  },
+  {
+    "source": "python-msgpack",
+    "target": "debian-trixie-amd64",
+    "commit": "0777c39080b56ae34a09df955ae13682c5d08f7f",
+    "version": "1.0.3-3+getpatched1",
+    "patches": [
+      "d575faba0e535ec865e4186f1232ae76f9e0c26df2865a843ef5dc75959f5ae5"
+    ],
+    "advisories": [
+      "CVE-2026-57585"
+    ],
+    "reason": "Module identity validation is available. Both installed executions and advisory comparison are missing."
+  }
+]
