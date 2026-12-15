@@ -7,7 +7,7 @@ const asset = name => readFileSync(new URL("../site/" + name, import.meta.url), 
 
 async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSON.parse(asset("catalogue.json")),
                     status = JSON.parse(asset("verification-status.json")), releases = [], evidence = [], whileLoading, clock = { Date, setTimeout() {} },
-                    vex = JSON.parse(asset("vex/index.json"))) {
+                    vex = JSON.parse(asset("vex/index.json")), reports = JSON.parse(asset("best-effort.json"))) {
   const elements = new Map();
   function element(selector) {
     if (!elements.has(selector)) elements.set(selector, {
@@ -22,7 +22,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
   }));
   const document = { querySelector: element, querySelectorAll: () => filters, addEventListener() {} };
   const files = {
-    "/vex/index.json": vex,
+    "/best-effort.json": reports, "/vex/index.json": vex,
     "/recipes.json": recipes, "/verification-status.json": status, "/catalogue.json": catalogue,
     "/api/public-releases": releases && { releases }, "/api/community-evidence": Array.isArray(evidence) ? { releases: evidence, sponsorComplete: true } : evidence,
   };
@@ -39,6 +39,7 @@ async function boot(recipes = JSON.parse(asset("recipes.json")), catalogue = JSO
       field.input();
     },
     html: () => element("#package-rows").innerHTML,
+    summary: () => element("#publication-summary").textContent,
     overview: () => element("#verification-overview").textContent,
     count: name => element(name + "-count").textContent,
     disabled: name => filters.find(button => button.dataset.filter === name).disabled,
@@ -147,7 +148,9 @@ test("legacy patchUrl rows remain available alongside separate recipes", async (
   for (const releases of [[build("libarchive")], null]) {
     const observed = await boot(undefined, catalogue, undefined, releases);
     observed.search("libarchive");
-    assert.doesNotMatch(observed.html(), /Awaiting publication/);
+    assert.equal((observed.html().match(/Awaiting publication<small>/g) || []).length, releases ? 1 : 0);
+    if (releases) assert.match(observed.html(), /Debian 13.*Awaiting publication.*Release on hold/s);
+    assert.doesNotMatch(observed.html(), /Awaiting publication<small>Security verified/);
     assert.match(observed.html(), /Availability unconfirmed/);
   }
 });
@@ -369,8 +372,8 @@ test("one catalogue joins public releases by source, target and version without 
 test("the release queue distinguishes current verification, publication, holds, baselines and retirement", async () => {
   const live = ["libarchive", "libxml2", "libgit2", "poppler"].map(source => build(source));
   const ui = await boot(undefined, undefined, undefined, live);
-  assert.equal(ui.count("publication"), "8"); // Includes Jammy in this four-release fixture.
-  assert.equal(ui.count("verification"), "8");
+  assert.equal(ui.count("publication"), "16"); // Includes Jammy in this four-release fixture.
+  assert.equal(ui.count("verification"), "0");
   assert.equal(ui.count("blocked"), "1");
   assert.equal(ui.count("baseline"), "5");
   assert.equal(ui.count("archive"), "5");
@@ -378,13 +381,12 @@ test("the release queue distinguishes current verification, publication, holds, 
   assert.match(ui.html(), /libpng1.6.*Verification blocked/s);
   ui.select("publication");
   assert.match(ui.html(), /tiff.*Awaiting publication/s);
-  assert.doesNotMatch(ui.html(), /libpng1.6|apache2|curl/);
-  ui.select("verification");
-  assert.match(ui.html(), /curl.*Awaiting verification/s);
+  assert.doesNotMatch(ui.html(), /libpng1.6|apache2/);
+  assert.match(ui.html(), /curl.*Awaiting publication.*Release on hold/s);
+  assert.match(ui.summary(), /8 security verified.*8 best effort/i);
   assert.equal(ui.html().split("Independent installed checks pending").length - 1, 8);
-  ui.select("publication");
-  assert.doesNotMatch(ui.html(), /Independent installed checks pending/);
   ui.select("verification");
+  assert.doesNotMatch(ui.html(), /Independent installed checks pending/);
   assert.doesNotMatch(ui.html(), /imagemagick|libpng1.6|apache2|tiff/);
   const outage = await boot(undefined, undefined, null);
   for (const group of ["publication", "verification", "blocked"]) assert.equal(outage.count(group), "—");
@@ -416,7 +418,7 @@ test("the Releases filter combines both channels without counting development or
   assert.match(ui.html(), /poppler/);
   ui.search("libxml2");
   assert.equal(ui.count("released"), "1");
-  assert.equal(ui.count("verification"), "2");
+  assert.equal(ui.count("verification"), "0");
   const partial = await boot(undefined, undefined, undefined, [build("poppler")], null);
   assert.equal(partial.count("released"), "—");
   assert.equal(partial.count("public"), "1");
@@ -533,11 +535,11 @@ test("best effort reports are searchable, revision-specific and never release ev
   snapshot.targets = snapshot.targets.filter(r => r.source !== "curl");
   const ui = await boot([recipe], undefined, snapshot);
   ui.search("best effort");
-  assert.match(ui.html(), /Awaiting verification/);
+  assert.match(ui.html(), /Awaiting publication.*Release on hold/s);
   assert.match(ui.html(), /Best effort/);
   assert.match(ui.html(), /Independent installed checks pending/);
   assert.match(ui.html(), /curl-trixie-ed878e88\.md/);
-  assert.doesNotMatch(ui.html(), /Awaiting publication|class="installer"/);
+  assert.doesNotMatch(ui.html(), /Security verified|class="installer"|releases\/tag/);
   for (const change of [{commit: "a".repeat(40)}, {version: "3"}, {baseVersion: "2"},
                         {patches: [...recipe.patches].reverse()},
                         {patches: [{...recipe.patches[0], cves: ["CVE-2026-12345"]}, recipe.patches[1]]}]) {
@@ -545,4 +547,20 @@ test("best effort reports are searchable, revision-specific and never release ev
     assert.doesNotMatch(changed.html(), /Best effort|curl-trixie-ed878e88/);
   }
   assert.doesNotMatch((await boot([recipe], undefined, null)).html(), /Best effort/);
+});
+
+test("missing or ambiguous reviews leave builds in verification", async () => {
+  const reports = JSON.parse(asset("best-effort.json"));
+  for (const data of [null, [], [...reports, ...reports], reports.map(r => ({...r, file: "../bad"}))]) {
+    const ui = await boot(undefined, undefined, undefined, [], [], undefined, undefined, undefined, data);
+    assert.equal(ui.count("verification"), "8");
+    assert.doesNotMatch(ui.html(), /best-effort|Release on hold/);
+  }
+  for (const report of reports) {
+    const text = asset("../docs/reports/" + report.file);
+    for (const field of [report.source, report.commit, report.version, report.baseVersion,
+                        ...report.patches.flatMap(([hash, , cves]) => [hash, ...cves])]) {
+      assert.ok(text.includes(field), report.file + " missing " + field);
+    }
+  }
 });

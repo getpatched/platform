@@ -38,6 +38,7 @@
             <h2>Build and verify</h2>
             <div><p>Build validation covers installation and compatibility. We build in a clean environment, exercise dependent software and run a temporary signed APT client smoke test.</p>
             <p>Security verification also requires installed regressions, paired scans and signed APT checks. We compare the original and patched packages. If the original result is inconclusive, we hold the release. A matching vendor patch can corroborate the source change, but cannot establish the installed result.</p>
+            <p>The publication queue lists security-verified builds separately from best effort reviews. A best effort report records the checks completed and the gaps that remain. Those builds are unverified and stay on hold until independent security checks pass.</p>
             <a href="https://github.com/getpatched/platform/blob/main/docs/verification-status.md">Read the verification criteria ↗</a></div>
           </li>
           <li>
