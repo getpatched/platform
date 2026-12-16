@@ -1,6 +1,8 @@
 name: Deploy GetPatched Worker
 
 on:
+  schedule:
+    - cron: "17 * * * *"
   push:
     branches:
       - main
@@ -12,9 +14,14 @@ on:
       - "worker/wrangler.jsonc"
       - "worker/package.json"
       - "site/**"
+      - "scripts/static-site.mjs"
       - "packages.json"
   workflow_dispatch:
     inputs:
+      allow_live_fallback:
+        description: Permit the live homepage loader for an emergency inventory repair
+        type: boolean
+        default: false
       confirm_production:
         description: Confirm deployment of the current main branch to the getpatched.dev Worker
         type: boolean
@@ -30,9 +37,11 @@ concurrency:
 
 jobs:
   verify:
+    outputs:
+      changed: ${{ steps.snapshot.outputs.changed }}
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' ||
+      (github.event_name == 'push' || github.event_name == 'schedule' ||
        (github.event_name == 'workflow_dispatch' && inputs.confirm_production == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -55,9 +64,14 @@ jobs:
       - name: Check Python verification suite
         run: python3 -B -m unittest discover -s verification -p 'test_*.py' -v
 
+      - name: Check for changed public pages
+        id: snapshot
+        if: github.event_name == 'schedule'
+        run: node scripts/static-site.mjs --check-live >> "$GITHUB_OUTPUT"
+
   attest:
     needs: verify
-    if: github.ref == 'refs/heads/main' && github.ref_protected && github.repository == 'getpatched/platform'
+    if: (github.event_name != 'schedule' || needs.verify.outputs.changed == 'true') && github.ref == 'refs/heads/main' && github.ref_protected && github.repository == 'getpatched/platform'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -90,7 +104,7 @@ jobs:
     needs: attest
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' ||
+      (github.event_name == 'push' || github.event_name == 'schedule' ||
        (github.event_name == 'workflow_dispatch' && inputs.confirm_production == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -109,6 +123,17 @@ jobs:
         run: |
           python3 -B scripts/vex.py --stage-current --bundle "$RUNNER_TEMP/vex/vex.sigstore.json" --revision "$GITHUB_SHA"
           install -m 0644 "$RUNNER_TEMP/vex/vex.sigstore.json" site/vex/bundle.json
+      - name: Pre-render the public website
+        env:
+          REPAIR: ${{ inputs.allow_live_fallback }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            node scripts/static-site.mjs
+          elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$REPAIR" = true ]; then
+            node scripts/static-site.mjs --repair
+          else
+            node scripts/static-site.mjs --candidate
+          fi
       - name: Include the verified package policy in Worker assets
         run: install -m 0644 packages.json site/packages.json
       - name: Deploy production Worker and static site
@@ -125,7 +150,7 @@ jobs:
           set -euo pipefail
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
-          for path in / /account /requests /roadmap /media; do
+          for path in / /directory /releases /method /account /requests /roadmap /media; do
             curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 2 --max-time 20 \
               --output "$response_file" "https://getpatched.dev${path}"
             grep -q 'GetPatched' "$response_file"
