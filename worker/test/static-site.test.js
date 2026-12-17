@@ -14,6 +14,15 @@ const releases = ["one", "two", "three", "four"].map(source => ({
   architecture: "amd64", version: "1.2+getpatched1", cves: ["CVE-2025-1234"], publishedAt: "2026-12-07T04:05:00Z",
 }));
 
+test("standalone sitemap pages have one self-referencing canonical in the head", async () => {
+  for (const slug of ["media", "method", "roadmap", "releases", "requests"]) {
+    const html = await asset(slug + ".html");
+    const head = html.split("</head>")[0];
+    assert.equal(html.match(/rel="canonical"/g)?.length, 1, slug);
+    assert.ok(head.includes(`<link rel="canonical" href="https://getpatched.dev/${slug}">`), slug);
+  }
+});
+
 test("the initial response has counts, three builds and an indexable record graph", async () => {
   const pages = await generate(home, catalogue, recipes, { releases }, evidence);
   assert.match(pages.get("/"), /id="builds">4</);
