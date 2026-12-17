@@ -53,3 +53,16 @@ test("directory events and timer dispatches use the strict snapshot path", async
   assert.match(yaml, /!= 'schedule' && github.event_name != 'workflow_run' && inputs.refresh_only != true\) \|\| needs.verify.outputs.changed == 'true'/);
   assert.match(yaml, /= workflow_run .*REFRESH_ONLY.*= true .*then\s+node scripts\/static-site.mjs\s+elif/);
 });
+
+test("fallback checks once per hour, separately from the production site", async () => {
+  const config = JSON.parse(await readFile(new URL("../../site-timer/wrangler.jsonc", import.meta.url), "utf8"));
+  assert.deepEqual(config.triggers.crons, ["47 * * * *"]);
+  assert.equal(config.name, "getpatched-site-timer");
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, false);
+  const yaml = await readFile(new URL("../../.github/workflows/site-timer.yml", import.meta.url), "utf8");
+  assert.match(yaml, /on:\s+workflow_dispatch:\s+permissions:/);
+  assert.match(yaml, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
+  assert.match(yaml, /workingDirectory: site-timer/);
+  assert.match(yaml, /test -n "\$SITE_REFRESH_TOKEN"/);
+});
