@@ -1,9 +1,10 @@
+import { installationToken } from "./auth.mjs";
 const actions = "https://api.github.com/repos/getpatched/platform/actions";
 const workflow = "/workflows/worker-deploy.yml";
 const minute = 60_000;
 
 export async function refresh(token, now, request = fetch) {
-  if (!token) throw new Error("Missing SITE_REFRESH_TOKEN");
+  if (!token) throw new Error("Missing installation grant");
   async function github(path, body) {
     const response = await request(actions + path, {
       method: body ? "POST" : "GET",
@@ -40,6 +41,16 @@ export async function refresh(token, now, request = fetch) {
 
 export default {
   async scheduled(_event, env) {
-    console.log("Site timer", await refresh(env.SITE_REFRESH_TOKEN, Date.now()));
+    const now = Date.now();
+    const token = await installationToken(env, now);
+    const outcome = await refresh(token, now);
+    console.log("Site timer", outcome);
+    const heartbeat = await fetch(actions + "/workflows/site-health.yml/dispatches", {
+      method: "POST", redirect: "manual", signal: AbortSignal.timeout(10000),
+      headers: { Authorization: `Bearer ${token}`, "User-Agent": "getpatched-site-timer",
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main" }),
+    });
+    if (!heartbeat.ok) throw new Error(`Health dispatch HTTP ${heartbeat.status}`);
   },
 };
