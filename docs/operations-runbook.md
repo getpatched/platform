@@ -50,6 +50,20 @@ The public website deployment is active. The deployment workflow verifies the do
 
 ## Worker deployment workflow
 
+### Static site refresh
+
+The public platform repository uses standard GitHub-hosted Ubuntu runners. Compare the schedule with run creation and then job start time. A long gap before run creation points to event delivery. Changing runners cannot recover missing events. Check [run history](https://github.com/getpatched/platform/actions/workflows/worker-deploy.yml) separately from the APT schedule.
+
+GitHub requests a check hourly at :17 UTC and on successful main recipe directory completion. Long workflow chains can suppress completion triggers. The check reads current public data and deploys only on change. It cannot refresh stale upstream data. To retry, dispatch from main with confirm_production and refresh_only enabled. Check the verify job and snapshot comparison. An unchanged site skips signing and deployment.
+
+#### Optional Cloudflare fallback
+
+Enable only after the workflow with refresh_only is on main. From site-timer/ run `npx wrangler@4.151.3 deploy` in the GetPatched account and immediately provision `npx wrangler@4.151.3 secret put SITE_REFRESH_TOKEN` via its interactive prompt. Missing credentials fail closed. Use a dedicated expiring fine-grained GitHub token restricted to getpatched/platform with Actions read and write. This permission can dispatch other workflows in that repository. Limit Worker edit access, rotate before expiry and never reuse release or deployment credentials.
+
+This separate cron-only Worker has no public route or storage bindings. Every quarter hour at :07, :22, :37 and :52 UTC it checks the last 30 main runs. Active runs, a ten-minute cooldown or a successful verified run created within 75 minutes suppress dispatch. Otherwise it requests a strict refresh on GitHub. Under normal conditions this gives a 75–90 minute fallback window. GitHub API errors fail the invocation and the next tick retries. Monitor Cloudflare scheduled logs for fresh, active, cooldown or dispatched and verify a corresponding GitHub run after dispatch. To disable, remove the timer's cron trigger in Cloudflare and revoke its dedicated token. Leave the production Worker unchanged.
+
+### Production deployment
+
 `.github/workflows/worker-deploy.yml` automatically verifies and deploys the Worker and static site on pushes to `main` (including merges), then checks `https://getpatched.dev/` and `/account`. A manual dispatch remains available from `main` and requires `confirm_production: true`. The `getpatched-worker-deploy` environment contains the Cloudflare account ID and ongoing deployment token; restrict its deployment branches to `main`. Under the maintainer's single-operator policy, neither website deployment nor package signing waits for a human reviewer. Signed-tag identity checks and the full package verification and publication gates remain in force.
 
 The Worker was created in the initial deployment. That bootstrap used a dedicated temporary token with Workers `Admin` at the product scope and `Workers Routes Write` limited to the `getpatched.dev` zone; it was revoked and its GitHub environment secret removed after deployment. Routine automatic deployments use the existing `CLOUDFLARE_API_TOKEN`, with Workers `Editor` plus zone-scoped `Workers Routes Write`; do not retain product-level `Admin` in CI. Cloudflare's CI guide requires a token and account ID in CI secrets ([GitHub Actions documentation](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)).
