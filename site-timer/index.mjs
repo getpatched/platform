@@ -12,7 +12,7 @@ export async function refresh(token, now, request = fetch) {
         "User-Agent": "getpatched-site-timer",
         "Content-Type": "application/json",
       },
-      redirect: "error",
+      redirect: "manual", // Reject 3xx below without forwarding the Authorization header.
       signal: AbortSignal.timeout(10000),
       body: body && JSON.stringify(body),
     });

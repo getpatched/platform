@@ -11,7 +11,7 @@ const run = (minutes, status = "completed", conclusion = "success") => ({
 async function check(history, verification = "success") {
   let sent = false;
   const result = await refresh("fixture", now, async (url, options) => {
-    assert.equal(options.redirect, "error");
+    assert.equal(options.redirect, "manual");
     const base = "https://api.github.com/repos/getpatched/platform/actions";
     if (url === base + "/workflows/worker-deploy.yml/runs?branch=main&per_page=30")
       return Response.json({ workflow_runs: history });
@@ -70,4 +70,17 @@ test("fallback checks once per hour, separately from the production site", async
   assert.doesNotMatch(yaml, /secrets: SITE_REFRESH_TOKEN/);
   assert.match(yaml, /if: always\(\).*steps.credential.outputs.path/);
   assert.match(yaml, /test -n "\$SITE_REFRESH_TOKEN"/);
+});
+
+test("GitHub redirects stop both history checks and dispatches", async () => {
+  for (const method of ["GET", "POST"]) {
+    const calls = [];
+    await assert.rejects(refresh("fixture", now, async (_, options) => {
+      calls.push(options.method);
+      assert.equal(options.redirect, "manual");
+      if (options.method === method) return Response.redirect("https://example.invalid/", 307);
+      return Response.json({ workflow_runs: [] });
+    }), /GitHub HTTP 307/);
+    assert.deepEqual(calls, method === "GET" ? ["GET"] : ["GET", "POST"]);
+  }
 });
