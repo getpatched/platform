@@ -3,6 +3,10 @@ name: Deploy GetPatched Worker
 on:
   schedule:
     - cron: "17 * * * *"
+  workflow_run:
+    workflows: [Refresh public recipe directory]
+    types: [completed]
+    branches: [main]
   push:
     branches:
       - main
@@ -18,6 +22,10 @@ on:
       - "packages.json"
   workflow_dispatch:
     inputs:
+      refresh_only:
+        description: Compare live inventory and deploy only changed pages, without repair fallback
+        type: boolean
+        default: false
       allow_live_fallback:
         description: Permit the live homepage loader for an emergency inventory repair
         type: boolean
@@ -33,7 +41,8 @@ permissions:
 
 concurrency:
   group: getpatched-worker-production-deploy
-  cancel-in-progress: false
+  # A refresh must never replace a pending production push.
+  queue: max
 
 jobs:
   verify:
@@ -42,6 +51,8 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == 'getpatched/platform') ||
        (github.event_name == 'workflow_dispatch' && inputs.confirm_production == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -66,12 +77,12 @@ jobs:
 
       - name: Check for changed public pages
         id: snapshot
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_run' || inputs.refresh_only == true
         run: node scripts/static-site.mjs --check-live >> "$GITHUB_OUTPUT"
 
   attest:
     needs: verify
-    if: (github.event_name != 'schedule' || needs.verify.outputs.changed == 'true') && github.ref == 'refs/heads/main' && github.ref_protected && github.repository == 'getpatched/platform'
+    if: ((github.event_name != 'schedule' && github.event_name != 'workflow_run' && inputs.refresh_only != true) || needs.verify.outputs.changed == 'true') && github.ref == 'refs/heads/main' && github.ref_protected && github.repository == 'getpatched/platform'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -105,6 +116,8 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == 'getpatched/platform') ||
        (github.event_name == 'workflow_dispatch' && inputs.confirm_production == true))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -125,9 +138,10 @@ jobs:
           install -m 0644 "$RUNNER_TEMP/vex/vex.sigstore.json" site/vex/bundle.json
       - name: Pre-render the public website
         env:
+          REFRESH_ONLY: ${{ inputs.refresh_only }}
           REPAIR: ${{ inputs.allow_live_fallback }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+          if [ "$GITHUB_EVENT_NAME" = schedule ] || [ "$GITHUB_EVENT_NAME" = workflow_run ] || [ "$REFRESH_ONLY" = true ]; then
             node scripts/static-site.mjs
           elif [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$REPAIR" = true ]; then
             node scripts/static-site.mjs --repair
