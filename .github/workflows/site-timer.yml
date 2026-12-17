@@ -21,10 +21,16 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test worker/test/site-timer.test.js
-      - name: Require dedicated timer credential
+      - name: Prepare dedicated credential for the first Worker version
+        id: credential
         env:
           SITE_REFRESH_TOKEN: ${{ secrets.SITE_REFRESH_TOKEN }}
-        run: test -n "$SITE_REFRESH_TOKEN"
+        run: |
+          set -eu
+          test -n "$SITE_REFRESH_TOKEN"
+          file=$(mktemp "$RUNNER_TEMP/timer-XXXXXXXX.json")
+          echo "path=$file" >> "$GITHUB_OUTPUT"
+          jq -n '{SITE_REFRESH_TOKEN: env.SITE_REFRESH_TOKEN}' > "$file"
       - name: Deploy only the independent timer
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
         with:
@@ -32,7 +38,9 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.151.3"
           workingDirectory: site-timer
-          command: deploy --config wrangler.jsonc
-          secrets: SITE_REFRESH_TOKEN
+          command: deploy --config wrangler.jsonc --secrets-file ${{ steps.credential.outputs.path }}
+      - name: Remove temporary credential
+        if: always() && steps.credential.outputs.path != ''
         env:
-          SITE_REFRESH_TOKEN: ${{ secrets.SITE_REFRESH_TOKEN }}
+          FILE: ${{ steps.credential.outputs.path }}
+        run: rm -f -- "$FILE"
