@@ -20,21 +20,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: node --test worker/test/site-timer.test.js
+      - run: node --test worker/test/site-timer.test.js worker/test/timer-health.test.js
       - name: Prepare dedicated credential for the first Worker version
         id: credential
         env:
-          SITE_REFRESH_TOKEN: ${{ secrets.SITE_REFRESH_TOKEN }}
+          TIMER_APP_ID: ${{ vars.TIMER_APP_ID }}
+          TIMER_INSTALLATION_ID: ${{ vars.TIMER_INSTALLATION_ID }}
+          TIMER_KEY: ${{ secrets.TIMER_KEY }}
         run: |
           set -eu
-          test -n "$SITE_REFRESH_TOKEN"
+          test -n "$TIMER_KEY"
+          node --input-type=module -e 'import {installationToken} from "./site-timer/auth.mjs"; await installationToken(process.env,Date.now())'
           file=$(mktemp "$RUNNER_TEMP/timer-XXXXXXXX.json")
           echo "path=$file" >> "$GITHUB_OUTPUT"
-          jq -n '{SITE_REFRESH_TOKEN: env.SITE_REFRESH_TOKEN}' > "$file"
+          jq -n '{TIMER_KEY: env.TIMER_KEY, TIMER_APP_ID: env.TIMER_APP_ID, TIMER_INSTALLATION_ID: env.TIMER_INSTALLATION_ID}' > "$file"
       - name: Deploy only the independent timer
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
         with:
-          apiToken: ${{ secrets.SITE_TIMER_CLOUDFLARE_API_TOKEN }}
+          apiToken: ${{ secrets.SITE_TIMER_CI_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: "4.151.3"
           workingDirectory: site-timer

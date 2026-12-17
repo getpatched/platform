@@ -64,12 +64,12 @@ test("fallback checks once per hour, separately from the production site", async
   assert.match(yaml, /on:\s+workflow_dispatch:\s+permissions:/);
   assert.match(yaml, /github.ref == 'refs\/heads\/main' && github.ref_protected/);
   assert.match(yaml, /workingDirectory: site-timer/);
-  assert.match(yaml, /apiToken: \$\{\{ secrets\.SITE_TIMER_CLOUDFLARE_API_TOKEN \}\}/);
+  assert.match(yaml, /apiToken: \$\{\{ secrets\.SITE_TIMER_CI_TOKEN \}\}/);
   assert.doesNotMatch(yaml, /secrets\.CLOUDFLARE_API_TOKEN/);
   assert.match(yaml, /command: deploy .*--secrets-file /);
   assert.doesNotMatch(yaml, /secrets: SITE_REFRESH_TOKEN/);
   assert.match(yaml, /if: always\(\).*steps.credential.outputs.path/);
-  assert.match(yaml, /test -n "\$SITE_REFRESH_TOKEN"/);
+  assert.match(yaml, /test -n "\$TIMER_KEY"/);
 });
 
 test("GitHub redirects stop both history checks and dispatches", async () => {

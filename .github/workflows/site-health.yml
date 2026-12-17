@@ -1,0 +1,37 @@
+name: Site timer health
+on:
+  schedule:
+    - cron: "11 * * * *"
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Deploy site refresh timer, Deploy GetPatched Worker]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+concurrency:
+  group: site-timer-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    if: github.repository == 'getpatched/platform' && github.ref == 'refs/heads/main' && github.ref_protected
+    environment: getpatched-worker-deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check credentials and independent run history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.SITE_TIMER_CI_TOKEN }}
+          TIMER_APP_ID: ${{ vars.TIMER_APP_ID }}
+          TIMER_INSTALLATION_ID: ${{ vars.TIMER_INSTALLATION_ID }}
+          TIMER_KEY: ${{ secrets.TIMER_KEY }}
+        run: node site-timer/health.mjs
