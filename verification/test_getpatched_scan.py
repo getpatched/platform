@@ -190,6 +190,40 @@ class GetPatchedScannerContract(unittest.TestCase):
         patched["CVE-2026-53584"]["timedOut"] = True
         self.assertFalse(SCANNER_MODULE.libgit2_regression_checks_succeeded(patched, "patched"))
 
+    def test_curl_candidate_requires_the_netrc_effective_url_outcome(self):
+        port = 23456
+        command = [
+            "curl", "--disable", "--silent", "--show-error", "--noproxy", "*",
+            "--netrc-optional", "--netrc-file", "/tmp/netrc",
+            "-L", "-o", "/tmp/body", "-w", "%{url_effective}",
+            f"http://127.0.0.1:{port}/start",
+        ]
+        shared = {
+            "returncode": 0, "timedOut": False, "stdout": "", "stderr": "",
+            "cve": "CVE-2026-94266", "testId": "CVE-2026-94266-netrc-redirect-effective-url",
+            "loopbackOnly": True, "loopbackPort": port, "relativeRedirectFollowed": True,
+            "netrcUsedOnLoopback": True, "requestPaths": ["/start", "/final"],
+            "effectiveUrlWithoutCredentials": f"http://127.0.0.1:{port}/final",
+            "command": command,
+        }
+        baseline = {
+            **shared,
+            "effectiveUrlContainsCredentials": True,
+            "observedEffectiveUrlOutcome": "credentials-present",
+        }
+        patched = {
+            **shared,
+            "effectiveUrlContainsCredentials": False,
+            "observedEffectiveUrlOutcome": "credentials-absent",
+        }
+        version = {"passed": True, "command": ["curl", "--version"], "returncode": 0,
+                   "timedOut": False, "stdout": "curl 8.14.1\n"}
+        self.assertTrue(SCANNER_MODULE.curl_regression_evidence_succeeded(baseline, [baseline], "baseline"))
+        self.assertTrue(SCANNER_MODULE.curl_regression_evidence_succeeded(patched, [patched, version], "patched"))
+        self.assertFalse(SCANNER_MODULE.curl_regression_evidence_succeeded(patched, [patched], "patched"))
+        self.assertFalse(SCANNER_MODULE.curl_regression_evidence_succeeded(baseline, [baseline], "patched"))
+        self.assertFalse(SCANNER_MODULE.curl_regression_evidence_succeeded(patched, [patched, version], "baseline"))
+
     def test_followup_assessment_requires_the_paired_installed_regression(self):
         config = json.loads((ROOT / "packages.json").read_text())
         target = config["packages"]["libpng1.6"]["targets"]["ubuntu-focal-amd64"]

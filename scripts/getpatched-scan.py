@@ -18,7 +18,7 @@ from package_recipe import load_json, recipe_path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "verification"))
-from regression import (cares_regression_succeeded, consumer_version_succeeded, libpng_overwrite_reproduced, libpng_stride_read_reproduced,
+from regression import (cares_regression_succeeded, consumer_version_succeeded, curl_netrc_redirect_succeeded, libpng_overwrite_reproduced, libpng_stride_read_reproduced,
                         libpng_patched_checks_succeeded, poppler_revision6_password_overflow_reproduced, poppler_revision6_probe_command, poppler_uaf_reproduced,
                         schematron_baseline_reproduced, tiff_baseline_reproduced,
                         valid_tiff_baseline_stack_signature,
@@ -170,6 +170,19 @@ def libgit2_regression_checks_succeeded(cve_checks, phase):
         and redirect_check.get("patchedCredentialLeakPrevented") is True
         and redirect_check.get("redirectedHostAuthorizationHeaderPresent") is False
         and redirect_check.get("redirectedHostReceivedFixtureCredential") is False
+    )
+
+
+def curl_regression_evidence_succeeded(check, checks, phase):
+    if not curl_netrc_redirect_succeeded(check, phase):
+        return False
+    if phase != "patched":
+        return True
+    return any(
+        item.get("passed") is True and isinstance(item.get("command"), list)
+        and item["command"][:1] == ["curl"] and item["command"][1:2] == ["--version"]
+        and consumer_version_succeeded(item, "curl ")
+        for item in checks
     )
 
 
@@ -431,6 +444,10 @@ def regression_verified_candidate(directory, scan_images_path, target_id, recipe
             if (check.get("passed") is not True
                     or not cares_regression_succeeded(check, target_id, phase)):
                 raise ValueError(f"c-ares {phase} evidence lacks the expected target-specific vulnerability outcome or valid-name compatibility check")
+        elif source == "curl":
+            check = cve_checks.get("CVE-2026-94266", {})
+            if not curl_regression_evidence_succeeded(check, checks, phase):
+                raise ValueError(f"curl {phase} evidence lacks the expected netrc effective-URL outcome")
         elif source == "brotli":
             check = cve_checks.get("CVE-2026-111497", {})
             expected = "vulnerabilityReproduced" if phase == "baseline" else "patchedBehavior"

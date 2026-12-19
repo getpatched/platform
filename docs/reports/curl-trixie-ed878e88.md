@@ -8,6 +8,40 @@ compatibility tests. The available results do not establish that the installed
 candidate prevents the password disclosure described by curl. This review
 does not authorize publication or support dismissing the scanner findings.
 
+## Platform installed check
+
+Platform now has an installed curl branch for this advisory, gated by
+`targetCves`. The candidate uses a synthetic `.netrc` and a loopback-only
+HTTP server whose relative redirect sends `/start` to `/final`. That phase
+passes only when `%{url_effective}` contains no credentials. The baseline
+records whether that advisory outcome was observed. The stored result keeps
+the outcome and the credential-free final URL.
+
+The test id is `CVE-2026-94266-netrc-redirect-effective-url`, the id named
+by [packaging-curl pull request 1](https://github.com/getpatched/packaging-curl/pull/1).
+This recipe commit does not yet list a `CVE-2026-94266-*` test, so the
+fallback applies. A later commit that names exactly one such id is read from
+`patches/metadata.json`.
+
+A verification-only run was started by hand:
+[run 49553349471, attempt 1](https://github.com/getpatched/platform/actions/runs/49553349471).
+`stage_on_success` was false. It does not require the packaging-curl pull
+request to merge. The `package (curl)` job failed in `prepare_assets` before
+any installed regression:
+
+`ValueError: Test assets must use an approved HTTPS origin`
+
+Recipe `ci/debian-trixie-amd64/test-assets.json` points at `deb.debian.org`
+orig tarballs. The workflow still checks out getpatched/actions at
+`48d581a498b3b174ac10feb9079562f602d015db`, whose asset checker allows only
+`download.gnome.org` and `gitlab.freedesktop.org`. Actions `main` later
+accepts those Debian pool URLs, in
+[6163154b16a5467df5c128d57c448e8cb101d7f7](https://github.com/getpatched/actions/commit/6163154b16a5467df5c128d57c448e8cb101d7f7).
+Platform `main` uses the older pin, so this failure is not specific to the
+new curl classifier. The installed baseline and candidate comparison did not
+run. curl and debian-trixie-amd64 were already enrolled. This review still
+does not confirm the fix or authorize publication.
+
 | Reviewed input | Identity |
 | --- | --- |
 | Debian baseline | `8.14.1-2+deb13u7` |
@@ -61,9 +95,11 @@ GitHub may require sign-in for downloads and archives can expire.
 ## What would change the decision
 
 No qualifying Platform verification run was recorded for this revision.
-Require reviewed primary and scanner results for the same installed baseline
-and candidate images, with distinct execution IDs and matching binary
-identities. Apply [report replay](../independent-verification.md), reconcile
+[Run 49553349471](https://github.com/getpatched/platform/actions/runs/49553349471)
+stopped while loading Debian test assets and never compared the installed
+images. Require reviewed primary and scanner results for the same installed
+baseline and candidate images, with distinct execution IDs and matching
+binary identities. Apply [report replay](../independent-verification.md), reconcile
 the [scanner findings](../scanner-assessments.md) and obtain independent
 acceptance before changing status. Reassess if the revision, versions,
 ordered patches or advisory scope change.
