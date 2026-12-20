@@ -38,7 +38,7 @@ function makeDocument() {
   };
 }
 
-export async function bootAccountUi(fetchImpl, isSettled) {
+export async function bootAccountUi(fetchImpl, isSettled, exercise) {
   const document = makeDocument();
   const previous = {
     document: globalThis.document,
@@ -55,6 +55,7 @@ export async function bootAccountUi(fetchImpl, isSettled) {
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
     }
     assert.ok(isSettled(document), "account UI reached the expected settled state");
+    if (exercise) await exercise(document);
   } finally {
     globalThis.document = previous.document;
     globalThis.fetch = previous.fetch;

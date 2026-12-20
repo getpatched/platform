@@ -20,6 +20,10 @@ function channelEnabled(env) {
   return env.SPONSOR_CHANNEL_SHA256 === CHANNEL_ACCESS.termsSha256;
 }
 
+function transitionOffered(env) {
+  return !channelEnabled(env) && env.SPONSOR_TRANSITION_SHA256 === CHANNEL_ACCESS.termsSha256;
+}
+
 function validChannel(value) {
   return value && Object.keys(value).length === Object.keys(CHANNEL_ACCESS).length &&
     Object.entries(CHANNEL_ACCESS).every(([key, expected]) => value[key] === expected);
@@ -223,6 +227,16 @@ function snapshotJsonError(error, fallbackStatus) {
   const response = json({ error: String(error.message || error) }, error.status || fallbackStatus);
   if (error.snapshotLeaseBusy) response.headers.set("retry-after", "5");
   return response;
+}
+
+function validChannelClock(record) {
+  if (!("channel_terms_sha256" in record)) return true;
+  if (record.sponsor_clock_pending !== false || record.sponsor_publication_complete !== true) return false;
+  try {
+    return parseSponsorDeadline(record.public_after) - parseSponsorDeadline(record.sponsor_published_at) === 168 * 3600000;
+  } catch {
+    return false;
+  }
 }
 
 function parseSponsorDeadline(value) {
@@ -2070,6 +2084,10 @@ async function issueDeviceToken(request, env) {
   if (channel && (body?.channelTermsSha256 !== CHANNEL_ACCESS.termsSha256 || "earlyBinaryLicenseId" in body)) {
     return json({ error: "accept the current sponsor channel terms before creating a device credential" }, 400);
   }
+  const optIn = "nextChannelTermsSha256" in body;
+  if (optIn && (!transitionOffered(env) || body.nextChannelTermsSha256 !== CHANNEL_ACCESS.termsSha256)) {
+    return json({ error: "channel transition terms changed, refresh your account" }, 409);
+  }
   const label = typeof body.label === "string" ? body.label.trim() : "APT device";
   if (!label || label.length > 80) return json({ error: "device label must be 1 to 80 characters" }, 400);
   const token = `getpatched_${randomToken()}`;
@@ -2086,6 +2104,10 @@ async function issueDeviceToken(request, env) {
     } : {
       early_binary_license_id: body.earlyBinaryLicenseId,
       early_binary_terms_accepted_at: now.toISOString(),
+      ...(optIn ? {
+        next_channel_terms_sha256: body.nextChannelTermsSha256,
+        next_channel_terms_accepted_at: now.toISOString(),
+      } : {}),
     }),
   };
   const saved = await env.RELEASES.put(`apt-device-tokens/${tokenHash}.json`, JSON.stringify(record), {
@@ -2117,7 +2139,11 @@ async function listDeviceTokens(request, env) {
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return json({ channel_terms_sha256: channelEnabled(env) ? CHANNEL_ACCESS.termsSha256 : null, devices: tokens.sort((a, b) => a.created_at.localeCompare(b.created_at)) });
+  return json({
+    channel_terms_sha256: channelEnabled(env) ? CHANNEL_ACCESS.termsSha256 : null,
+    next_channel_terms_sha256: transitionOffered(env) ? CHANNEL_ACCESS.termsSha256 : null,
+    devices: tokens.sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  });
 }
 
 async function revokeDeviceToken(request, env, tokenId) {
@@ -2138,8 +2164,12 @@ async function revokeDeviceToken(request, env, tokenId) {
 
 function acceptedDeviceTerms(env, record, now) {
   if (!channelEnabled(env)) return !("channel_terms_sha256" in record);
-  return record.channel_terms_sha256 === CHANNEL_ACCESS.termsSha256 &&
-    typeof record.channel_terms_accepted_at === "string" && Date.parse(record.channel_terms_accepted_at) <= now;
+  const transition = !("channel_terms_sha256" in record) &&
+    record.early_binary_license_id === "LicenseRef-GetPatched-Early-Binary-1.2" &&
+    Date.parse(record.early_binary_terms_accepted_at) <= now;
+  const digest = transition ? record.next_channel_terms_sha256 : record.channel_terms_sha256;
+  const accepted = transition ? record.next_channel_terms_accepted_at : record.channel_terms_accepted_at;
+  return digest === CHANNEL_ACCESS.termsSha256 && typeof accepted === "string" && Date.parse(accepted) <= now;
 }
 
 async function deviceTokenUser(request, env, now = new Date()) {
@@ -2231,9 +2261,8 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
   });
   // Snapshot assembly may require a pending record. Do not serve its
   // binaries until the verified sponsor clock and accepted terms agree.
-  if (release.channel_terms_sha256 !== user.channel_terms_sha256 ||
-      ("channel_terms_sha256" in release && (release.sponsor_clock_pending !== false ||
-        Date.parse(release.public_after) - Date.parse(release.sponsor_published_at) !== 168 * 60 * 60 * 1000))) {
+  if (release.channel_terms_sha256 !== (channelEnabled(env) ? CHANNEL_ACCESS.termsSha256 : undefined) ||
+      !validChannelClock(release)) {
     return json({ error: "sponsor release is unavailable" }, 404);
   }
   const metadata = await env.RELEASES.head(asset.r2_key);
@@ -2292,7 +2321,7 @@ async function servePoolAsset(request, env, path, channel) {
     for (const item of page.objects) {
       const loaded = await readRecord(env.RELEASES, item.key);
       const record = loaded?.record;
-      if (!record) continue;
+      if (!record || record.repository !== "getpatched/packaging-" + parts[3]) continue;
       assertRelease(record);
       const source = packageName(record.repository);
       if (path !== `pool/main/${source[0]}/${source}/${name}`) continue;
@@ -2523,7 +2552,7 @@ function assertRelease(record) {
     ["getpatched/packaging-libxml2", { sponsorDelayHours: 0, sponsorTargets: ["ubuntu-focal-amd64"], targetIds: ["ubuntu-focal-amd64", "debian-bookworm-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-libarchive", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-curl", { sponsorDelayHours: 0, targetIds: ["debian-trixie-amd64"] }],
-    ["getpatched/packaging-expat", { sponsorDelayHours: 0, targetIds: ["debian-bookworm-amd64", "debian-trixie-amd64"] }],
+    ["getpatched/packaging-expat", { sponsorDelayHours: 0, targetIds: ["debian-trixie-amd64"] }],
     ["getpatched/packaging-python-msgpack", { sponsorDelayHours: 0, targetIds: ["debian-bookworm-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-libpng1.6", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64"] }],
     ["getpatched/packaging-libgit2", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "ubuntu-jammy-amd64"] }],
@@ -3468,6 +3497,7 @@ async function publishOneUnlocked(env, key, now) {
     const result = await startSponsorPublication(env, key, record.id);
     return result.record.sponsor_clock_pending ? false : undefined;
   }
+  if (!validChannelClock(record)) throw new Error("invalid sponsor publication clock");
   await verifyRecordedSourceTag(env, record);
   if (sponsorDeadline && now < sponsorDeadline) return;
   const release = await publishAssets(env, record);
@@ -3475,6 +3505,9 @@ async function publishOneUnlocked(env, key, now) {
   const channels = record.state === "sponsor-period" ? ["public"] : ["public", "early"];
   await updateSnapshotInventory(env, targetFromRelease(record), channels, key, "public", (current) => {
     if (current.state === "public") return current;
+    if (current.channel_terms_sha256 !== record.channel_terms_sha256 || !validChannelClock(current)) {
+      throw new Error("sponsor terms or clock changed during promotion");
+    }
     if (current.state === "sponsor-period" && now < parseSponsorDeadline(current.public_after)) throw new Error("promotion deadline has not arrived");
     if (current.state === "sponsor-period" && JSON.stringify(verifiedReleaseAssets(current)) !== JSON.stringify(verifiedReleaseAssets(record))) {
       throw new Error("asset manifest changed during promotion");

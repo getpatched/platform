@@ -82,7 +82,9 @@ show `2.5.0-1+deb12u6` for all three binaries. Debian records both
 [CVE-2026-117610](https://security-tracker.debian.org/tracker/CVE-2026-117610)
 and [CVE-2026-41080](https://security-tracker.debian.org/tracker/CVE-2026-41080)
 as fixed in this Bookworm security update. Keep the [recipe](https://github.com/getpatched/packaging-expat/tree/ab9bed8d8a5ece29795fb2dd544e2d6b07e202bf)
-in history. The Trixie candidate requires its own review.
+in history. The Trixie candidate requires its own review. Before deployment,
+check stored release records and active repository snapshots for the retired
+target. If present, retain historical read support and reconcile them first.
 
 The Trixie ImageMagick recipe at `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2`
 is historical. [The maintained recipe](https://github.com/getpatched/packaging-imagemagick/tree/getpatched/debian-trixie)

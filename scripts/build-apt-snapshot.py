@@ -216,9 +216,9 @@ def validate_release(release, suite="focal", architecture="amd64"):
     tag_pattern = rf"getpatched/(?:{target}/)?[A-Za-z0-9.+~-]+"
     sources = {"libxml2", "libarchive", "libpng1.6", "libgit2", "tiff", "poppler", "c-ares", "brotli"}
     if suite in ("bookworm", "trixie"):
-        sources.update({"expat", "python-msgpack"})
+        sources.add("python-msgpack")
     if suite == "trixie":
-        sources.add("curl")
+        sources.update({"curl", "expat"})
     if (not isinstance(release, dict) or not isinstance(release.get("id"), str) or
             not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", release["id"]) or
             release.get("state") not in ("public", "sponsor-period") or

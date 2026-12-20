@@ -23,30 +23,6 @@
   },
   {
     "source": "expat",
-    "target": "debian-bookworm-amd64",
-    "baseVersion": "2.5.0-1+deb12u5",
-    "version": "2.5.0-1+deb12u5+getpatched2",
-    "commit": "ab9bed8d8a5ece29795fb2dd544e2d6b07e202bf",
-    "patches": [
-      [
-        "365988ba0fb36bf8fde4792a4288e0f5bc466411b50b888de960bb6aa3a6a5a9",
-        "security",
-        [
-          "CVE-2026-117610"
-        ]
-      ],
-      [
-        "e783729ff8f8e0dc145ed4565c0738b9e04507fd5b7f3bb2ddf3a5b294dc0276",
-        "security",
-        [
-          "CVE-2026-41080"
-        ]
-      ]
-    ],
-    "file": "expat-bookworm-ab9bed8d.md"
-  },
-  {
-    "source": "expat",
     "target": "debian-trixie-amd64",
     "baseVersion": "2.9.0-1~deb13u1",
     "version": "2.9.0-1~deb13u1+getpatched2",

@@ -59,11 +59,12 @@
             <button id="dismiss-token" class="dismiss-button" type="button">I’ve stored this credential</button>
           </div>
 
-          <form id="device-form" class="create-device">
+          <form id="device-form" class="create-device" hidden>
             <label for="device-label">Machine label</label>
             <div class="create-controls"><input id="device-label" name="label" maxlength="80" placeholder="e.g. build-server-01" required><button id="create-device" class="action-button" type="submit">Create credential <span aria-hidden="true">＋</span></button></div>
             <label class="license-acceptance"><input id="accept-early-license" type="checkbox" required><span id="legacy-terms">I accept the <a href="/early-binary-license.html" target="_blank" rel="noopener">early-binary terms</a>: private and commercial use are allowed; redistribution of official early binaries is not.</span>
               <span id="channel-terms" hidden>I accept the <a href="/channel-terms.html" target="_blank" rel="noopener">sponsor channel terms</a>. I will keep my credentials private. Software licenses govern redistribution.</span></label>
+            <label id="transition-terms" class="license-acceptance" hidden><input id="accept-transition" type="checkbox"><span>Optional. I also accept the <a href="/channel-terms.html" target="_blank" rel="noopener">upcoming sponsor channel terms</a> so this credential can keep working after the switch. Its expiration stays the same.</span></label>
             <p>Each credential expires after 90 days. Never paste it into a public URL or repository.</p>
           </form>
 

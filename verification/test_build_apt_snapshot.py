@@ -45,7 +45,7 @@ class SnapshotAssemblyContract(unittest.TestCase):
             for suite in ("bookworm", "trixie", "focal"):
                 target = ("ubuntu-" if suite == "focal" else "debian-") + suite + "-amd64"
                 record["tag"] = "getpatched/" + target + "/1.0+getpatched1"
-                if suite == "focal" or (source == "curl" and suite == "bookworm"):
+                if suite == "focal" or (source in ("curl", "expat") and suite == "bookworm"):
                     with self.assertRaises(ValueError):
                         BUILD.validate_release(record, suite)
                 else:

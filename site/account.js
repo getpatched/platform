@@ -10,7 +10,9 @@ const tokenReveal = document.querySelector("#one-time-token");
 const authLine = document.querySelector("#auth-line");
 const CHANNEL_TERMS_SHA256 = "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5";
 
-let channelActive = false;
+let channelActive = null;
+let eligible = false;
+let transitionOffered = false;
 
 function setMessage(text, kind = "info") {
   message.textContent = text;
@@ -98,15 +100,40 @@ function renderDevices(devices) {
   }
 }
 
+let deviceLoad = 0;
+
 async function loadDevices() {
+  const generation = ++deviceLoad;
   deviceError.hidden = true;
-  const result = await api("/api/device-tokens");
-  const next = result.channel_terms_sha256 === CHANNEL_TERMS_SHA256;
-  if (next !== channelActive) document.querySelector("#accept-early-license").checked = false;
-  channelActive = next;
-  document.querySelector("#legacy-terms").hidden = next;
-  document.querySelector("#channel-terms").hidden = !next;
+  const form = document.querySelector("#device-form");
+  form.hidden = true;
+  channelActive = null;
+  transitionOffered = false;
+  document.querySelector("#accept-early-license").checked = false;
+  document.querySelector("#accept-transition").checked = false;
+  let result;
+  try {
+    result = await api("/api/device-tokens");
+  } catch (error) {
+    if (generation !== deviceLoad) return;
+    throw error;
+  }
+  if (generation !== deviceLoad) return;
+  document.querySelector("#accept-early-license").checked = false;
+  document.querySelector("#accept-transition").checked = false;
   renderDevices(result.devices);
+  const digest = result.channel_terms_sha256;
+  const offered = result.next_channel_terms_sha256;
+  if ((digest !== null && digest !== CHANNEL_TERMS_SHA256) ||
+      (offered != null && (digest !== null || offered !== CHANNEL_TERMS_SHA256))) {
+    throw new Error("Cannot verify the current credential terms. Reload before creating a credential.");
+  }
+  channelActive = digest === CHANNEL_TERMS_SHA256;
+  transitionOffered = offered === CHANNEL_TERMS_SHA256;
+  document.querySelector("#legacy-terms").hidden = channelActive;
+  document.querySelector("#channel-terms").hidden = !channelActive;
+  document.querySelector("#transition-terms").hidden = !transitionOffered;
+  form.hidden = !eligible;
 }
 
 function showTokenOnce(token) {
@@ -137,6 +164,7 @@ async function start() {
   signedIn.hidden = false;
   document.querySelector("#github-login").textContent = `@${user.github_login}`;
   eligiblePanel.hidden = false;
+  eligible = user.sponsorship === "eligible";
   try {
     await loadDevices();
   } catch (error) {
@@ -145,7 +173,6 @@ async function start() {
 
   if (user.sponsorship === "eligible") {
     notEligiblePanel.hidden = true;
-    document.querySelector("#device-form").hidden = false;
     document.querySelector("#sponsor-status").textContent = "An active GitHub Sponsors sponsorship is confirmed. Every tier is eligible, and device credentials are checked against current sponsor status when used.";
     setMessage("Sponsor status verified. Manage credentials for your machines below.", "success");
     return;
@@ -172,6 +199,7 @@ async function start() {
 
 document.querySelector("#device-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!eligible || channelActive === null || !document.querySelector("#accept-early-license").checked) return;
   const button = document.querySelector("#create-device");
   const label = document.querySelector("#device-label").value.trim();
   button.disabled = true;
@@ -179,6 +207,9 @@ document.querySelector("#device-form").addEventListener("submit", async (event) 
   try {
     const acceptance = channelActive ? { channelTermsSha256: CHANNEL_TERMS_SHA256 }
       : { earlyBinaryLicenseId: "LicenseRef-GetPatched-Early-Binary-1.2" };
+    if (transitionOffered && document.querySelector("#accept-transition").checked) {
+      acceptance.nextChannelTermsSha256 = CHANNEL_TERMS_SHA256;
+    }
     const result = await api("/api/device-tokens", { method: "POST", body: JSON.stringify({ label, ...acceptance }) });
     showTokenOnce(result.token);
     document.querySelector("#device-label").value = "";
