@@ -184,47 +184,6 @@
     },
     "expat": {
       "targets": {
-        "debian-bookworm-amd64": {
-          "baselineVersion": "2.5.0-1+deb12u5",
-          "sourcePocket": "security",
-          "packageVersion": "2.5.0-1+deb12u5+getpatched2",
-          "releaseSerial": 2,
-          "binaryPackages": [
-            "libexpat1",
-            "libexpat1-dev",
-            "expat"
-          ],
-          "advisoryPackages": [
-            "libexpat1",
-            "libexpat1-dev",
-            "expat"
-          ],
-          "builderPackages": [],
-          "targetCve": "CVE-2026-117610",
-          "targetCves": [
-            "CVE-2026-117610",
-            "CVE-2026-41080"
-          ],
-          "advisory": "https://security-tracker.debian.org/tracker/CVE-2026-117610",
-          "advisories": {
-            "CVE-2026-117610": "https://security-tracker.debian.org/tracker/CVE-2026-117610",
-            "CVE-2026-41080": "https://security-tracker.debian.org/tracker/CVE-2026-41080"
-          },
-          "candidateStatus": "unverified-development-candidate",
-          "releaseAccess": {
-            "policy": "public-after-checks",
-            "sponsorDelayHours": 0,
-            "sponsorEligibility": null,
-            "earlyBinaryLicenseId": null,
-            "publicContributionSpdx": "MIT",
-            "earlyUse": [
-              "private",
-              "commercial"
-            ],
-            "earlyRedistributionAllowed": false,
-            "publicLicenseScope": "getpatched-authored-contributions-only"
-          }
-        },
         "debian-trixie-amd64": {
           "baselineVersion": "2.9.0-1~deb13u1",
           "sourcePocket": "security",

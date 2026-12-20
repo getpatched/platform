@@ -14,7 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Maintained refs can outlive a superseded recipe. Preserve its history only.
 RETIRED = {("c-ares", "debian-trixie-amd64")}
 # Debian shipped both fixes by +deb13u15. A newer backport must be reviewed independently.
-RETIRED_VERSIONS = {("imagemagick", "debian-trixie-amd64", "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2")}
+RETIRED_VERSIONS = {
+    ("imagemagick", "debian-trixie-amd64", "8:7.1.1.43+dfsg1-1+deb13u13+getpatched2"),
+    ("expat", "debian-bookworm-amd64", "2.5.0-1+deb12u5+getpatched2"),
+}
 
 
 def git(repo, *args):

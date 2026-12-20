@@ -76,6 +76,14 @@ verified, currently unpublished candidates belong in the publication queue.
 Sponsor and public releases share a deduplicated total. During an outage a
 dash means that the total cannot be confirmed.
 
+The Bookworm Expat candidate `2.5.0-1+deb12u5+getpatched2` is superseded.
+[Signed vendor indexes](https://github.com/getpatched/platform/actions/runs/50562587133/job/156016341947)
+show `2.5.0-1+deb12u6` for all three binaries. Debian records both
+[CVE-2026-117610](https://security-tracker.debian.org/tracker/CVE-2026-117610)
+and [CVE-2026-41080](https://security-tracker.debian.org/tracker/CVE-2026-41080)
+as fixed in this Bookworm security update. Keep the [recipe](https://github.com/getpatched/packaging-expat/tree/ab9bed8d8a5ece29795fb2dd544e2d6b07e202bf)
+in history. The Trixie candidate requires its own review.
+
 The Trixie ImageMagick recipe at `8:7.1.1.43+dfsg1-1+deb13u13+getpatched2`
 is historical. [The maintained recipe](https://github.com/getpatched/packaging-imagemagick/tree/getpatched/debian-trixie)
 records both vendor fixes. [Signed source checks](https://github.com/getpatched/platform/actions/runs/49226904375)
