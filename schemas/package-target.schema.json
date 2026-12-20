@@ -13,7 +13,9 @@
     "packageVersion": {"type": "string"}, "releaseSerial": {"type": "integer", "minimum": 1},
     "changelog": {"type": "object", "required": ["distribution", "urgency", "maintainer", "date"], "properties": {"distribution": {"type": "string"}, "urgency": {"enum": ["low", "medium", "high", "critical"]}, "maintainer": {"type": "string"}, "date": {"type": "string"}}},
     "binaryPackages": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}, "advisoryPackages": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}}, "patches": {"type": "array", "uniqueItems": true, "items": {"type": "string"}}, "buildPatches": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
-    "releaseAccess": {
+    "releaseAccess": {"oneOf": [
+      {"const": {"policy": "sponsor-first", "sponsorDelayHours": 168, "sponsorEligibility": "any-active-individual-github-sponsorship-tier", "restrictionScope": "official-binary-channel-only", "credentialSharingAllowed": false, "binaryRights": "applicable-component-licenses", "sourceAndNotices": "public-throughout", "termsFile": "LICENSES/GETPATCHED-CHANNEL-1.md", "termsSha256": "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5"}},
+      {
       "type": "object",
       "additionalProperties": false,
       "required": ["policy", "sponsorDelayHours", "sponsorEligibility", "earlyBinaryLicenseId", "publicContributionSpdx", "publicLicenseScope", "earlyUse", "earlyRedistributionAllowed"],
@@ -46,7 +48,8 @@
           }
         }
       ]
-    },
+    }
+    ]},
     "status": {"type": "string"}
   },
   "if": {"properties": {"status": {"const": "ci-baseline"}}},

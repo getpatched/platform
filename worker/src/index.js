@@ -3,6 +3,37 @@ import { plan, available, hasTheme, renderer } from "./media.js";
 import { uploadKit, download } from "./media-storage.js";
 import { handleSecurityPage, notFoundJson, mediaPage } from "./security-pages.js";
 
+const CHANNEL_ACCESS = Object.freeze({
+  "policy": "sponsor-first",
+  "sponsorDelayHours": 168,
+  "sponsorEligibility": "any-active-individual-github-sponsorship-tier",
+  "restrictionScope": "official-binary-channel-only",
+  "credentialSharingAllowed": false,
+  "binaryRights": "applicable-component-licenses",
+  "sourceAndNotices": "public-throughout",
+  "termsFile": "LICENSES/GETPATCHED-CHANNEL-1.md",
+  "termsSha256": "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5"
+});
+
+// Enabling the channel is a separate rollout from shipping support for it.
+function channelEnabled(env) {
+  return env.SPONSOR_CHANNEL_SHA256 === CHANNEL_ACCESS.termsSha256;
+}
+
+function transitionOffered(env) {
+  return !channelEnabled(env) && env.SPONSOR_TRANSITION_SHA256 === CHANNEL_ACCESS.termsSha256;
+}
+
+function validChannel(value) {
+  return value && Object.keys(value).length === Object.keys(CHANNEL_ACCESS).length &&
+    Object.entries(CHANNEL_ACCESS).every(([key, expected]) => value[key] === expected);
+}
+
+function channelPolicy(policy, access) {
+  return validChannel(access) && validChannel(policy.licenses?.channel) &&
+    !("earlyBinary" in policy.licenses) && policy.licenses.publicContributions?.spdx === "MIT";
+}
+
 const STATE_PREFIX = "release-state/";
 const MAX_RETRIES = 5;
 const MAX_RELEASE_ASSET_BYTES = 64 * 1024 * 1024;
@@ -196,6 +227,16 @@ function snapshotJsonError(error, fallbackStatus) {
   const response = json({ error: String(error.message || error) }, error.status || fallbackStatus);
   if (error.snapshotLeaseBusy) response.headers.set("retry-after", "5");
   return response;
+}
+
+function validChannelClock(record) {
+  if (!("channel_terms_sha256" in record)) return true;
+  if (record.sponsor_clock_pending !== false || record.sponsor_publication_complete !== true) return false;
+  try {
+    return parseSponsorDeadline(record.public_after) - parseSponsorDeadline(record.sponsor_published_at) === 168 * 3600000;
+  } catch {
+    return false;
+  }
 }
 
 function parseSponsorDeadline(value) {
@@ -2036,8 +2077,16 @@ async function issueDeviceToken(request, env) {
   let body;
   try { body = await readBoundedJson(request, 4096); }
   catch (error) { return json({ error: String(error.message || error) }, error.status || 400); }
-  if (body.earlyBinaryLicenseId !== "LicenseRef-GetPatched-Early-Binary-1.2") {
+  const channel = channelEnabled(env);
+  if (!channel && (body?.earlyBinaryLicenseId !== "LicenseRef-GetPatched-Early-Binary-1.2" || "channelTermsSha256" in body)) {
     return json({ error: "accept the early-binary terms before creating a device credential" }, 400);
+  }
+  if (channel && (body?.channelTermsSha256 !== CHANNEL_ACCESS.termsSha256 || "earlyBinaryLicenseId" in body)) {
+    return json({ error: "accept the current sponsor channel terms before creating a device credential" }, 400);
+  }
+  const optIn = "nextChannelTermsSha256" in body;
+  if (optIn && (!transitionOffered(env) || body.nextChannelTermsSha256 !== CHANNEL_ACCESS.termsSha256)) {
+    return json({ error: "channel transition terms changed, refresh your account" }, 409);
   }
   const label = typeof body.label === "string" ? body.label.trim() : "APT device";
   if (!label || label.length > 80) return json({ error: "device label must be 1 to 80 characters" }, 400);
@@ -2049,8 +2098,17 @@ async function issueDeviceToken(request, env) {
     created_at: now.toISOString(),
     expires_at: new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000).toISOString(),
     device_label: label,
-    early_binary_license_id: body.earlyBinaryLicenseId,
-    early_binary_terms_accepted_at: now.toISOString(),
+    ...(channel ? {
+      channel_terms_sha256: body.channelTermsSha256,
+      channel_terms_accepted_at: now.toISOString(),
+    } : {
+      early_binary_license_id: body.earlyBinaryLicenseId,
+      early_binary_terms_accepted_at: now.toISOString(),
+      ...(optIn ? {
+        next_channel_terms_sha256: body.nextChannelTermsSha256,
+        next_channel_terms_accepted_at: now.toISOString(),
+      } : {}),
+    }),
   };
   const saved = await env.RELEASES.put(`apt-device-tokens/${tokenHash}.json`, JSON.stringify(record), {
     onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" },
@@ -2075,12 +2133,17 @@ async function listDeviceTokens(request, env) {
           created_at: loaded.record.created_at,
           expires_at: loaded.record.expires_at,
           revoked_at: loaded.record.revoked_at || null,
+          replacement_required: !acceptedDeviceTerms(env, loaded.record, Date.now()),
         });
       }
     }
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  return json({ devices: tokens.sort((a, b) => a.created_at.localeCompare(b.created_at)) });
+  return json({
+    channel_terms_sha256: channelEnabled(env) ? CHANNEL_ACCESS.termsSha256 : null,
+    next_channel_terms_sha256: transitionOffered(env) ? CHANNEL_ACCESS.termsSha256 : null,
+    devices: tokens.sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  });
 }
 
 async function revokeDeviceToken(request, env, tokenId) {
@@ -2099,6 +2162,16 @@ async function revokeDeviceToken(request, env, tokenId) {
   return json({ revoked: true });
 }
 
+function acceptedDeviceTerms(env, record, now) {
+  if (!channelEnabled(env)) return !("channel_terms_sha256" in record);
+  const transition = !("channel_terms_sha256" in record) &&
+    record.early_binary_license_id === "LicenseRef-GetPatched-Early-Binary-1.2" &&
+    Date.parse(record.early_binary_terms_accepted_at) <= now;
+  const digest = transition ? record.next_channel_terms_sha256 : record.channel_terms_sha256;
+  const accepted = transition ? record.next_channel_terms_accepted_at : record.channel_terms_accepted_at;
+  return digest === CHANNEL_ACCESS.termsSha256 && typeof accepted === "string" && Date.parse(accepted) <= now;
+}
+
 async function deviceTokenUser(request, env, now = new Date()) {
   const header = request.headers.get("authorization") || "";
   const match = header.match(/^Basic ([A-Za-z0-9+/]+=*)$/);
@@ -2111,7 +2184,8 @@ async function deviceTokenUser(request, env, now = new Date()) {
   if (!/^(?:getpatched|aptto)_[a-f0-9]{64}$/.test(token)) return null;
   const tokenHash = await sha256Hex(new TextEncoder().encode(token));
   const loaded = await readRecord(env.RELEASES, `apt-device-tokens/${tokenHash}.json`);
-  if (!loaded || loaded.record.revoked_at || !Number.isSafeInteger(loaded.record.github_user_id) || now.getTime() > Date.parse(loaded.record.expires_at)) return null;
+  if (!loaded || loaded.record.revoked_at || !Number.isSafeInteger(loaded.record.github_user_id) || !(Date.parse(loaded.record.expires_at) > now.getTime()) ||
+      !acceptedDeviceTerms(env, loaded.record, now.getTime())) return null;
   const snapshot = await readFreshSponsorSnapshot(env.RELEASES, now);
   if (!await hasActiveSponsorship(env.RELEASES, snapshot, loaded.record.github_user_id)) return null;
   return loaded.record;
@@ -2185,6 +2259,12 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
     status: 401,
     headers: { "www-authenticate": 'Basic realm="getpatched.dev early repository"', "cache-control": "private, no-store", vary: "Authorization" },
   });
+  // Snapshot assembly may require a pending record. Do not serve its
+  // binaries until the verified sponsor clock and accepted terms agree.
+  if (release.channel_terms_sha256 !== (channelEnabled(env) ? CHANNEL_ACCESS.termsSha256 : undefined) ||
+      !validChannelClock(release)) {
+    return json({ error: "sponsor release is unavailable" }, 404);
+  }
   const metadata = await env.RELEASES.head(asset.r2_key);
   if (!metadata || !Number.isSafeInteger(metadata.size) || metadata.size <= 0 || checksumHex(metadata.checksums?.sha256) !== asset.sha256) {
     return json({ error: "release asset failed integrity verification" }, 502);
@@ -2241,7 +2321,7 @@ async function servePoolAsset(request, env, path, channel) {
     for (const item of page.objects) {
       const loaded = await readRecord(env.RELEASES, item.key);
       const record = loaded?.record;
-      if (!record) continue;
+      if (!record || record.repository !== "getpatched/packaging-" + parts[3]) continue;
       assertRelease(record);
       const source = packageName(record.repository);
       if (path !== `pool/main/${source[0]}/${source}/${name}`) continue;
@@ -2272,6 +2352,9 @@ async function startSponsorPublication(env, key, id, clock = () => new Date()) {
   const loaded = await readRecord(env.RELEASES, key);
   if (!loaded) throw requestError("release not found", 404);
   const record = loaded.record;
+  if (record.channel_terms_sha256 !== (channelEnabled(env) ? CHANNEL_ACCESS.termsSha256 : undefined)) {
+    throw requestError("sponsor publication requires the release's original download terms", 409);
+  }
   if (record.sponsor_delay_hours !== 168 || record.release_checks_passed !== true) {
     throw requestError("release is not eligible for sponsor publication", 409);
   }
@@ -2469,7 +2552,7 @@ function assertRelease(record) {
     ["getpatched/packaging-libxml2", { sponsorDelayHours: 0, sponsorTargets: ["ubuntu-focal-amd64"], targetIds: ["ubuntu-focal-amd64", "debian-bookworm-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-libarchive", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-curl", { sponsorDelayHours: 0, targetIds: ["debian-trixie-amd64"] }],
-    ["getpatched/packaging-expat", { sponsorDelayHours: 0, targetIds: ["debian-bookworm-amd64", "debian-trixie-amd64"] }],
+    ["getpatched/packaging-expat", { sponsorDelayHours: 0, targetIds: ["debian-trixie-amd64"] }],
     ["getpatched/packaging-python-msgpack", { sponsorDelayHours: 0, targetIds: ["debian-bookworm-amd64", "debian-trixie-amd64"] }],
     ["getpatched/packaging-libpng1.6", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64"] }],
     ["getpatched/packaging-libgit2", { sponsorDelayHours: 0, targetIds: ["ubuntu-focal-amd64", "ubuntu-jammy-amd64"] }],
@@ -2488,7 +2571,12 @@ function assertRelease(record) {
   if (!configuredRepository.targetIds.includes(targetId)) throw new Error("release target is not configured for this package repository");
   if (record.public_contribution_spdx !== undefined && record.public_contribution_spdx !== "MIT") throw new Error("public GetPatched contributions must use the configured MIT license");
   if (!Number.isInteger(record.sponsor_delay_hours) || ![0, 168].includes(record.sponsor_delay_hours)) throw new Error("policy must be 0 or 168 hours");
-  const expectedDelay = configuredRepository.sponsorTargets?.includes(targetId) ? 168 : configuredRepository.sponsorDelayHours;
+  const channel = "channel_terms_sha256" in record;
+  if (channel && (record.channel_terms_sha256 !== CHANNEL_ACCESS.termsSha256 ||
+      "early_binary_license_id" in record || record.public_contribution_spdx !== "MIT")) {
+    throw new Error("invalid sponsor channel terms");
+  }
+  const expectedDelay = channel ? 168 : configuredRepository.sponsorTargets?.includes(targetId) ? 168 : configuredRepository.sponsorDelayHours;
   if (record.sponsor_delay_hours !== expectedDelay) throw new Error("release policy does not match the configured package");
   if (expectedDelay === 0 && record.state === "sponsor-period") throw new Error("immediately public packages cannot enter a sponsor period");
   if (expectedDelay === 168 && record.early_binary_license_id !== undefined && record.early_binary_license_id !== "LicenseRef-GetPatched-Early-Binary-1.2") throw new Error("sponsor-first release has an unsupported early-binary license");
@@ -2505,6 +2593,8 @@ function immutableReleaseDataMatches(current, candidate) {
     (current.target_id || "ubuntu-focal-amd64") === (candidate.target_id || "ubuntu-focal-amd64") &&
     (current.platform_policy_sha256 === undefined || current.platform_policy_sha256 === candidate.platform_policy_sha256) &&
     current.sponsor_delay_hours === candidate.sponsor_delay_hours &&
+    current.channel_terms_sha256 === candidate.channel_terms_sha256 &&
+    (current.early_binary_license_id === undefined || current.early_binary_license_id === candidate.early_binary_license_id) &&
     JSON.stringify(canonicalAssets(current.required_assets)) === JSON.stringify(canonicalAssets(candidate.required_assets)) &&
     JSON.stringify(canonicalAssets(current.source_assets || [])) === JSON.stringify(canonicalAssets(candidate.source_assets));
 }
@@ -2660,9 +2750,28 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   const platformPolicy = await loadPlatformPolicy(env);
   const packageKey = typeof body.repository === "string" && body.repository.startsWith("getpatched/packaging-")
     ? body.repository.slice("getpatched/packaging-".length) : "";
+  const key = stateKey(body.id);
+  let existing = await readRecord(env.RELEASES, key);
   const targetProfile = platformPolicy.targets?.[body.target_id];
   const sourceBranch = targetProfile?.sourceBranch;
-  const packageTarget = platformPolicy.packages?.[packageKey]?.targets?.[body.target_id];
+  // A replay has no creation authority. Verify the original policy from
+  // the successful run, even if today's catalogue has moved on.
+  let verified;
+  if (existing?.record.platform_policy_sha256 && typeof sourceBranch === "string" && /^getpatched\/[a-z0-9-]+$/.test(sourceBranch)) {
+    const stored = existing.record;
+    if (stored.id !== body.id || stored.repository !== body.repository || stored.tag !== body.tag ||
+        stored.source_commit !== body.source_commit || (stored.target_id || "ubuntu-focal-amd64") !== body.target_id ||
+        stored.platform_policy_sha256 !== body.platform_policy_sha256) {
+      throw requestError("release id already exists with different immutable release data", 409);
+    }
+    verified = await verifyPackageRun(env, stored.repository, stored.source_commit, stored.tag, body.verification_run_id,
+      body.target_id, sourceBranch, stored.platform_policy_sha256);
+    if (verified.policy.targets?.[body.target_id]?.sourceBranch !== sourceBranch) {
+      throw requestError("verified source branch differs from replay", 422);
+    }
+  }
+  const accessPolicy = verified?.policy || platformPolicy;
+  const packageTarget = accessPolicy.packages?.[packageKey]?.targets?.[body.target_id];
   const configured = packageTarget?.releaseAccess;
   if (!configured || typeof sourceBranch !== "string" || !/^getpatched\/[a-z0-9-]+$/.test(sourceBranch)) {
     throw requestError("release package target or source branch is not configured", 422);
@@ -2672,19 +2781,22 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   }
   const requiredDelay = configured.sponsorDelayHours;
   const expectedPolicy = requiredDelay === 168 ? "sponsor-first" : "public-after-checks";
-  if (![0, 168].includes(requiredDelay) || configured.policy !== expectedPolicy ||
+  const channel = channelPolicy(accessPolicy, configured);
+  if (!channel && ("restrictionScope" in Object(configured) || "channel" in (accessPolicy.licenses || {}) ||
+      ![0, 168].includes(requiredDelay) || configured.policy !== expectedPolicy ||
       configured.publicContributionSpdx !== "MIT" ||
       JSON.stringify(configured.earlyUse) !== JSON.stringify(["private", "commercial"]) ||
       configured.earlyRedistributionAllowed !== false || configured.publicLicenseScope !== "getpatched-authored-contributions-only" ||
       (requiredDelay === 168 && (configured.sponsorEligibility !== "any-active-individual-github-sponsorship-tier" ||
         configured.earlyBinaryLicenseId !== "LicenseRef-GetPatched-Early-Binary-1.2")) ||
-      (requiredDelay === 0 && (configured.sponsorEligibility !== null || configured.earlyBinaryLicenseId !== null))) {
+      (requiredDelay === 0 && (configured.sponsorEligibility !== null || configured.earlyBinaryLicenseId !== null)))) {
     throw requestError("configured release access or license policy is invalid", 503);
   }
   const supportedTargetIds = new Set(Object.values(REPOSITORY_TARGETS).flatMap((architectures) => Object.values(architectures)));
   if (!supportedTargetIds.has(body.target_id) || body.public_contribution_spdx !== "MIT" ||
       body.sponsor_delay_hours !== requiredDelay ||
-      body.early_binary_license_id !== (requiredDelay ? configured.earlyBinaryLicenseId : null)) {
+      (channel ? body.channel_terms_sha256 !== CHANNEL_ACCESS.termsSha256 || "early_binary_license_id" in body :
+        "channel_terms_sha256" in body || body.early_binary_license_id !== (requiredDelay ? configured.earlyBinaryLicenseId : null))) {
     throw requestError("release target, sponsorship, or license policy is incomplete or unsupported", 422);
   }
   const record = {
@@ -2696,7 +2808,8 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
     source_commit: body.source_commit,
     platform_policy_sha256: body.platform_policy_sha256,
     sponsor_delay_hours: body.sponsor_delay_hours,
-    early_binary_license_id: body.early_binary_license_id,
+    ...(channel ? { channel_terms_sha256: body.channel_terms_sha256 } :
+      { early_binary_license_id: body.early_binary_license_id }),
     public_contribution_spdx: body.public_contribution_spdx,
     release_checks_passed: false,
     required_assets: releaseAssets(body.required_assets, body.id),
@@ -2706,8 +2819,9 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
   };
   if (!/^[a-f0-9]{64}$/.test(record.platform_policy_sha256 || "")) return json({ error: "platform_policy_sha256 must be a lowercase SHA-256 digest" }, 422);
   assertRelease(record);
-  const key = stateKey(record.id);
-  let existing = await readRecord(env.RELEASES, key);
+  if (!existing && !replayOnly && Boolean(channel) !== channelEnabled(env)) {
+    throw requestError("release terms do not match the active download channel", 422);
+  }
   if (!existing && replayOnly) {
     throw requestError("no existing release can be replayed", 404);
   }
@@ -2731,7 +2845,10 @@ async function registerRelease(request, env, { replayOnly = false } = {}) {
       }
     }
   }
-  const { policy: verifiedPolicy, ...verifiedRun } = await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
+  const { policy: verifiedPolicy, ...verifiedRun } = verified ?? await verifyPackageRun(env, record.repository, record.source_commit, record.tag, body.verification_run_id, record.target_id, sourceBranch, record.platform_policy_sha256);
+  if (channel && !channelPolicy(verifiedPolicy, verifiedPolicy.packages?.[packageKey]?.targets?.[body.target_id]?.releaseAccess)) {
+    throw requestError("verified channel policy differs from registration", 422);
+  }
   if (!existing) {
     record.vendor_apt = requireVendorAptReport(body.vendor_apt, record,
       verifiedPolicy.packages?.[packageKey]?.targets?.[record.target_id], verifiedPolicy.targets?.[record.target_id]);
@@ -3380,6 +3497,7 @@ async function publishOneUnlocked(env, key, now) {
     const result = await startSponsorPublication(env, key, record.id);
     return result.record.sponsor_clock_pending ? false : undefined;
   }
+  if (!validChannelClock(record)) throw new Error("invalid sponsor publication clock");
   await verifyRecordedSourceTag(env, record);
   if (sponsorDeadline && now < sponsorDeadline) return;
   const release = await publishAssets(env, record);
@@ -3387,6 +3505,9 @@ async function publishOneUnlocked(env, key, now) {
   const channels = record.state === "sponsor-period" ? ["public"] : ["public", "early"];
   await updateSnapshotInventory(env, targetFromRelease(record), channels, key, "public", (current) => {
     if (current.state === "public") return current;
+    if (current.channel_terms_sha256 !== record.channel_terms_sha256 || !validChannelClock(current)) {
+      throw new Error("sponsor terms or clock changed during promotion");
+    }
     if (current.state === "sponsor-period" && now < parseSponsorDeadline(current.public_after)) throw new Error("promotion deadline has not arrived");
     if (current.state === "sponsor-period" && JSON.stringify(verifiedReleaseAssets(current)) !== JSON.stringify(verifiedReleaseAssets(record))) {
       throw new Error("asset manifest changed during promotion");

@@ -9,6 +9,7 @@ test("device-list failure does not erase an authenticated account state", async 
     }
     return Response.json({ error: "device service unavailable" }, { status: 503 });
   }, (document) => !document.querySelector("#device-error").hidden);
+  assert.equal(authenticatedWithDeviceError.querySelector("#device-form").hidden, true);
   assert.equal(authenticatedWithDeviceError.querySelector("#signed-in").hidden, false);
   assert.equal(authenticatedWithDeviceError.querySelector("#signed-out").hidden, true);
   assert.equal(authenticatedWithDeviceError.querySelector("#device-error").hidden, false);

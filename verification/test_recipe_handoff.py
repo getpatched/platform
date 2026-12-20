@@ -65,8 +65,15 @@ class Handoff(unittest.TestCase):
         drift = "67bb1a2e9f477b62c13b9e3fd1fc34951593c473"
         self.run["repository"]["full_name"] = repository
         url = URL.replace("packaging-poppler", "packaging-expat")
+        with self.assertRaisesRegex(ValueError, "not configured"):
+            resolve(self.policy, url, TARGET, self.api)
+        target = "debian-trixie-amd64"
+        self.run["head_branch"] = "getpatched/debian-trixie"
+        self.jobs[1]["name"] = f"package / Build and test ({target})"
+        self.artifact["name"] = f"package-build-inputs-{target}-2"
+
         def verify():
-            return resolve(self.policy, url, TARGET, lambda path: self.api(path.replace(repository, "getpatched/packaging-poppler")))
+            return resolve(self.policy, url, target, lambda path: self.api(path.replace(repository, "getpatched/packaging-poppler")))
         with self.assertRaisesRegex(ValueError, "workflow revision"):
             verify()
         self.run["referenced_workflows"] = [dict(path=SHARED + pin, sha=pin) for pin in (drift, ref)]

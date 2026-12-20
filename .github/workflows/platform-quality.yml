@@ -145,7 +145,7 @@ jobs:
         run: node --test verification/test_recipe_directory.mjs verification/test_community.mjs
       - name: Check sponsor account interface behavior
         run: |
-          node --test verification/test_site_account_ui.mjs
+          node --test verification/test_site_account_ui.mjs verification/test_site_account_channel.mjs verification/test_site_account_unknown.mjs
           node --test verification/test_site_account_oauth_unconfigured.mjs
       - name: Check release worker syntax and state adapter
         run: |

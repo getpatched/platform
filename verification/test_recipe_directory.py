@@ -94,6 +94,19 @@ class RecipeDirectory(unittest.TestCase):
             for target in package["targets"]:
                 self.assertEqual(by_key[package["source"], target]["state"], "recipe")
 
+    def test_retired_versions_stay_visible_outside_current_policy(self):
+        from recipe_directory import RETIRED_VERSIONS
+        policy = json.loads((ROOT / "packages.json").read_text())["packages"]
+        rows = json.loads((ROOT / "site/recipes.json").read_text())
+        for source, target, version in RETIRED_VERSIONS:
+            with self.subTest(source=source, target=target):
+                current = policy.get(source, {}).get("targets", {}).get(target, {})
+                self.assertNotEqual(current.get("packageVersion"), version)
+                for row in rows:
+                    if (row["source"], row["target"], row.get("version")) == (source, target, version):
+                        self.assertEqual(row["state"], "retired")
+                        self.assertTrue(row["patches"])
+
     def test_patch_file_integrity_and_source_selection(self):
         from recipe_directory import collect_target
         import hashlib

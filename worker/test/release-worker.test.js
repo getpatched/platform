@@ -1,3 +1,23 @@
+const channel = {
+  "policy": "sponsor-first",
+  "sponsorDelayHours": 168,
+  "sponsorEligibility": "any-active-individual-github-sponsorship-tier",
+  "restrictionScope": "official-binary-channel-only",
+  "credentialSharingAllowed": false,
+  "binaryRights": "applicable-component-licenses",
+  "sourceAndNotices": "public-throughout",
+  "termsFile": "LICENSES/GETPATCHED-CHANNEL-1.md",
+  "termsSha256": "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5"
+};
+
+function useChannel(config) {
+  delete config.licenses.earlyBinary;
+  config.licenses.channel = channel;
+  for (const pkg of Object.values(config.packages)) {
+    for (const target of Object.values(pkg.targets)) target.releaseAccess = channel;
+  }
+}
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -1163,6 +1183,7 @@ test("early snapshot replacement cannot race the clock or remove an in-window re
 test("sponsor publication starts an exact 168-hour clock only after every private asset passes readback", async () => {
   const digest = createHash("sha256").update("private-package").digest();
   const release = {
+    public_contribution_spdx: "MIT", channel_terms_sha256: channel.termsSha256,
     id: "pilot", state: "prepared", repository: "getpatched/packaging-libxml2", tag: "getpatched/1.2.3",
     source_commit: "b".repeat(40), sponsor_delay_hours: 168, release_checks_passed: true, source_release_id: 902,
     required_assets: [{ name: "libxml2.deb", sha256: digest.toString("hex"), r2_key: `staging/pilot/${digest.toString("hex")}` }],
@@ -1178,9 +1199,16 @@ test("sponsor publication starts an exact 168-hour clock only after every privat
   const sourceDigest = Buffer.from("a".repeat(64), "hex");
   bucket.assets.set(release.source_assets[0].r2_key, { size: 1, checksums: { sha256: sourceDigest.buffer.slice(sourceDigest.byteOffset, sourceDigest.byteOffset + sourceDigest.byteLength) }, customMetadata: { releaseId: "pilot", assetName: "libxml2_1.2.3.dsc", assetKind: "source" } });
   const started = new Date("2026-10-25T16:00:00.000Z");
+  const legacyEnv = { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" };
+  const channelEnv = { ...legacyEnv, SPONSOR_CHANNEL_SHA256: channel.termsSha256 };
+  const disabled = () => beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
+    method: "POST", headers: { authorization: "Bearer admin-secret" },
+  }), legacyEnv, "pilot", started);
+  assert.equal((await disabled()).status, 409);
+  assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
   const result = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
-  }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", started);
+  }), channelEnv, "pilot", started);
   assert.equal(result.status, 200);
   let state = await (await bucket.get("release-state/pilot.json")).json();
   assert.equal(state.sponsor_clock_pending, true);
@@ -1191,12 +1219,14 @@ test("sponsor publication starts an exact 168-hour clock only after every privat
   bucket.assets.delete(metadataKey);
   const unhealthy = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
-  }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", started);
+  }), channelEnv, "pilot", started);
   assert.equal((await unhealthy.json()).sponsor_clock_pending, true);
   bucket.assets.set(metadataKey, metadata);
+  assert.equal((await disabled()).status, 409);
+  assert.equal((await (await bucket.get("release-state/pilot.json")).json()).sponsor_clock_pending, true);
   const activated = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
-  }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", started);
+  }), channelEnv, "pilot", started);
   assert.equal(activated.status, 201);
   state = await (await bucket.get("release-state/pilot.json")).json();
   assert.equal(state.sponsor_published_at, started.toISOString());
@@ -1204,7 +1234,7 @@ test("sponsor publication starts an exact 168-hour clock only after every privat
   assert.equal(state.sponsor_publication_complete, true);
   const retry = await beginSponsorPublication(new Request("https://worker.test/internal/releases/pilot/publish-sponsor", {
     method: "POST", headers: { authorization: "Bearer admin-secret" },
-  }), { RELEASES: bucket, RELEASE_ADMIN_TOKEN: "admin-secret" }, "pilot", new Date(started.getTime() + 1000));
+  }), channelEnv, "pilot", new Date(started.getTime() + 1000));
   assert.equal(retry.status, 200);
   assert.equal((await retry.json()).public_after, state.public_after);
 });
@@ -1218,6 +1248,7 @@ test("private early asset route requires a fresh sponsor entitlement and serves 
   const now = new Date();
   const bucket = new MemorySponsorBucket({
     [`apt-device-tokens/${tokenHash}.json`]: {
+      channel_terms_sha256: channel.termsSha256, channel_terms_accepted_at: now.toISOString(),
       github_user_id: 17, device_label: "workstation", created_at: now.toISOString(),
       expires_at: new Date(now.getTime() + 86400000).toISOString(),
     },
@@ -1233,50 +1264,85 @@ test("private early asset route requires a fresh sponsor entitlement and serves 
     },
   }, assetKey, bytes);
   const url = "https://worker.test/early/releases/pilot/assets/libxml2.deb";
-  assert.equal((await gateway.fetch(new Request(url), { RELEASES: bucket })).status, 401);
+  const channelEnv = { RELEASES: bucket, SPONSOR_CHANNEL_SHA256: channel.termsSha256 };
+  const credential = bucket.entries.get(`apt-device-tokens/${tokenHash}.json`).value;
+  delete credential.channel_terms_sha256;
+  credential.early_binary_license_id = "LicenseRef-GetPatched-Early-Binary-1.2";
+  assert.equal((await gateway.fetch(new Request(url, {
+    headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
+  }), channelEnv)).status, 401);
+  assert.equal((await gateway.fetch(new Request(url, {
+    headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
+  }), { RELEASES: bucket })).status, 200, "legacy access survives before rollout");
+  credential.early_binary_terms_accepted_at = now.toISOString();
+  credential.next_channel_terms_sha256 = channel.termsSha256;
+  credential.next_channel_terms_accepted_at = now.toISOString();
+  assert.equal((await gateway.fetch(new Request(url, {
+    headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
+  }), { RELEASES: bucket })).status, 200, "dual acceptance works before rollout");
+  const download = () => gateway.fetch(new Request(url, {
+    headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
+  }), channelEnv);
+  assert.equal((await download()).status, 404, "channel acceptance cannot cover a legacy release");
+  const release = bucket.entries.get("release-state/pilot.json").value;
+  release.channel_terms_sha256 = channel.termsSha256;
+  release.sponsor_clock_pending = true;
+  release.public_after = "9999-12-31T23:59:59.999Z";
+  assert.equal((await download()).status, 404, "pending APT availability must not expose bytes");
+  release.sponsor_clock_pending = false;
+  release.sponsor_published_at = now.toISOString();
+  assert.equal((await download()).status, 404, "reject a mismatched deadline");
+  release.public_after = new Date(now.getTime() + 168 * 3600000).toISOString();
+  assert.equal((await download()).status, 200, "same dual credential works after activation");
+  delete credential.early_binary_license_id;
+  delete credential.next_channel_terms_sha256;
+  delete credential.next_channel_terms_accepted_at;
+  credential.channel_terms_sha256 = channel.termsSha256;
+  assert.equal((await gateway.fetch(new Request(url), channelEnv)).status, 401);
   const response = await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
-  }), { RELEASES: bucket });
+  }), channelEnv);
   assert.equal(response.status, 200);
   assert.equal(await response.text(), "private-package");
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.equal(response.headers.get("vary"), "Authorization");
   assert.equal(response.headers.get("accept-ranges"), "bytes");
   const saved = bucket.entries.get("release-state/pilot.json");
+  saved.value.sponsor_published_at = new Date(now.getTime() - 1000 - 168 * 3600000).toISOString();
   saved.value.public_after = new Date(now.getTime() - 1000).toISOString();
   bucket.entries.set("release-state/pilot.json", saved);
   assert.equal((await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
-  }), { RELEASES: bucket })).status, 200, "sponsors retain access while promotion is pending");
-  assert.equal((await gateway.fetch(new Request(url), { RELEASES: bucket })).status, 401);
-  const anonymousRange = await gateway.fetch(new Request(url, { headers: { range: "bytes=0-1" } }), { RELEASES: bucket });
+  }), channelEnv)).status, 200, "sponsors retain access while promotion is pending");
+  assert.equal((await gateway.fetch(new Request(url), channelEnv)).status, 401);
+  const anonymousRange = await gateway.fetch(new Request(url, { headers: { range: "bytes=0-1" } }), channelEnv);
   assert.equal(anonymousRange.status, 401);
   const ranged = await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}`, range: "bytes=2-6" },
-  }), { RELEASES: bucket });
+  }), channelEnv);
   assert.equal(ranged.status, 206);
   assert.equal(ranged.headers.get("content-range"), "bytes 2-6/15");
   assert.equal(ranged.headers.get("content-length"), "5");
   assert.equal(await ranged.text(), "ivate");
   const ifRangeMismatch = await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}`, range: "bytes=2-6", "if-range": '"stale-etag"' },
-  }), { RELEASES: bucket });
+  }), channelEnv);
   assert.equal(ifRangeMismatch.status, 200);
   assert.equal(await ifRangeMismatch.text(), "private-package");
   const suffix = await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}`, range: "bytes=-4" },
-  }), { RELEASES: bucket });
+  }), channelEnv);
   assert.equal(suffix.status, 206);
   assert.equal(suffix.headers.get("content-range"), "bytes 11-14/15");
   assert.equal(await suffix.text(), "kage");
   const unsatisfiable = await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}`, range: "bytes=15-" },
-  }), { RELEASES: bucket });
+  }), channelEnv);
   assert.equal(unsatisfiable.status, 416);
   assert.equal(unsatisfiable.headers.get("content-range"), "bytes */15");
   const head = await gateway.fetch(new Request(url, {
     method: "HEAD", headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
-  }), { RELEASES: bucket });
+  }), channelEnv);
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("content-length"), "15");
   assert.equal(await head.text(), "");
@@ -1287,7 +1353,7 @@ test("private early asset route requires a fresh sponsor entitlement and serves 
   });
   assert.equal((await gateway.fetch(new Request(url, {
     headers: { authorization: `Basic ${btoa(`apt:${token}`)}` },
-  }), { RELEASES: bucket })).status, 401);
+  }), channelEnv)).status, 401);
 });
 
 test("early package URLs continue anonymously through the immutable public release after promotion", async () => {
@@ -1318,7 +1384,11 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
     required_assets: [{ name: binaryName, sha256: "a".repeat(64), r2_key: `staging/libxml2-1-2-3/${"a".repeat(64)}` }],
     source_assets: [{ name: sourceName, sha256: "b".repeat(64), r2_key: `staging/libxml2-1-2-3/source/${"b".repeat(64)}` }],
   };
-  const bucket = new MemoryBucket({ "release-state/libxml2-1-2-3.json": record });
+  const bucket = new MemoryBucket({
+    "release-state/previous.json": { ...record, id: "previous", state: "prepared",
+      repository: "getpatched/packaging-expat", target_id: "debian-bookworm-amd64", sponsor_delay_hours: 0 },
+    "release-state/libxml2-1-2-3.json": record,
+  });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error("asset routing must not call the GitHub API"); };
   try {
@@ -1352,10 +1422,13 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
         state: "sponsor-period",
         public_release_id: undefined,
         sponsor_publication_complete: true,
-        public_after: new Date(now.getTime() + 86400000).toISOString(),
+        public_contribution_spdx: "MIT", channel_terms_sha256: channel.termsSha256, sponsor_clock_pending: false,
+        sponsor_published_at: now.toISOString(),
+        public_after: new Date(now.getTime() + 168 * 3600000).toISOString(),
         required_assets: [{ name: binaryName, sha256: gatedDigest, r2_key: gatedKey }],
       },
       [`apt-device-tokens/${sponsorTokenHash}.json`]: {
+        channel_terms_sha256: channel.termsSha256, channel_terms_accepted_at: now.toISOString(),
         github_user_id: 17, expires_at: new Date(now.getTime() + 86400000).toISOString(),
       },
       "sponsor-entitlements/current.json": {
@@ -1368,12 +1441,12 @@ test("repository pool paths resolve only manifest assets and preserve gated acce
     const publicChannelEarlyBinary = await gateway.fetch(new Request(
       `https://repo.getpatched.dev/pool/main/l/libxml2/${binaryName}`,
       { headers: { authorization: sponsorAuthorization } },
-    ), { RELEASES: sponsorBucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" });
+    ), { SPONSOR_CHANNEL_SHA256: channel.termsSha256, RELEASES: sponsorBucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only" });
     assert.equal(publicChannelEarlyBinary.status, 404, "a valid sponsor credential must not expose a gated package from the public channel");
     const earlyChannelBinary = await gateway.fetch(new Request(
       `https://early.getpatched.dev/pool/main/l/libxml2/${binaryName}`,
       { headers: { authorization: sponsorAuthorization } },
-    ), { RELEASES: sponsorBucket });
+    ), { SPONSOR_CHANNEL_SHA256: channel.termsSha256, RELEASES: sponsorBucket });
     assert.equal(earlyChannelBinary.status, 200, "the same gated package remains available from the authenticated early channel");
     assert.equal(await earlyChannelBinary.text(), "sponsor-only package bytes");
 
@@ -2177,9 +2250,48 @@ test("GitHub OAuth login issues hashed per-device APT credentials that can be li
       body: JSON.stringify({ label: "workstation" }),
     }), env);
     assert.equal(missingLicenseResponse.status, 400);
+    const previous = await gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
+      method: "POST", headers: { origin: "https://getpatched.dev", cookie: legacySessionCookie, "content-type": "application/json" },
+      body: JSON.stringify({ earlyBinaryLicenseId: "LicenseRef-GetPatched-Early-Binary-1.2" }),
+    }), env);
+    assert.equal(previous.status, 201);
+    const previousHash = createHash("sha256").update((await previous.json()).token).digest("hex");
+    assert.ok(bucket.entries.get(`apt-device-tokens/${previousHash}.json`).value.early_binary_terms_accepted_at);
+    const prepareReplacement = (digest) => gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
+      method: "POST", headers: { origin: "https://getpatched.dev", cookie: legacySessionCookie, "content-type": "application/json" },
+      body: JSON.stringify({ earlyBinaryLicenseId: "LicenseRef-GetPatched-Early-Binary-1.2", nextChannelTermsSha256: digest }),
+    }), env);
+    assert.equal((await prepareReplacement(channel.termsSha256)).status, 409);
+    env.SPONSOR_TRANSITION_SHA256 = channel.termsSha256;
+    assert.equal((await prepareReplacement("0".repeat(64))).status, 409);
+    const optedIn = await prepareReplacement(channel.termsSha256);
+    assert.equal(optedIn.status, 201);
+    const replacementHash = createHash("sha256").update((await optedIn.json()).token).digest("hex");
+    const replacement = bucket.entries.get(`apt-device-tokens/${replacementHash}.json`).value;
+    assert.equal(replacement.next_channel_terms_sha256, channel.termsSha256);
+    assert.equal(Date.parse(replacement.expires_at) - Date.parse(replacement.created_at), 90 * 86400000);
+    const list = async () => (await gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
+      headers: { cookie: legacySessionCookie },
+    }), env)).json();
+    assert.equal((await list()).next_channel_terms_sha256, channel.termsSha256);
+    assert.ok((await list()).devices.every(device => !device.replacement_required));
+    env.SPONSOR_CHANNEL_SHA256 = channel.termsSha256;
+    const migrated = await list();
+    assert.equal(migrated.next_channel_terms_sha256, null);
+    assert.equal(migrated.devices.find(d => d.id === previousHash).replacement_required, true);
+    assert.equal(migrated.devices.find(d => d.id === replacementHash).replacement_required, false);
+    delete env.SPONSOR_TRANSITION_SHA256;
+    bucket.entries.delete(`apt-device-tokens/${replacementHash}.json`);
+    bucket.entries.delete(`apt-device-tokens/${previousHash}.json`);
+    env.SPONSOR_CHANNEL_SHA256 = channel.termsSha256;
+    const oldTerms = await gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
+      method: "POST", headers: { origin: "https://getpatched.dev", cookie: legacySessionCookie, "content-type": "application/json" },
+      body: JSON.stringify({ earlyBinaryLicenseId: "LicenseRef-GetPatched-Early-Binary-1.2" }),
+    }), env);
+    assert.equal(oldTerms.status, 400);
     const tokenResponse = await gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
       method: "POST", headers: { origin: "https://getpatched.dev", cookie: legacySessionCookie, "content-type": "application/json" },
-      body: JSON.stringify({ label: "workstation", earlyBinaryLicenseId: "LicenseRef-GetPatched-Early-Binary-1.2" }),
+      body: JSON.stringify({ label: "workstation", channelTermsSha256: channel.termsSha256 }),
     }), env);
     assert.equal(tokenResponse.status, 201);
     const issued = await tokenResponse.json();
@@ -2187,15 +2299,22 @@ test("GitHub OAuth login issues hashed per-device APT credentials that can be li
     const tokenHash = createHash("sha256").update(issued.token).digest("hex");
     assert.ok(bucket.entries.has(`apt-device-tokens/${tokenHash}.json`));
     const tokenRecord = await (await bucket.get(`apt-device-tokens/${tokenHash}.json`)).json();
-    assert.equal(tokenRecord.early_binary_license_id, "LicenseRef-GetPatched-Early-Binary-1.2");
-    assert.ok(tokenRecord.early_binary_terms_accepted_at);
+    assert.equal(tokenRecord.channel_terms_sha256, channel.termsSha256);
+    assert.ok(tokenRecord.channel_terms_accepted_at);
     assert.equal(JSON.stringify([...bucket.entries.values()]).includes(issued.token), false);
     assert.equal(JSON.stringify([...bucket.entries.values()]).includes("transient-oauth-secret"), false);
 
     const listed = await gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
       headers: { cookie: legacySessionCookie },
     }), env);
-    assert.equal((await listed.json()).devices.length, 1);
+    const devices = (await listed.json()).devices;
+    assert.equal(devices.length, 1);
+    assert.equal(devices[0].replacement_required, false);
+    delete bucket.entries.get(`apt-device-tokens/${tokenHash}.json`).value.channel_terms_sha256;
+    const legacy = await gateway.fetch(new Request("https://getpatched.dev/api/device-tokens", {
+      headers: { cookie: legacySessionCookie },
+    }), env);
+    assert.equal((await legacy.json()).devices[0].replacement_required, true);
     const revoked = await gateway.fetch(new Request(`https://getpatched.dev/api/device-tokens/${tokenHash}/revoke`, {
       method: "POST", headers: { origin: "https://getpatched.dev", cookie: legacySessionCookie },
     }), env);
@@ -2336,8 +2455,10 @@ test("release gate requires the named successful package job and exact tested so
   const calls = [];
   const authorizations = new Map();
   const verifiedPolicy = JSON.parse(readFileSync(new URL("../../packages.json", import.meta.url), "utf8"));
+  const previousPolicy = structuredClone(verifiedPolicy);
+  useChannel(verifiedPolicy);
   verifiedPolicy.packages.libxml2.targets["ubuntu-focal-amd64"].packageVersion = "1.2.3";
-  const policyBytes = Buffer.from(JSON.stringify(verifiedPolicy));
+  let policyBytes = Buffer.from(JSON.stringify(verifiedPolicy));
   const policyDigest = createHash("sha256").update(policyBytes).digest("hex");
   let displayTitle = `Verify libxml2 on ubuntu-focal-amd64 at ${"b".repeat(40)}`;
   let signerLogin = TEST_RELEASE_TAG_SIGNER;
@@ -2429,6 +2550,7 @@ test("release gate requires the named successful package job and exact tested so
 
     const config = JSON.parse(readFileSync(new URL("../../packages.json", import.meta.url), "utf8"));
     const target = config.targets["ubuntu-focal-amd64"];
+    useChannel(config);
     // A later builder pin can differ from the pin used by the recorded verification.
     target.baseImage = "ubuntu:focal@sha256:" + "f".repeat(64);
     const configuredBinaries = config.packages.libxml2.targets["ubuntu-focal-amd64"].binaryPackages;
@@ -2438,7 +2560,7 @@ test("release gate requires the named successful package job and exact tested so
       id: "libxml2-registration", repository: "getpatched/packaging-libxml2",
       target_id: "ubuntu-focal-amd64", tag: "getpatched/1.2.3", source_commit: "b".repeat(40),
       platform_policy_sha256: policyDigest, verification_run_id: 456, sponsor_delay_hours: 168,
-      early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2", public_contribution_spdx: "MIT",
+      channel_terms_sha256: channel.termsSha256, public_contribution_spdx: "MIT",
       required_assets: requiredAssets,
       source_assets: sourceAssets,
       vendor_apt: {
@@ -2467,6 +2589,8 @@ test("release gate requires the named successful package job and exact tested so
       gateway.fetch(new Request(`https://worker.test/internal/releases${replayOnly ? "/replay" : ""}`, {
         method: "POST", headers: { authorization }, body: JSON.stringify({ ...registration, id, ...changes }),
       }), env);
+    assert.equal((await register()).status, 422, "channel registration requires activation");
+    env.SPONSOR_CHANNEL_SHA256 = channel.termsSha256;
     releaseTagStatus = 403;
     const callsBeforePreflight = calls.length;
     for (const [status, policy] of [[403, { message: "private upstream details" }], [404, {}], [200, { enabled: false }], [200, { enabled: true }]]) {
@@ -2595,6 +2719,33 @@ test("release gate requires the named successful package job and exact tested so
     assert.equal((await register(registration.id, { required_assets: fewerBinaries,
       vendor_apt: { ...vendor, candidate: { ...vendor.candidate, binaryAssets: fewerBinaries } },
     })).status, 428, "a passing policy comparison must cover the exact registered binaries");
+    // Register under the original policy, then replay after the catalogue switches.
+    const currentBytes = policyBytes;
+    const previousEnv = { ...env, RELEASES: new MemoryBucket(), ASSETS: { fetch: async () => Response.json(previousPolicy) } };
+    delete previousEnv.SPONSOR_CHANNEL_SHA256;
+    previousPolicy.packages.libxml2.targets[registration.target_id].packageVersion = "1.2.3";
+    policyBytes = Buffer.from(JSON.stringify(previousPolicy));
+    const previousDigest = createHash("sha256").update(policyBytes).digest("hex");
+    const previous = {
+      id: "libxml2-legacy", early_binary_license_id: "LicenseRef-GetPatched-Early-Binary-1.2",
+      channel_terms_sha256: undefined, platform_policy_sha256: previousDigest,
+      vendor_apt: { ...vendor, platformPolicySha256: previousDigest },
+    };
+    const previousRequest = (replay, changes = {}) => gateway.fetch(new Request(
+      "https://worker.test/internal/releases" + (replay ? "/replay" : ""), {
+        method: "POST", headers: { authorization: "Bearer secret-test" },
+        body: JSON.stringify({ ...registration, ...previous, ...changes }),
+      }), previousEnv);
+    assert.equal((await previousRequest(false)).status, 201);
+    previousEnv.SPONSOR_CHANNEL_SHA256 = channel.termsSha256;
+    assert.equal((await previousRequest(false, { id: "libxml2-another" })).status, 422);
+    const updated = structuredClone(config);
+    updated.packages.libxml2.targets[registration.target_id].candidateStatus = "unverified-development-candidate";
+    previousEnv.ASSETS = { fetch: async () => Response.json(updated) };
+    assert.equal((await previousRequest(true)).status, 200);
+    assert.equal((await previousRequest(true, { required_assets: fewerBinaries })).status, 409);
+    assert.equal((await previousRequest(true, { platform_policy_sha256: policyDigest })).status, 409);
+    policyBytes = currentBytes;
     assert.equal((await register()).status, 201);
     tagRuleset.rules.pop();
     sourceReleaseCommit = "f".repeat(40);
@@ -3063,6 +3214,22 @@ test("prepared releases are not reconciled until the immutable source release is
     assert.equal(requests, 0);
     assert.equal((await (await bucket.get("release-state/pilot.json")).json()).state, "prepared");
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("a mismatched channel clock cannot publish even when public_after is past", async () => {
+  const key = "release-state/pilot.json";
+  const record = {
+    id: "pilot", state: "sponsor-period", repository: "getpatched/packaging-libxml2", tag: "getpatched/2.9.10-getpatched1",
+    source_commit: "b".repeat(40), release_checks_passed: true, sponsor_delay_hours: 168, source_release_id: 902,
+    sponsor_clock_pending: false, sponsor_publication_complete: true, public_contribution_spdx: "MIT",
+    channel_terms_sha256: channel.termsSha256, sponsor_published_at: "2026-10-01T12:00:00.000Z",
+    public_after: "2026-10-02T12:00:00.000Z",
+    required_assets: [{ name: "libxml2_amd64.deb", sha256: "a".repeat(64), r2_key: "staging/pilot/" + "a".repeat(64) }],
+  };
+  const bucket = new MemoryBucket({ [key]: record });
+  const failures = await reconcile({ RELEASES: bucket }, new Date("2026-10-03T00:00:00Z"));
+  assert.match(failures[0].error, /invalid sponsor publication clock/);
+  assert.equal((await (await bucket.get(key)).json()).state, "sponsor-period");
 });
 
 test("sponsor promotion stays closed before 168 hours and catches up after a missed cron window", async () => {

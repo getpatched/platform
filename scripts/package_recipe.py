@@ -12,7 +12,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 from debian_versions import debian_version_compare
-from platform_policy import package_ecosystem, package_target_policy, target_profile
+from platform_policy import channel_access, package_ecosystem, package_target_policy, target_profile
 
 
 MAX_SOURCE_BYTES = 128 * 1024 * 1024
@@ -23,7 +23,7 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 SUPPORTED_FILE_LICENSE_IDS = {
     "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "GPL-2.0-only",
     "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later", "ISC",
-    "LGPL-2.1-only", "LGPL-2.1-or-later", "MIT", "MPL-2.0", "Artistic-2.0",
+    "LGPL-2.0-or-later", "LGPL-2.1-only", "LGPL-2.1-or-later", "MIT", "MPL-2.0", "Artistic-2.0",
     "Artistic-1.0-Perl", "GPL-1.0-or-later",
 }
 FILE_LICENSE_FIELDS = {"path", "spdx", "spdxExpression", "licenseFile", "notices"}
@@ -315,7 +315,7 @@ def load_recipe(root, platform_config, target_id=None):
     configured_access = central.get("releaseAccess", {})
     delay = configured_access.get("sponsorDelayHours")
     expected_policy = "sponsor-first" if delay else "public-after-checks"
-    if (access.get("sponsorDelayHours") != delay or access.get("policy") != expected_policy
+    if (access != configured_access or access.get("sponsorDelayHours") != delay or access.get("policy") != expected_policy
             or configured_access.get("policy") != expected_policy
             or access.get("sponsorEligibility") != configured_access.get("sponsorEligibility")
             or access.get("earlyBinaryLicenseId") != configured_access.get("earlyBinaryLicenseId")
@@ -328,20 +328,31 @@ def load_recipe(root, platform_config, target_id=None):
     public_license = license_policy.get("publicContributions", {})
     early_license = license_policy.get("earlyBinary", {})
     recipe_licensing = manifest.get("licensing", {})
-    expected_early_license_id = early_license.get("licenseId") if delay else None
-    expected_early_terms_file = early_license.get("termsFile") if delay else None
-    observed_early_license = (
-        recipe_licensing.get("earlyBinaryLicenseId"),
-        recipe_licensing.get("earlyBinaryTermsFile"),
-    )
-    accepted_early_license_pairs = {(expected_early_license_id, expected_early_terms_file)}
-    if not delay:
-        # Accept older public recipes that recorded the inert global terms; new
-        # public recipes should use (None, None) so no sponsor terms are implied.
-        accepted_early_license_pairs.add((early_license.get("licenseId"), early_license.get("termsFile")))
+    channel = channel_access(configured_access)
+    if channel:
+        if (not channel_access(access) or recipe_licensing.get("channelTermsFile") != access["termsFile"]
+                or any(key.startswith("early") for key in recipe_licensing)
+                or any((root / "LICENSES").glob("GETPATCHED-EARLY-*"))):
+            raise RuntimeError("Recipe channel terms conflict")
+        validate_hash_file(root, access["termsFile"], access["termsSha256"])
+    else:
+        if "channelTermsFile" in recipe_licensing:
+            raise RuntimeError("Unexpected channel terms")
+        expected_early_license_id = early_license.get("licenseId") if delay else None
+        expected_early_terms_file = early_license.get("termsFile") if delay else None
+        observed_early_license = (
+            recipe_licensing.get("earlyBinaryLicenseId"),
+            recipe_licensing.get("earlyBinaryTermsFile"),
+        )
+        accepted_early_license_pairs = {(expected_early_license_id, expected_early_terms_file)}
+        if not delay:
+            # Accept older public recipes that recorded the inert global terms; new
+            # public recipes should use (None, None) so no sponsor terms are implied.
+            accepted_early_license_pairs.add((early_license.get("licenseId"), early_license.get("termsFile")))
+        if observed_early_license not in accepted_early_license_pairs:
+            raise RuntimeError("Recipe licensing declaration differs from platform public and early-binary policy")
     if (recipe_licensing.get("publicContributionsSpdx") != public_license.get("spdx")
             or recipe_licensing.get("publicContributionsLicenseFile") != public_license.get("licenseFile")
-            or observed_early_license not in accepted_early_license_pairs
             or recipe_licensing.get("upstreamLicenses") != "preserve"):
         raise RuntimeError("Recipe licensing declaration differs from platform public and early-binary policy")
     recipe_path(root, recipe_licensing.get("publicContributionsLicenseFile"))
@@ -493,7 +504,7 @@ def load_recipe(root, platform_config, target_id=None):
         "packageEcosystem": package_ecosystem(platform_config, package, target["id"]),
         "releaseAccess": configured_access,
         "publicContributionsSpdx": public_license["spdx"],
-        "earlyBinaryLicenseId": early_license["licenseId"] if delay else None,
+        "earlyBinaryLicenseId": early_license["licenseId"] if delay and not channel else None,
         "binaryPackages": target["binaryPackages"],
         "advisoryPackages": advisory_packages,
         "advisoryPackagesByCve": central["advisoryPackagesByCve"],

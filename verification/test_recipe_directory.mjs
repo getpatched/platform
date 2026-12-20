@@ -372,19 +372,19 @@ test("one catalogue joins public releases by source, target and version without 
 test("the release queue distinguishes current verification, publication, holds, baselines and retirement", async () => {
   const live = ["libarchive", "libxml2", "libgit2", "poppler"].map(source => build(source));
   const ui = await boot(undefined, undefined, undefined, live);
-  assert.equal(ui.count("publication"), "16"); // Includes Jammy in this four-release fixture.
+  assert.equal(ui.count("publication"), "15"); // Includes Jammy in this four-release fixture.
   assert.equal(ui.count("verification"), "0");
   assert.equal(ui.count("blocked"), "1");
   assert.equal(ui.count("baseline"), "5");
-  assert.equal(ui.count("archive"), "5");
+  assert.equal(ui.count("archive"), "6");
   ui.select("blocked");
   assert.match(ui.html(), /libpng1.6.*Verification blocked/s);
   ui.select("publication");
   assert.match(ui.html(), /tiff.*Awaiting publication/s);
   assert.doesNotMatch(ui.html(), /libpng1.6|apache2/);
   assert.match(ui.html(), /curl.*Awaiting publication.*Release on hold/s);
-  assert.match(ui.summary(), /8 security verified.*8 best effort/i);
-  assert.equal(ui.html().split("Independent installed checks pending").length - 1, 8);
+  assert.match(ui.summary(), /8 security verified.*7 best effort/i);
+  assert.equal(ui.html().split("Independent installed checks pending").length - 1, 7);
   ui.select("verification");
   assert.doesNotMatch(ui.html(), /Independent installed checks pending/);
   assert.doesNotMatch(ui.html(), /imagemagick|libpng1.6|apache2|tiff/);
@@ -553,7 +553,7 @@ test("missing or ambiguous reviews leave builds in verification", async () => {
   const reports = JSON.parse(asset("best-effort.json"));
   for (const data of [null, [], [...reports, ...reports], reports.map(r => ({...r, file: "../bad"}))]) {
     const ui = await boot(undefined, undefined, undefined, [], [], undefined, undefined, undefined, data);
-    assert.equal(ui.count("verification"), "8");
+    assert.equal(ui.count("verification"), "7");
     assert.doesNotMatch(ui.html(), /best-effort|Release on hold/);
   }
   for (const report of reports) {
@@ -563,4 +563,22 @@ test("missing or ambiguous reviews leave builds in verification", async () => {
       assert.ok(text.includes(field), report.file + " missing " + field);
     }
   }
+});
+
+test("public legacy builds keep their terms alongside channel-only candidates", async () => {
+  const catalogue = JSON.parse(asset("catalogue.json"));
+  const old = build("libxml2");
+  const candidate = catalogue.packages.find(p => p.source === "brotli").targets[old.target];
+  delete candidate.earlyBinaryLicenseId;
+  delete candidate.earlyRedistributionAllowed;
+  delete candidate.earlyUse;
+  candidate.restrictionScope = "official-binary-channel-only";
+  const ui = await boot(undefined, catalogue, undefined, [old]);
+  ui.search("brotli");
+  assert.match(ui.html(), /Component licenses govern redistribution/);
+  assert.doesNotMatch(ui.html(), /version 1.2 terms/);
+  ui.search("libxml2");
+  ui.select("public");
+  assert.match(ui.html(), /version 1.2 terms/);
+  assert.doesNotMatch(ui.html(), /Component licenses govern redistribution/);
 });

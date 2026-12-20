@@ -22,7 +22,7 @@ class PublicCatalogueContract(unittest.TestCase):
         from release_merge import readiness
         policy = json.loads((ROOT / "packages.json").read_text())
         live = build_feed(policy)
-        for source, suites in {"curl": ["trixie"], "expat": ["bookworm", "trixie"],
+        for source, suites in {"curl": ["trixie"], "expat": ["trixie"],
                                "python-msgpack": ["bookworm", "trixie"], "libarchive": ["trixie"],
                                "libxml2": ["bookworm", "trixie"]}.items():
             for suite in suites:

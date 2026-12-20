@@ -4,6 +4,24 @@ import re
 from urllib.parse import urlsplit
 
 
+CHANNEL_ACCESS = {
+    "policy": "sponsor-first",
+    "sponsorDelayHours": 168,
+    "sponsorEligibility": "any-active-individual-github-sponsorship-tier",
+    "restrictionScope": "official-binary-channel-only",
+    "credentialSharingAllowed": False,
+    "binaryRights": "applicable-component-licenses",
+    "sourceAndNotices": "public-throughout",
+    "termsFile": "LICENSES/GETPATCHED-CHANNEL-1.md",
+    "termsSha256": "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5"
+}
+
+
+def channel_access(value):
+    return (value == CHANNEL_ACCESS and value["credentialSharingAllowed"] is False
+            and type(value["sponsorDelayHours"]) is int)
+
+
 SUPPORTED_DISTRIBUTIONS = {"Ubuntu", "Debian"}
 SUPPORTED_ARCHITECTURES = {"amd64", "arm64"}
 TARGET_ID_RE = re.compile(r"^[a-z0-9]+-[a-z0-9][a-z0-9.-]*-(amd64|arm64)$")
@@ -206,7 +224,16 @@ def package_target_policy(config, package, target_id):
     policy["builderPackages"] = builder_packages
     policy["regressionPackages"] = regression_packages
     access = policy.get("releaseAccess")
-    if (not isinstance(access, dict)
+    if channel_access(access):
+        licenses = config["licenses"]
+        if not channel_access(licenses.get("channel")) or "earlyBinary" in licenses:
+            raise ValueError("channel terms differ from platform policy")
+    elif "channel" in config.get("licenses", {}):
+        raise ValueError("legacy target cannot use channel-only platform terms")
+    elif isinstance(access, dict) and set(access).intersection(CHANNEL_ACCESS.keys() - {
+            "policy", "sponsorDelayHours", "sponsorEligibility"}):
+        raise ValueError("invalid or mixed channel terms")
+    elif (not isinstance(access, dict)
             or access.get("policy") not in ("sponsor-first", "public-after-checks")
             or not isinstance(access.get("sponsorDelayHours"), int)
             or isinstance(access.get("sponsorDelayHours"), bool)

@@ -105,8 +105,13 @@ function scannerReview(item) {
 function packageEvidence(item) {
   const cves = item.cves.map((cve) => `<a href="/vulnerabilities/${encodeURIComponent(cve.toLowerCase())}">${escapeHtml(cve)}</a>`).join("<span class=\"cve-separator\"> / </span>");
   const patchLinks = (item.patches || []).map((patch) => `<a href="/patches/${encodeURIComponent(patch.slug)}">${patch.kind === "security" ? "Patch details" : "Build patch"} ↗</a>`).join("");
+  const terms = item.earlyBinaryLicenseId === "LicenseRef-GetPatched-Early-Binary-1.2"
+    ? 'License · <a href="/early-binary-license">version 1.2 terms</a>'
+    : item.restrictionScope === "official-binary-channel-only"
+      ? 'Keep credentials private. Component licenses govern redistribution. <a href="/channel-terms">Channel terms</a>'
+      : "Check the terms for this build before downloading.";
   const policy = item.access === "sponsor"
-    ? `<span class="policy-main">Sponsor first</span><span class="policy-detail">Any active individual GitHub Sponsors tier, no minimum · eligible for public release after ${escapeHtml(item.delayHours)} hours</span><small>Private and commercial use; no redistribution of official early binaries</small>`
+    ? `<span class="policy-main">Sponsor first</span><span class="policy-detail">Any active individual GitHub Sponsors tier, no minimum · eligible for public release after ${escapeHtml(item.delayHours)} hours</span><small>${terms}</small>`
     : `<span class="policy-main">Public release policy</span><span class="policy-detail">After release checks pass</span>`;
   const checks = item.review ? reviewLink(item) : item.verification
     ? `<a class="verification-link review" href="${escapeHtml(item.verification)}">Earlier policy review<small>Hosted verification passed ↗</small></a>`
