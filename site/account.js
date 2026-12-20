@@ -8,7 +8,9 @@ const deviceCount = document.querySelector("#device-count");
 const deviceError = document.querySelector("#device-error");
 const tokenReveal = document.querySelector("#one-time-token");
 const authLine = document.querySelector("#auth-line");
-const EARLY_BINARY_LICENSE_ID = "LicenseRef-GetPatched-Early-Binary-1.2";
+const CHANNEL_TERMS_SHA256 = "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5";
+
+let channelActive = false;
 
 function setMessage(text, kind = "info") {
   message.textContent = text;
@@ -46,7 +48,7 @@ function showError(error) {
 function renderDevices(devices) {
   deviceList.replaceChildren();
   const now = Date.now();
-  const active = devices.filter((device) => !device.revoked_at && Number.isFinite(Date.parse(device.expires_at)) && Date.parse(device.expires_at) > now).length;
+  const active = devices.filter((device) => !device.revoked_at && device.replacement_required !== true && Number.isFinite(Date.parse(device.expires_at)) && Date.parse(device.expires_at) > now).length;
   deviceCount.textContent = `${active} active / ${devices.length} total`;
   if (devices.length === 0) {
     const empty = document.createElement("p");
@@ -67,8 +69,10 @@ function renderDevices(devices) {
     name.append(meta);
     const state = document.createElement("span");
     const expired = !device.revoked_at && !(Number.isFinite(Date.parse(device.expires_at)) && Date.parse(device.expires_at) > now);
-    state.className = `device-state${device.revoked_at || expired ? " is-revoked" : ""}`;
-    state.textContent = device.revoked_at ? `REVOKED ${formatDate(device.revoked_at)}` : expired ? `EXPIRED ${formatDate(device.expires_at)}` : "ACTIVE";
+    const replace = device.replacement_required === true;
+    state.className = `device-state${device.revoked_at || expired || replace ? " is-revoked" : ""}`;
+    state.textContent = device.revoked_at ? `REVOKED ${formatDate(device.revoked_at)}` : expired ? `EXPIRED ${formatDate(device.expires_at)}` :
+      replace ? "REPLACE · Create a credential under the new channel terms" : "ACTIVE";
     row.append(name, state);
     if (!device.revoked_at && !expired) {
       const revoke = document.createElement("button");
@@ -97,6 +101,11 @@ function renderDevices(devices) {
 async function loadDevices() {
   deviceError.hidden = true;
   const result = await api("/api/device-tokens");
+  const next = result.channel_terms_sha256 === CHANNEL_TERMS_SHA256;
+  if (next !== channelActive) document.querySelector("#accept-early-license").checked = false;
+  channelActive = next;
+  document.querySelector("#legacy-terms").hidden = next;
+  document.querySelector("#channel-terms").hidden = !next;
   renderDevices(result.devices);
 }
 
@@ -168,7 +177,9 @@ document.querySelector("#device-form").addEventListener("submit", async (event) 
   button.disabled = true;
   deviceError.hidden = true;
   try {
-    const result = await api("/api/device-tokens", { method: "POST", body: JSON.stringify({ label, earlyBinaryLicenseId: EARLY_BINARY_LICENSE_ID }) });
+    const acceptance = channelActive ? { channelTermsSha256: CHANNEL_TERMS_SHA256 }
+      : { earlyBinaryLicenseId: "LicenseRef-GetPatched-Early-Binary-1.2" };
+    const result = await api("/api/device-tokens", { method: "POST", body: JSON.stringify({ label, ...acceptance }) });
     showTokenOnce(result.token);
     document.querySelector("#device-label").value = "";
     await loadDevices();

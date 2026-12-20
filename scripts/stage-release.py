@@ -220,8 +220,10 @@ def main():
         "source_commit": manifest["sourceCommit"],
         "platform_policy_sha256": manifest["platformPolicySha256"],
         "sponsor_delay_hours": policy["releaseAccess"]["sponsorDelayHours"],
-        "early_binary_license_id": policy["releaseAccess"]["earlyBinaryLicenseId"],
-        "public_contribution_spdx": policy["releaseAccess"]["publicContributionSpdx"],
+        **({"channel_terms_sha256": policy["releaseAccess"]["termsSha256"]}
+           if "termsSha256" in policy["releaseAccess"] else
+           {"early_binary_license_id": policy["releaseAccess"]["earlyBinaryLicenseId"]}),
+        "public_contribution_spdx": config["licenses"]["publicContributions"]["spdx"],
         "verification_run_id": int(os.environ["VERIFICATION_RUN_ID"]),
         "required_assets": assets,
         "source_assets": [{"name": item["name"], "sha256": item["sha256"]} for item in source_asset_candidates],

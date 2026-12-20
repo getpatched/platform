@@ -564,3 +564,21 @@ test("missing or ambiguous reviews leave builds in verification", async () => {
     }
   }
 });
+
+test("public legacy builds keep their terms alongside channel-only candidates", async () => {
+  const catalogue = JSON.parse(asset("catalogue.json"));
+  const old = build("libxml2");
+  const candidate = catalogue.packages.find(p => p.source === "brotli").targets[old.target];
+  delete candidate.earlyBinaryLicenseId;
+  delete candidate.earlyRedistributionAllowed;
+  delete candidate.earlyUse;
+  candidate.restrictionScope = "official-binary-channel-only";
+  const ui = await boot(undefined, catalogue, undefined, [old]);
+  ui.search("brotli");
+  assert.match(ui.html(), /Component licenses govern redistribution/);
+  assert.doesNotMatch(ui.html(), /version 1.2 terms/);
+  ui.search("libxml2");
+  ui.select("public");
+  assert.match(ui.html(), /version 1.2 terms/);
+  assert.doesNotMatch(ui.html(), /Component licenses govern redistribution/);
+});

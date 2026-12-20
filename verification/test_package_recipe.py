@@ -212,6 +212,32 @@ class PackageRecipeContract(unittest.TestCase):
             fixture = {**expected, "testAssets": assets} if assets else expected
             self.assertEqual(json.dumps(record, indent=2), json.dumps(fixture, indent=2))
 
+    def test_channel_only_recipe(self):
+        from platform_policy import CHANNEL_ACCESS
+        config = json.loads(json.dumps(PLATFORM_CONFIG))
+        config["licenses"].pop("earlyBinary")
+        config["licenses"]["channel"] = CHANNEL_ACCESS
+        config["packages"]["libarchive"]["targets"][self.target["id"]]["releaseAccess"] = CHANNEL_ACCESS
+        self.target["releaseAccess"] = CHANNEL_ACCESS
+        self._write_json(self.root / "targets/ubuntu/focal-amd64.json", self.target)
+        licenses = self.manifest["licensing"]
+        licenses.pop("earlyBinaryLicenseId")
+        legacy = self.root / licenses.pop("earlyBinaryTermsFile")
+        licenses["channelTermsFile"] = CHANNEL_ACCESS["termsFile"]
+        licenses["fileLicenses"] = [{"path": "patches/fix.patch", "spdx": "LGPL-2.0-or-later"}]
+        self._write_json(self.root / "package-manifest.json", self.manifest)
+        terms = self.root / CHANNEL_ACCESS["termsFile"]
+        terms.write_bytes((ROOT / CHANNEL_ACCESS["termsFile"]).read_bytes())
+        with self.assertRaisesRegex(RuntimeError, "channel terms conflict"):
+            RECIPE.load_recipe(self.root, config)
+        legacy.unlink()
+        policy = RECIPE.load_recipe(self.root, config)["policy"]
+        self.assertEqual(policy["sponsorDelayHours"], 168)
+        self.assertIsNone(policy["earlyBinaryLicenseId"])
+        terms.write_text("changed")
+        with self.assertRaisesRegex(RuntimeError, "SHA-256 mismatch"):
+            RECIPE.load_recipe(self.root, config)
+
     def test_public_recipe_can_omit_sponsor_binary_terms(self):
         self.manifest["licensing"]["earlyBinaryLicenseId"] = None
         self.manifest["licensing"]["earlyBinaryTermsFile"] = None

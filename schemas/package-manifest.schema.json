@@ -15,7 +15,11 @@
     "licensing": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["publicContributionsSpdx", "publicContributionsLicenseFile", "earlyBinaryLicenseId", "earlyBinaryTermsFile", "upstreamCopyrightFile", "upstreamLicenses"],
+      "oneOf": [
+        {"required": ["earlyBinaryLicenseId", "earlyBinaryTermsFile"], "not": {"required": ["channelTermsFile"]}},
+        {"required": ["channelTermsFile"], "not": {"anyOf": [{"required": ["earlyBinaryLicenseId"]}, {"required": ["earlyBinaryTermsFile"]}]}}
+      ],
+      "required": ["publicContributionsSpdx", "publicContributionsLicenseFile", "upstreamCopyrightFile", "upstreamLicenses"],
       "properties": {
         "publicContributionsSpdx": {"const": "MIT"},
         "publicContributionsLicenseFile": {"type": "string"},
@@ -31,7 +35,7 @@
               "spdx": {"enum": [
                 "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "GPL-2.0-only",
                 "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later", "ISC",
-                "LGPL-2.1-only", "LGPL-2.1-or-later", "MIT", "MPL-2.0", "Artistic-2.0",
+                "LGPL-2.0-or-later", "LGPL-2.1-only", "LGPL-2.1-or-later", "MIT", "MPL-2.0", "Artistic-2.0",
                 "Artistic-1.0-Perl", "GPL-1.0-or-later"
               ]},
               "spdxExpression": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[A-Za-z0-9.() -]+$"},
@@ -53,6 +57,7 @@
             }
           }
         },
+        "channelTermsFile": {"const": "LICENSES/GETPATCHED-CHANNEL-1.md"},
         "earlyBinaryLicenseId": {"anyOf": [{"const": "LicenseRef-GetPatched-Early-Binary-1.2"}, {"type": "null"}]},
         "earlyBinaryTermsFile": {"type": ["string", "null"]},
         "upstreamCopyrightFile": {"type": "string"},
