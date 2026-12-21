@@ -50,6 +50,10 @@ candidate and rejects missing, stale or mismatched reports. Keep baseline
 recipes, documentation and processed request cleanup possible. Never use a
 status written by the package PR itself as independent approval.
 
+For an attended check of a proposed tree, follow the
+[read-only draft review](premerge.md). This works before the protected
+push. Continue to require protected verification after an authorized merge.
+
 ## Scope on 14 December 2026
 
 The nine patched targets outside the release policy were reviewed against

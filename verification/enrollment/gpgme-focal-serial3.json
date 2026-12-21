@@ -1,0 +1,49 @@
+{
+  "source": "gpgme1.0",
+  "target": "ubuntu-focal-amd64",
+  "policySha256": "0a7b9673be768e7dbb7568a6f545c64ebcb6ebe909c069ce65a9b96162371c44",
+  "record": {
+    "advisories": {
+      "CVE-2026-129975": "https://ubuntu.com/security/CVE-2026-129975"
+    },
+    "advisory": "https://ubuntu.com/security/CVE-2026-129975",
+    "advisoryPackages": [
+      "libgpgme-dev",
+      "libgpgme11",
+      "libgpgmepp-dev",
+      "libgpgmepp-doc",
+      "libgpgmepp6",
+      "libqgpgme7",
+      "python3-gpg"
+    ],
+    "baselineVersion": "1.13.1-7ubuntu2.2",
+    "binaryPackages": [
+      "libgpgme-dev",
+      "libgpgme11",
+      "libgpgmepp-dev",
+      "libgpgmepp-doc",
+      "libgpgmepp6",
+      "libqgpgme7",
+      "python3-gpg"
+    ],
+    "candidateStatus": "unverified-development-candidate",
+    "packageVersion": "1.13.1-7ubuntu2.2+getpatched3",
+    "releaseAccess": {
+      "binaryRights": "applicable-component-licenses",
+      "credentialSharingAllowed": false,
+      "policy": "sponsor-first",
+      "restrictionScope": "official-binary-channel-only",
+      "sourceAndNotices": "public-throughout",
+      "sponsorDelayHours": 168,
+      "sponsorEligibility": "any-active-individual-github-sponsorship-tier",
+      "termsFile": "LICENSES/GETPATCHED-CHANNEL-1.md",
+      "termsSha256": "b1ae5a6d5114850bc45070b3b0013e3703680979b2bc3dbdd996e8b10989f5a5"
+    },
+    "releaseSerial": 3,
+    "sourcePocket": "updates",
+    "targetCve": "CVE-2026-129975",
+    "targetCves": [
+      "CVE-2026-129975"
+    ]
+  }
+}

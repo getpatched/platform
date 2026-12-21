@@ -19,6 +19,7 @@ TOOLING = "48d581a498b3b174ac10feb9079562f602d015db"
 PREVIOUS_TOOLING = "e2f2ea3c995fb909b73d7bb643177315bf058798"
 # Pin the executed push build. The separate scheduled drift job may use another revision.
 PACKAGE_CI_REVISIONS = {
+    ("gpgme1.0", "ubuntu-focal-amd64"): "48d581a498b3b174ac10feb9079562f602d015db",
     ("curl", "debian-trixie-amd64"): "aa8b09d75f7f3fe58a7ee41d4ddda20fca8c29e4",
     ("poppler", "debian-bookworm-amd64"): TOOLING,
     ("poppler", "debian-trixie-amd64"): TOOLING,

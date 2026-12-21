@@ -12,6 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ROOT / "packages.json"
 OUTPUT = ROOT / "advisories" / "getpatched-osv.json"
 SUMMARIES = {
+    # https://ubuntu.com/security/CVE-2026-129975
+    "CVE-2026-129975": "GPGME may free a buffer twice during error cleanup",
     "CVE-2026-113351": "expat: Preserve allocation accounting across parser resets",
     "CVE-2026-117610": "expat: Handle empty non-final input in external entity subparsers",
     "CVE-2026-16517": "libarchive: Avoid signed overflow in encrypted ZIP size calculations",
@@ -46,6 +48,7 @@ SEVERITIES = {
     "CVE-2026-111497": "CRITICAL",
 }
 LAST_MODIFIED = {
+    "CVE-2026-129975": "2026-12-20T11:02:38Z",
     "default": "2026-10-30T05:38:23Z",
     "CVE-2026-69184": "2026-12-10T15:03:29Z",
     "CVE-2025-61144": "2026-12-14T11:13:48Z",

@@ -1,0 +1,149 @@
+# Read-only draft review
+
+Run [premerge.py](../scripts/premerge.py) manually on a trusted Platform
+checkout before merging a package patch. It reads public GitHub metadata
+and independently supplied reports. It never checks out the package,
+executes a test from a PR, dispatches jobs, writes status, stages or
+publishes. It needs no tokens. Use the existing protected push path for
+post-merge verification. Keep stock, documentation and cleanup PRs outside
+this optional patch review.
+
+## Check a draft with incomplete evidence
+
+Use an operator-pinned draft CI receipt and the digest from the original
+review record. The receipt alone always returns a hold. Use `-` for stdin.
+
+```sh
+python3 -IB scripts/premerge.py --request receipt.json --sha256 "$receipt_pin"
+```
+
+The check requires an open, mergeable draft in the same public package
+repository. Both the PR base and configured target branch must be protected
+and at the reviewed stock commit. Review both parent commits, merge tree,
+successful package workflow and attempt, selected target job and live
+artifact. An expired artifact, quota failure or new commit requires
+reconciliation. Never reuse an earlier result after a change.
+
+## Compare independent evidence
+
+A trusted reviewer outside the package PR must verify the origin of the
+Platform reports, the exact approved test identifiers and the trial
+binding. Obtain the expected archive digest from the independent producer.
+Do not take pins, policy or case selection from the PR, its CI jobs or an
+unreviewed model. The digest confirms the bytes only. If authenticity or
+coverage is unknown, stop at the receipt check.
+
+Prepare a private UTF-8 JSON object with the fields below. The operator
+approves its exact SHA-256 separately. Keep the inputs outside Git.
+
+| Key | Required value |
+|---|---|
+| `receipt` | Held CI receipt from the draft handoff, or the `draftCI` object in the Phase 4 record. It pins the public CI identity, trial and exact `source-provenance.json` and `package-policy.json` bytes. Require `originalSourceCompared` from the retained-source comparison. |
+| `binding` | Corresponding Phase 4 binding including source, target, version, candidate binary hashes, retained source inventory, `advisory` and `patch`. For multiple patches use an ordered `patches` array of hashes instead of `patch`. Multiple advisories use `advisories` instead of `advisory`. Its canonical SHA-256 must equal the receipt's trial. |
+| `tests` | Map every target and follow-up advisory to its independently approved installed test ID. Check the trusted runner is applicable. Unknown or unnamed cases stay on hold. |
+| `policySha256` | Digest of the trusted catalogue bytes or the separately reviewed proposed policy for a new target. Preserve all mandatory follow-ups and check the rollout separately. |
+| `evidenceSha256` | SHA-256 of the independent Platform reports ZIP. Never substitute a package CI archive. |
+
+The following example abbreviates hashes. Preserve the complete original
+objects, including extra binding fields. The trial digest covers UTF-8
+bytes from Python `json.dumps(binding, sort_keys=True, separators=(",", ":"))`.
+Use 40 hex digits for Git revisions and the tree, and 64 for SHA-256.
+Only the GitHub artifact digest includes the `sha256:` prefix. See the
+[executable example](../verification/test_premerge.py) for a complete fixture.
+
+```json
+{
+  "receipt": {
+    "mode": "pre-merge inputs only", "status": "hold",
+    "advisoryVerified": false, "releaseAuthorized": false,
+    "originalSourceCompared": true, "trial": "<binding hash>",
+    "ci": {
+      "package": "sample", "target": "ubuntu-focal-amd64", "pr": 2,
+      "branch": "main", "base": "<stock>", "head": "<proposal>",
+      "merge": "<merge commit>", "tree": "<merge tree>", "pin": "<shared workflow>",
+      "run": 3, "attempt": 1, "artifact": 5, "digest": "sha256:<artifact hash>"
+    },
+    "files": {"source-provenance.json": "<hash>", "package-policy.json": "<hash>"}
+  },
+  "binding": {
+    "source": "sample", "target": "ubuntu-focal-amd64", "version": "1+getpatched1",
+    "advisory": "CVE-2025-12345", "patch": "<patch hash>",
+    "binaries": {
+      "sample-bin_1+getpatched1_amd64.deb": "<hash>",
+      "sample-dev_1+getpatched1_all.deb": "<hash>"
+    },
+    "sourceBundle": {
+      "sample_1+getpatched1.dsc": "<hash>", "sample_1.orig.tar.gz": "<hash>",
+      "sample_1+getpatched1.debian.tar.xz": "<hash>"
+    }
+  },
+  "tests": {"CVE-2025-12345": "approved"},
+  "policySha256": "<catalogue hash>", "evidenceSha256": "<reports ZIP hash>"
+}
+```
+
+```sh
+python3 -IB scripts/premerge.py --request review.json --sha256 "$operator_pin" \
+  --policy proposed-packages.json --archive independent-reports.zip
+```
+
+Omit `--policy` to use the checkout's catalogue. A proposed catalogue may
+introduce a new package on an existing, unchanged target profile. For an
+enrolled package and target, use the trusted catalogue including its
+mandatory follow-ups. Keep original file bytes.
+Targets enrolled in the separate installed-runtime workflow always hold
+here. They require independent runtime reports and a comparison with
+the exact candidate binaries. This local command does not run that workflow.
+
+### Prepare a proposed enrollment
+
+Use the reviewed proposal from the trusted Platform checkout. Compare
+the generated file to the policy digest supplied independently by the
+operator before using it with this check. The proposal is a private
+channel draft. Never install it as the live catalogue.
+
+```sh
+python3 -B scripts/enrollment_proposal.py verification/enrollment/gpgme-focal.json "$private_dir/packages.json"
+```
+
+The example uses the serial 2 proposal. For a private serial 3 review,
+select `verification/enrollment/gpgme-focal-serial3.json` and a new
+output directory. Both proposals remain unverified. Never reuse package
+CI from a different serial or submit gateway fixture data as evidence.
+
+The GPGME Focal build job requires the target-specific workflow and test
+evidence at `48d581a498b3b174ac10feb9079562f602d015db`. The drift job
+cannot supply either. Changing the caller requires a fresh draft CI run
+and a new comparison of the exact recipe tree. The protected push check
+still applies after merge.
+
+### Check the installed baseline
+
+Where the reviewed installed baseline differs from the source version,
+hold for compatible installed evidence. This includes the Debian Python
+msgpack binary rebuilds. Preserve the [source and binary pins](debian-verification.md).
+
+The ZIP contains root-level Platform reports, including source and package
+policy, build provenance, binary manifest, release candidates with source
+and provenance inventories, installed hook hashes, upstream checks,
+signed repository test results, verification-only eligibility report,
+image identities, both installed pairs, advisory comparison, both scanner
+reports, both raw Trivy reports (`<source>-trivy-before.json` and
+`<source>-trivy-after.json`) and their corresponding `-metadata.json` files,
+the verification feed and both dpkg status files.
+Both dpkg and Trivy inventories must identify each release binary and
+regression helper exactly once at its expected version and architecture.
+The installed feed checks cover the advisory package lists. Scanner
+assessment remains a separate review.
+No unpacking is necessary. Limits are
+64 MiB compressed, 128 MiB expanded and 512 entries. No executables run.
+
+Exit 1 means hold. Keep the failed record and fix the reported input or
+coverage gap before retrying. Exit 0 means the supplied evidence is
+consistent with the pinned tree. Review unrelated GetPatched records in
+`otherFindings` and the separate Trivy records in the advisory comparison.
+Both authorization flags stay false. A fresh human or
+independent reviewer must still check [the full checklist](debian-verification.md#pre-merge-evidence-checklist)
+and [scanner assessments](scanner-assessments.md). This check cannot supply
+missing installed outcomes, establish independent authorship, approve a
+merge, replace a hosted verification run or change a catalogue decision.
