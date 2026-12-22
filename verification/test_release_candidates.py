@@ -44,6 +44,25 @@ def source_policy(source, target_id=TARGET_ID):
 
 
 class ReleaseCandidateOutput(unittest.TestCase):
+    def test_build_only_never_stages(self):
+        with mock.patch.object(sys, "argv", ["build-package", "--source", ".", "--output", ".",
+                                             "--build-only", "--stage-on-success"]), \
+                mock.patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+            BUILD_PACKAGE.main()
+        self.assertEqual(error.exception.code, 2)
+        policy = dict(source="fixture", targetId=TARGET_ID, version="1", releaseSerial=1,
+                      candidateStatus="development-verified-production-release-pending")
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("builtins.print"):
+            with self.assertRaises(SystemExit) as held:
+                BUILD_PACKAGE.stop_after_build(Path(tmp), policy, "a"*40)
+            self.assertEqual(held.exception.code, 3)
+            report = json.loads((Path(tmp)/"build-only-hold.json").read_bytes())
+            self.assertEqual(report["status"], "hold")
+            for key in ("releaseEligible", "verificationChecksPassed", "releaseAuthorized"):
+                self.assertIs(report[key], False)
+            with self.assertRaises(FileExistsError):
+                BUILD_PACKAGE.stop_after_build(Path(tmp), policy, "a"*40)
+
     def test_zero_exit_with_error_evidence_is_blocked(self):
         for diagnostic in ["SKIP: case", "FAIL: case"]:
             evidence = mock.Mock(errors=[], automake={})

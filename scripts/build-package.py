@@ -361,12 +361,23 @@ def release_eligibility(policy, source_commit, verification_checks_passed=False,
     }
 
 
+def stop_after_build(output, policy, commit):
+    hold = release_eligibility(policy, commit)
+    hold.update(mode="build-only", status="hold", releaseAuthorized=False)
+    with (output / "build-only-hold.json").open("x") as stream:
+        json.dump(hold, stream, sort_keys=True)
+    print(json.dumps(hold, sort_keys=True))
+    raise SystemExit(3)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--target", help="exact target id from package-manifest.json; required for multi-target recipes")
-    parser.add_argument("--stage-on-success", action="store_true", help="record eligibility for the authorized staging workflow")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--build-only", action="store_true", help="Private build provenance only, exit 3 on hold")
+    mode.add_argument("--stage-on-success", action="store_true", help="record eligibility for the authorized staging workflow")
     args = parser.parse_args()
     source = args.source.resolve()
     output = args.output.resolve()
@@ -492,6 +503,8 @@ def main():
             selected, regression_selected = separate_verified_packages(
                 [*selected, *regression_selected], expected["binaryPackages"], expected["regressionPackages"]
             )
+            if args.build_only:
+                stop_after_build(output, policy, commit)
             patched_context = temp / "patched-context"
             patched_context.mkdir()
             (patched_context / "getpatched").mkdir()

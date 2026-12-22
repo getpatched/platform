@@ -209,3 +209,20 @@ after a failed run. Exit zero means only that replay succeeded and the
 unsigned statement was created. Retain the output including other findings.
 Independent authentication and consumer replay remain required. This tool
 neither generates missing test results nor grants signing or release authority.
+
+### Private build provenance
+
+In a disposable independent Platform checkout with the reviewed catalogue
+and pinned evidence tooling, use a clean recipe checkout at the exact CI
+merge commit. Check the commit, tree and policy digest before starting.
+
+```sh
+python3 -IB scripts/build-package.py --source "$recipe" --target "$target" \
+  --output "$fresh_private_directory" --build-only
+```
+
+Exit 3 with a matching build-only hold records a partial build after package
+extraction and inventory checks. Verify cleanup and retain source and build
+provenance, binary manifest and upstream evidence. Compare all hashes with
+the trial before reuse. No release candidates are staged. This mode cannot
+supply installed outcomes or replace a complete independent run.
