@@ -6,6 +6,7 @@ ARG EXPECTED_VERSION
 ARG BINARY_PACKAGES
 ARG BUILDER_PACKAGES
 ARG TEST_DEPENDENCIES=""
+ARG VALGRIND_POLICY=always
 ARG APT_SOURCES_B64
 ARG APT_INRELEASE_CHECKSUMS_B64
 ENV DEBIAN_FRONTEND=noninteractive
@@ -44,7 +45,8 @@ RUN --mount=type=secret,id=runner-ca,target=/tmp/getpatched-runner-ca.crt,requir
         exit 1; \
       }; \
     done; \
-    apt_retry install -y --no-install-recommends build-essential fakeroot dpkg-dev apt-utils gnupg python3 valgrind pkg-config $TEST_DEPENDENCIES; \
+    case "$VALGRIND_POLICY" in always) extra=valgrind ;; dependencies-only) extra="" ;; *) exit 2 ;; esac; \
+    apt_retry install -y --no-install-recommends build-essential fakeroot dpkg-dev apt-utils gnupg python3 $extra pkg-config $TEST_DEPENDENCIES; \
     apt_retry build-dep -y --no-install-recommends "$SOURCE_PACKAGE"; \
     for binary in $install_packages; do apt_retry install -y --no-install-recommends "$binary=$EXPECTED_VERSION"; done; \
     rm -rf /var/lib/apt/lists/*

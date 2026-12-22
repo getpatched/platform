@@ -56,7 +56,7 @@ class ReleaseCandidateOutput(unittest.TestCase):
             self.assertEqual(env.split(),args or ["verify","/build","1"])
 
     def test_build_comparisons_are_private_only(self):
-        for option in (["--build-root","/home/builder"], ["--build-jobs","4"],
+        for option in (["--valgrind-dependency-only"], ["--build-root","/home/builder"], ["--build-jobs","4"],
                        ["--build-only","--build-root","/output"], ["--build-only","--build-jobs","8"]):
             with mock.patch.object(sys,"argv",["build-package","--source",".","--output",".",*option]), \
                     mock.patch("sys.stderr"), self.assertRaises(SystemExit) as error:

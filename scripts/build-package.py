@@ -380,11 +380,14 @@ def main():
     mode.add_argument("--stage-on-success", action="store_true", help="record eligibility for the authorized staging workflow")
     parser.add_argument("--build-root", choices=("/build", "/home/builder"), help="Private reproducibility trial")
     parser.add_argument("--build-jobs", choices=("1", "4"), help="Private reproducibility trial")
+    parser.add_argument("--valgrind-dependency-only", action="store_true",
+                        help="Private build comparison without explicitly adding Valgrind")
     args = parser.parse_args()
-    if (args.build_root or args.build_jobs) and not args.build_only:
+    if (args.build_root or args.build_jobs or args.valgrind_dependency_only) and not args.build_only:
         parser.error("Build environment comparisons require --build-only")
     build_root = args.build_root or "/build"
     jobs = args.build_jobs or "1"
+    valgrind_policy = "dependencies-only" if args.valgrind_dependency_only else "always"
     source = args.source.resolve()
     output = args.output.resolve()
     if output.exists() and any(output.iterdir()):
@@ -449,6 +452,7 @@ def main():
                 "--build-arg", "EXPECTED_VERSION=" + policy["baseVersion"],
                 "--build-arg", "BINARY_PACKAGES=" + " ".join(policy["binaryPackages"]),
                 "--build-arg", "BUILDER_PACKAGES=" + " ".join(policy["builderPackages"]),
+                "--build-arg", "VALGRIND_POLICY=" + valgrind_policy,
                 "--build-arg", "TEST_DEPENDENCIES=" + " ".join(hook_dependencies(source, policy["targetId"], upstream=True)),
                 str(ROOT),
             ], timeout=2700)
@@ -494,6 +498,7 @@ def main():
                 result["verificationScope"] = "build-only"
                 result["buildPath"] = build_root + "/source"
                 result["buildJobs"] = int(jobs)
+                result["valgrindPolicy"] = valgrind_policy
                 result["publication"] = "none; temporary host extraction for package hash checks only"
             (output / "build-provenance.json").write_text(json.dumps(result, indent=2) + "\n")
             shutil.copyfile(provenance_path, output / "source-provenance.json")

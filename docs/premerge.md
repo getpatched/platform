@@ -255,3 +255,9 @@ leaving the default single job unchanged. If needed, separately vary
 `--build-jobs 4`. Both require `--build-only`. Compare the recorded build
 path, job count, toolchain inventory, original source, recipe commit and
 every package hash. Keep failed attempts and unresolved differences visible.
+
+For packages with optional Valgrind support, compare the default build
+against a separate private `--build-only --valgrind-dependency-only` run.
+This leaves all declared dependencies in place. Check build-toolchain.tsv
+for actual presence before interpreting results. Verification always
+installs Valgrind. A diagnostic result never replaces verification.
