@@ -147,3 +147,46 @@ independent reviewer must still check [the full checklist](debian-verification.m
 and [scanner assessments](scanner-assessments.md). This check cannot supply
 missing installed outcomes, establish independent authorship, approve a
 merge, replace a hosted verification run or change a catalogue decision.
+
+## Collect independent draft reports
+
+Use [draft_evidence.py](../scripts/draft_evidence.py) on the trusted
+review machine with OpenSSH 8.2 or newer. Keep the original three-field
+Factory request unchanged. Obtain its SHA-256 from the operator record.
+Obtain the proposed policy and the approved advisory-to-case JSON map
+with their file digests from the independent reviewers. Pin the verifier's
+single Ed25519 public key file through a separate trusted channel before
+accepting any reports. Never accept pins from a candidate, a package CI
+job or the report bundle. Reconfirm current key authorization before replay.
+
+The independent producer supplies the reports ZIP, an exact JSON statement
+and its detached OpenSSH signature in namespace
+`getpatched-draft-reports-v1`. The statement contains exactly these fields.
+
+| Field | Required value |
+|---|---|
+| mode | `draft-verification-only` |
+| requestSha256 | Digest of the original request bytes |
+| trial | Factory binding fingerprint from the held receipt |
+| policySha256 | Digest of the proposed catalogue bytes |
+| casesSha256 | Digest of the approved case map bytes |
+| evidenceSha256 | Digest of the complete reports ZIP |
+
+Use lowercase SHA-256 hex without a prefix. Preserve whitespace and final
+newlines. The collector verifies the statement before processing the
+archive, then sends a private copy to the existing premerge checks.
+
+```sh
+python3 -IB scripts/draft_evidence.py \
+  --request "$request" --sha256 "$request_pin" \
+  --policy "$policy" --policy-sha256 "$policy_pin" \
+  --cases "$cases" --cases-sha256 "$cases_pin" \
+  --key "$verifier_public_key" --key-sha256 "$key_pin" \
+  --statement "$statement" --signature "$signature" --archive "$reports"
+```
+
+Exit 1 retains the hold. Exit 0 confirms a consistent review only.
+Keep the original receipts and pin sources for audit. The producer
+identity must remain separate from package authors and builders. No
+producer key is installed by this command. A functional case, an unsigned
+archive or a package workflow artifact cannot supply independent evidence.

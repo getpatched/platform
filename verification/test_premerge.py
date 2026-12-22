@@ -219,6 +219,46 @@ class DraftReview(unittest.TestCase):
             self.archive.write_bytes(b"changed")
             self.assertEqual(p.main(args), 1)
 
+    def test_independent_producer_receipt(self):
+        import draft_evidence as collector
+        import subprocess
+        from types import SimpleNamespace
+        self.write_archive()
+        directory = self.policy.parent
+        def save(name, value):
+            path = directory/name
+            path.write_bytes(raw(value))
+            return path
+        request = save("request", {k:self.request[k] for k in ("receipt","binding","policySha256")})
+        cases = save("cases", self.request["tests"])
+        key = directory/"fixture"
+        # Disposable fixture identity, never an operator credential or release key.
+        subprocess.run(["/usr/bin/ssh-keygen","-q","-t","ed25519","-N","","-f",str(key)],check=True)
+        public = key.with_suffix(".pub")
+        statement = save("statement", dict(mode="draft-verification-only", requestSha256=p.digest(request.read_bytes()),
+            trial=self.request["receipt"]["trial"],policySha256=self.request["policySha256"],
+            casesSha256=p.digest(cases.read_bytes()),evidenceSha256=self.request["evidenceSha256"]))
+        subprocess.run(["/usr/bin/ssh-keygen","-Y","sign","-q","-f",str(key),
+                        "-n","getpatched-draft-reports-v1",str(statement)],check=True)
+        args = SimpleNamespace(request=request, cases=cases, key=public, policy=self.policy,
+            archive=self.archive, statement=statement, signature=statement.with_suffix(".sig"),
+            sha256=p.digest(request.read_bytes()), policy_sha256=self.request["policySha256"],
+            cases_sha256=p.digest(cases.read_bytes()),key_sha256=p.digest(public.read_bytes()))
+        with patch.object(p,"github",self.get):
+            result = collector.collect(args)
+        self.assertEqual(result["status"],"evidence-consistent")
+        self.assertFalse(result["mergeAuthorized"] or result["releaseAuthorized"])
+        for field in ("archive","statement","request","policy","cases","key"):
+            path = getattr(args,field)
+            original = path.read_bytes()
+            path.write_bytes(original+b" ")
+            with self.subTest(field=field), patch.object(p,"review") as review, self.assertRaises(ValueError):
+                collector.collect(args)
+            review.assert_not_called()
+            path.write_bytes(original)
+        with patch.object(args,"signature",request),self.assertRaises(ValueError):
+            collector.collect(args)
+
     def test_cli_reports_missing_coverage_alongside_stale_ci(self):
         def held():
             self.write_archive()
