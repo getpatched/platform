@@ -248,3 +248,10 @@ three pinned metadata documents with the trial's complete binary inventory.
 It does not read other inventory entries, prove runner identity, or verify
 the actual binaries. Keep CI gaps visible and use the separate authenticated
 full review for any later release decision.
+
+For private reproducibility comparisons use a fresh output directory for
+each run. First add `--build-root /home/builder` to match the Factory path,
+leaving the default single job unchanged. If needed, separately vary
+`--build-jobs 4`. Both require `--build-only`. Compare the recorded build
+path, job count, toolchain inventory, original source, recipe commit and
+every package hash. Keep failed attempts and unresolved differences visible.

@@ -378,7 +378,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--build-only", action="store_true", help="Private build provenance only, exit 3 on hold")
     mode.add_argument("--stage-on-success", action="store_true", help="record eligibility for the authorized staging workflow")
+    parser.add_argument("--build-root", choices=("/build", "/home/builder"), help="Private reproducibility trial")
+    parser.add_argument("--build-jobs", choices=("1", "4"), help="Private reproducibility trial")
     args = parser.parse_args()
+    if (args.build_root or args.build_jobs) and not args.build_only:
+        parser.error("Build environment comparisons require --build-only")
+    build_root = args.build_root or "/build"
+    jobs = args.build_jobs or "1"
     source = args.source.resolve()
     output = args.output.resolve()
     if output.exists() and any(output.iterdir()):
@@ -464,7 +470,7 @@ def main():
                 "--mount", "type=bind,source=" + str(output) + ",target=/output",
                 "--mount", "type=bind,source=" + str(ROOT / "evidence-tooling/scripts/upstream_tests.py") + ",target=/upstream_tests.py,readonly",
                 name, "bash", "/recipe.sh", str(os.getuid()), str(os.getgid()),
-                "build-only" if args.build_only else "verify",
+                "build-only" if args.build_only else "verify", build_root, jobs,
             ], evidence, timeout=2400)
             if selected_tests["format"] in ("commands", "junit"):
                 recipe_path(output, "upstream-junit.xml")
@@ -486,6 +492,8 @@ def main():
             })
             if args.build_only:
                 result["verificationScope"] = "build-only"
+                result["buildPath"] = build_root + "/source"
+                result["buildJobs"] = int(jobs)
                 result["publication"] = "none; temporary host extraction for package hash checks only"
             (output / "build-provenance.json").write_text(json.dumps(result, indent=2) + "\n")
             shutil.copyfile(provenance_path, output / "source-provenance.json")
@@ -500,7 +508,7 @@ def main():
                 if binary_name not in set(expected["binaryPackages"]) | set(expected["regressionPackages"]):
                     continue
                 target = debs / item["name"]
-                run(["docker", "cp", container + ":/build/" + item["name"], str(target)])
+                run(["docker", "cp", container + ":" + build_root + "/" + item["name"], str(target)])
                 if sha256(target) != item["sha256"]:
                     raise RuntimeError("Extracted package differs from recorded binary manifest")
                 (selected if binary_name in expected["binaryPackages"] else regression_selected).append(target)

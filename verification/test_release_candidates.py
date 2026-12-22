@@ -44,6 +44,30 @@ def source_policy(source, target_id=TARGET_ID):
 
 
 class ReleaseCandidateOutput(unittest.TestCase):
+    def test_build_environment_matrix(self):
+        # Exercise only the argument parser, never the container filesystem operations.
+        header, marker, _ = (ROOT/"build/package.sh").read_text().partition("trap 'chown")
+        self.assertTrue(marker)
+        for args in ([], ["verify","/build","1"], ["build-only","/build","1"],
+                     ["build-only","/home/builder","1"], ["build-only","/build","4"],
+                     ["build-only","/home/builder","4"]):
+            env = subprocess.check_output(["bash","-c",header+'echo "$mode $build_root $jobs"',
+                                           "recipe","0","0",*args],text=True)
+            self.assertEqual(env.split(),args or ["verify","/build","1"])
+
+    def test_build_comparisons_are_private_only(self):
+        for option in (["--build-root","/home/builder"], ["--build-jobs","4"],
+                       ["--build-only","--build-root","/output"], ["--build-only","--build-jobs","8"]):
+            with mock.patch.object(sys,"argv",["build-package","--source",".","--output",".",*option]), \
+                    mock.patch("sys.stderr"), self.assertRaises(SystemExit) as error:
+                BUILD_PACKAGE.main()
+            self.assertEqual(error.exception.code, 2)
+        for args in (["verify","/home/builder","1"], ["verify","/build","4"],
+                     ["build-only","/output","1"], ["build-only","/build","8"]):
+            result = subprocess.run(["bash",str(ROOT/"build/package.sh"),"0","0",*args],capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b"Invalid build environment",result.stderr)
+
     def test_build_only_never_stages(self):
         with mock.patch.object(sys, "argv", ["build-package", "--source", ".", "--output", ".",
                                              "--build-only", "--stage-on-success"]), \
