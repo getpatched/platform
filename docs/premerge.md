@@ -190,3 +190,22 @@ Keep the original receipts and pin sources for audit. The producer
 identity must remain separate from package authors and builders. No
 producer key is installed by this command. A functional case, an unsigned
 archive or a package workflow artifact cannot supply independent evidence.
+
+### Prepare a draft statement on the independent runner
+
+Use a fresh output path in a private runner directory. Obtain the ZIP digest
+from the independent job inventory and all other pins from trusted review
+records. Never accept pins supplied by the package under review.
+
+```sh
+python3 scripts/draft_producer.py --request "$request" --sha256 "$request_sha" \
+  --policy "$policy" --policy-sha256 "$policy_sha" \
+  --cases "$cases" --cases-sha256 "$cases_sha" \
+  --archive "$reports" --archive-sha256 "$reports_sha" --output "$statement"
+```
+
+A hold leaves the destination untouched. Never reuse an earlier statement
+after a failed run. Exit zero means only that replay succeeded and the
+unsigned statement was created. Retain the output including other findings.
+Independent authentication and consumer replay remain required. This tool
+neither generates missing test results nor grants signing or release authority.

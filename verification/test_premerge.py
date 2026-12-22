@@ -235,9 +235,25 @@ class DraftReview(unittest.TestCase):
         # Disposable fixture identity, never an operator credential or release key.
         subprocess.run(["/usr/bin/ssh-keygen","-q","-t","ed25519","-N","","-f",str(key)],check=True)
         public = key.with_suffix(".pub")
-        statement = save("statement", dict(mode="draft-verification-only", requestSha256=p.digest(request.read_bytes()),
-            trial=self.request["receipt"]["trial"],policySha256=self.request["policySha256"],
-            casesSha256=p.digest(cases.read_bytes()),evidenceSha256=self.request["evidenceSha256"]))
+        import draft_producer as producer
+        statement = directory/"statement"
+        source = SimpleNamespace(request=request, cases=cases, policy=self.policy,
+            archive=self.archive, output=statement, sha256=p.digest(request.read_bytes()),
+            policy_sha256=self.request["policySha256"], cases_sha256=p.digest(cases.read_bytes()),
+            archive_sha256=self.request["evidenceSha256"])
+        with patch.object(source,"archive_sha256","0"*64), self.assertRaises(ValueError):
+            producer.prepare(source)
+        with patch.object(p,"review",return_value=dict(status="hold",gaps=["missing"])):
+            self.assertEqual(producer.prepare(source)["gaps"], ["missing"])
+        self.assertFalse(statement.exists())
+        with patch.object(p,"github",self.get):
+            prepared = producer.prepare(source)
+            self.assertEqual(prepared["status"],"prepared-unsigned")
+            self.assertFalse(prepared["mergeAuthorized"] or prepared["releaseAuthorized"])
+            self.assertEqual(statement.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(FileExistsError):
+                producer.prepare(source)
+        self.assertEqual(prepared["statementSha256"],p.digest(statement.read_bytes()))
         subprocess.run(["/usr/bin/ssh-keygen","-Y","sign","-q","-f",str(key),
                         "-n","getpatched-draft-reports-v1",str(statement)],check=True)
         args = SimpleNamespace(request=request, cases=cases, key=public, policy=self.policy,

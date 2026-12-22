@@ -27,7 +27,7 @@ def authenticate(statement, signature, key, key_pin):
         p.require(result.returncode == 0, "Unverified producer statement")
 
 
-def collect(args):
+def inputs(args):
     raw = p.read(args.request, 4*p.MB)
     p.require(p.digest(raw) == args.sha256, "Request drift")
     request = p.parse(raw)
@@ -42,21 +42,35 @@ def collect(args):
     tests = p.parse(cases)
     p.require(isinstance(tests, dict) and tests and all(isinstance(v, str) and v.strip()
               for v in tests.values()), "Missing approved case IDs")
-    statement = p.read(args.statement, p.MB)
-    authenticate(statement, p.read(args.signature, 16384), p.read(args.key, 4096), args.key_sha256)
-    signed = p.parse(statement)
-    reports = p.read(args.archive, 64*p.MB)
+    return request, policy, tests
+
+
+def expected(args, request, digest):
+    return dict(mode="draft-verification-only", requestSha256=args.sha256,
+                trial=request["receipt"]["trial"], policySha256=args.policy_sha256,
+                casesSha256=args.cases_sha256, evidenceSha256=digest)
+
+
+def replay(request, policy, tests, reports):
     digest = p.digest(reports)
-    p.require(signed == dict(mode="draft-verification-only", requestSha256=args.sha256,
-                            trial=receipt["trial"], policySha256=args.policy_sha256,
-                            casesSha256=args.cases_sha256, evidenceSha256=digest),
-              "Independent receipt differs from request or archive")
     combined = json.dumps(dict(request, tests=tests, evidenceSha256=digest), sort_keys=True).encode()
     with tempfile.TemporaryDirectory() as tmp:
         catalogue, archive = Path(tmp)/"policy.json", Path(tmp)/"reports.zip"
         catalogue.write_bytes(policy)
         archive.write_bytes(reports)
         result = p.review(combined, p.digest(combined), catalogue, archive)
+    return result
+
+
+def collect(args):
+    request, policy, tests = inputs(args)
+    statement = p.read(args.statement, p.MB)
+    authenticate(statement, p.read(args.signature, 16384), p.read(args.key, 4096), args.key_sha256)
+    signed = p.parse(statement)
+    reports = p.read(args.archive, 64*p.MB)
+    p.require(signed == expected(args, request, p.digest(reports)),
+              "Independent receipt differs from request or archive")
+    result = replay(request, policy, tests, reports)
     return dict(result, requestSha256=args.sha256, producerKeySha256=args.key_sha256,
                 statementSha256=p.digest(statement), mergeAuthorized=False, releaseAuthorized=False)
 
