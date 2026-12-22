@@ -23,6 +23,16 @@ class IndependentEvidence(unittest.TestCase):
             for phase, version in (("baseline", "1"), ("patched", "2"))}
         self.rerun = {phase: dict(r, verificationId="2"*32) for phase, r in self.pair.items()}
 
+    def test_partial_provenance_rejected_before_classification(self):
+        import independent_evidence
+        from io import BytesIO
+        from zipfile import ZipFile
+        with ZipFile(BytesIO(), "w") as archive:
+            archive.writestr("build-provenance.json", json.dumps(dict(verificationScope="build-only")))
+            archive.writestr("baseline-regression.json", json.dumps(self.pair["baseline"]))
+            with self.assertRaisesRegex(ValueError, "Partial build"):
+                independent_evidence.collect(self.row, archive, {}, self.policy, {}, {})
+
     def test_msgpack_reports_bind_the_binary_and_python_module_in_both_runs(self):
         from independent_evidence import confirm_pair
         for suite, base, binary in (("bookworm", "1.0.3-2", "1.0.3-2+b1"),

@@ -370,6 +370,7 @@ def compare(inputs, target, data, platform):
         require(reports[k]["source"] == source and reports[k]["targetId"] == key, "Different package or target")
     recipe, policy, build = (reports[k] for k in ("source-provenance", "package-policy", "build-provenance"))
     archive_fields = ("archiveSnapshot", "archiveSnapshots", "archiveInReleaseSha256")
+    require("verificationScope" not in build, "Partial build cannot supply full verification")
     require(build["baseImage"] == reports["repository-smoke"]["clientBaseImage"] == profile["baseImage"]
             and {k: build[k] for k in archive_fields if k in build}
             == {k: profile[k] for k in archive_fields if k in profile}

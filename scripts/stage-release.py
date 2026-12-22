@@ -118,6 +118,8 @@ def validate_provenance_candidates(manifest, directory):
     version = manifest["sourceVersion"]
     policy_digest = manifest["platformPolicySha256"]
     build = documents["build-provenance.json"]
+    if "verificationScope" in build:
+        raise RuntimeError("Partial build evidence cannot be staged")
     source = documents["source-provenance.json"]
     if (build.get("source") != package or build.get("version") != version or
             str(build.get("sourceCommit", "")).lower() != commit or build.get("targetId") != target or

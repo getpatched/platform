@@ -94,6 +94,14 @@ class PrivateStagingManifest(unittest.TestCase):
         matching = {**self.expected, "platformPolicySha256": hashlib.sha256(policy.read_bytes()).hexdigest()}
         self.assertEqual(STAGE.load_verified_policy(policy, matching), {"targets": {}})
 
+    def test_partial_provenance_cannot_stage_even_with_matching_hashes(self):
+        path = self.root / "build-provenance.json"
+        data = json.dumps(dict(json.loads(path.read_bytes()), verificationScope="build-only")).encode()
+        path.write_bytes(data)
+        self.provenance[path.name].update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        with self.assertRaisesRegex(RuntimeError, "Partial build"):
+            STAGE.validate_provenance_candidates(self.expected, self.root)
+
     def test_provenance_candidates_are_hash_checked_and_bound_to_candidate_identity(self):
         candidates, paths = STAGE.validate_provenance_candidates(self.expected, self.root)
         self.assertEqual({item["name"] for item in candidates}, set(self.provenance))

@@ -464,6 +464,7 @@ def main():
                 "--mount", "type=bind,source=" + str(output) + ",target=/output",
                 "--mount", "type=bind,source=" + str(ROOT / "evidence-tooling/scripts/upstream_tests.py") + ",target=/upstream_tests.py,readonly",
                 name, "bash", "/recipe.sh", str(os.getuid()), str(os.getgid()),
+                "build-only" if args.build_only else "verify",
             ], evidence, timeout=2400)
             if selected_tests["format"] in ("commands", "junit"):
                 recipe_path(output, "upstream-junit.xml")
@@ -483,6 +484,9 @@ def main():
                 "patches": source_provenance["patches"],
                 "recipeManifestSha256": source_provenance["recipeManifestSha256"],
             })
+            if args.build_only:
+                result["verificationScope"] = "build-only"
+                result["publication"] = "none; temporary host extraction for package hash checks only"
             (output / "build-provenance.json").write_text(json.dumps(result, indent=2) + "\n")
             shutil.copyfile(provenance_path, output / "source-provenance.json")
             (output / "build-container-id.txt").write_text(run(["docker", "container", "inspect", container, "--format", "{{.Id}}"], capture_output=True, text=True).stdout.strip() + "\n")

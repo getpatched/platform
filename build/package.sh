@@ -1,6 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 ulimit -c 0
+case "${3:-verify}" in
+    verify|build-only) readonly mode="${3:-verify}" ;;
+    *) echo "Invalid build mode" >&2; exit 2 ;;
+esac
 trap 'chown -R "$1:$2" /output' EXIT
 mkdir -p /build /output/source
 descriptors=(/originals/*.dsc)
@@ -17,7 +21,9 @@ python3 /materialize-package.py --recipe /recipe --source /build/source --target
   --policy /package-policy.json --provenance /source-provenance.json \
   --source-provenance /output/source-provenance.json
 dpkg-query -W -f='${binary:Package}\t${Version}\t${Architecture}\n' > /output/build-toolchain.tsv
-python3 /verification/regression.py --recipe /recipe --policy /output/package-policy.json --phase baseline --output /output/baseline-regression.json
+if [[ "$mode" == verify ]]; then
+    python3 /verification/regression.py --recipe /recipe --policy /output/package-policy.json --phase baseline --output /output/baseline-regression.json
+fi
 dpkg-source --before-build .
 dpkg-source -b .
 export DEB_BUILD_OPTIONS='check parallel=1'
@@ -41,7 +47,9 @@ if [[ -f "$config" || -f "$hook" ]]; then
 fi
 cp /build/*.buildinfo /output/
 dpkg -i /build/*.deb
-python3 /verification/regression.py --recipe /recipe --policy /output/package-policy.json --phase patched --output /output/patched-regression.json
+if [[ "$mode" == verify ]]; then
+    python3 /verification/regression.py --recipe /recipe --policy /output/package-policy.json --phase patched --output /output/patched-regression.json
+fi
 base="$(python3 -c 'import json; print(json.load(open("/output/package-policy.json"))["baseVersion"])')"
 expected="$(python3 -c 'import json; print(json.load(open("/output/package-policy.json"))["version"])')"
 serial="$(python3 -c 'import json; print(json.load(open("/output/package-policy.json"))["releaseSerial"])')"

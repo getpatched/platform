@@ -344,6 +344,7 @@ class DraftReview(unittest.TestCase):
             (baseline, dict(runnerSha256="0"*64)), (baseline["checks"][0], dict(passed=False)),
             (self.docs["patched-regression.json"], dict(imageId="sha256:"+"4"*64)),
             (self.docs["binary-manifest.json"]["packages"][0], dict(sha256="7"*64)),
+            (self.docs["build-provenance.json"], dict(verificationScope="build-only")),
             (self.docs["build-provenance.json"], dict(patches=[])),
             (self.docs["advisory-comparison.json"], dict(sourceCommit="5"*40)),
             (self.docs["advisory-comparison.json"], dict(distribution="Debian", release="bookworm", architecture="arm64")),

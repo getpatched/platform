@@ -226,3 +226,8 @@ extraction and inventory checks. Verify cleanup and retain source and build
 provenance, binary manifest and upstream evidence. Compare all hashes with
 the trial before reuse. No release candidates are staged. This mode cannot
 supply installed outcomes or replace a complete independent run.
+
+Build-only explicitly omits both installed regression invocations while
+retaining upstream tests. The resulting build-provenance record carries
+`verificationScope=build-only` and is ineligible for full premerge replay.
+The default verification command still requires both regression phases.

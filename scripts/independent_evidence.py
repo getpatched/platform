@@ -179,6 +179,8 @@ def collect(row, archive, source, policy, target, pin):
     def read(name):
         return json.loads(raw(name))
 
+    if "build-provenance.json" in archive.namelist():
+        require("verificationScope" not in read("build-provenance"), "Partial build evidence")
     original = read("baseline-regression")
     policy_hash = source["platformPolicySha256"]
     require(row["baseVersion"] == target["baselineVersion"] and row["version"] == target["packageVersion"]
