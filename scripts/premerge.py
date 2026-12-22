@@ -496,7 +496,47 @@ def diagnostic(error, fallback):
     return fallback
 
 
-def review(raw, pin, policy_path, archive_path, api=None):
+def compare_build(inputs, directory, checksum_pin):
+    """Compare only pinned partial build metadata. Never consume a release report here."""
+    require(not directory.is_symlink() and not (directory/"output").is_symlink(), "Unexpected build link")
+    checksums = read(directory/"CHECKSUMS", MB)
+    require(digest(checksums) == checksum_pin, "Build inventory changed")
+    files = {}
+    for line in checksums.decode().splitlines():
+        pin, sep, name = line.partition("  ")
+        require(sep and is_digest(pin) and name and name not in files, "Invalid build inventory")
+        files[name] = pin
+
+    def document(name):
+        key = "output/" + name + ".json"
+        data = read(directory/key, 4*MB)
+        require(digest(data) == files[key], "Build metadata changed")
+        return parse(data)
+
+    hold, build, manifest = map(document, ("build-only-hold", "build-provenance", "binary-manifest"))
+    binding, receipt = inputs["binding"], inputs["receipt"]
+    ci = receipt["ci"]
+    require(receipt["originalSourceCompared"] is True and row_hash(binding) == receipt["trial"]
+            and ci["package"] == binding["source"] and ci["target"] == binding["target"]
+            and all(row["source"] == binding["source"] and row["targetId"] == binding["target"]
+                    for row in (hold, build, manifest))
+            and build["sourceCommit"] == hold["sourceCommit"] == ci["merge"]
+            and build["version"] == manifest["version"] == hold["sourceVersion"] == binding["version"]
+            and build["platformPolicySha256"] == inputs["policySha256"]
+            and ("patch" in binding) != ("patches" in binding)
+            and [item["sha256"] for item in build["patches"]] ==
+                (binding["patches"] if "patches" in binding else [binding["patch"]]), "Build trial mismatch")
+    require(hold["status"] == "hold" and hold["mode"] == build["verificationScope"] == "build-only"
+            and all(hold[key] is False for key in ("releaseEligible", "releaseAuthorized", "verificationChecksPassed")),
+            "Expected partial build hold")
+    rows = manifest["packages"]
+    hashes = {item["name"]: item["sha256"] for item in rows}
+    require(hashes and len(rows) == len(hashes) and all(is_digest(v) for v in hashes.values())
+            and hashes == binding["binaries"], "Rebuild differs from trial package inventory")
+    return dict(scope="build-only", matchedBinaries=len(hashes), inventorySha256=checksum_pin)
+
+
+def review(raw, pin, policy_path, archive_path, api=None, *, build_dir=None, build_pin=None):
     require(digest(raw) == pin, "Review input differs from operator pin")
     inputs = parse(raw)
     # A standalone CI receipt can diagnose a hold but can never pass the review.
@@ -561,6 +601,14 @@ def review(raw, pin, policy_path, archive_path, api=None):
         gaps.append("Supply an independently authenticated Platform reports ZIP and digest")
     result = dict(source=source, target=key, pr=ci["pr"], tree=ci["tree"], merge=ci["merge"],
                   run=ci["run"], attempt=ci["attempt"], reviewSha256=pin, trial=receipt["trial"])
+    if build_dir is not None or build_pin is not None:
+        require(build_dir is not None and build_pin and archive_path is None and policy_path is not None,
+                "Partial comparison needs policy, build directory and pin without archive")
+        gaps.append("Partial build cannot supply installed or release verification")
+        try:
+            result["partialBuild"] = compare_build(inputs, build_dir, build_pin)
+        except INPUT_ERRORS as error:
+            gaps.append(diagnostic(error, "Check pinned build records"))
     if not gaps:
         data = read(archive_path, 64 * MB)
         require(digest(data) == inputs["evidenceSha256"], "Independent archive changed")
@@ -583,11 +631,14 @@ def main(argv=None):
     parser.add_argument("--sha256", required=True, help="Independent operator pin for the exact request bytes")
     parser.add_argument("--policy", type=Path, help="Reviewed proposed policy, otherwise the trusted catalogue")
     parser.add_argument("--archive", type=Path, help="Independently reviewed Platform evidence ZIP")
+    parser.add_argument("--partial-build", type=Path, help="Private build directory containing CHECKSUMS and output")
+    parser.add_argument("--build-sha256", help="Independent pin for partial build CHECKSUMS")
     args = parser.parse_args(argv)
     try:
         raw = sys.stdin.buffer.read(4 * MB + 1) if args.request == "-" else read(Path(args.request), 4 * MB)
         require(len(raw) <= 4 * MB, "Oversized request")
-        result = review(raw, args.sha256, args.policy, args.archive)
+        result = review(raw, args.sha256, args.policy, args.archive,
+                        build_dir=args.partial_build, build_pin=args.build_sha256)
     except INPUT_ERRORS as error:
         message = diagnostic(error, "Check draft pins, approved coverage and archive contents")
         result = dict(status="hold", gaps=[message])

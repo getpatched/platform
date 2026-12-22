@@ -231,3 +231,20 @@ Build-only explicitly omits both installed regression invocations while
 retaining upstream tests. The resulting build-provenance record carries
 `verificationScope=build-only` and is ineligible for full premerge replay.
 The default verification command still requires both regression phases.
+
+To compare a private rebuild with the original Factory request, retain
+`output/{binary-manifest,build-provenance,build-only-hold}.json` under the
+job directory. Pin its SHA-256 inventory independently using paths relative
+to that directory (for example `output/binary-manifest.json`). Use the
+original request and proposed catalogue pins.
+
+```sh
+python3 -IB scripts/premerge.py --request "$request" --sha256 "$request_pin" \
+  --policy "$policy" --partial-build "$job" --build-sha256 "$inventory_pin"
+```
+
+This command always exits on hold. The partialBuild count compares the
+three pinned metadata documents with the trial's complete binary inventory.
+It does not read other inventory entries, prove runner identity, or verify
+the actual binaries. Keep CI gaps visible and use the separate authenticated
+full review for any later release decision.

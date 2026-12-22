@@ -219,6 +219,44 @@ class DraftReview(unittest.TestCase):
             self.archive.write_bytes(b"changed")
             self.assertEqual(p.main(args), 1)
 
+    def test_partial_build_is_diagnostic_only(self):
+        directory = self.policy.parent
+        output = directory/"output"
+        output.mkdir()
+        build = dict(self.docs["build-provenance.json"], verificationScope="build-only")
+        hold = dict(self.docs["release-eligibility.json"], mode="build-only", status="hold",
+                    releaseEligible=False, releaseAuthorized=False, verificationChecksPassed=False)
+        manifest = self.docs["binary-manifest.json"]
+        def save():
+            lines = []
+            for name, value in (("build-provenance",build),("build-only-hold",hold),("binary-manifest",manifest)):
+                path = output/(name+".json")
+                path.write_bytes(raw(value))
+                lines.append(hashed(value)+"  output/"+path.name)
+            data = ("\n".join(lines)+"\n").encode()
+            (directory/"CHECKSUMS").write_bytes(data)
+            return p.digest(data)
+        def run(pin):
+            result = p.review(raw(self.request), hashed(self.request), self.policy, None, self.get,
+                              build_dir=directory, build_pin=pin)
+            self.assertEqual(result["status"],"hold")
+            return result
+        pin = save()
+        artifact = self.api["actions/runs/3/artifacts?per_page=100"]["artifacts"][0]
+        with patch.dict(artifact, expired=True):
+            result = run(pin)
+            self.assertEqual(result["partialBuild"]["matchedBinaries"],2)
+            self.assertIn("Stale package CI evidence", result["gaps"])
+            self.assertIn("Stale package CI evidence", run("0"*64)["gaps"])
+        self.assertNotIn("partialBuild",run("0"*64))
+        (output/"binary-manifest.json").write_bytes(b"{}")
+        self.assertNotIn("partialBuild",run(pin))
+        for obj, change in [(build,dict(sourceCommit="0"*40)), (hold,dict(releaseAuthorized=True)),
+                            (manifest,dict(packages=manifest["packages"]*2)),
+                            (manifest,dict(packages=manifest["packages"][:1]))]:
+            with patch.dict(obj,change):
+                self.assertNotIn("partialBuild",run(save()))
+
     def test_independent_producer_receipt(self):
         import draft_evidence as collector
         import subprocess
