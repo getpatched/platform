@@ -16,7 +16,6 @@ const MAX_RETENTION_DELETIONS_PER_TARGET = 10;
 const MAX_RETENTION_LIST_PAGES = 8;
 const MAX_EXACT_CLEANUP_LIST_PAGES = 16;
 const PUBLIC_RELEASE_STAGING_RECOVERY_MS = 30 * 24 * 60 * 60 * 1000;
-const SNAPSHOT_ID_PATTERN = /^focal-([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})-r[0-9]{1,20}-(public|early)$/;
 const REPOSITORY_TARGETS = {
   focal: { amd64: "ubuntu-focal-amd64" },
   jammy: { amd64: "ubuntu-jammy-amd64" },
@@ -978,11 +977,16 @@ async function uploadRepositorySnapshotBuildFileLocked(request, env, channel, id
   const length = Number(request.headers.get("content-length"));
   if (!Number.isSafeInteger(length) || length !== file.size || !request.body) return json({ error: "file content length must match the snapshot build manifest" }, 400);
   const objectKey = `repository-snapshot-builds/${channel}/${id}/${path}`;
-  const stored = await env.RELEASES.put(objectKey, request.body, {
-    onlyIf: { etagDoesNotMatch: "*" }, sha256: checksumBuffer(file.sha256),
-    httpMetadata: { contentType: file.content_type },
-    customMetadata: { snapshotBuildId: id, channel, path, sha256: file.sha256 },
-  });
+  let stored;
+  try {
+    stored = await env.RELEASES.put(objectKey, request.body, {
+      onlyIf: { etagDoesNotMatch: "*" }, sha256: checksumBuffer(file.sha256),
+      httpMetadata: { contentType: file.content_type },
+      customMetadata: { snapshotBuildId: id, channel, path, sha256: file.sha256 },
+    });
+  } catch {
+    return json({ error: "R2 rejected the snapshot build object checksum or upload" }, 422);
+  }
   if (stored && stored.size === file.size && checksumHex(stored.checksums?.sha256) === file.sha256) return json({ path, sha256: file.sha256, stored: true }, 201);
   const existing = await env.RELEASES.head(objectKey);
   if (existing?.size === file.size && checksumHex(existing.checksums?.sha256) === file.sha256 &&
@@ -1516,8 +1520,11 @@ async function readBoundedJson(request, maxBytes) {
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  try { return JSON.parse(new TextDecoder().decode(bytes)); }
+  let value;
+  try { value = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw requestError("request body must be valid JSON", 400); }
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw requestError("request body must be a JSON object", 400);
+  return value;
 }
 
 function constantTimeEqual(left, right) {
@@ -1572,7 +1579,7 @@ async function acceptSponsorWebhook(request, env, context) {
     try { payload = JSON.parse(new TextDecoder().decode(bytes)); }
     catch { throw requestError("webhook body must be valid JSON", 400); }
     const supportedActions = new Set(["created", "cancelled", "pending_cancellation", "tier_changed"]);
-    if (!supportedActions.has(payload.action) || !Number.isSafeInteger(payload.sponsorship?.sponsor?.id)) {
+    if (!supportedActions.has(payload?.action) || !Number.isSafeInteger(payload.sponsorship?.sponsor?.id)) {
       return json({ error: "unsupported or incomplete sponsorship event" }, 422);
     }
     const receivedAt = new Date().toISOString();
@@ -1588,13 +1595,18 @@ async function acceptSponsorWebhook(request, env, context) {
       }
     }
     const key = `sponsor-deliveries/${delivery}.json`;
-    const result = await env.RELEASES.put(key, JSON.stringify({
-      delivery_id: delivery,
-      action: payload.action,
-      sponsor_id: payload.sponsorship.sponsor.id,
-      received_at: receivedAt,
-      effect: payload.action === "cancelled" ? "early-access-revoked" : "reconciliation-required",
-    }), { onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" } });
+    let result;
+    try {
+      result = await env.RELEASES.put(key, JSON.stringify({
+        delivery_id: delivery,
+        action: payload.action,
+        sponsor_id: payload.sponsorship.sponsor.id,
+        received_at: receivedAt,
+        effect: payload.action === "cancelled" ? "early-access-revoked" : "reconciliation-required",
+      }), { onlyIf: { etagDoesNotMatch: "*" }, httpMetadata: { contentType: "application/json" } });
+    } catch {
+      return json({ error: "sponsorship event could not be persisted; retry delivery" }, 503);
+    }
     if (!result) return json({ accepted: true, duplicate: true, reconciliation_required: true, access_revoked: payload.action === "cancelled" }, 200);
     if (context?.waitUntil) {
       context.waitUntil(reconcileSponsors(env).catch((error) => {
@@ -2190,7 +2202,7 @@ async function serveEarlyAsset(request, env, id, name, now = new Date(), channel
     return json({ error: "release asset failed integrity verification" }, 502);
   }
   const etag = metadata.httpEtag || `"sha256-${asset.sha256}"`;
-  const range = ifRangeMatches(request.headers.get("if-range"), metadata, etag)
+  const range = request.method === "GET" && ifRangeMatches(request.headers.get("if-range"), metadata, etag)
     ? parseByteRange(request.headers.get("range"), metadata.size)
     : null;
   if (range?.unsatisfiable) {
@@ -3402,21 +3414,6 @@ async function publishOneUnlocked(env, key, now) {
   });
 }
 
-async function reconcile(env, now = new Date()) {
-  let cursor;
-  const failures = [];
-  do {
-    const page = await env.RELEASES.list({ prefix: STATE_PREFIX, cursor, limit: 1000 });
-    for (const item of page.objects) {
-      try { await publishOne(env, item.key, now); }
-      catch (error) { failures.push({ key: item.key, error: String(error.message || error) }); }
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  return failures;
-}
-
-
 async function reconcileScheduledRelease(env, now = new Date()) {
   return withReleaseLease(env, "release-reconciliation-lock/scheduler.json",
     () => reconcileScheduledReleaseUnlocked(env, now));
@@ -3912,7 +3909,7 @@ export default {
         url.pathname.startsWith("/vulnerabilities/") && url.pathname.includes("/social/"))) {
       try {
         const response = await serveMedia(request, url, env);
-        if (!response) return new Response(null, { status: 405 });
+        if (!response) return new Response(null, { status: 405, headers: { allow: "GET, HEAD", "cache-control": "no-store" } });
         return request.method === "HEAD" ? new Response(null, response) : response;
       } catch (error) { return json({ error: "media unavailable" }, error.status || 503); }
     }
@@ -3988,7 +3985,10 @@ export default {
       try { return await verifyR2Binding(request, env); }
       catch { return json({ error: "R2 storage self-test failed", stage: "unexpected" }, 502); }
     }
-    if (request.method === "GET" && url.pathname === "/auth/github") return beginGithubLogin(request, env);
+    if (request.method === "GET" && url.pathname === "/auth/github") {
+      try { return await beginGithubLogin(request, env); }
+      catch { return json({ error: "GitHub sign-in is temporarily unavailable" }, 503); }
+    }
     if (request.method === "GET" && url.pathname === "/auth/github/callback") {
       try { return await githubLoginCallback(request, env); }
       catch (error) { return json({ error: String(error.message || error) }, error.status || 502); }
@@ -4183,4 +4183,4 @@ export default {
   },
 };
 
-export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, immutableReleaseDataMatches, parseUtc, publishAssets, publishSourceAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };
+export { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, immutableReleaseDataMatches, parseUtc, publishAssets, publishSourceAssets, publishImmediateRelease, publishOne, publishPublicSources, readFreshSponsorSnapshot, reconcileScheduledRelease, reconcileSponsors, recordSponsorRevocation, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag };

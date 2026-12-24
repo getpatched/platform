@@ -75,13 +75,35 @@ test("rejects other hosts, paths, encoded paths, and write methods without readi
 });
 
 test("supports HEAD and serves metadata without cache while package files are immutable", async () => {
-  const env = makeEnv({ "runs/321/2/dists/focal/InRelease": "signed-release" });
-  const head = await worker.fetch(new Request("https://preview.getpatched.dev/runs/321/2/dists/focal/InRelease", { method: "HEAD" }), env);
-  assert.equal(head.status, 200);
-  assert.equal(head.headers.get("cache-control"), "no-cache, max-age=0, must-revalidate");
-  assert.equal(await head.text(), "");
+  const metadata = "runs/321/2/dists/focal/InRelease";
+  const packageFile = "runs/321/2/pool/main/g/getpatched-preview-smoke/getpatched-preview-smoke_1.0_all.deb";
+  const env = makeEnv({ [metadata]: "signed-release", [packageFile]: "package" });
+  for (const [path, cache] of [
+    [metadata, "no-cache, max-age=0, must-revalidate"],
+    [packageFile, "public, max-age=31536000, immutable"],
+  ]) {
+    const url = `https://preview.getpatched.dev/${path}`;
+    const head = await worker.fetch(new Request(url, { method: "HEAD" }), env);
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("cache-control"), cache);
+    assert.equal(await head.text(), "");
 
-  const health = await worker.fetch(new Request("https://preview.getpatched.dev/healthz"), env);
-  assert.equal(health.status, 200);
-  assert.equal((await health.json()).readOnly, true);
+    for (const validator of ['"test-etag"', 'W/"test-etag"', '"other", "test-etag"', "*"]) {
+      const cached = await worker.fetch(new Request(url, { headers: { "if-none-match": validator } }), env);
+      assert.equal(cached.status, 304, validator);
+      assert.equal(cached.headers.get("etag"), '"test-etag"');
+      assert.equal(cached.headers.get("content-length"), null);
+      assert.equal(await cached.text(), "");
+    }
+    const changed = await worker.fetch(new Request(url, { headers: { "if-none-match": '"other"' } }), env);
+    assert.equal(changed.status, 200);
+  }
+
+  for (const method of ["GET", "HEAD"]) {
+    const health = await worker.fetch(new Request("https://preview.getpatched.dev/healthz", { method }), env);
+    assert.equal(health.status, 200, method);
+    const body = await health.text();
+    if (method === "GET") assert.equal(JSON.parse(body).readOnly, true);
+    else assert.equal(body, "");
+  }
 });

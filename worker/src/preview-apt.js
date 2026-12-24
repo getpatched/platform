@@ -29,15 +29,15 @@ function contentType(path) {
   return "application/pgp-signature";
 }
 
+function matchesEtag(header, etag) {
+  if (!header || !etag) return false;
+  return header.trim() === "*" || header.split(",").some((value) => value.trim().replace(/^W\//, "") === `"${etag}"`);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.hostname !== "preview.getpatched.dev") return notFound();
-    if (request.method === "GET" && url.pathname === "/healthz") {
-      return new Response(JSON.stringify({ ok: true, channel: "public-preview", readOnly: true }), {
-        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-      });
-    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed\n", {
         status: 405,
@@ -45,6 +45,12 @@ export default {
       });
     }
 
+    if (url.pathname === "/healthz") {
+      const health = JSON.stringify({ ok: true, channel: "public-preview", readOnly: true });
+      return new Response(request.method === "HEAD" ? null : health, {
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
     if (/%(?!2[bB])|\\|\0|[\u0000-\u001f\u007f]/.test(url.pathname)) return notFound();
     const repositoryPath = url.pathname.replace(/%2b/gi, "+");
     const key = publicPath(repositoryPath);
@@ -67,6 +73,11 @@ export default {
       "cache-control": metadataPath ? "no-cache, max-age=0, must-revalidate" : "public, max-age=31536000, immutable",
       "x-content-type-options": "nosniff",
     });
+    if (matchesEtag(request.headers.get("if-none-match"), object.etag)) {
+      headers.set("etag", `"${object.etag}"`);
+      await object.body?.cancel?.();
+      return new Response(null, { status: 304, headers });
+    }
     if (Number.isSafeInteger(object.size)) headers.set("content-length", String(object.size));
     if (object.etag) headers.set("etag", `"${object.etag}"`);
     if (object.uploaded instanceof Date) headers.set("last-modified", object.uploaded.toUTCString());
