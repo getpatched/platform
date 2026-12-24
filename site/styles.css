@@ -223,6 +223,7 @@ tbody tr:hover { background: rgba(255,255,255,.43); }
   --amber: #78500a;
   --amber-soft: #fff0cf;
   --orange: #f04b16;
+  --link-hover: #ba370f;
   --orange-soft: #fff0e8;
   --blue: #103783;
   --surface-muted: #f2f4f7;
@@ -260,7 +261,7 @@ tbody tr:hover { background: rgba(255,255,255,.43); }
 }
 
 body { background: var(--paper); color: var(--ink); }
-a:hover { color: var(--orange); }
+a:hover { color: var(--link-hover); }
 button:focus-visible, a:focus-visible, input:focus-visible { outline-color: var(--orange); }
 .skip-link:focus { background: var(--ink); }
 
@@ -285,7 +286,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline-color: var(
 .theme-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .site-header nav { justify-content: flex-end; gap: clamp(17px, 2.7vw, 39px); }
 .site-header nav a, .github-link, .account-link { color: var(--ink); font-size: 13px; font-weight: 600; }
-.site-header nav a:hover, .github-link:hover { color: var(--orange); }
+.site-header nav a:hover, .github-link:hover { color: var(--link-hover); }
 .site-header nav .nav-current { border-bottom-color: var(--orange); color: var(--ink); }
 .account-link { flex: 0 0 auto; text-decoration: none; }
 .github-link { padding: 7px 0 7px 11px; border: 0; border-left: 1px solid var(--line-dark); border-radius: 0; }
@@ -607,6 +608,7 @@ tbody tr:hover { background: var(--surface-hover); }
   --amber: #ffd080;
   --amber-soft: #3b2d18;
   --orange: #ff6738;
+  --link-hover: #ff6738;
   --orange-soft: #47241c;
   --blue: #b6caff;
   --surface-muted: #13294b;

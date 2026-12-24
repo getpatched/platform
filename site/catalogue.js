@@ -445,7 +445,8 @@ document.querySelector("#clear-search").addEventListener("click", () => {
   search.focus();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
+  const modified = event.ctrlKey || event.altKey || event.metaKey;
+  if (event.key === "/" && !modified && !["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) {
     event.preventDefault();
     search.focus();
   }

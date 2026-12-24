@@ -9,6 +9,7 @@
     <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/account.css">
+    <noscript><style>#account-message { display: none; }</style></noscript>
     <script type="module" src="/theme.js"></script>
     <script type="module" src="/account.js"></script>
   </head>
@@ -31,6 +32,7 @@
         <aside class="account-scope"><span>ACCESS WINDOW</span><strong>7 days</strong><small>Public source stays available from day one.</small></aside>
       </section>
 
+      <noscript><p class="account-message">Enable JavaScript to sign in and manage device credentials. Public packages do not need an account: <a href="/directory">browse the package directory</a>.</p></noscript>
       <p id="account-message" class="account-message" role="status" aria-live="polite">Checking your sign-in…</p>
 
       <section id="signed-out" class="account-panel sign-in-panel" hidden aria-labelledby="signin-title">
@@ -48,11 +50,11 @@
 
         <section id="eligible-panel" class="device-section" hidden aria-labelledby="devices-title">
           <div class="section-heading device-heading">
-            <div><p class="eyebrow">APT AUTHENTICATION</p><h2 id="devices-title">Device credentials</h2></div>
+            <div><p class="eyebrow">APT AUTHENTICATION</p><h2 id="devices-title" tabindex="-1">Device credentials</h2></div>
             <p class="device-intro">Create one credential per machine. Store it in a root-readable APT auth.conf file and revoke it here when that machine no longer needs access.</p>
           </div>
 
-          <div id="one-time-token" class="token-reveal" hidden role="region" aria-labelledby="token-title">
+          <div id="one-time-token" class="token-reveal" hidden role="region" aria-labelledby="token-title" tabindex="-1">
             <div class="token-label"><span class="status-led" aria-hidden="true"></span><span id="token-title">New credential — shown once</span></div>
             <p>Copy this directly into the machine’s <code>/etc/apt/auth.conf.d/</code> file. GetPatched stores only a hash and cannot show it again.</p>
             <div class="token-line"><code id="auth-line"></code><button id="copy-token" class="quiet-button" type="button">Copy line</button></div>

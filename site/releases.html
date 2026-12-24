@@ -10,6 +10,7 @@
     <script src="/theme-init.js"></script>
     <link rel="stylesheet" href="/frame.css">
     <link rel="stylesheet" href="/directory.css">
+    <noscript><style>#evidence, #verification-overview { display: none; }</style></noscript>
     <script type="module" src="/theme.js"></script>
     <script type="module" src="/legacy-links.js"></script>
     <script defer src="/release-inventory.js"></script>
@@ -55,6 +56,7 @@
         <p id="public-error" role="status" hidden>Public release data is unavailable. Check the release links for availability.</p>
         <p id="sponsor-error" role="status" hidden>Sponsor availability could not be confirmed. <a href="/account">Check sponsor access →</a></p>
         <p id="recipe-error" role="status" hidden>Some package or development records could not load. <a href="https://github.com/orgs/getpatched/repositories">Browse GitHub ↗</a></p>
+        <noscript><p>Enable JavaScript to search releases, or <a href="/directory">browse the package directory</a>.</p></noscript>
         <div id="evidence">
           <table aria-label="Patches and releases">
             <thead>
@@ -65,8 +67,8 @@
             </tbody>
           </table>
           <div class="empty-state" id="empty-state" hidden>
-            <p class="empty-title">No packages match that search.</p>
-            <p>Try a source package name or CVE identifier, or <a href="/requests#new">request a package</a>.</p>
+            <p class="empty-title">No matching packages.</p>
+            <p>Try another filter, source package name or CVE identifier, or <a href="/requests#new">request a package</a>.</p>
             <button type="button" id="clear-search">Reset filters</button>
           </div>
           <div class="error-state" id="error-state" hidden>

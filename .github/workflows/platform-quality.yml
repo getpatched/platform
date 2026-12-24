@@ -146,6 +146,7 @@ jobs:
       - name: Check sponsor account interface behavior
         run: |
           node --test verification/test_site_account_ui.mjs
+          node --test verification/test_site_pages.mjs
           node --test verification/test_site_account_oauth_unconfigured.mjs
       - name: Check release worker syntax and state adapter
         run: |

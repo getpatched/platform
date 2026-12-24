@@ -1926,13 +1926,20 @@ async function consumeOauthState(request, env, returnedState) {
   return saved ? loaded.record : null;
 }
 
+// The callback is a page navigation, so return people to a page they can act on.
+function signInProblem(request, env, reason) {
+  const origin = env.PUBLIC_ORIGIN || new URL(request.url).origin;
+  return new Response(null, { status: 302, headers: { location: `${origin}/account?signin=${reason}`, "cache-control": "no-store" } });
+}
+
 async function githubLoginCallback(request, env) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   const oauthState = code ? await consumeOauthState(request, env, state) : null;
-  if (!oauthState?.code_verifier) return json({ error: "invalid or expired sign-in state" }, 400);
-  if (!env.GITHUB_OAUTH_CLIENT_ID || !env.GITHUB_OAUTH_CLIENT_SECRET || !env.PUBLIC_ORIGIN) return json({ error: "GitHub sign-in is not configured" }, 503);
+  if (!code && url.searchParams.get("error") === "access_denied") return signInProblem(request, env, "cancelled");
+  if (!oauthState?.code_verifier) return signInProblem(request, env, "expired");
+  if (!env.GITHUB_OAUTH_CLIENT_ID || !env.GITHUB_OAUTH_CLIENT_SECRET || !env.PUBLIC_ORIGIN) return signInProblem(request, env, "unavailable");
   const tokenResponse = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
@@ -1944,10 +1951,10 @@ async function githubLoginCallback(request, env) {
       code_verifier: oauthState.code_verifier,
     }),
   });
-  if (!tokenResponse.ok) return json({ error: "GitHub sign-in token exchange failed" }, 502);
+  if (!tokenResponse.ok) return signInProblem(request, env, "failed");
   const tokenResult = await tokenResponse.json();
   const scopes = new Set(String(tokenResult.scope || "").split(/[ ,]+/).filter(Boolean));
-  if (tokenResult.error || !tokenResult.access_token || !scopes.has("read:user")) return json({ error: "GitHub sign-in did not grant user identity permission" }, 403);
+  if (tokenResult.error || !tokenResult.access_token || !scopes.has("read:user")) return signInProblem(request, env, "failed");
   const userResponse = await fetch("https://api.github.com/user", {
     headers: {
       accept: "application/vnd.github+json",
@@ -1958,10 +1965,10 @@ async function githubLoginCallback(request, env) {
   });
   if (!userResponse.ok) {
     console.error("GitHub identity lookup failed", userResponse.status, userResponse.headers.get("x-github-request-id"));
-    return json({ error: "GitHub identity lookup failed" }, 502);
+    return signInProblem(request, env, "failed");
   }
   const user = await userResponse.json();
-  if (!Number.isSafeInteger(user.id) || typeof user.login !== "string") return json({ error: "GitHub identity response is incomplete" }, 502);
+  if (!Number.isSafeInteger(user.id) || typeof user.login !== "string") return signInProblem(request, env, "failed");
   const session = randomToken();
   const sessionHash = await sha256Hex(new TextEncoder().encode(session));
   const now = new Date();
@@ -3991,7 +3998,10 @@ export default {
     if (request.method === "GET" && url.pathname === "/auth/github") return beginGithubLogin(request, env);
     if (request.method === "GET" && url.pathname === "/auth/github/callback") {
       try { return await githubLoginCallback(request, env); }
-      catch (error) { return json({ error: String(error.message || error) }, error.status || 502); }
+      catch (error) {
+        console.error("GitHub sign-in callback failed", error);
+        return signInProblem(request, env, "failed");
+      }
     }
     if (request.method === "POST" && url.pathname === "/api/logout") {
       try { return await logout(request, env); }

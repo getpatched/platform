@@ -7,6 +7,7 @@ const deviceList = document.querySelector("#device-list");
 const deviceCount = document.querySelector("#device-count");
 const deviceError = document.querySelector("#device-error");
 const tokenReveal = document.querySelector("#one-time-token");
+const devicesHeading = document.querySelector("#devices-title");
 const authLine = document.querySelector("#auth-line");
 const EARLY_BINARY_LICENSE_ID = "LicenseRef-GetPatched-Early-Binary-1.2";
 
@@ -38,7 +39,35 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "unknown" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" }).format(date);
 }
 
+const SIGN_IN_PROBLEMS = {
+  cancelled: "GitHub sign-in was cancelled. You can try again below.",
+  expired: "That sign-in attempt expired or was already used. Please sign in again.",
+  failed: "GitHub sign-in could not be completed. Please try again.",
+  unavailable: "GitHub sign-in is temporarily unavailable. Please try again later.",
+};
+
+function dismissToken() {
+  authLine.textContent = "";
+  tokenReveal.hidden = true;
+}
+
+function showSignedOut(text, kind) {
+  signedIn.hidden = true;
+  signedOut.hidden = false;
+  dismissToken();
+  deviceList.replaceChildren();
+  setMessage(text, kind);
+}
+
 function showError(error) {
+  if (error.status === 401) {
+    // A new credential is shown only once, so keep it until the person dismisses it.
+    if (tokenReveal.hidden) {
+      showSignedOut("Your session has ended. Sign in again to manage device credentials.", "error");
+      return;
+    }
+    error = new Error("Your session has ended. Store the new credential above, then reload the page to sign in again.");
+  }
   deviceError.hidden = false;
   deviceError.textContent = error.message || "Device credentials could not be loaded.";
 }
@@ -81,12 +110,17 @@ function renderDevices(devices) {
         revoke.disabled = true;
         try {
           await api(`/api/device-tokens/${device.id}/revoke`, { method: "POST" });
-          await loadDevices();
-          setMessage(`Credential for ${device.label} was revoked.`, "success");
         } catch (error) {
           revoke.disabled = false;
           showError(error);
+          return;
         }
+        // The credential is revoked now, even if the refreshed list cannot load.
+        device.revoked_at = new Date().toISOString();
+        renderDevices(devices);
+        setMessage(`Credential for ${device.label} was revoked.`, "success");
+        devicesHeading.focus();
+        await refreshDevices();
       });
       row.append(revoke);
     }
@@ -94,26 +128,36 @@ function renderDevices(devices) {
   }
 }
 
-async function loadDevices() {
+async function refreshDevices() {
   deviceError.hidden = true;
-  const result = await api("/api/device-tokens");
-  renderDevices(result.devices);
+  try {
+    const result = await api("/api/device-tokens");
+    renderDevices(result.devices);
+  } catch (error) {
+    if (deviceCount.textContent === "Loading…") deviceCount.textContent = "Unavailable";
+    showError(error.status === 401 ? error : new Error(tokenReveal.hidden
+      ? "The machine list could not be refreshed. Reload the page to try again."
+      : "The machine list could not be refreshed. Store the new credential above before you reload the page."));
+  }
 }
 
 function showTokenOnce(token) {
   authLine.textContent = `machine early.getpatched.dev login apt password ${token}`;
   tokenReveal.hidden = false;
+  tokenReveal.focus();
 }
 
 async function start() {
+  const address = new URL(window.location.href);
+  const problem = SIGN_IN_PROBLEMS[address.searchParams.get("signin")];
+  if (address.searchParams.has("signin")) window.history.replaceState(null, "", address.pathname);
   let user;
   try {
     user = await api("/api/me");
   } catch (error) {
     signedIn.hidden = true;
     if (error.status === 401) {
-      signedOut.hidden = false;
-      setMessage("You are signed out. Sign in with GitHub to check sponsor eligibility.");
+      showSignedOut(problem || "You are signed out. Sign in with GitHub to check sponsor eligibility.", problem ? "error" : "info");
     } else if (error.status === 503) {
       signedOut.hidden = true;
       setMessage("GitHub sign-in is not configured yet. The public catalogue and package sources remain available.", "error");
@@ -128,12 +172,11 @@ async function start() {
   signedIn.hidden = false;
   document.querySelector("#github-login").textContent = `@${user.github_login}`;
   eligiblePanel.hidden = false;
-  try {
-    await loadDevices();
-  } catch (error) {
-    showError(error);
-  }
+  showEligibility(user);
+  await refreshDevices();
+}
 
+function showEligibility(user) {
   if (user.sponsorship === "eligible") {
     notEligiblePanel.hidden = true;
     document.querySelector("#device-form").hidden = false;
@@ -171,8 +214,8 @@ document.querySelector("#device-form").addEventListener("submit", async (event) 
     const result = await api("/api/device-tokens", { method: "POST", body: JSON.stringify({ label, earlyBinaryLicenseId: EARLY_BINARY_LICENSE_ID }) });
     showTokenOnce(result.token);
     document.querySelector("#device-label").value = "";
-    await loadDevices();
     setMessage("Credential created. Copy and store it now; it will not be shown again.", "success");
+    await refreshDevices();
   } catch (error) {
     showError(error);
     if (error.status === 403 || error.status === 503) setMessage(error.message, "error");
@@ -189,8 +232,8 @@ document.querySelector("#copy-token").addEventListener("click", async () => {
 });
 
 document.querySelector("#dismiss-token").addEventListener("click", () => {
-  authLine.textContent = "";
-  tokenReveal.hidden = true;
+  dismissToken();
+  devicesHeading.focus();
 });
 
 document.querySelector("#sign-out").addEventListener("click", async (event) => {
