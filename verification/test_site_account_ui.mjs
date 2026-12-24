@@ -55,6 +55,14 @@ test("a created credential keeps its store-it-now message when the list cannot r
   assert.equal(focused, page.querySelector("#one-time-token"));
 });
 
+test("a session that ends after creation never hides the new credential", async () => {
+  const page = await bootAccountUi(accountServer({ listStatus: 401 }), listed, { act: create });
+  assert.equal(page.querySelector("#one-time-token").hidden, false);
+  assert.match(page.querySelector("#auth-line").textContent, /password secret$/);
+  assert.equal(page.querySelector("#signed-in").hidden, false);
+  assert.match(page.querySelector("#device-error").textContent, /Store the new credential above/);
+});
+
 test("an expired session returns to the sign-in panel", async () => {
   for (const act of [create, revoke]) {
     const page = await bootAccountUi(accountServer({ postStatus: 401 }), listed, { act });

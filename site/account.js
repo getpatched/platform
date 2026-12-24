@@ -61,8 +61,12 @@ function showSignedOut(text, kind) {
 
 function showError(error) {
   if (error.status === 401) {
-    showSignedOut("Your session has ended. Sign in again to manage device credentials.", "error");
-    return;
+    // A new credential is shown only once, so keep it until the person dismisses it.
+    if (tokenReveal.hidden) {
+      showSignedOut("Your session has ended. Sign in again to manage device credentials.", "error");
+      return;
+    }
+    error = new Error("Your session has ended. Store the new credential above, then reload the page to sign in again.");
   }
   deviceError.hidden = false;
   deviceError.textContent = error.message || "Device credentials could not be loaded.";
@@ -131,7 +135,9 @@ async function refreshDevices() {
     renderDevices(result.devices);
   } catch (error) {
     if (deviceCount.textContent === "Loading…") deviceCount.textContent = "Unavailable";
-    showError(error.status === 401 ? error : new Error("The machine list could not be refreshed. Reload the page to try again."));
+    showError(error.status === 401 ? error : new Error(tokenReveal.hidden
+      ? "The machine list could not be refreshed. Reload the page to try again."
+      : "The machine list could not be refreshed. Store the new credential above before you reload the page."));
   }
 }
 
