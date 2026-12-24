@@ -476,5 +476,40 @@ class ReleaseCandidateOutput(unittest.TestCase):
                 )
 
 
+    def test_timed_out_regression_removes_its_container_and_stays_a_timeout(self):
+        commands = []
+
+        def run(command, timeout=1200, **kwargs):
+            commands.append(command)
+            if command[:2] == ["docker", "run"]:
+                raise subprocess.TimeoutExpired(command, timeout)
+            raise subprocess.CalledProcessError(1, command)
+
+        with mock.patch.object(BUILD_PACKAGE, "run", side_effect=run), self.assertRaises(subprocess.TimeoutExpired):
+            BUILD_PACKAGE.rerun_installed_regression(
+                "image", "id", "verification", "linux/amd64", Path("/recipe"), Path("/policy"), Path("/output"), "before")
+        name = commands[0][commands[0].index("--name") + 1]
+        self.assertEqual(commands[1:], [["docker", "rm", "--force", name]])
+
+    def test_cleanup_continues_after_a_failure_and_keeps_the_original_error(self):
+        attempted = []
+
+        def run(command, **kwargs):
+            attempted.append(command)
+            if command == ["first"]:
+                raise subprocess.CalledProcessError(1, command)
+
+        with mock.patch.object(BUILD_PACKAGE, "run", side_effect=run):
+            with self.assertRaisesRegex(RuntimeError, "build failed"):
+                try:
+                    raise RuntimeError("build failed")
+                finally:
+                    BUILD_PACKAGE.clean_up(["first"], ["second"])
+            self.assertEqual(attempted, [["first"], ["second"]])
+            with self.assertRaises(subprocess.CalledProcessError):
+                BUILD_PACKAGE.clean_up(["first"], ["second"])
+        self.assertEqual(len(attempted), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

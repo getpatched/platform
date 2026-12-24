@@ -158,6 +158,26 @@ class IndependentEvidence(unittest.TestCase):
             confirm_scans(self.row, "f"*64, target, self.images, hashes, links, scans, advisories, inventories)
 
         confirm()
+        original = deepcopy(docs["before"]), dict(links["before"]), self.row
+        self.row = dict(self.row, source="python-msgpack", target="debian-bookworm-amd64", baseVersion="1.0.3-2")
+        for step in docs:
+            docs[step].update(targetId=self.row["target"],
+                              regressionVerifiedCandidate=[dict(source="python-msgpack", targetId=self.row["target"])])
+        for installed, accepted in (("1.0.3-2+b1", True), ("1.0.3-2", False)):
+            docs["before"]["scannedPackageVersions"]["sample-bin"] = installed
+            docs["before"]["findings"][1]["version"] = installed
+            for step in docs:
+                links[step]["reportSha256"] = hashlib.sha256(json.dumps(docs[step]).encode()).hexdigest()
+            if accepted:
+                confirm()
+            else:
+                with self.assertRaises(ValueError):
+                    confirm()
+        docs["before"], links["before"], self.row = original
+        docs["after"].update(targetId=self.row["target"],
+                             regressionVerifiedCandidate=[dict(source="sample", targetId=self.row["target"])])
+        links["after"]["reportSha256"] = hashlib.sha256(json.dumps(docs["after"]).encode()).hexdigest()
+        confirm()
         with self.assertRaises(ValueError):
             confirm(advisories=b"changed feed")
         with self.assertRaises(ValueError):

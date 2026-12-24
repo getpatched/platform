@@ -35,9 +35,8 @@ class EsmSourceAudit(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.source = self.root / "source"
         self.source.mkdir()
-        self.policy = {"packages": {"libxml2": {
-            "futureEsmVersion": "2.9.10+dfsg-5ubuntu0.20.04.10+esm6",
-        }}}
+        self.target = {"futureEsmVersion": "2.9.10+dfsg-5ubuntu0.20.04.10+esm6"}
+        self.policy = {"packages": {"libxml2": {"targets": {"ubuntu-focal-amd64": self.target}}}}
         self.files = {
             "libxml2_2.9.10+dfsg.orig.tar.xz": b"upstream source fixture",
             "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+esm6.debian.tar.xz": b"debian source fixture",
@@ -45,16 +44,29 @@ class EsmSourceAudit(unittest.TestCase):
         for name, content in self.files.items():
             (self.source / name).write_bytes(content)
         (self.source / "libxml2_2.9.10+dfsg-5ubuntu0.20.04.10+esm6.dsc").write_text(
-            make_dsc("libxml2", self.policy["packages"]["libxml2"]["futureEsmVersion"], self.files)
+            make_dsc("libxml2", self.target["futureEsmVersion"], self.files)
         )
 
     def test_hashes_every_source_member_and_records_version_drift(self):
-        self.policy["packages"]["libxml2"]["futureEsmVersion"] += "+getpatched0"
+        self.target["futureEsmVersion"] += "+getpatched0"
         report = AUDIT.inspect("libxml2", self.source, self.policy)
         self.assertFalse(report["matchesPolicyEsmVersion"])
         self.assertEqual(report["sourceVersion"], "2.9.10+dfsg-5ubuntu0.20.04.10+esm6")
         self.assertEqual({item["name"] for item in report["sourceFiles"]}, set(self.files))
         self.assertFalse(report["sourceContentsPublished"])
+
+    def test_signed_descriptor_matches_the_checked_in_policy(self):
+        descriptor = next(self.source.glob("*.dsc"))
+        policy = json.loads((ROOT / "packages.json").read_text())
+        for newline in ("\n", "\r\n"):
+            text = ("-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\n"
+                    + make_dsc("libxml2", self.target["futureEsmVersion"], self.files)
+                    + "\n-----BEGIN PGP SIGNATURE-----\n\nfixture\n-----END PGP SIGNATURE-----\n")
+            descriptor.write_bytes(text.replace("\n", newline).encode())
+            report = AUDIT.inspect("libxml2", self.source, policy)
+            self.assertEqual(report["sourceVersion"], self.target["futureEsmVersion"])
+            self.assertEqual(report["policyEsmVersion"],
+                             policy["packages"]["libxml2"]["targets"]["ubuntu-focal-amd64"]["futureEsmVersion"])
 
     def test_source_member_hash_mismatch_is_rejected(self):
         (self.source / next(iter(self.files))).write_bytes(b"tampered")

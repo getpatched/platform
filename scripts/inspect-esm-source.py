@@ -31,8 +31,11 @@ def inspect(package, source_dir, policy):
     descriptor_bytes = descriptor.stat().st_size
     if descriptor_bytes > MAX_SOURCE_BYTES:
         raise ValueError("Source descriptor exceeds the pilot size bound")
-    message = Parser().parsestr(descriptor.read_text(encoding="utf-8"))
-    source_name = (message.get("Source") or "").split()[0]
+    text = descriptor.read_text(encoding="utf-8").replace("\r\n", "\n")
+    if text.startswith("-----BEGIN PGP SIGNED MESSAGE-----"):
+        text = text.partition("\n\n")[2].partition("\n-----BEGIN PGP SIGNATURE-----")[0]
+    message = Parser().parsestr(text)
+    source_name = message.get("Source") or ""
     version = message.get("Version") or ""
     if source_name != package or not re.fullmatch(r"[A-Za-z0-9.+:~_-]+", version):
         raise ValueError("Debian source descriptor has an unexpected source identity")
@@ -74,7 +77,7 @@ def inspect(package, source_dir, policy):
     }
     if unexpected:
         raise ValueError("Download directory contains files outside the verified Debian source set")
-    expected_version = policy["packages"][package]["futureEsmVersion"]
+    expected_version = policy["packages"][package]["targets"]["ubuntu-focal-amd64"]["futureEsmVersion"]
     return {
         "schemaVersion": 1,
         "source": package,

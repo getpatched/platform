@@ -72,13 +72,13 @@ def fetch_inventory(endpoint, channel, suite="focal", architecture="amd64"):
     return inventory
 
 
-def snapshot_inventory_matches(releases, active_snapshot, suite="focal", architecture="amd64"):
+def snapshot_inventory_matches(releases, active_snapshot, channel, suite="focal", architecture="amd64"):
     """Trust a no-op only when the gateway confirms an eligible, intact active index."""
     if not isinstance(active_snapshot, dict) or active_snapshot.get("healthy") is not True:
         return False
     active_id = active_snapshot.get("id")
     if not isinstance(active_id, str) or not re.fullmatch(
-            rf"{re.escape(snapshot_id_prefix(suite, architecture))}[0-9]{{8}}T[0-9]{{6}}-r[0-9]{{1,20}}-(public|early)", active_id):
+            rf"{re.escape(snapshot_id_prefix(suite, architecture))}[0-9]{{8}}T[0-9]{{6}}-r[0-9]{{1,20}}-{re.escape(channel)}", active_id):
         return False
     current_ids = sorted(release.get("id") for release in releases if isinstance(release, dict))
     active_ids = active_snapshot.get("release_ids")
@@ -375,7 +375,7 @@ def assemble_channel(endpoint, channel, work_root, *, suite="focal", architectur
             raise RuntimeError(f"no currently eligible releases for {channel} channel, but an active snapshot still exists")
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": 0, "index_count": 0, "file_count": 0}
-    if not force_refresh and snapshot_inventory_matches(releases, inventory.get("active_snapshot"), suite, architecture):
+    if not force_refresh and snapshot_inventory_matches(releases, inventory.get("active_snapshot"), channel, suite, architecture):
         return {"channel": channel, "suite": suite, "architecture": architecture, "unchanged": True,
                 "snapshot_build": None, "release_count": len(releases), "index_count": 0, "file_count": 0}
     repository = work_root / f"{channel}-{suite}-{architecture}"

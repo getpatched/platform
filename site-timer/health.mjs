@@ -62,14 +62,22 @@ export async function report(github, failures, runId) {
   else await github("/issues", {title, body}, "POST");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const github = async (path, body, method = "GET") => {
-    const res = await fetch(repo + path, { method, redirect: "manual", signal: AbortSignal.timeout(15000),
-      headers: { Authorization: `Bearer ${process.env.GH_TOKEN}`, "Content-Type": "application/json" },
-      body: body && JSON.stringify(body) });
-    if (!res.ok) throw new Error(`Health API HTTP ${res.status}`);
-    return res.json();
+export function githubClient(token, request = fetch, wait = ms => new Promise(done => setTimeout(done, ms))) {
+  return async (path, body, method = "GET") => {
+    // Only reads repeat. A repeated write could open a second issue.
+    for (let attempt = 1; ; attempt++) {
+      const res = await request(repo + path, { method, redirect: "manual", signal: AbortSignal.timeout(15000),
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: body && JSON.stringify(body) });
+      if (res.ok) return res.json();
+      if (method !== "GET" || res.status < 500 || attempt === 3) throw new Error(`Health API HTTP ${res.status}`);
+      await wait(attempt * 2000);
+    }
   };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const github = githubClient(process.env.GH_TOKEN);
   const failures = await inspect(process.env, Date.now(), github);
   console.log(failures.length ? failures : "All timer checks passed");
   await report(github, failures, process.env.GITHUB_RUN_ID);

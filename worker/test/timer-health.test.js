@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, verify } from "node:crypto";
 import { installationToken } from "../../site-timer/auth.mjs";
-import { inspect, report } from "../../site-timer/health.mjs";
+import { githubClient, inspect, report } from "../../site-timer/health.mjs";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const env = { TIMER_KEY: privateKey.export({format:"der",type:"pkcs8"}).toString("base64"),
@@ -80,4 +80,18 @@ test("scheduled handler mints, requests a strict refresh, then reports contact",
   assert.equal(calls.length,4);
   assert.match(calls[2], /worker-deploy.yml\/dispatches$/);
   assert.match(calls[3], /site-health.yml\/dispatches$/);
+});
+
+test("GitHub reads survive a short outage, and writes are never repeated", async () => {
+  const run = async (statuses, ...call) => {
+    let requests = 0;
+    const github = githubClient("token", async () => Response.json({ ok: true }, { status: statuses[requests++] }), async () => {});
+    const result = await github(...call).then(() => "ok", error => error.message);
+    return [result, requests];
+  };
+  assert.deepEqual(await run([503, 200], "/issues"), ["ok", 2]);
+  assert.deepEqual(await run([503, 503, 503], "/issues"), ["Health API HTTP 503", 3]);
+  assert.deepEqual(await run([403], "/issues"), ["Health API HTTP 403", 1]);
+  assert.deepEqual(await run([503], "/issues", {}, "POST"), ["Health API HTTP 503", 1]);
+  assert.deepEqual(await run([503], "/issues/9", {}, "PATCH"), ["Health API HTTP 503", 1]);
 });
