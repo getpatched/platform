@@ -49,7 +49,7 @@ function svgResponse(patched, method, status = 200) {
     status,
     headers: {
       "content-type": "image/svg+xml; charset=utf-8",
-      "cache-control": patched ? PUBLIC_CACHE : "public, max-age=60",
+      "cache-control": PUBLIC_CACHE,
       "x-content-type-options": "nosniff",
     },
   });

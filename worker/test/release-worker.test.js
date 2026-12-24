@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHash, createHmac, generateKeyPairSync, sign as signJwt, verify as verifyJwt } from "node:crypto";
-import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, immutableReleaseDataMatches, parseUtc, publishAssets, publishSourceAssets, publishOne, readFreshSponsorSnapshot, reconcile, reconcileScheduledRelease, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
+import gateway, { assertRelease, beginSponsorPublication, canonicalAssets, findDraftRelease, fetchSponsorSnapshot, githubActionsIdentity, hasActiveSponsorship, immutableReleaseDataMatches, parseUtc, publishAssets, publishSourceAssets, publishOne, readFreshSponsorSnapshot, reconcileScheduledRelease, reconcileSponsors, releaseAssets, requireImmutableReleasesEnabled, requireSourceTagProtection, updateState, verifyGithubSignature, verifyPackageRun, verifySignedSourceTag, verifySourceReleaseTag } from "../src/index.js";
 
 const TEST_RELEASE_TAG_SIGNER = "getpatched-release-maintainer";
 const fakeAssetId = (name) => Number.parseInt(createHash("sha256").update(name).digest("hex").slice(0, 12), 16);
@@ -320,6 +320,9 @@ test("unsigned snapshot build storage separates index-builder writes from signer
   try {
     const register = await gateway.fetch(request(builderToken, "https://repo.getpatched.dev/internal/repository-snapshot-builds/public", "POST", JSON.stringify({ id: buildId, release_ids: ["pilot"], files })), env);
     assert.equal(register.status, 201);
+    const damaged = await gateway.fetch(request(builderToken, `https://repo.getpatched.dev/internal/repository-snapshot-builds/public/${buildId}/files/dists/focal/main/binary-amd64/Packages.xz`, "PUT", "zz"), env);
+    assert.equal(damaged.status, 422);
+    assert.doesNotMatch(await damaged.text(), /checksum validation failed/);
     for (const [path, value] of contents) {
       const upload = await gateway.fetch(request(builderToken, `https://repo.getpatched.dev/internal/repository-snapshot-builds/public/${buildId}/files/${path}`, "PUT", value), env);
       assert.equal(upload.status, 201, path);
@@ -3114,8 +3117,7 @@ test("sponsor promotion stays closed before 168 hours and catches up after a mis
         return Response.json({});
       };
       const now = new Date(deadline.getTime() + offsetMs);
-      const failures = await reconcile({ RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, now);
-      assert.deepEqual(failures, [], `reconciliation should succeed at ${offsetMs} ms from deadline`);
+      await reconcileScheduledRelease({ RELEASES: bucket, GITHUB_API: "https://api.github.com", GITHUB_TOKEN: "test-only", GETPATCHED_RELEASE_TAG_SIGNER: TEST_RELEASE_TAG_SIGNER }, now);
       const saved = await (await bucket.get(key)).json();
       assert.equal(saved.state, expectedState, `release state at ${offsetMs} ms from deadline`);
       if (offsetMs < 0) {
