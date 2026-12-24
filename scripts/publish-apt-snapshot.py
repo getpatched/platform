@@ -178,7 +178,9 @@ def verify_release(repository, expected_fingerprint, suite="focal"):
             signer_fingerprints = [signature.upper() for signature in valid_signatures]
             primary_signers = re.findall(r"\[GNUPG:\] VALIDSIG [A-F0-9]{40,64} (?:[^\n]* )?([A-F0-9]{40,64})$", status, re.MULTILINE)
             trusted_signatures = [fingerprint.upper() for fingerprint in primary_signers if fingerprint.upper() == expected_fingerprint]
-            if len(valid_signatures) != 1 or len(trusted_signatures) != 1:
+            # GnuPG also reports VALIDSIG for expired and revoked keys. Only GOODSIG excludes them.
+            if (len(valid_signatures) != 1 or len(trusted_signatures) != 1
+                    or not re.search(r"^\[GNUPG:\] GOODSIG ", status, re.MULTILINE)):
                 raise ValueError("APT Release signature is not valid under the published archive key")
 
 

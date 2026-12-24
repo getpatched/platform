@@ -35,6 +35,13 @@ def run(command):
         raise RuntimeError(f"{command[0]} failed with status {exc.returncode}{detail}") from exc
 
 
+def verify_signature(options, *files):
+    """Accept only a good signature. gpgv also succeeds for an expired or revoked key."""
+    status = run(["gpgv", *options, "--status-fd", "1", *map(str, files)]).stdout
+    if not any(line.startswith("[GNUPG:] GOODSIG ") for line in status.splitlines()):
+        raise ValueError(f"{files[0].name} has no good signature from a current archive key")
+
+
 def fetch(url, destination, *, response_headers=None):
     status_options = ["--fail", "--retry", "5", "--retry-delay", "2"] if response_headers is None else [
         "--disable", "--dump-header", str(response_headers), "--write-out", "%{http_code}",
@@ -205,9 +212,9 @@ def verify_release_metadata(suite, keyring, directory):
         fetch(f"{base}/Release{query}", release)
         fetch(f"{base}/Release.gpg{query}", signature)
         cleartext.unlink(missing_ok=True)
-        run(["gpgv", "--output", str(cleartext), "--keyring", str(keyring), str(inrelease)])
+        verify_signature(["--output", str(cleartext), "--keyring", str(keyring)], inrelease)
         try:
-            run(["gpgv", "--keyring", str(keyring), str(signature), str(release)])
+            verify_signature(["--keyring", str(keyring)], signature, release)
             if cleartext.read_bytes() != release.read_bytes():
                 raise ValueError("Release and InRelease authenticate different metadata")
         except (RuntimeError, ValueError):

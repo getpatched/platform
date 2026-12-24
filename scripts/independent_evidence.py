@@ -130,7 +130,7 @@ def confirm_scans(row, policy_hash, target, images, hashes, links, scans, feed, 
                 and digest(feed) == scan["advisoryFeedSha256"] == links["verificationFeedSha256"] == links["feedSha256"]
                 and digest(statuses[step]) == scan["statusFileSha256"] == link["statusSha256"],
                 "Scanner inputs differ from the archived feed or package inventory")
-        version = row["baseVersion"] if step == "before" else row["version"]
+        version = installed_baseline(row) if step == "before" else row["version"]
         if (row["source"], row["target"]) == ("curl", "debian-trixie-amd64"):
             check_curl_inventory(statuses[step], target, version)
         versions = scan.get("scannedPackageVersions")

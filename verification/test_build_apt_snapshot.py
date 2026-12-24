@@ -73,9 +73,10 @@ class SnapshotAssemblyContract(unittest.TestCase):
         releases = [release_record()]
         focal = {"id": "focal-20261025T120000-r123-public", "release_ids": [releases[0]["id"]], "healthy": True}
         bookworm = {"id": "bookworm-amd64-20261025T120000-r123-public", "release_ids": [releases[0]["id"]], "healthy": True}
-        self.assertTrue(BUILD.snapshot_inventory_matches(releases, focal))
-        self.assertTrue(BUILD.snapshot_inventory_matches(releases, bookworm, "bookworm", "amd64"))
-        self.assertFalse(BUILD.snapshot_inventory_matches(releases, focal, "bookworm", "amd64"))
+        self.assertTrue(BUILD.snapshot_inventory_matches(releases, focal, "public"))
+        self.assertTrue(BUILD.snapshot_inventory_matches(releases, bookworm, "public", "bookworm", "amd64"))
+        self.assertFalse(BUILD.snapshot_inventory_matches(releases, focal, "public", "bookworm", "amd64"))
+        self.assertFalse(BUILD.snapshot_inventory_matches(releases, focal, "early"))
 
     def test_index_manifest_reads_only_requested_suite(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -148,11 +149,11 @@ class SnapshotAssemblyContract(unittest.TestCase):
     def test_snapshot_noop_requires_a_healthy_active_snapshot_with_the_exact_release_set(self):
         releases = [release_record()]
         active = {"id": "focal-20261025T120000-r123-public", "release_ids": [releases[0]["id"]], "healthy": True}
-        self.assertTrue(BUILD.snapshot_inventory_matches(releases, active))
-        self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "healthy": False}))
-        self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "release_ids": ["another-release"]}))
-        self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "id": "untrusted"}))
-        self.assertFalse(BUILD.snapshot_inventory_matches(releases, None))
+        self.assertTrue(BUILD.snapshot_inventory_matches(releases, active, "public"))
+        self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "healthy": False}, "public"))
+        self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "release_ids": ["another-release"]}, "public"))
+        self.assertFalse(BUILD.snapshot_inventory_matches(releases, {**active, "id": "untrusted"}, "public"))
+        self.assertFalse(BUILD.snapshot_inventory_matches(releases, None, "public"))
 
     def test_inventory_status_distinguishes_index_lag_from_unavailable_metadata(self):
         releases = [release_record()]

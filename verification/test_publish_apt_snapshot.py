@@ -389,6 +389,15 @@ class AptSnapshotPublisher(unittest.TestCase):
                 status += f"\n[GNUPG:] VALIDSIG {other_fingerprint} 2026-10-25 1792957274 0 4 0 1 8 01 {other_fingerprint}\n"
                 return subprocess.CompletedProcess(command, result.returncode, stdout=result.stdout, stderr=status.encode())
             return original_run(command, **kwargs)
+        for state in ("EXPKEYSIG", "EXPSIG", "REVKEYSIG"):
+            def not_current(command, state=state, **kwargs):
+                result = original_run(command, **kwargs)
+                if "--decrypt" in command or "--verify" in command:
+                    result.stderr = result.stderr.replace(b"] GOODSIG ", f"] {state} ".encode())
+                return result
+            with self.subTest(state=state), patch.object(PUBLISH.subprocess, "run", side_effect=not_current):
+                with self.assertRaisesRegex(ValueError, "signature is not valid under the published archive key"):
+                    PUBLISH.verify_release(self.repository, fingerprint)
         with patch.object(PUBLISH.subprocess, "run", side_effect=substituted_signer):
             with self.assertRaisesRegex(ValueError, "signature is not valid under the published archive key"):
                 PUBLISH.verify_release(self.repository, fingerprint)

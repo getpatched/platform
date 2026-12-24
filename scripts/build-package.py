@@ -33,6 +33,20 @@ def sha256(path):
     return result.hexdigest()
 
 
+def clean_up(*commands):
+    """Run every command. Raise a cleanup failure only when it hides no earlier error."""
+    earlier = sys.exc_info()[1]
+    failure = None
+    for command in commands:
+        try:
+            run(command, timeout=60)
+        except (OSError, subprocess.SubprocessError) as error:
+            print("Cleanup failed: " + " ".join(command), file=sys.stderr)
+            failure = failure or error
+    if failure and earlier is None:
+        raise failure
+
+
 def separate_verified_packages(packages, binary_packages, regression_packages):
     binary_names = set(binary_packages)
     regression_names = set(regression_packages)
@@ -173,8 +187,9 @@ def rerun_installed_regression(image, image_id, verification_id, container_platf
     """Run the checked-in regression runner in the exact baseline or patched scan image."""
     report_phase = "baseline" if phase == "before" else "patched"
     report_path = output / (report_phase + "-regression.json")
-    run([
-        "docker", "run", "--rm", "--platform", container_platform, "--network", "none",
+    container = "getpatched-regression-" + uuid.uuid4().hex
+    command = [
+        "docker", "run", "--rm", "--name", container, "--platform", container_platform, "--network", "none",
         "--mount", "type=bind,source=" + str(recipe) + ",target=/recipe,readonly",
         "--mount", "type=bind,source=" + str(ROOT / "verification") + ",target=/verification,readonly",
         "--mount", "type=bind,source=" + str(policy_path) + ",target=/package-policy.json,readonly",
@@ -183,7 +198,13 @@ def rerun_installed_regression(image, image_id, verification_id, container_platf
         "--policy", "/package-policy.json", "--phase", report_phase,
         "--image-id", image_id, "--verification-id", verification_id,
         "--output", "/output/" + report_path.name,
-    ], timeout=180)
+    ]
+    try:
+        run(command, timeout=180)
+    except subprocess.TimeoutExpired:
+        # Stopping the client leaves the container running and its image in use.
+        clean_up(["docker", "rm", "--force", container])
+        raise
 
 
 def load_test_policy(root):
@@ -615,16 +636,9 @@ def main():
             persist_release_candidates(selected, binary_manifest, output, package, policy["version"], commit, policy["targetId"], profile)
             print(package + ": target " + policy["targetId"] + " build, installed regressions, advisory comparison, consumer checks, and signed APT binary/source install passed; repository publication enabled=" + str(profile["repository"]["enabled"]).lower())
         finally:
-            try:
-                if started:
-                    remaining = run(["docker", "container", "ls", "--all", "--filter", "name=^/" + container + "$", "--format", "{{.ID}}"], timeout=60, capture_output=True, text=True)
-                    if remaining.stdout.strip():
-                        run(["docker", "container", "rm", "--force", container], timeout=60)
-            finally:
-                for image in scan_images:
-                    run(["docker", "image", "rm", image], timeout=60)
-                if built:
-                    run(["docker", "image", "rm", name], timeout=60)
+            # The container is missing only after an earlier error, which stays the reported one.
+            clean_up(*([["docker", "container", "rm", "--force", container]] if started else []),
+                     *(["docker", "image", "rm", image] for image in [*scan_images, *([name] if built else [])]))
 
 if __name__ == "__main__":
     main()

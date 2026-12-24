@@ -33,6 +33,8 @@ class LivePublicAptMetadata(unittest.TestCase):
             path.write_bytes({"InRelease": candidate if "?verification=" in url else other, "Release": candidate,
                               "Release.gpg": b"detached-signature"}[path.name])
 
+        good = subprocess.CompletedProcess([], 0, "[GNUPG:] GOODSIG 0123456789ABCDEF GetPatched\n", "")
+
         def fake_gpgv(command):
             if command[1] == "--output":
                 self.assertEqual(Path(command[-1]).name, "InRelease")
@@ -40,6 +42,7 @@ class LivePublicAptMetadata(unittest.TestCase):
             else:
                 self.assertEqual([Path(value).name for value in command[-2:]], ["Release.gpg", "Release"])
                 detached_attempts.append(command)
+            return good
 
         with (
             tempfile.TemporaryDirectory() as temporary,
@@ -64,11 +67,37 @@ class LivePublicAptMetadata(unittest.TestCase):
                 if command[1] != "--output":
                     raise RuntimeError("detached signature did not verify")
                 Path(command[2]).write_bytes(candidate)
+                return good
 
             with patch.object(LIVE_APT, "run", side_effect=reject_detached) as verify:
                 with self.assertRaisesRegex(RuntimeError, "detached signature did not verify"):
                     LIVE_APT.verify_release_metadata("focal", keyring, directory)
                 self.assertEqual(verify.call_count, 6)
+
+    def test_release_metadata_signed_by_an_expired_key_is_rejected(self):
+        # GnuPG needs a short socket path.
+        with tempfile.TemporaryDirectory(dir="/tmp") as temporary:
+            root = Path(temporary)
+            work = root / "work"
+            work.mkdir()
+
+            def gpg(*arguments):
+                return subprocess.run(
+                    ["gpg", "--homedir", str(root), "--faked-system-time", "20250101T000000", "--batch",
+                     "--pinentry-mode", "loopback", "--passphrase", "", *arguments], check=True, capture_output=True).stdout
+
+            try:
+                gpg("--quick-generate-key", "Test <test@example.invalid>", "ed25519", "sign", "2d")
+                (root / "Release").write_text("Codename: focal\n")
+                gpg("--clearsign", "--output", str(root / "InRelease"), str(root / "Release"))
+                gpg("--detach-sign", "--output", str(root / "Release.gpg"), str(root / "Release"))
+                (root / "ring.gpg").write_bytes(gpg("--export"))
+                copy = lambda url, path: path.write_bytes((root / path.name).read_bytes())
+                with patch.object(LIVE_APT, "fetch", side_effect=copy):
+                    with self.assertRaisesRegex(ValueError, "no good signature from a current archive key"):
+                        LIVE_APT.verify_release_metadata("focal", root / "ring.gpg", work)
+            finally:
+                subprocess.run(["gpgconf", "--homedir", str(root), "--kill", "gpg-agent"], capture_output=True, check=False)
 
     def test_signed_indexes_use_only_signed_content_addresses(self):
         index_contents = {
