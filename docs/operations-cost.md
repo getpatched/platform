@@ -1,6 +1,6 @@
 # GetPatched hosting cost model
 
-Checked 28 October 2026 against the official provider documentation linked below. This is a usage scenario, not an account-specific quote or billing approval. The Cloudflare Worker and website are deployed; the R2 bucket is empty, and production package routes have no published metadata, so actual release traffic, request counts and invoices are not yet available. The estimate assumes the three GetPatched repositories remain public and excludes any pre-existing account charges.
+Checked 28 October 2026 against the official provider documentation linked below. This is a usage scenario, not an account-specific quote or billing approval. The estimate predates the first public releases in December 2026 and does not use measured traffic, request counts or invoices. It assumes the GetPatched package repositories remain public and excludes any pre-existing account charges.
 
 ## Current price and limit baseline
 
@@ -20,7 +20,7 @@ At this pilot scale, the expected R2 bill is $0/month if actual storage and oper
 
 ## Worker plan decision
 
-One 15-minute reconciler schedule invokes Cron 96 times/day, within the Free plan's daily request allowance. Its actual CPU time is unknown; the Free plan's 10 ms Cron CPU cap may be too small for sponsor reconciliation. The Worker must be deployed and measured before deciding whether Free is adequate. Workers Paid would start at $5/month, but that is not authorised spending. Do not enable a paid plan without explicit approval. If the Free CPU limit is insufficient, prepare the measured workload and cost before requesting that approval.
+The Worker runs a sponsor reconciler every 15 minutes and a release reconciler every minute. Together they invoke Cron 1,536 times/day, within the Free plan's daily request allowance. Its actual CPU time is unknown; the Free plan's 10 ms Cron CPU cap may be too small for sponsor reconciliation. The Worker must be deployed and measured before deciding whether Free is adequate. Workers Paid would start at $5/month, but that is not authorised spending. Do not enable a paid plan without explicit approval. If the Free CPU limit is insufficient, prepare the measured workload and cost before requesting that approval.
 
 The example R2 bills below show standard-tier charges above the free allowances; they are not forecasts:
 

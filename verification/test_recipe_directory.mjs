@@ -175,7 +175,7 @@ test("reviewed builds, security outcomes and release evidence stay distinct", as
   assert.doesNotMatch(ui.html(), /Security verified|Released|Published|\/releases/);
   ui.search("tiff");
   assert.equal(ui.html().match(/Awaiting publication<small>Security verified/g)?.length, 3);
-  assert.match(ui.html(), /Public release policy.*No production release/s);
+  assert.match(ui.html(), /Public release policy.*Published in the public signed APT repository/s);
   assert.doesNotMatch(ui.html(), /Released|\/releases\/tag\/|\/releases\/download\//);
   const catalogue = JSON.parse(asset("catalogue.json"));
   const focal = catalogue.packages.find(p => p.source === "brotli").targets["ubuntu-focal-amd64"];

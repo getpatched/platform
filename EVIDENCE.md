@@ -1932,7 +1932,7 @@ The following bullets preserve the initial wiring state before a package reposit
 - This remains candidate/source-index preflight and source-recipe publication only; no new `.deb` builds, package-aware scans, clean-client installs, APT binaries, or production metadata were published. The current platform has no Debian public repository route. Public recipe repos `getpatched/packaging-libpng1.6` (`81349451df66924f4f3c5bccb16f2f80062c6bf5`) and `getpatched/packaging-tiff` (`f0a443a00d8d062ffd4c48cfe427328963a7a971`) were created and their manifests verified readable. Trivy 0.70 secret scans on both local trees reported zero findings; local recipe validation passed for libpng Focal and TIFF Focal/Bookworm/Trixie. A local Poppler recipe now exists, but its public repository is not created. The connected GitHub integration confirms admin/push access on `getpatched/platform`; `packaging-libgit2` and `packaging-poppler` still return API 404. Local `gh auth status` reports an invalid token, but `gh repo view getpatched/platform` succeeded after an escalated network retry. Browser creation is currently unavailable because Work settings disable local browser use and the Mac is locked.
 - **Next:** implement package recipes and target regressions, starting with libpng Focal and TIFF Bookworm/Trixie. The required independent review and CI apply to all resulting code/config changes before merge or deployment.
 
-This index points to evidence for the pilot described in [`BUILD_SPEC.md`](../BUILD_SPEC.md). Evidence is scoped to the check it records: candidate builds and local tests do not establish package publication, sponsor access, or a live seven-day promotion. Ubuntu Pro/ESM is outside the pilot and is not a release gate.
+This index points to evidence for the pilot described in `BUILD_SPEC.md`, a workspace file that is not in this repository. Evidence is scoped to the check it records: candidate builds and local tests do not establish package publication, sponsor access, or a live seven-day promotion. Ubuntu Pro/ESM is outside the pilot and is not a release gate.
 
 ## Public-Focal scope update — 29 October 2026
 
@@ -2134,3 +2134,12 @@ See [`evidence/poppler-cve-2026-107705-research-20261102/README.md`](evidence/po
 ## Read-only snapshot schedule check — 11 December 2026
 
 - GitHub registered workflow `450157783` as active. Its 17:50 UTC manual run read the production workflow's schedule-filtered history and reached the expected stale-history error. The latest publisher schedule run in that query remained `48709351451` at 03:55:10 UTC. Workflow event tests exercised fresh, stale, future, mismatched and absent responses, and independent review confirmed the workflow only has Actions read permissions. The manual check confirms the API and alert behavior. Observe the diagnostic's own scheduled event before drawing any conclusion about its hourly cron. [Workflow PR](https://github.com/getpatched/platform/pull/219) · [Manual diagnostic](https://github.com/getpatched/platform/actions/runs/48840745148)
+
+## Retained evidence gaps — 24 December 2026
+
+An audit compared checksum lists with the files in this repository. Earlier entries are unchanged.
+
+- Six libgit2 `SHA256SUMS.txt` lists name files that are not retained here. The hosted source folders for runs 41144391227, 41162605227 and 41165518728 lack the original and Debian source archives. The hosted verification folders for runs 41142564467, 41144391227 and 41162605227 lack the `.buildinfo` file.
+- The two Poppler evidence folders named for runs 41518910177 and 41531130479 are not in this repository.
+
+These files cannot be rechecked from this repository. This does not change any verification or release result.

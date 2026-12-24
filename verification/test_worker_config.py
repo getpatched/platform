@@ -120,7 +120,7 @@ class WorkerRouteConfig(unittest.TestCase):
         _, check = workflow.split("  verify-public-apt:\n", 1)
         self.assertIn("needs: deploy", check)
         self.assertIn("uses: ./.github/workflows/verify-public-apt.yml", check)
-        self.assertIn("live_ubuntu_sources: true", check)
+        self.assertIn("live_vendor_sources: true", check)
         catalogue = json.loads((ROOT / "site/catalogue.json").read_text())
         published = {
             (package["source"], target_id)
@@ -130,10 +130,32 @@ class WorkerRouteConfig(unittest.TestCase):
         }
         configured = re.findall(r"- source: ([^\s]+)\n\s+target_id: ([^\s]+)", check)
         self.assertCountEqual(configured, published)
+        # The verifier rejects a sponsor-first package unless it checks the finished promotion.
+        policy = json.loads((ROOT / "packages.json").read_text())["packages"]
+        promoted = re.findall(r"- source: ([^\s]+)\n\s+target_id: ([^\s]+)\n\s+promotion: true", check)
+        self.assertCountEqual(promoted, [
+            (source, target) for source, target in published
+            if policy[source]["targets"][target]["releaseAccess"]["policy"] == "sponsor-first"])
+        self.assertIn("verify_promotion: ${{ matrix.promotion == true }}", check)
+        guide = (ROOT / "docs/public-apt.md").read_text()
+        profiles = json.loads((ROOT / "packages.json").read_text())["targets"]
+        documented = re.findall(r"^\| [^|]*?(\w+) \| `([^`]+)` \| `([^`]+)` \| `([^`]+)` \|$", guide, re.M)
+        self.assertCountEqual(
+            [(source, suite.lower(), version) for suite, source, _, version in documented],
+            [(source, profiles[target]["codename"], policy[source]["targets"][target]["packageVersion"])
+             for source, target in published])
+        for suite, source, binary, _ in documented:
+            target, = (t for s, t in published if s == source and profiles[t]["codename"] == suite.lower())
+            self.assertIn(binary, policy[source]["targets"][target]["binaryPackages"])
+            self.assertIn(f"{target.split('-')[0]}:{suite.lower()}:amd64", guide)
         verifier = (ROOT / ".github/workflows/verify-public-apt.yml").read_text()
         self.assertIn("  workflow_call:\n", verifier)
         self.assertIn("artifact_prefix: live-public-apt-${{ matrix.source }}-${{ matrix.target_id }}", check)
         self.assertIn("inputs.artifact_prefix || format('live-public-apt-{0}', inputs.source)", verifier)
+
+    def test_pull_requests_replay_every_changed_pin_since_their_base(self):
+        workflow = (ROOT / ".github/workflows/platform-quality.yml").read_text()
+        self.assertIn("BEFORE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}", workflow)
 
     def test_r2_self_test_is_manual_main_only_and_does_not_enable_publication(self):
         workflow = (ROOT / ".github" / "workflows" / "r2-storage-self-test.yml").read_text()

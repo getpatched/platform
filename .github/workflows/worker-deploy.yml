@@ -197,9 +197,23 @@ jobs:
             target_id: ubuntu-jammy-amd64
           - source: poppler
             target_id: ubuntu-focal-amd64
+          - source: poppler
+            target_id: debian-bookworm-amd64
+          - source: poppler
+            target_id: debian-trixie-amd64
+          - source: tiff
+            target_id: ubuntu-focal-amd64
+          - source: tiff
+            target_id: debian-bookworm-amd64
+          - source: tiff
+            target_id: debian-trixie-amd64
+          - source: libxml2
+            target_id: ubuntu-focal-amd64
+            promotion: true
     uses: ./.github/workflows/verify-public-apt.yml
     with:
       source: ${{ matrix.source }}
       target_id: ${{ matrix.target_id }}
-      live_ubuntu_sources: true
+      verify_promotion: ${{ matrix.promotion == true }}
+      live_vendor_sources: true
       artifact_prefix: live-public-apt-${{ matrix.source }}-${{ matrix.target_id }}
