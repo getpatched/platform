@@ -388,10 +388,14 @@ class PublicCatalogueContract(unittest.TestCase):
                     ("libgit2", "ubuntu-focal-amd64"),
                     ("libgit2", "ubuntu-jammy-amd64"),
                     ("poppler", "ubuntu-focal-amd64"),
+                    ("poppler", "debian-bookworm-amd64"),
+                    ("poppler", "debian-trixie-amd64"),
+                    ("tiff", "ubuntu-focal-amd64"),
+                    ("tiff", "debian-bookworm-amd64"),
+                    ("tiff", "debian-trixie-amd64"),
+                    ("libxml2", "ubuntu-focal-amd64"),
                 }:
                     self.assertEqual(entry["releaseStatus"], "Published in the public signed APT repository")
-                elif (source, target_id) == ("libxml2", "ubuntu-focal-amd64"):
-                    self.assertIn("Public eligibility begins 14 December at 07:11:05.031 UTC", entry["releaseStatus"])
                 elif policy["candidateStatus"] == "development-verified-sponsor-flow-pending":
                     self.assertEqual(entry["releaseStatus"], "No production release; sponsor flow verification pending")
                 else:

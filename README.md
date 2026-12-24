@@ -4,7 +4,7 @@
 
 Public source and reproducible packaging, with a signed APT archive for selected maintained packages.
 
-The public signed APT repository serves libarchive, libgit2, and Poppler on Ubuntu Focal amd64 and libgit2 on Ubuntu Jammy amd64. Focal libxml2 uses a seven-day sponsor window. Public binaries are hosted on immutable GitHub Releases. Private staging uses Cloudflare R2. [Install public packages and retrieve source](docs/public-apt.md) · [Live APT verification](EVIDENCE.md#sponsor-release-queue--11-december-2026)
+The public signed APT repository serves libarchive, libgit2, libxml2, Poppler and TIFF on Ubuntu Focal, libgit2 on Ubuntu Jammy, and Poppler and TIFF on Debian Bookworm and Trixie, all for amd64. Focal libxml2 became public after its seven-day sponsor window. Public binaries are hosted on immutable GitHub Releases. Private staging uses Cloudflare R2. [Install public packages and retrieve source](docs/public-apt.md) · [Live APT verification](EVIDENCE.md#sponsor-release-queue--11-december-2026)
 
 This is an implementation in progress. No package is claimed fixed or supported until its release evidence is published.
 

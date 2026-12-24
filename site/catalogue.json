@@ -95,7 +95,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-libxml2/blob/getpatched/focal/patches/CVE-2025-49794-49796.patch",
           "testsUrl": "https://github.com/getpatched/packaging-libxml2/tree/getpatched/focal/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-libxml2/releases",
-          "releaseStatus": "Sponsor window started 7 December 2026. Public eligibility begins 14 December at 07:11:05.031 UTC.",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         }
       }
@@ -281,7 +281,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-poppler/blob/getpatched/debian-bookworm/patches/CVE-2026-107705-debian.patch",
           "testsUrl": "https://github.com/getpatched/packaging-poppler/tree/getpatched/debian-bookworm/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-poppler/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         },
         "debian-trixie-amd64": {
@@ -330,7 +330,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-poppler/blob/getpatched/debian-trixie/patches/CVE-2026-107705-debian.patch",
           "testsUrl": "https://github.com/getpatched/packaging-poppler/tree/getpatched/debian-trixie/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-poppler/releases",
-          "releaseStatus": "No production release",
+          "releaseStatus": "Published in the public signed APT repository",
           "publicLicenseScope": "getpatched-authored-contributions-only"
         }
       }
@@ -758,7 +758,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-tiff/blob/274ab555ed19a9afe95bc93c30067a1b1e02c0f1/patches/CVE-2025-61144-focal.patch",
           "testsUrl": "https://github.com/getpatched/packaging-tiff/tree/getpatched/focal/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-tiff/releases",
-          "releaseStatus": "No production release"
+          "releaseStatus": "Published in the public signed APT repository"
         },
         "debian-bookworm-amd64": {
           "baseVersion": "4.5.0-6+deb12u5",
@@ -810,7 +810,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-tiff/blob/ea3b6a4d6cd41f670d9326a528bfecfccf567237/patches/CVE-2025-61144-debian.patch",
           "testsUrl": "https://github.com/getpatched/packaging-tiff/tree/getpatched/debian-bookworm/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-tiff/releases",
-          "releaseStatus": "No production release"
+          "releaseStatus": "Published in the public signed APT repository"
         },
         "debian-trixie-amd64": {
           "baseVersion": "4.7.0-3+deb13u3",
@@ -885,7 +885,7 @@
           "patchUrl": "https://github.com/getpatched/packaging-tiff/blob/40971b7eb8064d613aa3ab5ebf9658969253824f/patches/CVE-2025-61144-debian.patch",
           "testsUrl": "https://github.com/getpatched/packaging-tiff/tree/getpatched/debian-trixie/tests",
           "releasesUrl": "https://github.com/getpatched/packaging-tiff/releases",
-          "releaseStatus": "No production release"
+          "releaseStatus": "Published in the public signed APT repository"
         }
       }
     }
