@@ -5,7 +5,7 @@
 .new-request { border-left: 3px solid var(--orange); padding: 6px 0 6px 26px; }
 .new-request:target { outline: 2px solid var(--orange); outline-offset: 10px; }
 .new-request h2 { font-size: 21px; margin: 0 0 12px; }
-.new-request a:not(.request-button):hover, .queue-caption a:hover, .queue-row a:hover { color: var(--orange); }
+.new-request a:not(.request-button):hover, .queue-caption a:hover, .queue-row a:hover { color: var(--link-hover); }
 .new-request nav { display: grid; }
 .new-request nav a { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); font-weight: 600; text-decoration: none; }
 .new-request nav a span { color: var(--orange); }
@@ -41,6 +41,6 @@
   .queue-row div { grid-column: 1/-1; }
 }
 .community h1, .community h2 { font-weight: 700; letter-spacing: -.035em; }
-.community .eyebrow { gap: 10px; }
+.community .eyebrow { display: flex; align-items: center; gap: 10px; }
 .queue-row small { font-weight: 400; letter-spacing: normal; }
 .queue-tools input::placeholder { color: var(--filter-copy); opacity: 1; }

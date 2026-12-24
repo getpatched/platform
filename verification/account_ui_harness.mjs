@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
-import { resolve } from "node:path";
+import { readFile } from "node:fs/promises";
 
 class Element {
   constructor() {
@@ -14,6 +13,8 @@ class Element {
 
   addEventListener(type, listener) { this.listeners.set(type, listener); }
   setAttribute() {}
+  focus() { globalThis.document.activeElement = this; }
+  emit(type) { return this.listeners.get(type)({ preventDefault() {}, currentTarget: this }); }
   replaceChildren(...children) { this.children = children; }
   append(...children) { this.children.push(...children); }
 }
@@ -29,7 +30,9 @@ function makeDocument() {
     elements.set(selector, element);
   }
   elements.set("#account-message", Object.assign(new Element(), { textContent: "Checking your sign-in…" }));
+  elements.set("#device-count", Object.assign(new Element(), { textContent: "Loading…" }));
   return {
+    activeElement: null,
     createElement: () => new Element(),
     querySelector(selector) {
       if (!elements.has(selector)) elements.set(selector, new Element());
@@ -38,7 +41,9 @@ function makeDocument() {
   };
 }
 
-export async function bootAccountUi(fetchImpl, isSettled) {
+let boots = 0;
+
+export async function bootAccountUi(fetchImpl, isSettled, { act, search = "" } = {}) {
   const document = makeDocument();
   const previous = {
     document: globalThis.document,
@@ -47,14 +52,17 @@ export async function bootAccountUi(fetchImpl, isSettled) {
   };
   globalThis.document = document;
   globalThis.fetch = fetchImpl;
-  globalThis.window = { confirm: () => true, location: { reload() {} } };
+  globalThis.window = { confirm: () => true, location: { href: `https://getpatched.dev/account${search}`, reload() {} }, history: { replaceState() {} } };
   try {
-    await import(pathToFileURL(resolve("site/account.js")).href);
+    // Node caches scripts by path, so give every boot its own copy.
+    const source = await readFile("site/account.js", "utf8");
+    await import(`data:text/javascript,${encodeURIComponent(`${source}\n// boot ${boots += 1}`)}`);
     const deadline = Date.now() + 1000;
     while (!isSettled(document) && Date.now() < deadline) {
       await new Promise((resolvePromise) => setTimeout(resolvePromise, 5));
     }
     assert.ok(isSettled(document), "account UI reached the expected settled state");
+    await act?.(document);
   } finally {
     globalThis.document = previous.document;
     globalThis.fetch = previous.fetch;

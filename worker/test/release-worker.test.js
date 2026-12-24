@@ -2218,9 +2218,21 @@ test("GitHub OAuth login issues hashed per-device APT credentials that can be li
     const replay = await gateway.fetch(new Request(`https://getpatched.dev/auth/github/callback?code=one-time-code&state=${state}`, {
       headers: { cookie: `getpatched_oauth_state=${stateCookie}` },
     }), env);
-    assert.equal(replay.status, 400);
+    assert.equal(replay.status, 302);
+    assert.equal(replay.headers.get("location"), "https://getpatched.dev/account?signin=expired");
+    assert.equal(replay.headers.get("set-cookie"), null);
     assert.equal(oauthCalls, 2);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("a cancelled or unavailable GitHub sign-in returns to the account page", async () => {
+  const env = { RELEASES: new MemoryBucket(), PUBLIC_ORIGIN: "https://getpatched.dev", GITHUB_OAUTH_CLIENT_ID: "client" };
+  for (const [query, reason] of [["error=access_denied&state=x", "cancelled"], ["code=x&state=x", "expired"], ["", "expired"]]) {
+    const response = await gateway.fetch(new Request(`https://getpatched.dev/auth/github/callback?${query}`), env);
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get("location"), `https://getpatched.dev/account?signin=${reason}`);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
 });
 
 test("account status reports when GitHub sign-in is not configured", async () => {

@@ -42,7 +42,7 @@
 }
 
 .record-badge { width: 66px; height: 20px; flex: 0 0 auto; }
-.record-status-empty { color: var(--muted); font: 10px var(--mono); text-transform: uppercase; }
+.record-status-empty { color: var(--copy-secondary); font: 10px var(--mono); text-transform: uppercase; }
 .record-status-partial { color: var(--amber); font: 10px var(--mono); text-transform: uppercase; }
 
 .record-section {
@@ -139,8 +139,11 @@
   .record-main { padding-top: 42px; padding-bottom: 62px; }
   .record-targets li { grid-template-columns: 1fr; gap: 10px; }
   .record-facts > div { grid-template-columns: 1fr; gap: 4px; }
+  .record-links li { flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; }
   .record-footer { align-items: flex-start; flex-direction: column; gap: 8px; }
 }
 
 .record-main li { overflow-wrap: anywhere; }
+.record-main ul:not([class]) li { padding-block: 4px; }
+.record-links a, .record-links span { overflow-wrap: break-word; }
 .record-main h1, .record-main h2 { letter-spacing: -.025em; font-weight: 700; }
